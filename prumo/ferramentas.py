@@ -407,13 +407,26 @@ def sbom_dotnet(alvo: Path, perfil: dict, saida: Path) -> Resultado:
 
 # --------------------------------------------------------------------------- build e testes
 def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
+    """Build + testes. O build e SEMPRE completo, nunca incremental.
+
+    ⚠️ MEDIDO em 04/08/2026: com a etapa sast-dotnet rodando antes no mesmo clone, o build aqui
+    virava incremental, o MSBuild pulava os projetos ja atualizados e os warnings deles nunca eram
+    impressos. A contagem caiu de 84 para 4 sem uma linha de codigo mudar — so pela ORDEM das
+    etapas.
+
+    Isso importa alem do numero: a catraca de review usa esta baseline para rejeitar MR que
+    aumenta warning. Baseline que depende da ordem de execucao nao rejeita nada — ela aprova
+    regressao em silencio. Por isso --no-incremental, mesmo custando alguns minutos.
+    """
     cfg = perfil.get("dotnet", {})
     sln = cfg.get("solution")
     if not tem_executavel("dotnet") or not sln or not (alvo / sln).exists():
         return Resultado("dotnet-test", "testes", Estado.PULADA, mensagem="perfil sem dotnet.solution valido")
 
-    b = rodar(["dotnet", "build", str(alvo / sln), "--nologo"], cwd=alvo, timeout=2700)
-    warnings = sum(1 for l in b.out.splitlines() if ": warning " in l)
+    b = rodar(["dotnet", "build", str(alvo / sln), "--nologo", "--no-incremental"], cwd=alvo, timeout=2700)
+    # Distintos: o mesmo arquivo compila uma vez por TFM/projeto e o warning sai repetido.
+    warnings = len({l.strip() for l in b.out.splitlines() if ": warning " in l})
+    gasto = b.duracao_s
     achados: list[Achado] = []
 
     if b.codigo != 0:
@@ -423,8 +436,11 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
         return Resultado("dotnet-test", "testes", Estado.FALHOU, b.duracao_s, "build falhou", achados)
 
     achados.append(
-        Achado("dotnet-test", "testes", Severidade.INFO, f"Build ok com {warnings} warnings",
-               detalhe="warnings distintos contados na saida do build")
+        Achado("dotnet-test", "testes", Severidade.INFO, f"Build ok com {warnings} warnings distintos",
+               detalhe=(
+                   "Build completo (--no-incremental). So compare este numero com outro tirado do "
+                   "mesmo jeito: build incremental omite os warnings dos projetos que nao recompilou."
+               ))
     )
 
     projetos = cfg.get("test_projects") or []
@@ -435,6 +451,7 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
                                   f"Projeto de teste do perfil nao existe no clone: {proj}"))
             continue
         t = rodar(["dotnet", "test", str(caminho), "--nologo"], cwd=alvo, timeout=3600)
+        gasto += t.duracao_s
         linha = next((l for l in t.out.splitlines() if "Passed!" in l or "Failed!" in l), "")
         achados.append(
             Achado(
@@ -445,7 +462,7 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
                 detalhe=linha.strip()[:300],
             )
         )
-    return Resultado("dotnet-test", "testes", Estado.OK, b.duracao_s, achados=achados)
+    return Resultado("dotnet-test", "testes", Estado.OK, gasto, achados=achados)
 
 
 CATALOGO = {

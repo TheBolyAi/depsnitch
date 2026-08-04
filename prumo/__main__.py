@@ -91,7 +91,9 @@ def cmd_executar(args) -> int:
         resultados.append(r)
         print(f" {r.estado.value}, {len(r.achados)} achados, {r.duracao_s:.0f}s")
 
-    if "sbom" in etapas or "sbom" in p.get("etapas", []):
+    # So `etapas`: quando nao ha --so ele ja E a lista do perfil. Olhar tambem para o perfil aqui
+    # fazia o sbom rodar mesmo com `--so testes`, que e justamente o oposto do que --so pede.
+    if "sbom" in etapas:
         print("[prumo] sbom...", end="", flush=True)
         r = ferramentas.sbom_dotnet(alvo, p, saida_artefatos)
         resultados.append(r)

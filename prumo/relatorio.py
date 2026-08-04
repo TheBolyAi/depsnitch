@@ -91,6 +91,14 @@ def _tabela(achados) -> str:
     )
 
 
+def _duracao(s: float) -> str:
+    """Duracao legivel. Arredondar para minuto escondia corrida curta atras de 'execucao de 0 min',
+    que se le como 'nao rodou nada' — e o relatorio inteiro so vale pelo que os numeros dizem."""
+    if s < 60:
+        return f"{s:.0f}s"
+    return f"{int(s // 60)} min {int(s % 60):02d}s"
+
+
 def gerar(
     perfil_nome: str,
     ref: str,
@@ -140,7 +148,7 @@ def gerar(
 <title>prumo · {_e(perfil_nome)} · {_e(commit)}</title><style>{CSS}</style></head><body>
 <h1>prumo — {_e(perfil_nome)}</h1>
 <p class="sub">clone limpo de <b>{_e(ref)}</b> em <span class="mono">{_e(commit)}</span> ·
-gerado em {agora} · execucao de {duracao_total_s / 60:.0f} min</p>
+gerado em {agora} · execucao de {_duracao(duracao_total_s)}</p>
 <div class="tiles">{tiles}</div>
 {aviso}
 <h2>Ferramentas</h2>
