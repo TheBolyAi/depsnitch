@@ -10,6 +10,7 @@ etapas:
   - dependencias
   - dependencias-dotnet
   - sast
+  - sast-dotnet
   - testes
   - sbom
 
@@ -19,12 +20,13 @@ dotnet:
     - Modules/TPCore.Modules.AgentFlow.Tests
 
 sast:
-  # p/default e conservador de proposito na primeira rodada. Ruleset largo sem curar vira ruido,
-  # e ruido faz o relatorio inteiro ser ignorado.
+  # ⚠️ SO o front. Medido em 04/08: com p/csharp o semgrep devolveu 37 erros de PartialParsing e
+  # UM achado — o parser dele nao le C# 13. Um SAST que nao parseia responde "nada encontrado",
+  # que parece aprovacao. O C# e coberto pela etapa sast-dotnet, com o parser do compilador.
+  caminho: TPCore.AgentFlow/src
   regras:
-    - p/csharp
     - p/typescript
-    - p/secrets
+    - p/react
 
 timeouts:
   segredos: 1800

@@ -112,3 +112,43 @@ Testes e SAST no hook seriam desligados na primeira semana.
 
 Um arquivo por projeto alvo, em `perfis/`. Ele diz o que clonar, o que analisar e o que ignorar.
 O prumo não sabe nada sobre nenhum projeto específico: tudo vem do perfil.
+
+---
+
+## Por que o SAST de C# não é o semgrep
+
+**Medido em 04/08/2026 contra o AgentFlow:** o semgrep com `p/csharp` escaneou 320 arquivos e
+devolveu **37 erros de `PartialParsing` e um único achado**. O parser de C# dele está atrás da
+linguagem — o projeto é .NET 10 / C# 13, com expressão de coleção, construtor primário e namespace
+com escopo de arquivo. Ele lê parte do arquivo e desiste do resto, **em silêncio**.
+
+Um SAST que não consegue parsear responde *"nenhum problema encontrado"*, que é a pior resposta
+possível: parece aprovação.
+
+Os mesmos arquivos, pelos analisadores do próprio compilador (`AnalysisMode=All`, parser do
+Roslyn): **3.353 achados em 55 regras**. Não existe a classe de erro "não consegui ler" — se o
+Roslyn não parseasse, o build não compilaria.
+
+Então: **semgrep só no front** (onde funciona — foi lá que achou um XSS real), **C# pelo Roslyn**.
+E o relatório mostra quantos arquivos cada um leu e quantos falharam no parsing, porque sem isso
+"0 achados" é indistinguível de "não enxerguei nada".
+
+⚠️ `AnalysisMode=All` liga **tudo**, inclusive estilo e microperformance. As 5 regras mais
+frequentes somaram 2.271 dos 3.353 e são todas cosméticas. Por isso as famílias de regra têm peso
+(`_sev_ca`): sem isso, uma falha de cripto nasce enterrada embaixo de 1.170 `ConfigureAwait`.
+
+---
+
+## O que este projeto já aprendeu sobre checagem que mente
+
+Três vezes no primeiro dia, uma verificação respondeu com confiança a pergunta **errada**:
+
+| a checagem perguntava | a pergunta certa era | o estrago |
+|---|---|---|
+| o semgrep rodou? | ele conseguiu **ler** o código? | 1 achado em vez de 3.353 |
+| o campo de licença está preenchido? | a licença é **conhecida**? | 5 componentes com licença `"Unknown"` contados como licenciados |
+| quantos achados? *(no rótulo "regras distintas")* | quantas **regras**? | o rodapé diria "3.353 regras" quando são 55 |
+
+É a mesma falha das flags que não faziam nada e dos docs que contradiziam o código: **a ferramenta
+respondeu, a resposta era formalmente verdadeira, e significava outra coisa.** Toda checagem nova
+aqui precisa declarar o que ela *não* cobre — é o que as notas de rodapé no relatório fazem.

@@ -77,6 +77,8 @@ def cmd_executar(args) -> int:
     inicio = time.monotonic()
 
     for etapa in etapas:
+        if etapa == "sbom":
+            continue  # tratada abaixo, tem assinatura propria (precisa do diretorio de saida)
         fn = ferramentas.CATALOGO.get(etapa)
         if not fn:
             print(f"[prumo] etapa desconhecida, ignorando: {etapa}")
