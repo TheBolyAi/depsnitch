@@ -1,0 +1,32 @@
+# Perfil do AgentFlow. O prumo nao sabe nada sobre o projeto: tudo vem daqui.
+nome: AgentFlow
+
+repo:
+  url: https://gitlab.teleperformance.com.br/amorim.286/agentflow.git
+  ref: main
+
+etapas:
+  - segredos
+  - dependencias
+  - dependencias-dotnet
+  - sast
+  - testes
+  - sbom
+
+dotnet:
+  solution: Modules/TPCore.Modules.AgentFlow/voiceflow.csproj
+  test_projects:
+    - Modules/TPCore.Modules.AgentFlow.Tests
+
+sast:
+  # p/default e conservador de proposito na primeira rodada. Ruleset largo sem curar vira ruido,
+  # e ruido faz o relatorio inteiro ser ignorado.
+  regras:
+    - p/csharp
+    - p/typescript
+    - p/secrets
+
+timeouts:
+  segredos: 1800
+  dependencias: 1800
+  sast: 5400
