@@ -72,7 +72,14 @@ def cmd_executar(args) -> int:
         sys.exit(f"[prumo] {exc}")
     print(f"[prumo] clone em {alvo} · commit {commit}")
 
-    saida_artefatos = RAIZ / "relatorios" / f"{args.perfil}-{datetime.now():%Y%m%d-%H%M}"
+    # UM carimbo, com SEGUNDOS, calculado no inicio e reusado no HTML la embaixo.
+    # ⚠️ Dois defeitos aconteceram aqui em 04/08. (1) Sem segundos, duas corridas no mesmo minuto
+    # gravavam no MESMO arquivo e a segunda apagava a primeira sem avisar — perdi a medicao da main
+    # comparando os dois lados de um merge. (2) Chamar datetime.now() de novo na hora de escrever o
+    # HTML dava a ele um nome diferente do da pasta de artefatos sempre que a corrida cruzava o
+    # minuto, que e o caso normal: por isso nenhuma pasta batia com o seu relatorio.
+    carimbo = f"{datetime.now():%Y%m%d-%H%M%S}"
+    saida_artefatos = RAIZ / "relatorios" / f"{args.perfil}-{carimbo}"
     resultados: list[Resultado] = []
     inicio = time.monotonic()
 
@@ -100,7 +107,7 @@ def cmd_executar(args) -> int:
         print(f" {r.estado.value}, {len(r.achados)} achados")
 
     duracao = time.monotonic() - inicio
-    destino = RAIZ / "relatorios" / f"{args.perfil}-{datetime.now():%Y%m%d-%H%M}.html"
+    destino = RAIZ / "relatorios" / f"{args.perfil}-{carimbo}.html"
     relatorio.gerar(args.perfil, p["repo"].get("ref", "main"), commit, resultados, destino, duracao)
 
     print()
