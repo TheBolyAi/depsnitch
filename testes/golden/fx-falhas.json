@@ -1,0 +1,262 @@
+{
+ "leituraIncompleta": [
+  "Leitura incompleta.</b> Nem toda ferramenta executou: <b>F5b testes com C# quebrado :: dotnet-test"
+ ],
+ "ferramentas": [
+  {
+   "ferramenta": "F1 gitleaks imagem inexistente :: gitleaks",
+   "categoria": "segredos",
+   "estado": "executou",
+   "achados": 0,
+   "obs": ""
+  },
+  {
+   "ferramenta": "F2 osv imagem inexistente :: osv-scanner",
+   "categoria": "dependencias",
+   "estado": "executou",
+   "achados": 0,
+   "obs": ""
+  },
+  {
+   "ferramenta": "F3 semgrep imagem inexistente :: semgrep",
+   "categoria": "sast",
+   "estado": "executou",
+   "achados": 0,
+   "obs": "0 arquivos lidos"
+  },
+  {
+   "ferramenta": "F4a gitleaks sem rede :: gitleaks",
+   "categoria": "segredos",
+   "estado": "executou",
+   "achados": 2,
+   "obs": ""
+  },
+  {
+   "ferramenta": "F4b osv sem rede :: osv-scanner",
+   "categoria": "dependencias",
+   "estado": "executou",
+   "achados": 0,
+   "obs": ""
+  },
+  {
+   "ferramenta": "F4c semgrep sem rede :: semgrep",
+   "categoria": "sast",
+   "estado": "executou",
+   "achados": 0,
+   "obs": "0 arquivos lidos"
+  },
+  {
+   "ferramenta": "F5a roslyn com C# quebrado :: roslyn",
+   "categoria": "sast",
+   "estado": "executou",
+   "achados": 0,
+   "obs": "analisadores do .NET SDK (parser do Roslyn), AnalysisMode=All · 0 achados em 0 regras CA distintas. AnalysisMode=All liga TUDO, inclusive estilo e microperforma"
+  },
+  {
+   "ferramenta": "F5b testes com C# quebrado :: dotnet-test",
+   "categoria": "testes",
+   "estado": "falhou",
+   "achados": 1,
+   "obs": "build falhou"
+  },
+  {
+   "ferramenta": "F5c dotnet-vulnerable com C# quebrado :: dotnet-vulnerable",
+   "categoria": "dependencias",
+   "estado": "executou",
+   "achados": 1,
+   "obs": ""
+  },
+  {
+   "ferramenta": "F5d sbom com C# quebrado :: cyclonedx-dotnet",
+   "categoria": "sbom",
+   "estado": "executou",
+   "achados": 1,
+   "obs": ""
+  },
+  {
+   "ferramenta": "F6a roslyn pt-BR :: roslyn",
+   "categoria": "sast",
+   "estado": "executou",
+   "achados": 2,
+   "obs": "analisadores do .NET SDK (parser do Roslyn), AnalysisMode=All · 2 achados em 2 regras CA distintas. AnalysisMode=All liga TUDO, inclusive estilo e microperforma"
+  },
+  {
+   "ferramenta": "F6b testes pt-BR :: dotnet-test",
+   "categoria": "testes",
+   "estado": "executou",
+   "achados": 2,
+   "obs": ""
+  },
+  {
+   "ferramenta": "F6c dotnet-vulnerable pt-BR :: dotnet-vulnerable",
+   "categoria": "dependencias",
+   "estado": "executou",
+   "achados": 1,
+   "obs": ""
+  }
+ ],
+ "secoes": [
+  {
+   "secao": "segredos · F1 gitleaks imagem inexistente :: gitleaks",
+   "total": 0,
+   "contagem": {},
+   "achados": []
+  },
+  {
+   "secao": "dependencias · F2 osv imagem inexistente :: osv-scanner",
+   "total": 0,
+   "contagem": {},
+   "achados": []
+  },
+  {
+   "secao": "sast · F3 semgrep imagem inexistente :: semgrep",
+   "total": 0,
+   "contagem": {},
+   "achados": []
+  },
+  {
+   "secao": "segredos · F4a gitleaks sem rede :: gitleaks",
+   "total": 2,
+   "contagem": {
+    "critica|github-pat": 1,
+    "critica|gitlab-pat": 1
+   },
+   "achados": [
+    {
+     "sev": "critica",
+     "titulo": "Segredo detectado: github-pat",
+     "local": "src/Fx/Cliente.cs:5",
+     "regra": "github-pat"
+    },
+    {
+     "sev": "critica",
+     "titulo": "Segredo detectado: gitlab-pat",
+     "local": "config/appsettings.json:2",
+     "regra": "gitlab-pat"
+    }
+   ]
+  },
+  {
+   "secao": "dependencias · F4b osv sem rede :: osv-scanner",
+   "total": 0,
+   "contagem": {},
+   "achados": []
+  },
+  {
+   "secao": "sast · F4c semgrep sem rede :: semgrep",
+   "total": 0,
+   "contagem": {},
+   "achados": []
+  },
+  {
+   "secao": "sast · F5a roslyn com C# quebrado :: roslyn",
+   "total": 0,
+   "contagem": {},
+   "achados": []
+  },
+  {
+   "secao": "testes · F5b testes com C# quebrado :: dotnet-test",
+   "total": 1,
+   "contagem": {
+    "critica|": 1
+   },
+   "achados": [
+    {
+     "sev": "critica",
+     "titulo": "Build falhou",
+     "local": "",
+     "regra": ""
+    }
+   ]
+  },
+  {
+   "secao": "dependencias · F5c dotnet-vulnerable com C# quebrado :: dotnet-vulnerable",
+   "total": 1,
+   "contagem": {
+    "alta|": 1
+   },
+   "achados": [
+    {
+     "sev": "alta",
+     "titulo": "> Newtonsoft.Json 12.0.1 12.0.1 High https://github.com/advisories/GHSA-5crp-9r3c-p9vr",
+     "local": "src/Fx/Fx.csproj",
+     "regra": ""
+    }
+   ]
+  },
+  {
+   "secao": "sbom · F5d sbom com C# quebrado :: cyclonedx-dotnet",
+   "total": 1,
+   "contagem": {
+    "info|": 1
+   },
+   "achados": [
+    {
+     "sev": "info",
+     "titulo": "1 componentes .NET no SBOM (CycloneDX 1.6)",
+     "local": "",
+     "regra": ""
+    }
+   ]
+  },
+  {
+   "secao": "sast · F6a roslyn pt-BR :: roslyn",
+   "total": 2,
+   "contagem": {
+    "alta|CA5351": 1,
+    "baixa|CA1850": 1
+   },
+   "achados": [
+    {
+     "sev": "alta",
+     "titulo": "Hash usa um algoritmo de criptografia desfeito MD5 (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca5351)",
+     "local": "src\\Fx\\Cripto.cs:8",
+     "regra": "CA5351"
+    },
+    {
+     "sev": "baixa",
+     "titulo": "Prefira o método estático “System.Security.Cryptography.MD5.HashData” ao invés de “ComputeHash' (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1850)",
+     "local": "src\\Fx\\Cripto.cs:9",
+     "regra": "CA1850"
+    }
+   ]
+  },
+  {
+   "secao": "testes · F6b testes pt-BR :: dotnet-test",
+   "total": 2,
+   "contagem": {
+    "critica|": 1,
+    "info|": 1
+   },
+   "achados": [
+    {
+     "sev": "critica",
+     "titulo": "tests/Fx.Tests: VERMELHO",
+     "local": "tests/Fx.Tests",
+     "regra": ""
+    },
+    {
+     "sev": "info",
+     "titulo": "Build ok com 1 warnings distintos",
+     "local": "",
+     "regra": ""
+    }
+   ]
+  },
+  {
+   "secao": "dependencias · F6c dotnet-vulnerable pt-BR :: dotnet-vulnerable",
+   "total": 1,
+   "contagem": {
+    "alta|": 1
+   },
+   "achados": [
+    {
+     "sev": "alta",
+     "titulo": "> Newtonsoft.Json 12.0.1 12.0.1 High https://github.com/advisories/GHSA-5crp-9r3c-p9vr",
+     "local": "src/Fx/Fx.csproj",
+     "regra": ""
+    }
+   ]
+  }
+ ]
+}

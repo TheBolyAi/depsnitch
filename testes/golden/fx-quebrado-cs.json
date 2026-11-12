@@ -1,0 +1,189 @@
+{
+ "leituraIncompleta": [
+  "Leitura incompleta.</b> Nem toda ferramenta executou: <b>dotnet-test"
+ ],
+ "ferramentas": [
+  {
+   "ferramenta": "gitleaks",
+   "categoria": "segredos",
+   "estado": "executou",
+   "achados": 2,
+   "obs": ""
+  },
+  {
+   "ferramenta": "osv-scanner",
+   "categoria": "dependencias",
+   "estado": "executou",
+   "achados": 5,
+   "obs": ""
+  },
+  {
+   "ferramenta": "dotnet-vulnerable",
+   "categoria": "dependencias",
+   "estado": "executou",
+   "achados": 1,
+   "obs": ""
+  },
+  {
+   "ferramenta": "semgrep",
+   "categoria": "sast",
+   "estado": "executou",
+   "achados": 1,
+   "obs": "2 arquivos lidos"
+  },
+  {
+   "ferramenta": "roslyn",
+   "categoria": "sast",
+   "estado": "executou",
+   "achados": 0,
+   "obs": "analisadores do .NET SDK (parser do Roslyn), AnalysisMode=All · 0 achados em 0 regras CA distintas. AnalysisMode=All liga TUDO, inclusive estilo e microperforma"
+  },
+  {
+   "ferramenta": "dotnet-test",
+   "categoria": "testes",
+   "estado": "falhou",
+   "achados": 1,
+   "obs": "build falhou"
+  },
+  {
+   "ferramenta": "cyclonedx-dotnet",
+   "categoria": "sbom",
+   "estado": "executou",
+   "achados": 1,
+   "obs": ""
+  }
+ ],
+ "secoes": [
+  {
+   "secao": "segredos · gitleaks",
+   "total": 2,
+   "contagem": {
+    "critica|github-pat": 1,
+    "critica|gitlab-pat": 1
+   },
+   "achados": [
+    {
+     "sev": "critica",
+     "titulo": "Segredo detectado: github-pat",
+     "local": "src/Fx/Cliente.cs:5",
+     "regra": "github-pat"
+    },
+    {
+     "sev": "critica",
+     "titulo": "Segredo detectado: gitlab-pat",
+     "local": "config/appsettings.json:2",
+     "regra": "gitlab-pat"
+    }
+   ]
+  },
+  {
+   "secao": "dependencias · osv-scanner",
+   "total": 5,
+   "contagem": {
+    "alta|GHSA-35jh-r3h4-6jhm": 1,
+    "alta|GHSA-p6mc-m468-83gw": 1,
+    "alta|GHSA-r5fr-rjxr-66jc": 1,
+    "media|GHSA-29mw-wpgm-hmr9": 1,
+    "media|GHSA-xxjr-mmjv-4gpg": 1
+   },
+   "achados": [
+    {
+     "sev": "alta",
+     "titulo": "lodash 4.17.15 — GHSA-35jh-r3h4-6jhm",
+     "local": "web/package-lock.json",
+     "regra": "GHSA-35jh-r3h4-6jhm"
+    },
+    {
+     "sev": "alta",
+     "titulo": "lodash 4.17.15 — GHSA-p6mc-m468-83gw",
+     "local": "web/package-lock.json",
+     "regra": "GHSA-p6mc-m468-83gw"
+    },
+    {
+     "sev": "alta",
+     "titulo": "lodash 4.17.15 — GHSA-r5fr-rjxr-66jc",
+     "local": "web/package-lock.json",
+     "regra": "GHSA-r5fr-rjxr-66jc"
+    },
+    {
+     "sev": "media",
+     "titulo": "lodash 4.17.15 — GHSA-29mw-wpgm-hmr9",
+     "local": "web/package-lock.json",
+     "regra": "GHSA-29mw-wpgm-hmr9"
+    },
+    {
+     "sev": "media",
+     "titulo": "lodash 4.17.15 — GHSA-xxjr-mmjv-4gpg",
+     "local": "web/package-lock.json",
+     "regra": "GHSA-xxjr-mmjv-4gpg"
+    }
+   ]
+  },
+  {
+   "secao": "dependencias · dotnet-vulnerable",
+   "total": 1,
+   "contagem": {
+    "alta|": 1
+   },
+   "achados": [
+    {
+     "sev": "alta",
+     "titulo": "> Newtonsoft.Json 12.0.1 12.0.1 High https://github.com/advisories/GHSA-5crp-9r3c-p9vr",
+     "local": "src/Fx/Fx.csproj",
+     "regra": ""
+    }
+   ]
+  },
+  {
+   "secao": "sast · semgrep",
+   "total": 1,
+   "contagem": {
+    "media|typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml": 1
+   },
+   "achados": [
+    {
+     "sev": "media",
+     "titulo": "Detection of dangerouslySetInnerHTML from non-constant definition. This can inadvertently expose users to cross-site scripting (XSS) attacks if this comes from user-provided input.",
+     "local": "web/src/App.tsx:5",
+     "regra": "typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml"
+    }
+   ]
+  },
+  {
+   "secao": "sast · roslyn",
+   "total": 0,
+   "contagem": {},
+   "achados": []
+  },
+  {
+   "secao": "testes · dotnet-test",
+   "total": 1,
+   "contagem": {
+    "critica|": 1
+   },
+   "achados": [
+    {
+     "sev": "critica",
+     "titulo": "Build falhou",
+     "local": "",
+     "regra": ""
+    }
+   ]
+  },
+  {
+   "secao": "sbom · cyclonedx-dotnet",
+   "total": 1,
+   "contagem": {
+    "info|": 1
+   },
+   "achados": [
+    {
+     "sev": "info",
+     "titulo": "1 componentes .NET no SBOM (CycloneDX 1.6)",
+     "local": "",
+     "regra": ""
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "chamadas": [
+  {
+   "chave": "{\"cmd\": [\"dotnet\", \"build\", \"<ALVO>\\\\src\\\\Fx\\\\Fx.csproj\", \"--nologo\", \"--no-incremental\"], \"env\": {}}",
+   "codigo": 0,
+   "out": "  Determining projects to restore...\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n  Restored <ALVO>\\src\\Fx\\Fx.csproj (in 287 ms).\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n  Fx -> <ALVO>\\src\\Fx\\bin\\Debug\\net10.0\\Fx.dll\r\n\r\nBuild succeeded.\r\n\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n    2 Warning(s)\r\n    0 Error(s)\r\n\r\nTime Elapsed 00:00:01.78\r\n",
+   "err": "",
+   "duracao_s": 2.1,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"dotnet\", \"test\", \"<ALVO>\\\\tests\\\\Fx.Tests\", \"--nologo\"], \"env\": {}}",
+   "codigo": 1,
+   "out": "  Determining projects to restore...\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr [<ALVO>\\tests\\Fx.Tests\\Fx.Tests.csproj]\r\n  Restored <ALVO>\\tests\\Fx.Tests\\Fx.Tests.csproj (in 284 ms).\r\n  1 of 2 projects are up-to-date for restore.\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n  Fx -> <ALVO>\\src\\Fx\\bin\\Debug\\net10.0\\Fx.dll\r\n  Fx.Tests -> <ALVO>\\tests\\Fx.Tests\\bin\\Debug\\net10.0\\Fx.Tests.dll\r\nTest run for <ALVO>\\tests\\Fx.Tests\\bin\\Debug\\net10.0\\Fx.Tests.dll (.NETCoreApp,Version=v10.0)\r\nA total of 1 test files matched the specified pattern.\r\n  Failed Fx.Tests.PlantadoTests.Vermelho [2 ms]\r\n  Error Message:\r\n   Assert.Equal() Failure: Values differ\r\nExpected: 1\r\nActual:   2\r\n  Stack Trace:\r\n     at Fx.Tests.PlantadoTests.Vermelho() in <ALVO>\\tests\\Fx.Tests\\PlantadoTests.cs:line 7\r\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)\r\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)\r\n\r\nFailed!  - Failed:     1, Passed:     1, Skipped:     0, Total:     2, Duration: 33 ms - Fx.Tests.dll (net10.0)\r\n",
+   "err": "[xUnit.net 00:00:00.20]     Fx.Tests.PlantadoTests.Vermelho [FAIL]\r\n",
+   "duracao_s": 3.4,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"executavel\": \"dotnet\"}",
+   "existe": true
+  }
+ ],
+ "observacoes": {
+  "espiao": "token_visivel=24"
+ }
+}

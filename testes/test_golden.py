@@ -1,0 +1,48 @@
+"""Golden dos cenarios da fixture: a interpretacao do prumo, reproduzida sem Docker, SDK nem rede.
+
+Se este teste quebrar, alguma mudanca alterou o que o prumo conclui a partir da MESMA resposta das
+ferramentas. Isso so pode acontecer de proposito, com a diferenca listada antes (ver CONHECIDOS.md).
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from .cenarios import CENARIOS, apagar, executar
+from .golden.extrair import extrair
+from .gravacao import _TOKEN
+from .gravar import trocas
+
+GOLDEN = Path(__file__).resolve().parent / "golden"
+
+
+@pytest.fixture
+def trabalho(tmp_path):
+    yield tmp_path
+    apagar(tmp_path)
+
+
+@pytest.mark.parametrize("cenario", CENARIOS)
+def test_golden(cenario, trabalho):
+    html, g = executar(cenario, trabalho, "reproduzir")
+    obtido = extrair(html.read_text(encoding="utf-8"), trocas(trabalho))
+    esperado = json.loads((GOLDEN / f"{cenario}.json").read_text(encoding="utf-8"))
+    assert obtido == esperado
+    # toda chamada gravada foi usada: gravacao que sobra e sinal de que o cenario mudou sem regravar
+    assert g.usadas == set(g.entradas), sorted(set(g.entradas) - g.usadas)
+
+
+def test_env_vaza_observado_na_gravacao(trabalho):
+    """SEG-002 congelado: o build do repositorio analisado leu o PRUMO_GIT_TOKEN de quem chamou.
+    A Onda 1 muda isto de proposito para token_visivel=0, medido numa corrida real (nao na reproducao)."""
+    _, g = executar("fx-env-vaza", trabalho, "reproduzir")
+    assert g.observacoes["espiao"] == "token_visivel=24"
+
+
+@pytest.mark.parametrize("cenario", CENARIOS)
+def test_gravacao_sem_segredo_nem_dado_pessoal(cenario):
+    texto = (Path(__file__).resolve().parent / "gravacoes" / f"{cenario}.json").read_text(encoding="utf-8")
+    assert str(Path.home()) not in texto and Path.home().as_posix() not in texto
+    assert not _TOKEN.search(texto)

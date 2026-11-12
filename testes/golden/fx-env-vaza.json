@@ -1,0 +1,36 @@
+{
+ "leituraIncompleta": [],
+ "ferramentas": [
+  {
+   "ferramenta": "dotnet-test",
+   "categoria": "testes",
+   "estado": "executou",
+   "achados": 2,
+   "obs": ""
+  }
+ ],
+ "secoes": [
+  {
+   "secao": "testes · dotnet-test",
+   "total": 2,
+   "contagem": {
+    "critica|": 1,
+    "info|": 1
+   },
+   "achados": [
+    {
+     "sev": "critica",
+     "titulo": "tests/Fx.Tests: VERMELHO",
+     "local": "tests/Fx.Tests",
+     "regra": ""
+    },
+    {
+     "sev": "info",
+     "titulo": "Build ok com 1 warnings distintos",
+     "local": "",
+     "regra": ""
+    }
+   ]
+  }
+ ]
+}
