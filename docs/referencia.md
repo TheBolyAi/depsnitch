@@ -1,0 +1,269 @@
+# Prumo: referência
+
+Para quem mantém perfis, revisa MRs com o prumo ou mexe no código dele. Para só rodar, veja o [`guia-rapido.md`](guia-rapido.md).
+
+Tudo aqui foi conferido contra o código da `main` em 2026-11-12 (`1a6866f`). As decisões estão nos ADRs, em `prumo-notas-ci-local/03-adr/` (fora deste repositório): ADR-0013 (gates) e ADR-0014 (relatório em painel).
+
+## 1. Como uma corrida funciona
+
+1. **Perfil.** `perfis/<nome>.yml` é lido e a política é validada. Perfil inexistente ou inválido encerra com código 3.
+2. **Clone limpo.** `git clone --branch <ref>` num diretório temporário (`%TEMP%\prumo-*\alvo`). O clone é **completo**, porque o gitleaks precisa do histórico. O hash completo do HEAD é guardado.
+3. **Etapas.** Cada etapa do perfil roda em sequência. Uma etapa nunca derruba a corrida: ferramenta indisponível, timeout ou exceção vira um resultado com estado e motivo.
+4. **Veredito.** As funções de `prumo/gates.py` avaliam os gates a partir dos resultados, do inventário do clone e do `.gitleaksignore`.
+5. **Relatório.** `prumo/relatorio.py` grava `relatorios/<perfil>-<AAAAMMDD-HHMMSS>.html`. O SBOM fica em `relatorios/<perfil>-<carimbo>/sbom-dotnet.json`.
+6. **Saída.** O processo termina com o código do veredito (seção 5).
+
+| módulo | papel |
+|---|---|
+| `prumo/__main__.py` | CLI, laço das etapas, código de saída |
+| `prumo/nucleo.py` | modelo (`Achado`, `Resultado`, `Estado`, `Severidade`), execução de processo, clone |
+| `prumo/ferramentas.py` | uma função por ferramenta; prova de execução; inventário do clone |
+| `prumo/gates.py` | política, G1, G2, baseline, código de saída. Só funções puras |
+| `prumo/relatorio.py` | o painel HTML |
+
+Estados de uma etapa: `ok`, `falhou`, `indisponivel`, `timeout`, `pulada`. Severidades: `critica`, `alta`, `media`, `baixa`, `info`.
+
+## 2. Linha de comando
+
+```
+python -m prumo plano    --perfil <nome>
+python -m prumo executar --perfil <nome> [--ref <branch|tag>] [--repo <url|caminho>] [--so <etapa>] [--manter-clone]
+python -m prumo gancho   --instalar <caminho do repo>
+```
+
+| opção | efeito |
+|---|---|
+| `--perfil` | nome do arquivo em `perfis/`, sem `.yml` |
+| `--ref` | sobrescreve `repo.ref`. Vai para `git clone --branch`: aceita **branch ou tag**, não hash |
+| `--repo` | sobrescreve `repo.url`. Aceita URL https ou caminho local |
+| `--so` | roda só uma etapa. Com política de portão, os gates cujas etapas não rodaram ficam NÃO EXECUTADO (código 4) |
+| `--manter-clone` | não tenta apagar o clone no fim |
+
+`plano` só mostra o que rodaria e se o Docker responde.
+
+Autenticação do clone: o Git Credential Manager da máquina, ou a variável `PRUMO_GIT_TOKEN` (um PAT com `read_repository`), que é injetada na URL. Veja a seção 9 antes de usar o token.
+
+`gancho --instalar` copia `ganchos/pre-push` para o repositório alvo. **Não use no Git for Windows por enquanto:** foi medido que ele bloqueia todo push, inclusive de repositório limpo, por conversão de caminho. A correção está planejada (Onda 1).
+
+## 3. Perfil
+
+```yaml
+nome: TextAnalyzer            # rótulo livre
+
+repo:
+  url: https://gitlab.teleperformance.com.br/arquitetura/textanalyzer.git
+  ref: master                 # padrão quando não há --ref ("main" se a chave faltar)
+
+etapas:                       # rodam nesta ordem; "sbom" sempre por último
+  - segredos
+  - dependencias
+  - dependencias-dotnet
+  - sast-dotnet
+  - testes
+  - sbom
+
+dotnet:
+  solution: TPTextAnalyzer.sln      # .sln ou .csproj, relativo à raiz do clone
+  test_projects:                    # pastas (ou .csproj) dos projetos de teste
+    - TPTextAnalyzer.Tests
+
+sast:                         # só para a etapa "sast" (semgrep)
+  caminho: src                # padrão "."
+  regras: [p/typescript, p/react]   # padrão [p/typescript]
+
+politica:                     # sem o bloco = modo relatório (sem gates)
+  modo: portao                # "relatorio" ou "portao"
+  regras: [G1, G2]            # nomes fixos; outro nome = perfil inválido (código 3)
+
+timeouts:                     # segundos; padrões abaixo
+  segredos: 1800
+  dependencias: 1800
+  sast: 5400                  # vale para "sast" e "sast-dotnet"
+```
+
+Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 900 s, build 2.700 s, cada `dotnet test` 3.600 s.
+
+**Modelos:** `perfis/_modelo-dotnet.yml` e `perfis/_modelo-react.yml`. O cabeçalho de cada um lista o que ele não cobre. Produto com back e front em repositórios separados tem dois perfis.
+
+**Erros comuns de perfil:**
+- pôr `sast` (semgrep) num repositório sem TypeScript: ele lê 0 arquivos e aparece "executou, 0";
+- esquecer um projeto de teste em `test_projects`: o G1 fica NÃO EXECUTADO ("Projeto de teste fora do perfil");
+- apontar `solution` para um `.csproj` só: build, Roslyn e SBOM cobrem só aquele projeto.
+
+## 4. Etapas
+
+| etapa | ferramenta e versão | como roda | o que cobre | severidade |
+|---|---|---|---|---|
+| `segredos` | gitleaks `v8.21.2` (imagem pinada) | `detect` sobre o clone, somente leitura | o histórico inteiro, qualquer linguagem | sempre `critica` |
+| `dependencias` | osv-scanner `v1.9.1` (imagem pinada) | `--recursive` sobre o clone | os lockfiles que ele reconhece (`package-lock.json` etc.) | a do advisory; sem rótulo vira `media` |
+| `dependencias-dotnet` | `dotnet list package --vulnerable --include-transitive` | nativo, depois de `dotnet restore` | o grafo restaurado da `solution` | sempre `alta` |
+| `sast` | semgrep `1.97.0` (imagem pinada) | `scan` em `sast.caminho` com `sast.regras` | TypeScript/React | `ERROR` alta, `WARNING` média, `INFO` baixa |
+| `sast-dotnet` | analisadores do .NET SDK (Roslyn) | `dotnet build` com `AnalysisMode=All` | C# da `solution` | `CA5xxx` e regras de injeção/cripto alta; correção média; estilo baixa |
+| `testes` | `dotnet build --no-incremental` e `dotnet test --logger trx` | nativo | a `solution` e cada projeto de `test_projects` | ver G1 |
+| `sbom` | `dotnet CycloneDX` (tool global) | nativo | componentes NuGet e licenças | copyleft alta; licença não identificada baixa |
+
+**Limites conhecidos** (lista completa em `testes/golden/CONHECIDOS.md`):
+- **osv não lê NuGet sem `packages.lock.json`.** Num repositório .NET sem lockfile ele dá "executou, 0", e isso é cegueira, não limpeza. Quem cobre é o `dotnet list`.
+- **semgrep e osv sem rede** aparecem como "executou, 0". A prova de execução hoje cobre só as duas etapas de gate.
+- **Roslyn com erro de compilação** aparece como "executou, 0 regras".
+- **Não existem:** `npm audit`, SBOM npm, testes de front, DAST.
+- **Versões não pinadas:** o .NET SDK e o `dotnet-CycloneDX` são os da máquina.
+
+## 5. Gates e código de saída
+
+Decisão: ADR-0013. Princípio: **gate que não rodou nunca passa.**
+
+### G1: build e testes
+
+| estado | quando |
+|---|---|
+| **NÃO SE APLICA** | o clone não tem `.sln` nem `.csproj` |
+| **REPROVADO** | o build falha com erro de C# (`error CS…`), ou o TRX de um projeto tem `failed > 0` |
+| **NÃO EXECUTADO** | o clone tem `.csproj` e o perfil não declara `dotnet.solution`; a etapa `testes` não rodou; timeout de build ou de teste; build que falha sem erro de C# (por exemplo `NU1301`, restore sem rede); `dotnet test` sem TRX (testhost que não sobe); TRX com 0 executados; projeto de `test_projects` ausente no clone; projeto de teste do clone fora de `test_projects`; repositório .NET sem nenhum projeto de teste |
+| **PASSOU** | build ok e pelo menos um projeto de teste verde, com TRX |
+
+Projeto de teste, para o prumo, é um `.csproj` que referencia `Microsoft.NET.Test.Sdk`. O resultado vem dos contadores do TRX (`total`, `executed`, `passed`, `failed`), não do texto do console, então não depende do idioma do SDK.
+
+### G2: segredos
+
+| estado | quando |
+|---|---|
+| **REPROVADO** | o gitleaks acha segredo fora do `.gitleaksignore`; ou há baseline vencida |
+| **NÃO EXECUTADO** | a etapa `segredos` não rodou; Docker fechado; timeout; gitleaks **sem prova de leitura**; bloco de baseline mal formado |
+| **PASSOU** | o gitleaks provou que leu e não há achado |
+
+**Prova de leitura do gitleaks.** As três coisas precisam bater:
+1. o log tem `N commits scanned` com N > 0;
+2. a saída é uma lista JSON;
+3. o código de saída é coerente: 0 com lista vazia e `no leaks found`, ou 1 com N itens e `leaks found: N`.
+
+Isso existe porque o gitleaks já respondeu "0 achados" com a imagem inexistente e numa pasta sem `.git`.
+
+### Código de saída
+
+| código | significado | frase no topo |
+|---|---|---|
+| 0 | gates aprovados (ou não se aplicam) e todas as etapas completas | PODE MERGEAR |
+| 1 | algum gate reprovado | NAO MERGEAR: reprovado |
+| 2 | gates aprovados, alguma etapa de aviso não terminou `ok` | PODE MERGEAR; ver os avisos que nao rodaram |
+| 3 | erro do prumo: perfil inexistente ou inválido, clone que falhou, erro interno | (não há relatório) |
+| 4 | algum gate não executado | NAO MERGEAR: verificacao incompleta, rode de novo |
+
+- Precedência: **3 > 1 > 4 > 2 > 0**.
+- Sem `politica` (modo relatório), só existem 0, 2 e 3.
+- Script que não conhece um código deve tratá-lo como falha.
+- A frase do código 4 diz "rode de novo" mesmo quando a causa é configuração (bloco de baseline mal formado, perfil incompleto). Nesses casos, corrija a causa que o cartão do gate mostra.
+
+## 6. Segredos: `.gitleaksignore`, baseline e rotação
+
+O gitleaks lê o `.gitleaksignore` da **raiz** do repositório, na ref analisada. Como o prumo clona, o arquivo precisa estar **commitado**.
+
+Cada linha é um fingerprint, no formato `commit:arquivo:regra:linha`. O fingerprint de cada achado aparece no detalhe dele, na aba Segredos do relatório.
+
+### Segredo antigo: baseline com prazo
+
+Segredo achado na primeira verificação de um repositório entra num bloco de baseline, por MR:
+
+```
+# prumo:baseline card=AB#1234 valido-ate=2026-12-31
+3e0b8424038ba4963372f35b70a2302142498f26:config/app.settings.json:gitlab-pat:3
+```
+
+- `card=` é o card de rotação no ADO (`AB#` + número). `valido-ate=` é a data do card; não há prazo padrão.
+- O bloco vale para os fingerprints logo abaixo, até uma linha em branco ou outro comentário.
+- **Baseline vencida reprova o G2**, mesmo sem segredo novo.
+- Bloco sem `card=AB#<n>` ou com data inválida: G2 NÃO EXECUTADO.
+- O topo do relatório mostra a baseline em vigor: quantidade, card e validade.
+
+### Depois de rotacionar
+
+O fingerprint sai do bloco de baseline e fica numa linha comum, com o comentário **na linha de cima**:
+
+```
+# AB#1234 rotacionado em 2026-11-20
+3e0b8424038ba4963372f35b70a2302142498f26:config/app.settings.json:gitlab-pat:3
+```
+
+### Duas armadilhas medidas
+
+- **Comentário na mesma linha do fingerprint não funciona.** O gitleaks 8.21.2 trata a linha inteira como chave, não suprime nada e não avisa. O prumo lista essa linha como aviso no cartão do G2.
+- **O mesmo MR pode trazer o segredo e a linha que o ignora.** O cartão do G2 lista as linhas do `.gitleaksignore` **alteradas nesta branch** em relação à branch principal. Quem confere é o revisor.
+
+O fingerprint inclui a linha. Se o arquivo mudar e o segredo trocar de linha, a supressão deixa de casar.
+
+## 7. O relatório
+
+Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou script externo; um script embutido.
+
+| parte | conteúdo |
+|---|---|
+| cabeçalho | perfil, ref, **hash completo** (com link para o commit no GitLab), repositório sem credencial, data e duração |
+| abas | Visão geral e uma por categoria, com a contagem de achados |
+| veredito | a frase, o código de saída e um cartão por gate, com motivo e detalhes |
+| visão geral | cartões por severidade (clicáveis), composição por severidade, "o que olhar primeiro", 10 regras e 10 arquivos com mais achados, tabela de etapas (estado, composição, tempo) |
+| abas de categoria | por ferramenta: estado, observação e os achados **agrupados por regra**, recolhidos; busca e filtro por severidade |
+
+- **Links** (só `href`, nada é carregado): regra `CA…` na Microsoft; `GHSA-…` no GitHub Advisories; `CVE-…` na NVD; outros ids no OSV; regra do semgrep; arquivo no GitLab, na linha e no commit analisado. O link de arquivo só existe para repositório GitLab por https.
+- **Sem script** (pré-visualização do Teams e do e-mail): a página aparece empilhada, com os grupos recolhidos, sem abas nem busca.
+- **"Leitura incompleta":** faixa que lista toda etapa que não terminou `ok`. Ausência de achado numa etapa que não rodou não é ausência de problema.
+- **O que o relatório não traz:** o valor de nenhum segredo. **O que traz:** arquivo, linha, commit, fingerprint e nome do autor de cada segredo. Trate como interno do time.
+- `?tema=claro` ou `?tema=escuro` na URL força o tema.
+
+## 8. Protocolos
+
+### Revisor de um MR
+
+1. Rode: `python -m prumo executar --perfil <produto> --ref <branch do MR>`. Se o MR toca back e front, rode os dois perfis.
+2. Confira que o **hash do topo** é o último commit do MR.
+3. Leia o veredito:
+   - código 0: siga;
+   - código 2: leia quais avisos não rodaram e decida;
+   - código 1: devolva ao autor, com o motivo do cartão;
+   - código 4: resolva a causa (Docker, runtime, rede, perfil) e rode de novo.
+4. Se o cartão do G2 mostrar **"ALTERADO NESTA BRANCH"**, confira cada linha no diff do MR: tem card? o segredo foi mesmo rotacionado ou está na baseline com prazo?
+5. Leia os avisos da visão geral (críticas e altas primeiro).
+6. Anexe o HTML ao card do ADO.
+7. Apague `%TEMP%\prumo-*` (comando no guia rápido).
+
+### Primeira verificação de um repositório com segredo antigo
+
+1. Rode o prumo. O G2 reprova e lista os segredos, com os fingerprints.
+2. Abra o card de rotação no ADO, com dono e data.
+3. Num MR, crie o `.gitleaksignore` com o bloco de baseline (`card=` e `valido-ate=` do card) e os fingerprints.
+4. O revisor confere o diff desse arquivo. O G2 passa a mostrar a baseline em vigor.
+5. Rotacione as credenciais dentro do prazo e mova os fingerprints para linhas comuns, com `# AB#<card> rotacionado em <data>` na linha de cima.
+
+### Produto novo
+
+1. Copie `perfis/_modelo-dotnet.yml` ou `_modelo-react.yml` para `perfis/<produto>.yml`.
+2. Preencha `repo.url`, `repo.ref`, `dotnet.solution` e **todos** os projetos de teste.
+3. `python -m prumo plano --perfil <produto>` e depois uma corrida completa na branch principal.
+4. Trate os segredos antigos pelo protocolo acima.
+
+## 9. Segurança ao rodar
+
+- **O clone fica no `%TEMP%`.** O prumo tenta apagar, mas os arquivos somente-leitura do `.git` sobram (`prumo-*\alvo\.git`), com o histórico inteiro e os segredos dele. Apague depois de cada corrida. Correção planejada (Onda 1).
+- **`PRUMO_GIT_TOKEN` fica no disco em dois lugares** (medido em 12/11/2026): no `.git/config` do clone que sobra e no Gerenciador de Credenciais do Windows, como `git:https://oauth2@<host>`. Prefira o Git Credential Manager. Se usar o token, que seja só `read_repository`, com validade curta.
+- **O build e os testes do repositório analisado rodam com o ambiente de quem chamou o prumo**, inclusive o `PRUMO_GIT_TOKEN`. Rode o prumo só contra repositórios em que você confia para executar código.
+- Os contêineres montam o clone como somente leitura.
+
+## 10. Testes do próprio prumo
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest
+```
+
+- Não precisa de Docker, SDK nem rede: os testes reproduzem respostas gravadas das ferramentas (`testes/gravacoes/`).
+- `testes/golden/` congela o que o prumo conclui de cada cenário da fixture. Toda mudança de golden precisa estar listada **antes** em `testes/golden/CONHECIDOS.md`.
+- `testes/test_gates.py` tem um teste por linha da tabela do veredito, mais a prova do gitleaks, o TRX, a baseline e o painel.
+- Regravar (`python -m testes.gravar`) precisa de Docker, SDK e rede, fora de proxy. Detalhes em `testes/LEIAME.md`.
+- O extrator dos golden lê a estrutura do HTML do painel: mudar a marcação quebra os golden mesmo sem mudar o conteúdo.
+
+## 11. O que ainda não existe
+
+- JSON da corrida (envelope SARIF/CycloneDX): Onda 2.
+- Comparação com a corrida anterior ("novo / já existia / corrigido"): Onda 4b.
+- Modo rápido, `.prumo.yml` no próprio repositório, cobertura de testes, IaC: Onda 4.
+- Prova de execução para osv, semgrep e Roslyn; limpeza do clone; token fora da URL; pre-push no Windows: Onda 1.
+- DAST: Onda 7.
