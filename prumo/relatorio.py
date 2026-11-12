@@ -1,205 +1,535 @@
-"""Relatorio HTML autocontido.
+"""Relatorio em painel: veredito no topo, visao geral em graficos e achados agrupados por regra.
 
-Autocontido de proposito: o destino disto e um anexo de e-mail para quem nao vai clonar repo
-nem abrir terminal. Nenhum CSS externo, nenhuma fonte remota, nenhum script.
+Por que e assim: o relatorio plano anterior passava de 2.800 linhas numa pagina so, numa corrida real
+("quilometrico", 12/11/2026). Aqui o veredito vem primeiro, a visao geral resume em graficos, e os
+achados ficam em abas por categoria, AGRUPADOS POR REGRA e recolhidos.
+
+Referencias de desenho (o que foi aproveitado de cada uma):
+- SonarQube, project overview: o portao no topo e uma secao por condicao que falhou;
+- Mend e Semgrep: filtros em cima, depois visao geral, depois achados;
+- ZAP Modern: contagem por alerta e por instancia, e o que passou tambem aparece;
+- Allure: pagina de abertura com graficos de estado.
+
+Continua AUTOCONTIDO: nenhum CSS, fonte, imagem ou script externo. Os graficos sao HTML e CSS
+gerados aqui; o JavaScript embutido so acrescenta abas, busca, filtro e tema. Sem JavaScript
+(pre-visualizacao de e-mail e do Teams) a pagina mostra tudo empilhado, com os grupos recolhidos.
+Os links (regra, advisory, arquivo no GitLab) sao so `href`: nada e carregado deles.
+
+Visual: tokens do tema do Portal da Arquitetura (ADR-0009, `07-anexos/tokens-backstage.md`).
 """
 from __future__ import annotations
 
 import html
+import re
+from collections import Counter, OrderedDict
 from datetime import datetime
 from pathlib import Path
 
-from .nucleo import Estado, Resultado, Severidade
+from .nucleo import Achado, Estado, Resultado, Severidade
 
-CORES = {
-    "critica": "#b3261e",
-    "alta": "#c25400",
-    "media": "#7a5c00",
-    "baixa": "#3b5f8a",
-    "info": "#5a6472",
-}
-
+SEVS = ("critica", "alta", "media", "baixa", "info")
+ROTULO_SEV = {"critica": "crítica", "alta": "alta", "media": "média", "baixa": "baixa", "info": "info"}
 ROTULO_ESTADO = {
-    Estado.OK: ("executou", "#1e6b3a"),
-    Estado.FALHOU: ("falhou", "#b3261e"),
-    Estado.INDISPONIVEL: ("nao rodou", "#8a6d1f"),
-    Estado.TIMEOUT: ("estourou o tempo", "#8a6d1f"),
-    Estado.PULADA: ("pulada", "#5a6472"),
+    Estado.OK: ("executou", "ok"), Estado.FALHOU: ("falhou", "erro"), Estado.INDISPONIVEL: ("não rodou", "aviso"),
+    Estado.TIMEOUT: ("estourou o tempo", "aviso"), Estado.PULADA: ("pulada", "neutro"),
 }
-
-CSS = """
-:root{color-scheme:light dark}
-*{box-sizing:border-box}
-body{margin:0;padding:32px;font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;
-     background:#fbfbfd;color:#1a1c1e;max-width:1100px;margin-inline:auto}
-h1{font-size:26px;margin:0 0 4px}
-h2{font-size:19px;margin:36px 0 10px;padding-bottom:6px;border-bottom:1px solid #dfe2e6}
-.sub{color:#5a6472;font-size:13px;margin-bottom:28px}
-.tiles{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0 8px}
-.tile{flex:1 1 130px;border:1px solid #dfe2e6;border-radius:10px;padding:12px 14px;background:#fff}
-.tile .n{font-size:26px;font-weight:600;line-height:1.1}
-.tile .r{font-size:12px;color:#5a6472;text-transform:uppercase;letter-spacing:.4px}
-table{width:100%;border-collapse:collapse;margin:10px 0 4px;font-size:13.5px}
-th{text-align:left;font-weight:600;color:#5a6472;font-size:12px;text-transform:uppercase;
-   letter-spacing:.4px;padding:6px 8px;border-bottom:1px solid #dfe2e6}
-td{padding:7px 8px;border-bottom:1px solid #eef0f2;vertical-align:top}
-tr:last-child td{border-bottom:none}
-.sev{display:inline-block;padding:1px 7px;border-radius:20px;color:#fff;font-size:11px;
-     font-weight:600;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap}
-.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:#3b4148;
-      word-break:break-all}
-.det{color:#5a6472;font-size:12.5px}
-.aviso{border-left:3px solid #8a6d1f;background:#fdf8e8;padding:10px 14px;border-radius:0 8px 8px 0;
-       margin:10px 0;font-size:13.5px}
-.wrap{overflow-x:auto}
-.vazio{color:#5a6472;font-style:italic;padding:8px 0}
-.gates{border:2px solid #5a6472;border-radius:12px;padding:14px 18px;margin:18px 0 10px}
-.gates.cod-0{border-color:#1e6b3a}.gates.cod-1{border-color:#b3261e}.gates.cod-4{border-color:#c25400}
-.gates.cod-2{border-color:#8a6d1f}
-.gates .frase{font-size:20px;font-weight:700;margin-bottom:8px}
-.gates td{padding:4px 8px}
-.g-PASSOU{color:#1e6b3a;font-weight:700}.g-REPROVADO{color:#b3261e;font-weight:700}
-.g-NAO-EXECUTADO{color:#c25400;font-weight:700}.g-NAO-SE-APLICA{color:#5a6472;font-weight:700}
-footer{margin-top:44px;padding-top:14px;border-top:1px solid #dfe2e6;color:#5a6472;font-size:12px}
-@media (prefers-color-scheme:dark){
-  body{background:#121316;color:#e6e8ea}
-  .tile,table{background:transparent}
-  .tile{border-color:#2c3034}
-  h2{border-color:#2c3034}
-  th{border-color:#2c3034}
-  td{border-color:#212428}
-  .aviso{background:#241f10;border-color:#8a6d1f}
-  .mono{color:#c4c9ce}
-}
-"""
+ABAS = OrderedDict([
+    ("segredos", "Segredos"), ("dependencias", "Dependências"), ("sast", "Código"),
+    ("testes", "Build e testes"), ("sbom", "SBOM e licenças"),
+])
 
 
 def _e(v) -> str:
-    return html.escape(str(v)) if v is not None else ""
-
-
-def _tabela(achados) -> str:
-    if not achados:
-        return '<p class="vazio">Nenhum achado.</p>'
-    linhas = []
-    for a in sorted(achados, key=lambda x: (x.severidade.ordem, x.arquivo)):
-        cor = CORES[a.severidade.value]
-        linhas.append(
-            f"<tr><td><span class='sev' style='background:{cor}'>{_e(a.severidade.value)}</span></td>"
-            f"<td>{_e(a.titulo)}"
-            + (f"<div class='det'>{_e(a.detalhe)}</div>" if a.detalhe else "")
-            + "</td>"
-            f"<td class='mono'>{_e(a.local)}</td>"
-            f"<td class='mono'>{_e(a.regra)}</td></tr>"
-        )
-    return (
-        "<div class='wrap'><table><thead><tr><th>sev</th><th>achado</th><th>onde</th>"
-        "<th>regra</th></tr></thead><tbody>" + "".join(linhas) + "</tbody></table></div>"
-    )
-
-
-def _bloco_gates(veredito, repo: str, ref: str, commit: str) -> str:
-    """Topo do relatorio (ADR-0013, decisao 7): o revisor decide o merge lendo so isto."""
-    if veredito is None:
-        return ""
-    linhas = []
-    for g in veredito.gates:
-        det = "".join(f"<div class='det'>{_e(d)}</div>" for d in g.detalhes)
-        linhas.append(
-            f"<tr><td><b>{_e(g.nome)}</b></td>"
-            f"<td class='g-{_e(g.estado.replace(' ', '-'))}'>{_e(g.estado)}</td>"
-            f"<td>{_e(g.motivo)}{det}</td></tr>"
-        )
-    if not veredito.gates:
-        linhas.append("<tr><td colspan='3'>modo relatorio: este perfil nao declara politica de portao "
-                      "(sem gates)</td></tr>")
-    inc = ""
-    if veredito.incompletas:
-        inc = ("<div class='det'>Avisos que nao terminaram ok (nao bloqueiam): "
-               + _e(", ".join(veredito.incompletas)) + "</div>")
-    return (
-        f"<div class='gates cod-{veredito.codigo}' data-modo='{_e(veredito.modo)}' "
-        f"data-codigo='{veredito.codigo}'>"
-        f"<div class='frase'>{_e(veredito.frase)} <span class='det'>(codigo de saida {veredito.codigo})</span></div>"
-        f"<table class='gates-tab'><tbody>{''.join(linhas)}</tbody></table>{inc}"
-        f"<div class='det'>repositorio <span class='mono'>{_e(repo)}</span> · ref <b>{_e(ref)}</b> · "
-        f"commit <span class='mono' data-commit='{_e(commit)}'>{_e(commit)}</span></div>"
-        "</div>"
-    )
+    return html.escape(str(v), quote=True) if v is not None else ""
 
 
 def _duracao(s: float) -> str:
-    """Duracao legivel. Arredondar para minuto escondia corrida curta atras de 'execucao de 0 min',
-    que se le como 'nao rodou nada' — e o relatorio inteiro so vale pelo que os numeros dizem."""
-    if s < 60:
-        return f"{s:.0f}s"
-    return f"{int(s // 60)} min {int(s % 60):02d}s"
+    """Duracao legivel. Com segundos: arredondar para minuto escondia corrida curta atras de '0 min'."""
+    return f"{s:.0f} s" if s < 60 else f"{int(s // 60)} min {int(s % 60):02d} s"
 
 
-def gerar(
-    perfil_nome: str,
-    ref: str,
-    commit: str,
-    resultados: list[Resultado],
-    destino: Path,
-    duracao_total_s: float,
-    veredito=None,
-    repo: str = "",
-) -> Path:
-    todos = [a for r in resultados for a in r.achados]
-    por_sev = {s.value: sum(1 for a in todos if a.severidade is s) for s in Severidade}
+def _n(v: int) -> str:
+    return f"{v:,}".replace(",", ".")
 
-    tiles = "".join(
-        f"<div class='tile'><div class='n' style='color:{CORES[s]}'>{por_sev[s]}</div>"
-        f"<div class='r'>{s}</div></div>"
-        for s in ("critica", "alta", "media", "baixa", "info")
+
+# --------------------------------------------------------------------------- links
+def link_regra(regra: str) -> str:
+    """Documentacao publica da regra, quando o identificador diz onde ela mora."""
+    if re.fullmatch(r"CA\d{4}", regra):
+        return f"https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/{regra.lower()}"
+    if regra.startswith("GHSA-"):
+        return f"https://github.com/advisories/{regra}"
+    if regra.startswith("CVE-"):
+        return f"https://nvd.nist.gov/vuln/detail/{regra}"
+    if re.fullmatch(r"[A-Za-z]+-\d{4}-[\w-]+", regra):  # outros ids do OSV (PYSEC-, RUSTSEC-, GO-...)
+        return f"https://osv.dev/vulnerability/{regra}"
+    if "." in regra and " " not in regra and "/" not in regra and len(regra) > 12:  # check_id do semgrep
+        return f"https://semgrep.dev/r?q={regra}"
+    return ""
+
+
+def link_arquivo(repo: str, commit: str, arquivo: str, linha) -> str:
+    """Arquivo no GitLab, no commit analisado. So para repositorio GitLab por https."""
+    if not (repo.startswith("https://") and "gitlab" in repo and commit and arquivo):
+        return ""
+    if len(commit) < 40 or " " in arquivo:
+        return ""
+    base = re.sub(r"\.git$", "", repo.rstrip("/"))
+    caminho = arquivo.replace("\\", "/").lstrip("/")
+    return f"{base}/-/blob/{commit}/{caminho}" + (f"#L{linha}" if linha else "")
+
+
+# --------------------------------------------------------------------------- pecas
+def _chip(sev: str) -> str:
+    return f"<span class='chip sev-{sev}'>{ROTULO_SEV[sev]}</span>"
+
+
+def _barra_sev(cont: dict[str, int], total: int | None = None) -> str:
+    """Barra empilhada por severidade. Cada segmento tem tooltip; a legenda fica fora."""
+    total = total or sum(cont.values())
+    if not total:
+        return "<div class='barra vazia'></div>"
+    segs = "".join(
+        f"<span class='seg f-{s}' style='flex:{cont[s]} 1 0' data-dica='{ROTULO_SEV[s]}: {_n(cont[s])}' "
+        f"title='{ROTULO_SEV[s]}: {_n(cont[s])}'></span>"
+        for s in SEVS if cont.get(s)
     )
+    return f"<div class='barra'>{segs}</div>"
+
+
+def _cont_sev(achados) -> dict[str, int]:
+    c = Counter(a.severidade.value for a in achados)
+    return {s: c.get(s, 0) for s in SEVS}
+
+
+def _pior(achados) -> str:
+    return min((a.severidade for a in achados), key=lambda s: s.ordem).value if achados else "info"
+
+
+def _bloco_veredito(v, repo: str, ref: str, commit: str) -> str:
+    if v is None:
+        return ""
+    cartoes = []
+    for g in v.gates:
+        cls = g.estado.replace(" ", "-")
+        det = "".join(f"<li>{_e(d)}</li>" for d in g.detalhes)
+        nome = {"G1": "G1 · build e testes", "G2": "G2 · segredos"}.get(g.nome, g.nome)
+        cartoes.append(
+            f"<div class='gate g-{cls}'><div class='gate-topo'><span class='gate-nome'>{_e(nome)}</span>"
+            f"<span class='selo s-{cls}'>{_e(g.estado)}</span></div>"
+            f"<p class='gate-motivo'>{_e(g.motivo)}</p>" + (f"<ul class='gate-det'>{det}</ul>" if det else "") + "</div>"
+        )
+    if not v.gates:
+        cartoes.append("<div class='gate'><p class='gate-motivo'>Modo relatório: este perfil não declara "
+                       "política de portão, então não há gates.</p></div>")
+    inc = ""
+    if v.incompletas:
+        inc = ("<p class='ver-inc'>Etapas de aviso que não terminaram (não bloqueiam): "
+               + _e(", ".join(v.incompletas)) + "</p>")
+    return (
+        f"<section class='veredito cod-{v.codigo}' data-modo='{_e(v.modo)}' data-codigo='{v.codigo}'>"
+        f"<div class='ver-frase'><span class='ver-icone' aria-hidden='true'></span>"
+        f"<div><div class='ver-titulo'>{_e(v.frase)}</div>"
+        f"<div class='ver-sub'>código de saída {v.codigo}</div></div></div>"
+        f"<div class='gates'>{''.join(cartoes)}</div>{inc}</section>"
+    )
+
+
+def _grupos(achados: list[Achado]) -> list[tuple[str, list[Achado]]]:
+    """Agrupa por regra (ou pelo titulo, quando a ferramenta nao da regra). Pior severidade primeiro."""
+    g: dict[str, list[Achado]] = OrderedDict()
+    for a in achados:
+        g.setdefault(a.regra or a.titulo, []).append(a)
+    return sorted(g.items(), key=lambda kv: (min(a.severidade.ordem for a in kv[1]), -len(kv[1]), kv[0]))
+
+
+def _linha(a: Achado, repo: str, commit: str, mostra_titulo: bool, sev_grupo: str = "") -> str:
+    url = link_arquivo(repo, commit, a.arquivo, a.linha)
+    local = _e(a.local.replace("\\", "/"))
+    onde = f"<a href='{_e(url)}' target='_blank' rel='noopener'>{local}</a>" if url and local else local
+    txt = (_e(a.titulo) if mostra_titulo else "") + (f"<div class='det'>{_e(a.detalhe)}</div>" if a.detalhe else "")
+    marca = f" data-sev='{a.severidade.value}'" if a.severidade.value != sev_grupo else ""
+    return f"<tr{marca}><td class='mono onde'>{onde or '—'}</td><td>{txt}</td></tr>"
+
+
+def _grupo_html(chave: str, itens: list[Achado], repo: str, commit: str) -> str:
+    sev = _pior(itens)
+    regra = itens[0].regra
+    titulos = {a.titulo for a in itens}
+    comum = Counter(a.titulo for a in itens).most_common(1)[0][0]
+    titulo = comum if len(titulos) == 1 else f"{comum}  (+{len(titulos) - 1} variações da mensagem)"
+    url = link_regra(regra)
+    rot = f"<a class='regra' href='{_e(url)}' target='_blank' rel='noopener'>{_e(regra)}</a>" if url else (
+        f"<span class='regra'>{_e(regra)}</span>" if regra else "")
+    arquivos = len({a.arquivo for a in itens if a.arquivo})
+    meta = f"{_n(len(itens))} ocorrência{'s' if len(itens) != 1 else ''}" + (
+        f" em {_n(arquivos)} arquivo{'s' if arquivos != 1 else ''}" if arquivos else "")
+    linhas = "".join(_linha(a, repo, commit, len(titulos) > 1, sev) for a in sorted(itens, key=lambda a: (a.arquivo, a.linha or 0)))
+    busca = _e(" ".join([regra, titulo] + sorted({a.arquivo for a in itens})).lower())
+    return (
+        f"<details class='grp' data-sev='{sev}' data-q=\"{busca}\">"
+        f"<summary>{_chip(sev)}{rot}<span class='grp-tit'>{_e(titulo)}</span>"
+        f"<span class='grp-meta'>{meta}</span></summary>"
+        f"<div class='grp-corpo'><table><thead><tr><th>onde</th><th>detalhe</th></tr></thead>"
+        f"<tbody>{linhas}</tbody></table></div></details>"
+    )
+
+
+def _secao_ferramenta(r: Resultado, repo: str, commit: str) -> str:
+    rot, cls = ROTULO_ESTADO[r.estado]
+    cont = _cont_sev(r.achados)
+    grupos = _grupos(r.achados)
+    resumo = " · ".join(f"{_n(cont[s])} {ROTULO_SEV[s]}" for s in SEVS if cont[s]) or "nenhum achado"
+    corpo = "".join(_grupo_html(k, v, repo, commit) for k, v in grupos) or "<p class='vazio'>Nenhum achado.</p>"
+    return (
+        f"<section class='ferr' data-ferr='{_e(r.ferramenta)}' data-cat='{_e(r.categoria)}'>"
+        f"<header class='ferr-cab'><h3>{_e(r.ferramenta)}</h3><span class='selo e-{cls}'>{rot}</span>"
+        f"<span class='ferr-res'>{_e(resumo)} · {len(grupos)} grupo{'s' if len(grupos) != 1 else ''} · {_duracao(r.duracao_s)}</span></header>"
+        + (f"<p class='ferr-obs'>{_e(r.mensagem)}</p>" if r.mensagem else "")
+        + _barra_sev(cont) + f"<div class='grupos'>{corpo}</div></section>"
+    )
+
+
+def _ranking(titulo: str, itens: list[tuple[str, int, str, str]], sub: str) -> str:
+    """Barras horizontais: (rotulo, valor, severidade, url)."""
+    if not itens:
+        return ""
+    maior = max(v for _, v, _, _ in itens)
+    linhas = []
+    for rot, val, sev, url in itens:
+        nome = f"<a href='{_e(url)}' target='_blank' rel='noopener'>{_e(rot)}</a>" if url else _e(rot)
+        linhas.append(
+            f"<div class='rk'><div class='rk-rot mono' title='{_e(rot)}'>{nome}</div>"
+            f"<div class='rk-trilho'><span class='rk-barra f-{sev}' style='width:{max(val / maior * 100, 1.2):.1f}%' "
+            f"data-dica='{_e(rot)}: {_n(val)} ({ROTULO_SEV[sev]})'></span></div><div class='rk-val'>{_n(val)}</div></div>"
+        )
+    return f"<div class='cartao'><h3>{_e(titulo)}</h3><p class='cartao-sub'>{_e(sub)}</p>{''.join(linhas)}</div>"
+
+
+def _visao_geral(resultados: list[Resultado], repo: str, commit: str) -> str:
+    todos = [a for r in resultados for a in r.achados]
+    cont = _cont_sev(todos)
+    tiles = "".join(
+        f"<button class='tile t-{s}' data-ir-sev='{s}' type='button'><span class='tile-n'>{_n(cont[s])}</span>"
+        f"<span class='tile-r'><i class='pt f-{s}'></i>{ROTULO_SEV[s]}</span></button>" for s in SEVS
+    )
+    legenda = "".join(f"<span><i class='pt f-{s}'></i>{ROTULO_SEV[s]}</span>" for s in SEVS)
+
+    # etapas: estado, composicao por severidade, tempo
+    maior_t = max((r.duracao_s for r in resultados), default=1) or 1
+    linhas = []
+    for r in resultados:
+        rot, cls = ROTULO_ESTADO[r.estado]
+        linhas.append(
+            f"<tr><td><a href='#aba-{_e(r.categoria)}' data-aba='{_e(r.categoria)}'><b>{_e(r.ferramenta)}</b></a>"
+            f"<div class='det'>{_e(ABAS.get(r.categoria, r.categoria))}</div></td>"
+            f"<td><span class='selo e-{cls}'>{rot}</span></td>"
+            f"<td class='num'>{_n(len(r.achados))}</td><td class='col-barra'>{_barra_sev(_cont_sev(r.achados))}</td>"
+            f"<td class='col-tempo'><div class='rk-trilho'><span class='rk-barra f-tempo' "
+            f"style='width:{max(r.duracao_s / maior_t * 100, 1.2):.1f}%' data-dica='{_e(r.ferramenta)}: {_duracao(r.duracao_s)}'></span></div></td>"
+            f"<td class='num'>{_duracao(r.duracao_s)}</td></tr>"
+        )
+    etapas = (
+        "<div class='cartao largo'><h3>Etapas</h3><p class='cartao-sub'>Estado de cada ferramenta, composição dos "
+        "achados por severidade e tempo gasto. Barra vazia com \"executou\" só é limpeza se a ferramenta provou que leu.</p>"
+        f"<div class='legenda'>{legenda}</div><div class='rolavel'><table class='etapas'><thead><tr><th>ferramenta</th><th>estado</th>"
+        "<th class='num'>achados</th><th>composição</th><th>tempo</th><th class='num'></th></tr></thead>"
+        f"<tbody>{''.join(linhas)}</tbody></table></div></div>"
+    )
+
+    # rankings: regras e arquivos com mais achados (so analise de codigo e segredo: e onde ha arquivo)
+    com_regra = [a for a in todos if a.regra and a.categoria in ("sast", "segredos")]
+    por_regra = Counter(a.regra for a in com_regra)
+    sev_regra = {k: _pior([a for a in com_regra if a.regra == k]) for k in por_regra}
+    top_regras = [(k, v, sev_regra[k], link_regra(k)) for k, v in por_regra.most_common(10)]
+    com_arq = [a for a in todos if a.arquivo and a.categoria in ("sast", "segredos")]
+    por_arq = Counter(a.arquivo.replace("\\", "/") for a in com_arq)
+    top_arq = []
+    for k, v in por_arq.most_common(10):
+        itens = [a for a in com_arq if a.arquivo.replace("\\", "/") == k]
+        top_arq.append((k, v, _pior(itens), link_arquivo(repo, commit, k, None)))
+    graves = [a for a in todos if a.severidade in (Severidade.CRITICA, Severidade.ALTA)]
+    por_ferr = Counter((a.ferramenta, a.categoria) for a in graves)
+    primeiro = "".join(
+        f"<li><a href='#aba-{_e(cat)}' data-aba='{_e(cat)}'><b>{_n(n)}</b> crítica(s) ou alta(s) em <b>{_e(f)}</b></a></li>"
+        for (f, cat), n in por_ferr.most_common()
+    ) or "<li>Nenhum achado crítico ou alto.</li>"
+    olhar = f"<div class='cartao'><h3>O que olhar primeiro</h3><p class='cartao-sub'>Achados críticos e altos, por ferramenta.</p><ul class='lista'>{primeiro}</ul></div>"
+
+    return (
+        f"<div class='tiles'>{tiles}</div>"
+        f"<div class='cartao largo'><h3>Achados por severidade</h3><p class='cartao-sub'>{_n(len(todos))} achados em "
+        f"{len(resultados)} ferramentas. Clique numa severidade acima para filtrar as abas.</p>"
+        f"{_barra_sev(cont)}<div class='legenda'>{legenda}</div></div>"
+        f"<div class='grade'>{olhar}{_ranking('Regras com mais ocorrências', top_regras, 'Análise de código e segredos. A cor é a severidade da regra.')}"
+        f"{_ranking('Arquivos com mais achados', top_arq, 'Onde o trabalho se concentra. O link abre o arquivo no commit analisado.')}</div>"
+        f"{etapas}"
+    )
+
+
+def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], destino: Path,
+          duracao_total_s: float, veredito=None, repo: str = "") -> Path:
+    por_cat: dict[str, list[Resultado]] = OrderedDict()
+    for r in resultados:
+        por_cat.setdefault(r.categoria, []).append(r)
+    abas = [("geral", "Visão geral", None)] + [(c, ABAS.get(c, c), rs) for c, rs in por_cat.items()]
+
+    nav, paineis = [], []
+    for cid, rotulo, rs in abas:
+        if rs is None:
+            cont_txt, corpo = "", _visao_geral(resultados, repo, commit)
+        else:
+            n = sum(len(r.achados) for r in rs)
+            pior = _pior([a for r in rs for a in r.achados]) if n else "info"
+            falhou = any(r.estado is not Estado.OK for r in rs)
+            cont_txt = f"<span class='conta c-{pior}{' c-falhou' if falhou else ''}'>{'!' if falhou and not n else _n(n)}</span>"
+            corpo = _FERRAMENTAS_BARRA + "".join(_secao_ferramenta(r, repo, commit) for r in rs)
+        nav.append(f"<a class='aba' href='#aba-{_e(cid)}' data-aba='{_e(cid)}'>{_e(rotulo)}{cont_txt}</a>")
+        paineis.append(f"<section class='painel' id='aba-{_e(cid)}' data-painel='{_e(cid)}'><h2>{_e(rotulo)}</h2>{corpo}</section>")
 
     nao_rodou = [r for r in resultados if r.estado is not Estado.OK]
     aviso = ""
     if nao_rodou:
         itens = "; ".join(f"<b>{_e(r.ferramenta)}</b> ({_e(r.mensagem or r.estado.value)})" for r in nao_rodou)
-        aviso = (
-            f"<div class='aviso'>⚠️ <b>Leitura incompleta.</b> Nem toda ferramenta executou: {itens}. "
-            "Os numeros acima cobrem apenas o que rodou — ausencia de achado numa categoria que nao "
-            "rodou <b>nao</b> e ausencia de problema.</div>"
-        )
-
-    linhas_ferr = "".join(
-        f"<tr><td><b>{_e(r.ferramenta)}</b></td><td>{_e(r.categoria)}</td>"
-        f"<td style='color:{ROTULO_ESTADO[r.estado][1]}'>{ROTULO_ESTADO[r.estado][0]}</td>"
-        f"<td>{len(r.achados)}</td><td class='det'>{r.duracao_s:.0f}s</td>"
-        f"<td class='det'>{_e(r.mensagem[:160])}</td></tr>"
-        for r in resultados
-    )
-
-    secoes = []
-    for r in resultados:
-        secoes.append(
-            f"<h2>{_e(r.categoria)} · {_e(r.ferramenta)}</h2>"
-            + (f"<p class='det'>{_e(r.mensagem)}</p>" if r.mensagem else "")
-            + _tabela(r.achados)
-        )
+        aviso = (f"<div class='aviso'><b>Leitura incompleta.</b> Nem toda ferramenta executou: {itens}. "
+                 "Ausência de achado numa categoria que não rodou <b>não</b> é ausência de problema.</div>")
 
     agora = datetime.now().strftime("%d/%m/%Y %H:%M")
+    url_commit = link_arquivo(repo, commit, ".", None).replace("/-/blob/", "/-/commit/").removesuffix("/.") if repo else ""
+    commit_html = (f"<a href='{_e(url_commit)}' target='_blank' rel='noopener'>{_e(commit)}</a>" if url_commit else _e(commit))
     corpo = f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>prumo · {_e(perfil_nome)} · {_e(commit[:8])}</title><style>{CSS}</style></head><body>
-<h1>prumo — {_e(perfil_nome)}</h1>
-{_bloco_gates(veredito, repo, ref, commit)}
-<p class="sub">clone limpo de <b>{_e(ref)}</b> em <span class="mono">{_e(commit)}</span> ·
-gerado em {agora} · execucao de {_duracao(duracao_total_s)}</p>
-<div class="tiles">{tiles}</div>
+<header class="cab"><div class="cab-in">
+<p class="sobre">prumo · verificação do processo</p>
+<h1>{_e(perfil_nome)}</h1>
+<p class="sub">ref <b>{_e(ref)}</b> · commit <code id="commit">{commit_html}</code>
+<button class="copiar" type="button" data-copiar="{_e(commit)}" hidden>copiar</button></p>
+<p class="sub mini">{_e(repo)} · gerado em {agora} · execução de {_duracao(duracao_total_s)}</p>
+<button class="tema" type="button" hidden aria-label="alternar tema claro e escuro">tema</button>
+</div></header>
+<nav class="abas" aria-label="seções">{''.join(nav)}</nav>
+<main>
+{_bloco_veredito(veredito, repo, ref, commit)}
 {aviso}
-<h2>Ferramentas</h2>
-<div class='wrap'><table><thead><tr><th>ferramenta</th><th>categoria</th><th>estado</th>
-<th>achados</th><th>duracao</th><th>obs</th></tr></thead><tbody>{linhas_ferr}</tbody></table></div>
-{''.join(secoes)}
-<footer>Relatorio de diagnostico, sem filtro: mostra tudo que existe hoje, nao so o que mudou.
-O portao de merge e a skill de review, que olha o diff.<br>
-⚠️ Segredo encontrado nao e resolvido removendo do codigo — a credencial precisa ser rotacionada.
-</footer></body></html>"""
-
+{''.join(paineis)}
+</main>
+<footer>Relatório de diagnóstico: mostra tudo o que existe hoje, não só o que mudou. Só os gates bloqueiam o merge;
+o resto é aviso. Segredo encontrado não se resolve removendo do código: a credencial precisa ser rotacionada.</footer>
+<div id="dica" role="tooltip" hidden></div>
+<script>{JS}</script></body></html>"""
     destino.parent.mkdir(parents=True, exist_ok=True)
     destino.write_text(corpo, encoding="utf-8")
     return destino
+
+
+_FERRAMENTAS_BARRA = (
+    "<div class='ferr-barra' hidden><input type='search' class='busca' placeholder='filtrar por regra, mensagem ou arquivo' "
+    "aria-label='filtrar achados'>"
+    + "".join(f"<button type='button' class='fsev sev-{s}' data-fsev='{s}' aria-pressed='true'>{ROTULO_SEV[s]}</button>" for s in SEVS)
+    + "<button type='button' class='acao' data-abrir='1'>expandir tudo</button>"
+      "<button type='button' class='acao' data-abrir='0'>recolher tudo</button>"
+      "<span class='ferr-cont' aria-live='polite'></span></div>"
+)
+
+CSS = r"""
+:root{--cab-fundo:#005B4B;--cab-texto:#fff;--marca:#00776c;
+--fundo:#F8F8F8;--superficie:#fff;--texto:#161616;--texto-sutil:#5f5f5f;--borda:#E6E6E6;--primaria:#1F5493;
+--ok:#12833a;--aviso:#b25e00;--erro:#c21628;--trilho:#eef0f2;
+--chip-perigo-fundo:#ffe2e2;--chip-perigo-texto:#991919;--chip-aviso-fundo:#ffedd5;--chip-aviso-texto:#92310a;
+--chip-ok-fundo:#dcfce7;--chip-ok-texto:#116932;--chip-info-fundo:#dbeafe;--chip-info-texto:#173da6;
+--chip-neutro-fundo:#eceef1;--chip-neutro-texto:#4a5058;
+--f-critica:#d03b3b;--f-alta:#ec835a;--f-media:#fab219;--f-baixa:#7c93b5;--f-info:#b9bec7;--f-tempo:#2a78d6;
+--fonte:"Helvetica Neue",Helvetica,Roboto,Arial,sans-serif;--mono:ui-monospace,Menlo,Monaco,Consolas,monospace;
+--r1:4px;--r2:8px;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-tema="claro"]){--fundo:#2b2b2b;--superficie:#383838;--texto:#f2f2f2;
+--texto-sutil:#c4c4c4;--borda:#565656;--primaria:#9CC9FF;--ok:#71CF88;--aviso:#FFB84D;--erro:#F84C55;--trilho:#4a4a4a;
+--chip-perigo-fundo:#300c0c;--chip-perigo-texto:#fca5a5;--chip-aviso-fundo:#302008;--chip-aviso-texto:#fdba74;
+--chip-ok-fundo:#042713;--chip-ok-texto:#86efac;--chip-info-fundo:#132049;--chip-info-texto:#a3cfff;
+--chip-neutro-fundo:#4a4a4a;--chip-neutro-texto:#dcdcdc;--f-baixa:#8fa6c8;--f-info:#8a8f98;--f-tempo:#3987e5;color-scheme:dark}}
+:root[data-tema="escuro"]{--fundo:#2b2b2b;--superficie:#383838;--texto:#f2f2f2;
+--texto-sutil:#c4c4c4;--borda:#565656;--primaria:#9CC9FF;--ok:#71CF88;--aviso:#FFB84D;--erro:#F84C55;--trilho:#4a4a4a;
+--chip-perigo-fundo:#300c0c;--chip-perigo-texto:#fca5a5;--chip-aviso-fundo:#302008;--chip-aviso-texto:#fdba74;
+--chip-ok-fundo:#042713;--chip-ok-texto:#86efac;--chip-info-fundo:#132049;--chip-info-texto:#a3cfff;
+--chip-neutro-fundo:#4a4a4a;--chip-neutro-texto:#dcdcdc;--f-baixa:#8fa6c8;--f-info:#8a8f98;--f-tempo:#3987e5;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--texto);font:15px/1.5 var(--fonte)}
+a{color:var(--primaria)}.mono{font-family:var(--mono);font-size:.82rem}
+.cab{color:var(--cab-texto);background:linear-gradient(120deg,#00352d 0%,#005b4b 48%,#00776c 100%);padding:28px 24px 22px}
+.cab-in{max-width:1240px;margin:0 auto;position:relative}
+.cab h1{font-size:1.9rem;font-weight:700;margin:0 0 6px;letter-spacing:-.01em}
+.cab .sobre{margin:0 0 2px;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;opacity:.85}
+.cab .sub{margin:0 0 4px}.cab .mini{font-size:.82rem;opacity:.85}
+.cab code{font-family:var(--mono);font-size:.85rem;background:rgba(255,255,255,.14);padding:2px 6px;border-radius:var(--r1);word-break:break-all}
+.cab a{color:inherit}
+.copiar,.tema{font:inherit;font-size:.75rem;color:inherit;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);
+border-radius:var(--r1);padding:2px 8px;cursor:pointer;margin-left:6px}
+.tema{position:absolute;right:0;top:0}.copiar:hover,.tema:hover{background:rgba(255,255,255,.26)}
+.abas{position:sticky;top:0;z-index:5;display:flex;gap:2px;overflow-x:auto;background:var(--superficie);
+border-bottom:1px solid var(--borda);padding:0 max(24px,calc((100% - 1240px)/2))}
+.aba{display:flex;align-items:center;gap:8px;padding:12px 14px;text-decoration:none;color:var(--texto-sutil);
+font-weight:600;font-size:.9rem;white-space:nowrap;border-bottom:3px solid transparent}
+.aba:hover{color:var(--texto)}.aba.ativa{color:var(--texto);border-bottom-color:var(--marca)}
+.conta{font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:20px;background:var(--chip-neutro-fundo);color:var(--chip-neutro-texto)}
+.conta.c-critica,.conta.c-alta{background:var(--chip-perigo-fundo);color:var(--chip-perigo-texto)}
+.conta.c-media{background:var(--chip-aviso-fundo);color:var(--chip-aviso-texto)}
+.conta.c-falhou{outline:2px solid var(--aviso)}
+main{max-width:1240px;margin:0 auto;padding:20px 24px 40px}
+h2{font-size:1.25rem;margin:26px 0 12px}h3{font-size:1rem;margin:0}
+.veredito{border-radius:var(--r2);background:var(--superficie);border:1px solid var(--borda);border-left:8px solid var(--texto-sutil);
+padding:18px 20px;margin-bottom:16px}
+.veredito.cod-0{border-left-color:var(--ok)}.veredito.cod-1{border-left-color:var(--erro)}
+.veredito.cod-4,.veredito.cod-2{border-left-color:var(--aviso)}
+.ver-frase{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.ver-icone{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:24px;font-weight:700;color:#fff;background:var(--texto-sutil)}
+.cod-0 .ver-icone{background:var(--ok)}.cod-0 .ver-icone::before{content:"✓"}
+.cod-1 .ver-icone{background:var(--erro)}.cod-1 .ver-icone::before{content:"✕"}
+.cod-4 .ver-icone,.cod-2 .ver-icone{background:var(--aviso)}.cod-4 .ver-icone::before,.cod-2 .ver-icone::before{content:"!"}
+.ver-titulo{font-size:1.45rem;font-weight:700;line-height:1.2}.ver-sub{color:var(--texto-sutil);font-size:.85rem}
+.gates{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.gate{border:1px solid var(--borda);border-radius:var(--r2);padding:12px 14px;background:var(--fundo)}
+.gate-topo{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.gate-nome{font-weight:700}.gate-motivo{margin:0;font-size:.92rem}
+.gate-det{margin:8px 0 0;padding-left:18px;font-size:.82rem;color:var(--texto-sutil);word-break:break-word}
+.ver-inc{margin:12px 0 0;font-size:.85rem;color:var(--texto-sutil)}
+.selo,.chip{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
+padding:2px 8px;border-radius:20px;white-space:nowrap;background:var(--chip-neutro-fundo);color:var(--chip-neutro-texto)}
+.s-PASSOU,.e-ok{background:var(--chip-ok-fundo);color:var(--chip-ok-texto)}
+.s-REPROVADO,.e-erro{background:var(--chip-perigo-fundo);color:var(--chip-perigo-texto)}
+.s-NAO-EXECUTADO,.e-aviso{background:var(--chip-aviso-fundo);color:var(--chip-aviso-texto)}
+.sev-critica{background:var(--chip-perigo-fundo);color:var(--chip-perigo-texto);box-shadow:inset 0 0 0 1.5px currentColor}
+.sev-alta{background:var(--chip-perigo-fundo);color:var(--chip-perigo-texto)}
+.sev-media{background:var(--chip-aviso-fundo);color:var(--chip-aviso-texto)}
+.sev-baixa{background:var(--chip-info-fundo);color:var(--chip-info-texto)}
+.aviso{border-left:4px solid var(--aviso);background:var(--chip-aviso-fundo);color:var(--chip-aviso-texto);padding:10px 14px;
+border-radius:0 var(--r2) var(--r2) 0;margin:0 0 16px;font-size:.9rem}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.tile{font:inherit;color:inherit;text-align:left;background:var(--superficie);border:1px solid var(--borda);border-radius:var(--r2);
+padding:12px 14px;cursor:pointer}
+.tile:hover{border-color:var(--texto-sutil)}
+.tile-n{display:block;font-size:1.8rem;font-weight:700;line-height:1.1}
+.tile-r{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--texto-sutil);display:flex;align-items:center;gap:6px}
+.pt{display:inline-block;width:10px;height:10px;border-radius:3px}
+.f-critica{background:var(--f-critica)}.f-alta{background:var(--f-alta)}.f-media{background:var(--f-media)}
+.f-baixa{background:var(--f-baixa)}.f-info{background:var(--f-info)}.f-tempo{background:var(--f-tempo)}
+.cartao{background:var(--superficie);border:1px solid var(--borda);border-radius:var(--r2);padding:14px 16px;min-width:0}
+.cartao.largo{margin-bottom:12px}.cartao-sub{margin:2px 0 12px;font-size:.82rem;color:var(--texto-sutil)}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px;margin-bottom:12px}
+.barra{display:flex;gap:2px;height:14px;border-radius:4px;overflow:hidden;background:var(--trilho)}
+.barra.vazia{height:14px}.seg{min-width:3px;border-radius:2px}.seg:first-child{border-radius:4px 2px 2px 4px}.seg:last-child{border-radius:2px 4px 4px 2px}
+.seg:only-child{border-radius:4px}
+.legenda{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.78rem;color:var(--texto-sutil);margin-top:8px}
+.legenda span{display:flex;align-items:center;gap:6px}
+.rk{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:10px;align-items:center;padding:3px 0}
+.rk-rot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+.rk-trilho{height:10px;background:var(--trilho);border-radius:4px}
+.rk-barra{display:block;height:10px;border-radius:0 4px 4px 0;min-width:3px}
+.rk-val,.num{font-variant-numeric:tabular-nums;text-align:right;font-size:.85rem}
+.lista{margin:0;padding-left:18px}.lista li{margin:4px 0}
+.rolavel{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.86rem}
+th{text-align:left;font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--texto-sutil);font-weight:600;
+padding:6px 8px;border-bottom:1px solid var(--borda)}
+td{padding:6px 8px;border-bottom:1px solid var(--borda);vertical-align:top}tr:last-child td{border-bottom:none}
+.etapas td{vertical-align:middle}.col-barra{width:28%;min-width:120px}.col-tempo{width:16%;min-width:80px}
+.det{color:var(--texto-sutil);font-size:.8rem;word-break:break-word}
+.ferr{background:var(--superficie);border:1px solid var(--borda);border-radius:var(--r2);padding:14px 16px;margin-bottom:12px}
+.ferr-cab{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
+.ferr-res{color:var(--texto-sutil);font-size:.82rem;margin-left:auto}
+.ferr-obs{margin:0 0 8px;font-size:.84rem;color:var(--texto-sutil)}
+.grupos{margin-top:12px}
+.grp{border:1px solid var(--borda);border-radius:var(--r1);margin-bottom:6px;background:var(--fundo)}
+.grp>summary{display:flex;align-items:center;gap:10px;padding:8px 10px;cursor:pointer;list-style:none}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary::before{content:"▸";color:var(--texto-sutil);flex:none;width:10px}
+.grp[open]>summary::before{content:"▾"}
+.grp[open]>summary{border-bottom:1px solid var(--borda)}
+.regra{font-family:var(--mono);font-size:.8rem;font-weight:600;flex:none;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grp-tit{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.88rem}
+.grp[open] .grp-tit{white-space:normal}
+.grp-meta{flex:none;color:var(--texto-sutil);font-size:.78rem;font-variant-numeric:tabular-nums}
+.grp-corpo{padding:4px 10px 8px;max-height:420px;overflow:auto;background:var(--superficie)}
+.onde{width:44%;word-break:break-all}
+.vazio{color:var(--texto-sutil);font-style:italic}
+.ferr-barra{position:sticky;top:46px;z-index:4;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--fundo);
+padding:8px 0;margin-bottom:6px}
+.busca{font:inherit;flex:1 1 260px;min-width:180px;padding:7px 10px;border:1px solid var(--borda);border-radius:var(--r1);
+background:var(--superficie);color:var(--texto)}
+.fsev,.acao{font:inherit;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border:1px solid transparent;
+border-radius:20px;padding:4px 10px;cursor:pointer}
+.fsev[aria-pressed="false"]{background:transparent;color:var(--texto-sutil);border-color:var(--borda);text-decoration:line-through;box-shadow:none}
+.fsev.sev-info{background:var(--chip-neutro-fundo);color:var(--chip-neutro-texto)}
+.acao{background:var(--superficie);color:var(--texto);border-color:var(--borda);text-transform:none;letter-spacing:0;font-weight:600}
+.ferr-cont{font-size:.8rem;color:var(--texto-sutil);margin-left:auto}
+footer{max-width:1240px;margin:0 auto;padding:16px 24px 40px;color:var(--texto-sutil);font-size:.8rem;border-top:1px solid var(--borda)}
+#dica{position:fixed;z-index:20;pointer-events:none;background:#161616;color:#fff;font-size:.78rem;padding:4px 8px;border-radius:var(--r1);max-width:320px}
+.js .painel{display:none}.js .painel.ativa{display:block}.js .painel>h2{display:none}
+.js [hidden].ferr-barra,.js .copiar[hidden],.js .tema[hidden]{display:flex}.js .copiar[hidden],.js .tema[hidden]{display:inline-block}
+.js main.sub .gates,.js main.sub .ver-inc,.js main.sub .ver-sub{display:none}
+.js main.sub .veredito{padding:10px 16px}.js main.sub .ver-frase{margin:0}
+.js main.sub .ver-icone{width:28px;height:28px;font-size:16px}.js main.sub .ver-titulo{font-size:1.05rem}
+.oculto{display:none!important}
+@media (max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.cab h1{font-size:1.5rem}main{padding:16px}
+.abas{padding:0 12px}.ferr-res{margin-left:0;width:100%}.regra{max-width:100%}.grp>summary{flex-wrap:wrap}.tema{position:static;margin:8px 0 0}}
+@media print{.abas,.ferr-barra,.copiar,.tema,#dica{display:none!important}.js .painel{display:block}.js .painel>h2{display:block}
+.grp-corpo{max-height:none}body{background:#fff}}
+"""
+
+JS = r"""
+(function(){
+var d=document,raiz=d.documentElement;raiz.classList.add('js');
+var abas=[].slice.call(d.querySelectorAll('.aba')),paineis=[].slice.call(d.querySelectorAll('.painel'));
+function ir(id,rolar){
+  if(!d.getElementById('aba-'+id))id='geral';
+  abas.forEach(function(a){a.classList.toggle('ativa',a.dataset.aba===id)});
+  d.querySelector('main').classList.toggle('sub',id!=='geral');
+  paineis.forEach(function(p){p.classList.toggle('ativa',p.dataset.painel===id)});
+  if(rolar)window.scrollTo({top:0});
+  try{history.replaceState(null,'','#aba-'+id)}catch(e){}
+}
+d.addEventListener('click',function(ev){
+  var a=ev.target.closest('[data-aba]');
+  if(a){ev.preventDefault();ir(a.dataset.aba,!a.classList.contains('aba'));return}
+  var t=ev.target.closest('[data-ir-sev]');
+  if(t){filtroGlobal(t.dataset.irSev);return}
+  var c=ev.target.closest('[data-copiar]');
+  if(c&&navigator.clipboard){navigator.clipboard.writeText(c.dataset.copiar).then(function(){c.textContent='copiado';
+    setTimeout(function(){c.textContent='copiar'},1500)});return}
+  if(ev.target.closest('.tema')){var at=raiz.dataset.tema||(matchMedia('(prefers-color-scheme: dark)').matches?'escuro':'claro');
+    raiz.dataset.tema=at==='escuro'?'claro':'escuro';return}
+  var f=ev.target.closest('.fsev');
+  if(f){f.setAttribute('aria-pressed',f.getAttribute('aria-pressed')==='true'?'false':'true');aplicar(f.closest('.painel'));return}
+  var ab=ev.target.closest('[data-abrir]');
+  if(ab){var p=ab.closest('.painel'),abrir=ab.dataset.abrir==='1';
+    [].forEach.call(p.querySelectorAll('.grp:not(.oculto)'),function(g,i){g.open=abrir&&i<200});}
+});
+d.addEventListener('input',function(ev){if(ev.target.classList.contains('busca'))aplicar(ev.target.closest('.painel'))});
+function aplicar(p){
+  var q=(p.querySelector('.busca').value||'').trim().toLowerCase();
+  var sev={};[].forEach.call(p.querySelectorAll('.fsev'),function(b){sev[b.dataset.fsev]=b.getAttribute('aria-pressed')==='true'});
+  var vis=0,tot=0;
+  [].forEach.call(p.querySelectorAll('.grp'),function(g){tot++;
+    var ok=sev[g.dataset.sev]!==false&&(!q||g.dataset.q.indexOf(q)>=0);
+    g.classList.toggle('oculto',!ok);if(ok)vis++});
+  [].forEach.call(p.querySelectorAll('.ferr'),function(f){
+    f.classList.toggle('oculto',!!f.querySelector('.grp')&&!f.querySelector('.grp:not(.oculto)'))});
+  p.querySelector('.ferr-cont').textContent=vis===tot?tot+' grupos':vis+' de '+tot+' grupos';
+}
+function filtroGlobal(s){
+  paineis.forEach(function(p){if(!p.querySelector('.fsev'))return;
+    [].forEach.call(p.querySelectorAll('.fsev'),function(b){b.setAttribute('aria-pressed',b.dataset.fsev===s?'true':'false')});aplicar(p)});
+  var alvo=paineis.filter(function(p){return p.querySelector('.grp[data-sev="'+s+'"]')})[0];
+  if(alvo)ir(alvo.dataset.painel,true);
+}
+paineis.forEach(function(p){if(p.querySelector('.fsev'))aplicar(p)});
+var dica=d.getElementById('dica');
+d.addEventListener('mousemove',function(ev){var e=ev.target.closest('[data-dica]');
+  if(!e){dica.hidden=true;return}
+  dica.textContent=e.dataset.dica;dica.hidden=false;
+  var x=Math.min(ev.clientX+12,innerWidth-dica.offsetWidth-8),y=ev.clientY+16;
+  if(y+dica.offsetHeight>innerHeight)y=ev.clientY-dica.offsetHeight-8;
+  dica.style.left=x+'px';dica.style.top=y+'px'});
+var tq=/[?&]tema=(claro|escuro)/.exec(location.search);if(tq)raiz.dataset.tema=tq[1];
+ir((location.hash||'').replace('#aba-','')||'geral',false);
+setTimeout(function(){window.scrollTo(0,0)},0);
+})();
+"""

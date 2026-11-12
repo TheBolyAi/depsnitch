@@ -340,20 +340,65 @@ def test_trx_independe_do_idioma(tmp_path):
     assert F.ler_trx(p) == {"total": 2, "executed": 2, "passed": 1, "failed": 1}
 
 
-# --------------------------------------------------------------------------- topo do HTML
+# --------------------------------------------------------------------------- topo do HTML (painel)
+def _html(tmp_path, resultados, v, repo="https://gitlab.exemplo/g/r.git", commit="40a630c093a40e5f730fe5c1274bb704fe23054f"):
+    return R.gerar("p", "feat/x", commit, resultados, tmp_path / "r.html", 1, veredito=v, repo=repo).read_text(encoding="utf-8")
+
+
 def test_topo_do_html(tmp_path):
     commit = "40a630c093a40e5f730fe5c1274bb704fe23054f"
-    v = veredito([segredos(n=1), res_testes(*VERDE)])
+    res = [segredos(n=1), res_testes(*VERDE)]
     url = G.url_sem_credencial("https://oauth2:glpat-abcdefghijklmnopqrst@gitlab.exemplo/g/r.git")
-    html = R.gerar("p", "feat/x", commit, [segredos(n=1), res_testes(*VERDE)], tmp_path / "r.html", 1,
-                   veredito=v, repo=url).read_text(encoding="utf-8")
+    html = _html(tmp_path, res, veredito(res), repo=url)
     assert url == "https://gitlab.exemplo/g/r.git" and "glpat-" not in html
-    topo = html.index("<div class='gates")
-    assert topo < html.index("<div class=\"tiles\">") and topo < html.index("<h2>")
-    bloco = html[topo:html.index("<div class=\"tiles\">")]
-    assert commit in bloco and "feat/x" in bloco and "https://gitlab.exemplo/g/r.git" in bloco
-    assert "NAO MERGEAR: reprovado" in bloco and "codigo de saida 1" in bloco
+    ver = html.index("<section class='veredito")
+    # o veredito vem antes de qualquer painel, tile ou achado
+    assert ver < html.index("<section class='painel'") and ver < html.index("<div class='tiles'>")
+    cab = html[:ver]
+    assert commit in cab and "feat/x" in cab and "https://gitlab.exemplo/g/r.git" in cab
+    bloco = html[ver:html.index("</section>", ver)]
+    assert "NAO MERGEAR: reprovado" in bloco and "código de saída 1" in bloco
+    assert "G1 · build e testes" in bloco and "G2 · segredos" in bloco
     assert f"<title>prumo · p · {commit[:8]}</title>" in html
+
+
+def test_painel_e_autocontido(tmp_path):
+    """Nada e carregado de fora: o arquivo circula por e-mail e Teams. Links sao so href."""
+    import re
+    res = [segredos(n=2), res_testes(*VERDE)]
+    html = _html(tmp_path, res, veredito(res))
+    assert not re.search(r"<link|@import|url\(\s*['\"]?http|<img|<iframe|<script[^>]+src=", html)
+    assert not re.search(r"\son[a-z]+=", html)          # nenhum manipulador inline
+    assert html.count("<script") == 1                   # so o script embutido
+
+
+def test_painel_agrupa_por_regra_e_liga_para_a_fonte(tmp_path):
+    from prumo.nucleo import Achado, Resultado, Severidade as S
+    ach = [Achado("roslyn", "sast", S.MEDIA, "msg a", arquivo="src\A.cs", linha=3, regra="CA2007"),
+           Achado("roslyn", "sast", S.MEDIA, "msg b", arquivo="src\B.cs", linha=9, regra="CA2007"),
+           Achado("roslyn", "sast", S.ALTA, "cripto", arquivo="src\A.cs", linha=7, regra="CA5351")]
+    res = [Resultado("roslyn", "sast", Estado.OK, 1, "", ach)]
+    html = _html(tmp_path, res, veredito(res))
+    assert html.count("<details class='grp'") == 2      # 3 achados, 2 regras
+    assert html.index('data-q="ca5351') < html.index('data-q="ca2007')  # nos grupos, a pior severidade vem primeiro
+    assert "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca5351" in html
+    assert "https://gitlab.exemplo/g/r/-/blob/40a630c093a40e5f730fe5c1274bb704fe23054f/src/A.cs#L7" in html
+
+
+@pytest.mark.parametrize("regra,parte", [
+    ("CA2100", "learn.microsoft.com"), ("GHSA-fjxv-7rqg-78g4", "github.com/advisories"),
+    ("CVE-2024-1234", "nvd.nist.gov"), ("generic-api-key", ""), ("", ""),
+])
+def test_link_da_regra(regra, parte):
+    url = R.link_regra(regra)
+    assert (parte in url) if parte else url == ""
+
+
+def test_link_de_arquivo_so_para_gitlab_https_e_hash_completo():
+    c = "4" * 40
+    assert R.link_arquivo("https://gitlab.x/g/r.git", c, "a/b.cs", 5) == f"https://gitlab.x/g/r/-/blob/{c}/a/b.cs#L5"
+    assert R.link_arquivo("D:/repo/local", c, "a.cs", 1) == ""
+    assert R.link_arquivo("https://gitlab.x/g/r.git", "abc123", "a.cs", 1) == ""
 
 
 # --------------------------------------------------------------------------- fixtures

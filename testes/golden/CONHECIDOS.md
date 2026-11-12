@@ -76,3 +76,22 @@ Ele sai da tabela de cima quando o golden for regravado.
 
 Continuam iguais, de propósito: F2, F3, F4b, F4c e F5a (`executou, 0`), porque a prova de execução
 desta fase cobre só as duas etapas de gate. O resto é da Onda 1.
+
+## Relatório em painel (2026-11-12): diferenças esperadas, escritas ANTES do código
+
+O `prumo/relatorio.py` plano é substituído pelo painel (abas, achados agrupados por regra, gráficos).
+Decisão do Daniel em 12/11: "1 - aprovado | 2 - a". O extrator (`extrair.py`) passa a ler o HTML novo.
+O **conteúdo** congelado não pode mudar; só a forma:
+
+| onde | antes | depois | por quê |
+|---|---|---|---|
+| `ferramentas` | ordem da corrida | ordem das abas (agrupadas por categoria) | o painel organiza por categoria |
+| `leituraIncompleta` | texto cru com `</b>` no primeiro item (defeito do extrator antigo) | só os nomes das ferramentas | o extrator novo lê cada `<b>` depois do rótulo |
+| `secoes[].achados` | uma linha por achado | igual, reconstruída a partir do grupo (regra, severidade e título do grupo quando a linha não repete) | agrupamento por regra |
+| `gates` | lido do bloco `div.gates` | lido de `section.veredito` | mesmo conteúdo |
+| `_duracao` | `"59s"`, `"1 min 02s"` | `"59 s"`, `"1 min 02 s"` | formato do painel (o CONHECIDO do 59,6 → 60 continua) |
+| `ferramentas[].obs` | cortada em 160 caracteres | inteira | o painel não corta a observação (achado na conferência da troca) |
+| `local` de achado do Roslyn | `src\Fx\X.cs` | `src/Fx/X.cs` | o painel normaliza a barra para o link do GitLab |
+
+Conferência obrigatória na troca: para cada cenário, o conjunto de ferramentas (estado, achados, obs),
+o conjunto de achados por seção e os gates têm de ser **iguais** aos do golden anterior.
