@@ -53,6 +53,13 @@ tr:last-child td{border-bottom:none}
        margin:10px 0;font-size:13.5px}
 .wrap{overflow-x:auto}
 .vazio{color:#5a6472;font-style:italic;padding:8px 0}
+.gates{border:2px solid #5a6472;border-radius:12px;padding:14px 18px;margin:18px 0 10px}
+.gates.cod-0{border-color:#1e6b3a}.gates.cod-1{border-color:#b3261e}.gates.cod-4{border-color:#c25400}
+.gates.cod-2{border-color:#8a6d1f}
+.gates .frase{font-size:20px;font-weight:700;margin-bottom:8px}
+.gates td{padding:4px 8px}
+.g-PASSOU{color:#1e6b3a;font-weight:700}.g-REPROVADO{color:#b3261e;font-weight:700}
+.g-NAO-EXECUTADO{color:#c25400;font-weight:700}.g-NAO-SE-APLICA{color:#5a6472;font-weight:700}
 footer{margin-top:44px;padding-top:14px;border-top:1px solid #dfe2e6;color:#5a6472;font-size:12px}
 @media (prefers-color-scheme:dark){
   body{background:#121316;color:#e6e8ea}
@@ -91,6 +98,36 @@ def _tabela(achados) -> str:
     )
 
 
+def _bloco_gates(veredito, repo: str, ref: str, commit: str) -> str:
+    """Topo do relatorio (ADR-0013, decisao 7): o revisor decide o merge lendo so isto."""
+    if veredito is None:
+        return ""
+    linhas = []
+    for g in veredito.gates:
+        det = "".join(f"<div class='det'>{_e(d)}</div>" for d in g.detalhes)
+        linhas.append(
+            f"<tr><td><b>{_e(g.nome)}</b></td>"
+            f"<td class='g-{_e(g.estado.replace(' ', '-'))}'>{_e(g.estado)}</td>"
+            f"<td>{_e(g.motivo)}{det}</td></tr>"
+        )
+    if not veredito.gates:
+        linhas.append("<tr><td colspan='3'>modo relatorio: este perfil nao declara politica de portao "
+                      "(sem gates)</td></tr>")
+    inc = ""
+    if veredito.incompletas:
+        inc = ("<div class='det'>Avisos que nao terminaram ok (nao bloqueiam): "
+               + _e(", ".join(veredito.incompletas)) + "</div>")
+    return (
+        f"<div class='gates cod-{veredito.codigo}' data-modo='{_e(veredito.modo)}' "
+        f"data-codigo='{veredito.codigo}'>"
+        f"<div class='frase'>{_e(veredito.frase)} <span class='det'>(codigo de saida {veredito.codigo})</span></div>"
+        f"<table class='gates-tab'><tbody>{''.join(linhas)}</tbody></table>{inc}"
+        f"<div class='det'>repositorio <span class='mono'>{_e(repo)}</span> · ref <b>{_e(ref)}</b> · "
+        f"commit <span class='mono' data-commit='{_e(commit)}'>{_e(commit)}</span></div>"
+        "</div>"
+    )
+
+
 def _duracao(s: float) -> str:
     """Duracao legivel. Arredondar para minuto escondia corrida curta atras de 'execucao de 0 min',
     que se le como 'nao rodou nada' — e o relatorio inteiro so vale pelo que os numeros dizem."""
@@ -106,6 +143,8 @@ def gerar(
     resultados: list[Resultado],
     destino: Path,
     duracao_total_s: float,
+    veredito=None,
+    repo: str = "",
 ) -> Path:
     todos = [a for r in resultados for a in r.achados]
     por_sev = {s.value: sum(1 for a in todos if a.severidade is s) for s in Severidade}
@@ -145,8 +184,9 @@ def gerar(
     agora = datetime.now().strftime("%d/%m/%Y %H:%M")
     corpo = f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>prumo · {_e(perfil_nome)} · {_e(commit)}</title><style>{CSS}</style></head><body>
+<title>prumo · {_e(perfil_nome)} · {_e(commit[:8])}</title><style>{CSS}</style></head><body>
 <h1>prumo — {_e(perfil_nome)}</h1>
+{_bloco_gates(veredito, repo, ref, commit)}
 <p class="sub">clone limpo de <b>{_e(ref)}</b> em <span class="mono">{_e(commit)}</span> ·
 gerado em {agora} · execucao de {_duracao(duracao_total_s)}</p>
 <div class="tiles">{tiles}</div>

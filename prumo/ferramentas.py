@@ -50,7 +50,13 @@ def segredos(alvo: Path, perfil: dict) -> Resultado:
     if s.expirou:
         return Resultado("gitleaks", "segredos", Estado.TIMEOUT, s.duracao_s, s.err)
 
-    dados = ler_json(s.out) or []
+    dados = ler_json(s.out)
+    falta = prova_gitleaks(s.codigo, s.err, dados)
+    if falta:
+        # ADR-0013: sem prova de leitura o G2 nao pode passar. Medido (MOD-001): imagem inexistente e
+        # pasta sem .git saiam "executou, 0"; o gitleaks chega a sair 0 com "failed to scan".
+        return Resultado("gitleaks", "segredos", Estado.FALHOU, s.duracao_s, falta)
+
     achados = [
         Achado(
             "gitleaks",
@@ -61,14 +67,48 @@ def segredos(alvo: Path, perfil: dict) -> Resultado:
             linha=d.get("StartLine"),
             regra=d.get("RuleID", ""),
             detalhe=(
+                f"fingerprint {d.get('Fingerprint', '?')} · "
                 f"commit {str(d.get('Commit', ''))[:10]} · autor {d.get('Author', '?')} · "
                 f"{d.get('Date', '')[:10]}. "
-                "⚠️ Remover do codigo NAO revoga a credencial: ela precisa ser rotacionada."
+                "⚠️ Remover do codigo NAO revoga a credencial: ela precisa ser rotacionada. "
+                "Para baseline ou rotacao, o fingerprint vai no .gitleaksignore com o comentario "
+                "na linha de CIMA (na mesma linha o gitleaks nao suprime)."
             ),
         )
-        for d in (dados if isinstance(dados, list) else [])
+        for d in dados
     ]
-    return Resultado("gitleaks", "segredos", Estado.OK, s.duracao_s, achados=achados)
+    return Resultado("gitleaks", "segredos", Estado.OK, s.duracao_s, _nota_gitleaks(s.err), achados)
+
+
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def _nota_gitleaks(err: str) -> str:
+    m = re.search(r"(\d+) commits scanned", _ANSI.sub("", err))
+    return f"{m[1]} commits lidos" if m else ""
+
+
+def prova_gitleaks(codigo: int, err: str, dados) -> str:
+    """Devolve o motivo da FALTA de prova de leitura, ou "" se o gitleaks provou que leu.
+
+    Tres coisas precisam bater (ADR-0013, decisao 3): "N commits scanned" com N > 0 no stderr, stdout
+    em JSON (lista) e codigo coerente com o numero de achados (0 sem achado, 1 com achado e
+    "leaks found: N" igual ao tamanho da lista). Formato conferido no 8.21.2 (gravacao fx-main).
+    """
+    limpo = _ANSI.sub("", err or "")
+    m = re.search(r"(\d+) commits scanned", limpo)
+    erro = next((l.strip() for l in limpo.splitlines() if " ERR " in f" {l} " or "Error" in l), "")
+    if not isinstance(dados, list):
+        return f"sem prova de leitura: a saida do gitleaks nao e JSON (rc={codigo}). {erro}"[:300]
+    if not m or int(m[1]) == 0:
+        return f"sem prova de leitura: 'N commits scanned' ausente ou zero (rc={codigo}). {erro}"[:300]
+    vaz = re.search(r"leaks found: (\d+)", limpo)
+    if codigo == 0 and not dados and "no leaks found" in limpo:
+        return ""
+    if codigo == 1 and dados and vaz and int(vaz[1]) == len(dados):
+        return ""
+    return (f"saida incoerente do gitleaks: rc={codigo}, {len(dados)} achados no JSON, "
+            f"'{vaz[0] if vaz else 'sem leaks found'}'")[:300]
 
 
 # --------------------------------------------------------------------------- dependencias
@@ -417,6 +457,11 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
     Isso importa alem do numero: a catraca de review usa esta baseline para rejeitar MR que
     aumenta warning. Baseline que depende da ordem de execucao nao rejeita nada — ela aprova
     regressao em silencio. Por isso --no-incremental, mesmo custando alguns minutos.
+
+    G1 (ADR-0013): a REGRA de cada achado decide o gate (prumo/gates.py). Reprova: `build-quebrado`
+    (erro de C#) e `teste-vermelho` (TRX com failed > 0). Nao executado: timeout, restore sem rede,
+    testhost que nao sobe, TRX ausente ou com 0 executados, projeto do perfil ausente no clone,
+    projeto de teste do clone fora do perfil e repositorio .NET sem nenhum projeto de teste.
     """
     cfg = perfil.get("dotnet", {})
     sln = cfg.get("solution")
@@ -429,14 +474,27 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
     gasto = b.duracao_s
     achados: list[Achado] = []
 
+    if b.expirou:
+        achados.append(Achado("dotnet-test", "testes", Severidade.MEDIA, "Build estourou o tempo",
+                              regra="build-nao-executou", detalhe=b.err[-300:]))
+        return Resultado("dotnet-test", "testes", Estado.TIMEOUT, b.duracao_s, "build estourou o tempo", achados)
     if b.codigo != 0:
-        achados.append(
-            Achado("dotnet-test", "testes", Severidade.CRITICA, "Build falhou", detalhe=b.out[-800:])
-        )
-        return Resultado("dotnet-test", "testes", Estado.FALHOU, b.duracao_s, "build falhou", achados)
+        erros = [l.strip() for l in b.out.splitlines() if re.search(r": error [A-Z]+\d+", l)]
+        de_codigo = [e for e in erros if re.search(r": error CS\d+", e)]
+        if de_codigo or not erros:
+            # sem nenhuma linha de erro reconhecida tambem conta como quebrado: falha fechada
+            achados.append(Achado("dotnet-test", "testes", Severidade.CRITICA, "Build falhou",
+                                  regra="build-quebrado", detalhe=b.out[-800:]))
+            return Resultado("dotnet-test", "testes", Estado.FALHOU, b.duracao_s, "build falhou", achados)
+        achados.append(Achado("dotnet-test", "testes", Severidade.MEDIA,
+                              "Build nao executou (erro de ambiente, nao de codigo)",
+                              regra="build-nao-executou", detalhe=" | ".join(erros[:3])[:600]))
+        return Resultado("dotnet-test", "testes", Estado.FALHOU, b.duracao_s,
+                         "build nao executou: " + erros[0][-200:], achados)
 
     achados.append(
         Achado("dotnet-test", "testes", Severidade.INFO, f"Build ok com {warnings} warnings distintos",
+               regra="build-ok",
                detalhe=(
                    "Build completo (--no-incremental). So compare este numero com outro tirado do "
                    "mesmo jeito: build incremental omite os warnings dos projetos que nao recompilou."
@@ -444,25 +502,137 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
     )
 
     projetos = cfg.get("test_projects") or []
-    for proj in projetos:
+    no_clone = projetos_de_teste(alvo)
+    fora = sorted(p for p in no_clone if not any(_mesmo_projeto(p, q) for q in projetos))
+    for p in fora:
+        achados.append(Achado("dotnet-test", "testes", Severidade.MEDIA,
+                              f"Projeto de teste fora do perfil: {p}", arquivo=p, regra="teste-fora-do-perfil",
+                              detalhe="Ele nao rodou. Inclua em dotnet.test_projects do perfil."))
+    if not projetos and not no_clone:
+        achados.append(Achado("dotnet-test", "testes", Severidade.MEDIA,
+                              "Repositorio .NET sem nenhum projeto de teste", regra="sem-projeto-de-teste",
+                              detalhe="O G1 nao tem o que verificar alem do build (ADR-0013, resposta 2-b)."))
+
+    trx_dir = alvo / ".prumo" / "trx"
+    for i, proj in enumerate(projetos):
         caminho = alvo / proj
         if not caminho.exists():
             achados.append(Achado("dotnet-test", "testes", Severidade.MEDIA,
-                                  f"Projeto de teste do perfil nao existe no clone: {proj}"))
+                                  f"Projeto de teste do perfil nao existe no clone: {proj}",
+                                  regra="teste-ausente-no-clone"))
             continue
-        t = rodar(["dotnet", "test", str(caminho), "--nologo"], cwd=alvo, timeout=3600)
+        nome_trx = f"prumo-{i}.trx"
+        t = rodar(["dotnet", "test", str(caminho), "--nologo", "--logger", f"trx;LogFileName={nome_trx}",
+                   "--results-directory", str(trx_dir)], cwd=alvo, timeout=3600)
         gasto += t.duracao_s
-        linha = next((l for l in t.out.splitlines() if "Passed!" in l or "Failed!" in l), "")
-        achados.append(
-            Achado(
-                "dotnet-test", "testes",
-                Severidade.INFO if t.codigo == 0 else Severidade.CRITICA,
-                f"{proj}: {'verde' if t.codigo == 0 else 'VERMELHO'}",
-                arquivo=proj,
-                detalhe=linha.strip()[:300],
-            )
-        )
-    return Resultado("dotnet-test", "testes", Estado.OK, gasto, achados=achados)
+        achados.append(_achado_teste(proj, t, trx_dir / nome_trx))
+
+    estado = Estado.OK
+    if any(a.regra in ("teste-nao-executou", "zero-testes", "teste-ausente-no-clone") for a in achados):
+        estado = Estado.FALHOU
+    return Resultado("dotnet-test", "testes", estado, gasto,
+                     "" if estado is Estado.OK else "nem todo projeto de teste provou execucao", achados)
+
+
+def _achado_teste(proj: str, t, trx: Path) -> Achado:
+    if t.expirou:
+        return Achado("dotnet-test", "testes", Severidade.MEDIA, f"{proj}: estourou o tempo", arquivo=proj,
+                      regra="teste-nao-executou", detalhe=t.err[-300:])
+    c = ler_trx(trx)
+    if c is None:
+        cauda = (t.err or t.out)[-300:]
+        return Achado("dotnet-test", "testes", Severidade.MEDIA,
+                      f"{proj}: nao executou (sem TRX, rc={t.codigo})", arquivo=proj,
+                      regra="teste-nao-executou", detalhe=cauda)
+    resumo = (f"{c['passed']}/{c['total']} passaram, {c['failed']} falharam, "
+              f"{c['executed']} executados (TRX)")
+    if c["failed"] > 0:
+        return Achado("dotnet-test", "testes", Severidade.CRITICA, f"{proj}: VERMELHO", arquivo=proj,
+                      regra="teste-vermelho", detalhe=resumo)
+    if c["executed"] == 0:
+        return Achado("dotnet-test", "testes", Severidade.MEDIA, f"{proj}: 0 testes executados", arquivo=proj,
+                      regra="zero-testes", detalhe=resumo)
+    if t.codigo != 0:
+        return Achado("dotnet-test", "testes", Severidade.MEDIA,
+                      f"{proj}: rc={t.codigo} com TRX sem falha", arquivo=proj,
+                      regra="teste-nao-executou", detalhe=resumo + " · " + (t.err or t.out)[-200:])
+    return Achado("dotnet-test", "testes", Severidade.INFO, f"{proj}: verde", arquivo=proj,
+                  regra="teste-verde", detalhe=resumo)
+
+
+def ler_trx(caminho: Path) -> dict | None:
+    """Contadores do TRX (ResultSummary/Counters). Independe do idioma do SDK (F6b)."""
+    import xml.etree.ElementTree as ET
+
+    try:
+        raiz = ET.fromstring(caminho.read_bytes())
+    except (OSError, ET.ParseError):
+        return None
+    cont = next((e for e in raiz.iter() if e.tag.endswith("Counters")), None)
+    if cont is None:
+        return None
+    try:
+        return {k: int(cont.get(k, "0")) for k in ("total", "executed", "passed", "failed")}
+    except ValueError:
+        return None
+
+
+_IGNORAR = {".git", "bin", "obj", "node_modules", ".prumo"}
+
+
+def _csprojs(alvo: Path) -> list[Path]:
+    return [p for p in alvo.rglob("*.csproj") if not _IGNORAR.intersection(p.relative_to(alvo).parts)]
+
+
+def projetos_de_teste(alvo: Path) -> list[str]:
+    """Pastas (relativas ao clone) de .csproj que referenciam Microsoft.NET.Test.Sdk.
+
+    Heuristica: projeto de teste que nao referencia o pacote passa despercebido (gates-F1 §2.3).
+    """
+    achados = []
+    for p in _csprojs(alvo):
+        try:
+            if "Microsoft.NET.Test.Sdk" in p.read_text(encoding="utf-8", errors="replace"):
+                achados.append(p.parent.relative_to(alvo).as_posix())
+        except OSError:
+            continue
+    return sorted(set(achados))
+
+
+def _mesmo_projeto(no_clone: str, do_perfil: str) -> bool:
+    a = no_clone.strip("/").replace("\\", "/")
+    b = do_perfil.strip("/").replace("\\", "/")
+    if b.endswith(".csproj"):
+        b = b.rsplit("/", 1)[0] if "/" in b else ""
+    return a == b
+
+
+def inventario(alvo: Path) -> dict:
+    """O que o clone tem de .NET. Decide se o G1 se aplica (ADR-0013, decisao 4)."""
+    sln = [p for p in alvo.rglob("*.sln") if not _IGNORAR.intersection(p.relative_to(alvo).parts)]
+    csproj = _csprojs(alvo)
+    return {"tem_dotnet": bool(sln or csproj), "sln": len(sln), "csproj": len(csproj)}
+
+
+def gitleaksignore_alterado(alvo: Path) -> list[str] | None:
+    """Linhas do .gitleaksignore que esta ref muda em relacao a branch principal (origin/HEAD).
+
+    None quando nao da para saber (sem origin/HEAD, sem merge-base). Resposta 3-a da Fase 3: o mesmo
+    MR pode trazer o segredo e a linha que o ignora, e o revisor precisa ver isso no topo.
+    """
+    p = rodar(["git", "rev-parse", "--abbrev-ref", "origin/HEAD"], cwd=alvo, timeout=60)
+    principal = p.out.strip()
+    if p.codigo != 0 or not principal or principal == "origin/HEAD":
+        return None
+    mb = rodar(["git", "merge-base", "HEAD", principal], cwd=alvo, timeout=60)
+    base = mb.out.strip()
+    if mb.codigo != 0 or not base:
+        return None
+    d = rodar(["git", "diff", "--unified=0", base, "HEAD", "--", ".gitleaksignore"], cwd=alvo, timeout=60)
+    if d.codigo != 0:
+        return None
+    return [l for l in d.out.splitlines()
+            if (l.startswith("+") and not l.startswith("+++")) or (l.startswith("-") and not l.startswith("---"))]
 
 
 CATALOGO = {

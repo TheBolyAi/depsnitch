@@ -1,0 +1,150 @@
+"""Funcoes puras que ja existem, testadas como ESTAO HOJE.
+
+Onde o comportamento atual esta errado, o teste congela o errado e cita o achado (`CONHECIDO:`). A
+onda que corrige muda o teste de proposito, e a diferenca aparece no diff do teste.
+"""
+from __future__ import annotations
+
+import pytest
+
+from prumo import ferramentas as F
+from prumo import nucleo as N
+from prumo.nucleo import Saida, Severidade
+from prumo.relatorio import _duracao
+
+
+# ------------------------------------------------------------------ _sev_osv
+@pytest.mark.parametrize("v, esperado", [
+    ({"database_specific": {"severity": "CRITICAL"}}, Severidade.CRITICA),
+    ({"database_specific": {"severity": "HIGH"}}, Severidade.ALTA),
+    ({"database_specific": {"severity": "MODERATE"}}, Severidade.MEDIA),
+    ({"database_specific": {"severity": "LOW"}}, Severidade.BAIXA),
+    ({}, Severidade.MEDIA),  # sem severidade: MEDIA de proposito (docstring)
+    # CONHECIDO: o vetor CVSS nunca e um dos rotulos do mapa, entao todo CVSS vira MEDIA
+    ({"severity": [{"type": "CVSS_V3", "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"}]}, Severidade.MEDIA),
+])
+def test_sev_osv(v, esperado):
+    assert F._sev_osv(v) is esperado
+
+
+# ------------------------------------------------------------------ _sev_ca
+@pytest.mark.parametrize("regra, esperado", [
+    ("CA5351", Severidade.ALTA),   # MD5: a fixture planta este
+    ("CA5394", Severidade.ALTA),   # toda CA5xxx e alta
+    ("CA2100", Severidade.ALTA),
+    ("CA1031", Severidade.MEDIA),
+    ("CA2000", Severidade.MEDIA),
+    ("CA1848", Severidade.BAIXA),  # estilo e microperformance
+    ("CA2007", Severidade.BAIXA),
+])
+def test_sev_ca(regra, esperado):
+    assert F._sev_ca(regra) is esperado
+
+
+# ------------------------------------------------------------------ licencas
+@pytest.mark.parametrize("componente, esperado", [
+    ({"licenses": [{"license": {"id": "MIT"}}]}, "MIT"),
+    ({"licenses": [{"license": {"name": "Unknown - See URL"}}]}, "Unknown - See URL"),
+    ({"licenses": [{"expression": "MIT OR Apache-2.0"}]}, "MIT OR Apache-2.0"),
+    ({"licenses": []}, ""),
+    ({}, ""),
+    # CONHECIDO (ADR-0011): so a 1a entrada e lida
+    ({"licenses": [{"license": {"id": "MIT"}}, {"license": {"id": "GPL-3.0-only"}}]}, "MIT"),
+])
+def test_licenca(componente, esperado):
+    assert F._licenca(componente) == esperado
+
+
+@pytest.mark.parametrize("rotulo, esperado", [
+    ("", True),
+    ("Unknown - See URL", True),
+    ("MIT", False),
+    ("Apache-2.0", False),
+    # CONHECIDO (ADR-0011): proprietaria e conhecida e precisa de revisao, mas cai como desconhecida
+    ("Proprietary", True),
+])
+def test_licenca_desconhecida(rotulo, esperado):
+    assert F._licenca_desconhecida(rotulo) is esperado
+
+
+@pytest.mark.parametrize("rotulo, esperado", [
+    ("GPL-3.0-only", True),
+    ("AGPL-3.0", True),
+    ("MPL-2.0", True),
+    ("MIT", False),
+    ("Apache-2.0", False),
+    # CONHECIDO (ADR-0011): lista negra por substring
+    ("LGPL-2.1-only", True),          # vira ALTA; deveria ser revisao
+    ("MIT OR GPL-2.0-only", True),    # falso positivo: o dev pode escolher MIT
+    ("EUPL-1.2", False),              # falso negativo
+    ("BUSL-1.1", False),              # falso negativo
+    ("Elastic-2.0", False),           # falso negativo
+])
+def test_copyleft(rotulo, esperado):
+    assert F._copyleft(rotulo) is esperado
+
+
+# ------------------------------------------------------------------ decodificar
+def test_decodificar_utf8():
+    assert N.decodificar("ação".encode("utf-8")) == "ação"
+
+
+def test_decodificar_cp1252():
+    assert N.decodificar("ação".encode("cp1252")) == "ação"
+
+
+def test_decodificar_bom_fica():
+    # CONHECIDO: utf-8 vem antes de utf-8-sig na cascata, entao o BOM sobrevive como
+    assert N.decodificar("ação".encode("utf-8-sig")) == "﻿ação"
+
+
+# ------------------------------------------------------------------ _duracao
+@pytest.mark.parametrize("s, esperado", [
+    (0, "0s"), (59.4, "59s"),
+    (59.6, "60s"),  # CONHECIDO: arredonda para "60s" em vez de "1 min 00s"
+    (60, "1 min 00s"), (754, "12 min 34s"),
+])
+def test_duracao(s, esperado):
+    assert _duracao(s) == esperado
+
+
+# ------------------------------------------------------------------ _mascarar
+def test_mascarar_com_token(monkeypatch):
+    monkeypatch.setenv("PRUMO_GIT_TOKEN", "FAKE-token-0001")
+    assert N._mascarar("falhou em https://oauth2:FAKE-token-0001@host/x.git") == "falhou em https://oauth2:***@host/x.git"
+
+
+def test_mascarar_sem_token(monkeypatch):
+    monkeypatch.delenv("PRUMO_GIT_TOKEN", raising=False)
+    assert N._mascarar("nada a trocar") == "nada a trocar"
+
+
+# ------------------------------------------------------------------ regex do Roslyn (ferramentas.py:277)
+def _roslyn(monkeypatch, tmp_path, saida: str):
+    (tmp_path / "Fx.csproj").write_text("<Project />", encoding="utf-8")
+    monkeypatch.setattr(F, "tem_executavel", lambda nome: True)
+    monkeypatch.setattr(F, "rodar", lambda *a, **k: Saida(0, saida, "", 1.0))
+    return F.sast_dotnet(tmp_path, {"dotnet": {"solution": "Fx.csproj"}})
+
+
+def test_roslyn_ingles(monkeypatch, tmp_path):
+    linha = f"{tmp_path}\\src\\Cripto.cs(8,25): warning CA5351: Do Not Use Broken Cryptographic Algorithms [{tmp_path}\\Fx.csproj]"
+    r = _roslyn(monkeypatch, tmp_path, linha)
+    assert [(a.arquivo, a.linha, a.regra, a.severidade) for a in r.achados] == [("src\\Cripto.cs", 8, "CA5351", Severidade.ALTA)]
+    assert r.achados[0].titulo == "Do Not Use Broken Cryptographic Algorithms"
+
+
+def test_roslyn_pt_br(monkeypatch, tmp_path):
+    # medido na Fase 1 (C5): em pt-BR a mensagem traduz, mas a palavra "warning" fica em ingles
+    linha = f"{tmp_path}\\src\\Cripto.cs(8,25): warning CA5351: Hash usa um algoritmo de criptografia desfeito MD5 [{tmp_path}\\Fx.csproj]"
+    r = _roslyn(monkeypatch, tmp_path, linha)
+    assert [(a.regra, a.titulo) for a in r.achados] == [("CA5351", "Hash usa um algoritmo de criptografia desfeito MD5")]
+
+
+def test_roslyn_duplicata_por_tfm_e_erro_de_compilacao(monkeypatch, tmp_path):
+    w = f"{tmp_path}\\a.cs(1,1): warning CA1848: Use LoggerMessage [{tmp_path}\\Fx.csproj]"
+    erro = f"{tmp_path}\\b.cs(2,2): error CS1002: ; expected [{tmp_path}\\Fx.csproj]"
+    r = _roslyn(monkeypatch, tmp_path, "\n".join([w, w, erro]))
+    assert [a.regra for a in r.achados] == ["CA1848"]
+    # CONHECIDO (MOD-001): o erro de compilacao nao muda o estado; so a Onda 1 olha o codigo do build
+    assert r.estado.value == "ok"

@@ -1,0 +1,53 @@
+{
+ "gates": {
+  "modo": "portao",
+  "codigo": 1,
+  "frase": "NAO MERGEAR: reprovado",
+  "gates": [
+   {
+    "gate": "G1",
+    "estado": "REPROVADO",
+    "motivo": "tests/Fx.Tests: VERMELHO"
+   },
+   {
+    "gate": "G2",
+    "estado": "NAO EXECUTADO",
+    "motivo": "a etapa segredos nao rodou nesta corrida"
+   }
+  ]
+ },
+ "leituraIncompleta": [],
+ "ferramentas": [
+  {
+   "ferramenta": "dotnet-test",
+   "categoria": "testes",
+   "estado": "executou",
+   "achados": 2,
+   "obs": ""
+  }
+ ],
+ "secoes": [
+  {
+   "secao": "testes · dotnet-test",
+   "total": 2,
+   "contagem": {
+    "critica|teste-vermelho": 1,
+    "info|build-ok": 1
+   },
+   "achados": [
+    {
+     "sev": "critica",
+     "titulo": "tests/Fx.Tests: VERMELHO",
+     "local": "tests/Fx.Tests",
+     "regra": "teste-vermelho"
+    },
+    {
+     "sev": "info",
+     "titulo": "Build ok com 1 warnings distintos",
+     "local": "",
+     "regra": "build-ok"
+    }
+   ]
+  }
+ ]
+}

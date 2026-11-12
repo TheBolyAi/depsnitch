@@ -1,0 +1,197 @@
+{
+ "chamadas": [
+  {
+   "chave": "{\"cmd\": [\"docker\", \"info\", \"--format\", \"{{.ServerVersion}}\"], \"env\": {}}",
+   "codigo": 0,
+   "out": "27.4.0\n",
+   "err": "",
+   "duracao_s": 0.2,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"docker\", \"run\", \"--rm\", \"--network\", \"none\", \"-v\", \"<ALVO_POSIX>:/alvo:ro\", \"-w\", \"/alvo\", \"--entrypoint\", \"\", \"semgrep/semgrep:1.97.0\", \"semgrep\", \"scan\", \"--json\", \"--quiet\", \"--metrics=off\", \"--config\", \"p/typescript\", \"--config\", \"p/react\", \"/alvo/web/src\"], \"env\": {}}",
+   "codigo": 2,
+   "out": "",
+   "err": "",
+   "duracao_s": 49.9,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"docker\", \"run\", \"--rm\", \"--network\", \"none\", \"-v\", \"<ALVO_POSIX>:/alvo:ro\", \"-w\", \"/alvo\", \"ghcr.io/google/osv-scanner:v1.9.1\", \"--recursive\", \"--format\", \"json\", \"/alvo\"], \"env\": {}}",
+   "codigo": 129,
+   "out": "",
+   "err": "Scanning dir /alvo\nScanning /alvo/ at commit 2197523a922c40286279c3ece55ea29d1f119e81\nScanned /alvo/web/package-lock.json file and found 1 package\nAPI query failed: osv.dev query failed: Post \"https://api.osv.dev/v1/querybatch\": dial tcp: lookup api.osv.dev on 192.168.65.7:53: dial udp 192.168.65.7:53: connect: network is unreachable\n",
+   "duracao_s": 20.8,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"docker\", \"run\", \"--rm\", \"--network\", \"none\", \"-v\", \"<ALVO_POSIX>:/alvo:ro\", \"-w\", \"/alvo\", \"zricethezav/gitleaks:v8.21.2\", \"detect\", \"--source\", \"/alvo\", \"--report-format\", \"json\", \"--report-path\", \"/dev/stdout\", \"--no-banner\"], \"env\": {}}",
+   "codigo": 1,
+   "out": "[\n {\n  \"Description\": \"Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.\",\n  \"StartLine\": 5,\n  \"EndLine\": 5,\n  \"StartColumn\": 35,\n  \"EndColumn\": 74,\n  \"Match\": \"REDIGIDO-NA-GRAVACAO\",\n  \"Secret\": \"REDIGIDO-NA-GRAVACAO\",\n  \"File\": \"src/Fx/Cliente.cs\",\n  \"SymlinkFile\": \"\",\n  \"Commit\": \"8f64dbb25e5bc2fdb5fc0c600d781b87e3092110\",\n  \"Entropy\": 4.853056,\n  \"Author\": \"fixture\",\n  \"Email\": \"fx@exemplo.invalid\",\n  \"Date\": \"2026-11-10T14:05:00Z\",\n  \"Message\": \"c2: remove segredo da config, adiciona codigo, deps e fixtures\",\n  \"Tags\": [],\n  \"RuleID\": \"github-pat\",\n  \"Fingerprint\": \"8f64dbb25e5bc2fdb5fc0c600d781b87e3092110:src/Fx/Cliente.cs:github-pat:5\"\n },\n {\n  \"Description\": \"Identified a GitLab Personal Access Token, risking unauthorized access to GitLab repositories and codebase exposure.\",\n  \"StartLine\": 2,\n  \"EndLine\": 2,\n  \"StartColumn\": 26,\n  \"EndColumn\": 51,\n  \"Match\": \"REDIGIDO-NA-GRAVACAO\",\n  \"Secret\": \"REDIGIDO-NA-GRAVACAO\",\n  \"File\": \"config/appsettings.json\",\n  \"SymlinkFile\": \"\",\n  \"Commit\": \"23046ddfaee0f79b9684a0ad87a10d05d023a655\",\n  \"Entropy\": 4.3158245,\n  \"Author\": \"fixture\",\n  \"Email\": \"fx@exemplo.invalid\",\n  \"Date\": \"2026-11-10T14:00:00Z\",\n  \"Message\": \"c1: segredo gitlab na config\",\n  \"Tags\": [],\n  \"RuleID\": \"gitlab-pat\",\n  \"Fingerprint\": \"23046ddfaee0f79b9684a0ad87a10d05d023a655:config/appsettings.json:gitlab-pat:2\"\n }\n]\n",
+   "err": "\u001b[90m7:26PM\u001b[0m \u001b[32mINF\u001b[0m 5 commits scanned.\n\u001b[90m7:26PM\u001b[0m \u001b[32mINF\u001b[0m scan completed in 303ms\n\u001b[90m7:26PM\u001b[0m \u001b[31mWRN\u001b[0m leaks found: 2\n",
+   "duracao_s": 0.8,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"docker\", \"run\", \"--rm\", \"-v\", \"<ALVO_POSIX>:/alvo:ro\", \"-w\", \"/alvo\", \"ghcr.io/google/osv-scanner:0.0.0-nao-existe\", \"--recursive\", \"--format\", \"json\", \"/alvo\"], \"env\": {}}",
+   "codigo": 125,
+   "out": "",
+   "err": "Unable to find image 'ghcr.io/google/osv-scanner:0.0.0-nao-existe' locally\ndocker: Error response from daemon: failed to resolve reference \"ghcr.io/google/osv-scanner:0.0.0-nao-existe\": ghcr.io/google/osv-scanner:0.0.0-nao-existe: not found.\nSee 'docker run --help'.\n",
+   "duracao_s": 0.8,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"docker\", \"run\", \"--rm\", \"-v\", \"<ALVO_POSIX>:/alvo:ro\", \"-w\", \"/alvo\", \"semgrep/semgrep:0.0.0-nao-existe\", \"semgrep\", \"scan\", \"--json\", \"--quiet\", \"--metrics=off\", \"--config\", \"p/typescript\", \"--config\", \"p/react\", \"/alvo/web/src\"], \"env\": {}}",
+   "codigo": 125,
+   "out": "",
+   "err": "Unable to find image 'semgrep/semgrep:0.0.0-nao-existe' locally\ndocker: Error response from daemon: failed to resolve reference \"docker.io/semgrep/semgrep:0.0.0-nao-existe\": docker.io/semgrep/semgrep:0.0.0-nao-existe: not found.\nSee 'docker run --help'.\n",
+   "duracao_s": 1.0,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"docker\", \"run\", \"--rm\", \"-v\", \"<ALVO_POSIX>:/alvo:ro\", \"-w\", \"/alvo\", \"zricethezav/gitleaks:0.0.0-nao-existe\", \"detect\", \"--source\", \"/alvo\", \"--report-format\", \"json\", \"--report-path\", \"/dev/stdout\", \"--no-banner\"], \"env\": {}}",
+   "codigo": 125,
+   "out": "",
+   "err": "Unable to find image 'zricethezav/gitleaks:0.0.0-nao-existe' locally\ndocker: Error response from daemon: failed to resolve reference \"docker.io/zricethezav/gitleaks:0.0.0-nao-existe\": docker.io/zricethezav/gitleaks:0.0.0-nao-existe: not found.\nSee 'docker run --help'.\n",
+   "duracao_s": 2.8,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"dotnet\", \"CycloneDX\", \"<ALVO_Q>\\\\src\\\\Fx\\\\Fx.csproj\", \"-o\", \"<SAIDA>\\\\sbom-q\", \"-f\", \"sbom-dotnet.json\", \"-j\"], \"env\": {}}",
+   "codigo": 0,
+   "out": "\r\nFound the following local nuget package cache locations:\r\n    <HOME>\\.nuget\\packages\\\r\nScanning at <ALVO_Q>\\src\\Fx\\Fx.csproj\r\n\r\n» Analyzing: <ALVO_Q>\\src\\Fx\\Fx.csproj\r\n  Attempting to restore packages\r\n  Packages restored\r\n  Found Assetsfile under <ALVO_Q>\\src\\Fx\\obj\\project.assets.json\r\nFound 1 packages\r\n\r\nCreating CycloneDX BOM\r\nWriting to: <SAIDA>\\sbom-q\\sbom-dotnet.json\r\n",
+   "err": "",
+   "duracao_s": 2.1,
+   "expirou": false,
+   "arquivos": {
+    "<SAIDA>\\sbom-q\\sbom-dotnet.json": "{\n  \"bomFormat\": \"CycloneDX\",\n  \"specVersion\": \"1.6\",\n  \"serialNumber\": \"urn:uuid:b14d320d-04d5-4ee6-8980-5a352aadcf2b\",\n  \"version\": 1,\n  \"metadata\": {\n    \"timestamp\": \"2026-11-12T19:27:29Z\",\n    \"tools\": [\n      {\n        \"vendor\": \"CycloneDX\",\n        \"name\": \"CycloneDX module for .NET\",\n        \"version\": \"5.5.0.0\"\n      }\n    ],\n    \"component\": {\n      \"type\": \"application\",\n      \"bom-ref\": \"Fx@0.0.0\",\n      \"name\": \"Fx\",\n      \"version\": \"0.0.0\"\n    }\n  },\n  \"components\": [\n    {\n      \"type\": \"library\",\n      \"bom-ref\": \"pkg:nuget/Newtonsoft.Json@12.0.1\",\n      \"authors\": [\n        {\n          \"name\": \"James Newton-King\"\n        }\n      ],\n      \"name\": \"Newtonsoft.Json\",\n      \"version\": \"12.0.1\",\n      \"description\": \"Json.NET is a popular high-performance JSON framework for .NET\",\n      \"scope\": \"required\",\n      \"hashes\": [\n        {\n          \"alg\": \"SHA-512\",\n          \"content\": \"8E6572A04CA4D089FCAFE00E6D843214A5459BBB924731345D21D26C4B4125C643315E83A89A3207814B707C29ACF561021F36EACA3475BDC320A5D59E91A83C\"\n        }\n      ],\n      \"licenses\": [\n        {\n          \"license\": {\n            \"id\": \"MIT\"\n          }\n        }\n      ],\n      \"copyright\": \"Copyright \\u00A9 James Newton-King 2008\",\n      \"purl\": \"pkg:nuget/Newtonsoft.Json@12.0.1\",\n      \"externalReferences\": [\n        {\n          \"url\": \"https://www.newtonsoft.com/json\",\n          \"type\": \"website\"\n        },\n        {\n          \"url\": \"https://github.com/JamesNK/Newtonsoft.Json\",\n          \"type\": \"vcs\"\n        }\n      ]\n    }\n  ],\n  \"dependencies\": [\n    {\n      \"ref\": \"Fx@0.0.0\",\n      \"dependsOn\": [\n        \"pkg:nuget/Newtonsoft.Json@12.0.1\"\n      ]\n    },\n    {\n      \"ref\": \"pkg:nuget/Newtonsoft.Json@12.0.1\",\n      \"dependsOn\": []\n    }\n  ]\n}"
+   }
+  },
+  {
+   "chave": "{\"cmd\": [\"dotnet\", \"build\", \"<ALVO>\\\\src\\\\Fx\\\\Fx.csproj\", \"--nologo\", \"--no-incremental\", \"-p:EnableNETAnalyzers=true\", \"-p:AnalysisMode=All\", \"-p:AnalysisLevel=latest\", \"-p:TreatWarningsAsErrors=false\", \"-p:RunAnalyzersDuringBuild=true\"], \"env\": {\"DOTNET_CLI_UI_LANGUAGE\": \"pt-BR\"}}",
+   "codigo": 0,
+   "out": "  Determinando os projetos a serem restaurados...\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: O pacote 'Newtonsoft.Json' 12.0.1 tem uma alta vulnerabilidade de gravidade conhecida, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n  <ALVO>\\src\\Fx\\Fx.csproj restaurado (em 236 ms).\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: O pacote 'Newtonsoft.Json' 12.0.1 tem uma alta vulnerabilidade de gravidade conhecida, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n<ALVO>\\src\\Fx\\Cripto.cs(8,25): warning CA5351: Hash usa um algoritmo de criptografia desfeito MD5 (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca5351) [<ALVO>\\src\\Fx\\Fx.csproj]\r\n<ALVO>\\src\\Fx\\Cripto.cs(9,16): warning CA1850: Prefira o método estático “System.Security.Cryptography.MD5.HashData” ao invés de “ComputeHash' (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1850) [<ALVO>\\src\\Fx\\Fx.csproj]\r\n  Fx -> <ALVO>\\src\\Fx\\bin\\Debug\\net10.0\\Fx.dll\r\n\r\nCompilação com êxito.\r\n\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: O pacote 'Newtonsoft.Json' 12.0.1 tem uma alta vulnerabilidade de gravidade conhecida, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: O pacote 'Newtonsoft.Json' 12.0.1 tem uma alta vulnerabilidade de gravidade conhecida, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n<ALVO>\\src\\Fx\\Cripto.cs(8,25): warning CA5351: Hash usa um algoritmo de criptografia desfeito MD5 (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca5351) [<ALVO>\\src\\Fx\\Fx.csproj]\r\n<ALVO>\\src\\Fx\\Cripto.cs(9,16): warning CA1850: Prefira o método estático “System.Security.Cryptography.MD5.HashData” ao invés de “ComputeHash' (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1850) [<ALVO>\\src\\Fx\\Fx.csproj]\r\n    4 Aviso(s)\r\n    0 Erro(s)\r\n\r\nTempo Decorrido 00:00:01.55\r\n",
+   "err": "",
+   "duracao_s": 1.8,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"dotnet\", \"build\", \"<ALVO>\\\\src\\\\Fx\\\\Fx.csproj\", \"--nologo\", \"--no-incremental\"], \"env\": {\"DOTNET_CLI_UI_LANGUAGE\": \"pt-BR\"}}",
+   "codigo": 0,
+   "out": "  Determinando os projetos a serem restaurados...\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: O pacote 'Newtonsoft.Json' 12.0.1 tem uma alta vulnerabilidade de gravidade conhecida, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n  Todos os projetos estão atualizados para restauração.\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: O pacote 'Newtonsoft.Json' 12.0.1 tem uma alta vulnerabilidade de gravidade conhecida, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n  Fx -> <ALVO>\\src\\Fx\\bin\\Debug\\net10.0\\Fx.dll\r\n\r\nCompilação com êxito.\r\n\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: O pacote 'Newtonsoft.Json' 12.0.1 tem uma alta vulnerabilidade de gravidade conhecida, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: O pacote 'Newtonsoft.Json' 12.0.1 tem uma alta vulnerabilidade de gravidade conhecida, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n    2 Aviso(s)\r\n    0 Erro(s)\r\n\r\nTempo Decorrido 00:00:01.23\r\n",
+   "err": "",
+   "duracao_s": 1.5,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"dotnet\", \"build\", \"<ALVO_Q>\\\\src\\\\Fx\\\\Fx.csproj\", \"--nologo\", \"--no-incremental\", \"-p:EnableNETAnalyzers=true\", \"-p:AnalysisMode=All\", \"-p:AnalysisLevel=latest\", \"-p:TreatWarningsAsErrors=false\", \"-p:RunAnalyzersDuringBuild=true\"], \"env\": {}}",
+   "codigo": 1,
+   "out": "  Determining projects to restore...\r\n<ALVO_Q>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n  Restored <ALVO_Q>\\src\\Fx\\Fx.csproj (in 242 ms).\r\n<ALVO_Q>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n<ALVO_Q>\\src\\Fx\\Quebrado.cs(2,40): error CS1026: ) expected [<ALVO_Q>\\src\\Fx\\Fx.csproj]\r\n<ALVO_Q>\\src\\Fx\\Quebrado.cs(2,50): error CS1525: Invalid expression term ';' [<ALVO_Q>\\src\\Fx\\Fx.csproj]\r\n<ALVO_Q>\\src\\Fx\\Quebrado.cs(2,53): error CS1513: } expected [<ALVO_Q>\\src\\Fx\\Fx.csproj]\r\n\r\nBuild FAILED.\r\n\r\n<ALVO_Q>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n<ALVO_Q>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n<ALVO_Q>\\src\\Fx\\Quebrado.cs(2,40): error CS1026: ) expected [<ALVO_Q>\\src\\Fx\\Fx.csproj]\r\n<ALVO_Q>\\src\\Fx\\Quebrado.cs(2,50): error CS1525: Invalid expression term ';' [<ALVO_Q>\\src\\Fx\\Fx.csproj]\r\n<ALVO_Q>\\src\\Fx\\Quebrado.cs(2,53): error CS1513: } expected [<ALVO_Q>\\src\\Fx\\Fx.csproj]\r\n    2 Warning(s)\r\n    3 Error(s)\r\n\r\nTime Elapsed 00:00:01.45\r\n",
+   "err": "",
+   "duracao_s": 1.8,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"dotnet\", \"build\", \"<ALVO_Q>\\\\src\\\\Fx\\\\Fx.csproj\", \"--nologo\", \"--no-incremental\"], \"env\": {}}",
+   "codigo": 1,
+   "out": "  Determining projects to restore...\r\n<ALVO_Q>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n  All projects are up-to-date for restore.\r\n<ALVO_Q>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n<ALVO_Q>\\src\\Fx\\Quebrado.cs(2,40): error CS1026: ) expected [<ALVO_Q>\\src\\Fx\\Fx.csproj]\r\n<ALVO_Q>\\src\\Fx\\Quebrado.cs(2,50): error CS1525: Invalid expression term ';' [<ALVO_Q>\\src\\Fx\\Fx.csproj]\r\n<ALVO_Q>\\src\\Fx\\Quebrado.cs(2,53): error CS1513: } expected [<ALVO_Q>\\src\\Fx\\Fx.csproj]\r\n\r\nBuild FAILED.\r\n\r\n<ALVO_Q>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n<ALVO_Q>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n<ALVO_Q>\\src\\Fx\\Quebrado.cs(2,40): error CS1026: ) expected [<ALVO_Q>\\src\\Fx\\Fx.csproj]\r\n<ALVO_Q>\\src\\Fx\\Quebrado.cs(2,50): error CS1525: Invalid expression term ';' [<ALVO_Q>\\src\\Fx\\Fx.csproj]\r\n<ALVO_Q>\\src\\Fx\\Quebrado.cs(2,53): error CS1513: } expected [<ALVO_Q>\\src\\Fx\\Fx.csproj]\r\n    2 Warning(s)\r\n    3 Error(s)\r\n\r\nTime Elapsed 00:00:01.13\r\n",
+   "err": "",
+   "duracao_s": 1.4,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"dotnet\", \"list\", \"<ALVO>\\\\src\\\\Fx\\\\Fx.csproj\", \"package\", \"--vulnerable\", \"--include-transitive\"], \"env\": {\"DOTNET_CLI_UI_LANGUAGE\": \"pt-BR\"}}",
+   "codigo": 0,
+   "out": "  Determinando os projetos a serem restaurados...\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: O pacote 'Newtonsoft.Json' 12.0.1 tem uma alta vulnerabilidade de gravidade conhecida, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n  Todos os projetos estão atualizados para restauração.\r\n\r\nAs fontes a seguir foram usadas:\r\n   https://api.nuget.org/v3/index.json\r\n   C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\\r\n\r\nO projeto `Fx` tem os pacotes vulneráveis a seguir\r\n   [net10.0]: \r\n   Pacote de Nível Superior      Solicitado   Resolvido   Severidade   URL do aviso                                     \r\n   > Newtonsoft.Json             12.0.1       12.0.1      High         https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n\r\n",
+   "err": "",
+   "duracao_s": 1.8,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"dotnet\", \"list\", \"<ALVO_Q>\\\\src\\\\Fx\\\\Fx.csproj\", \"package\", \"--vulnerable\", \"--include-transitive\"], \"env\": {}}",
+   "codigo": 0,
+   "out": "  Determining projects to restore...\r\n<ALVO_Q>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n  All projects are up-to-date for restore.\r\n\r\nThe following sources were used:\r\n   https://api.nuget.org/v3/index.json\r\n   C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\\r\n\r\nProject `Fx` has the following vulnerable packages\r\n   [net10.0]: \r\n   Top-level Package      Requested   Resolved   Severity   Advisory URL                                     \r\n   > Newtonsoft.Json      12.0.1      12.0.1     High       https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n\r\n",
+   "err": "",
+   "duracao_s": 1.8,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"dotnet\", \"restore\", \"<ALVO>\\\\src\\\\Fx\\\\Fx.csproj\"], \"env\": {\"DOTNET_CLI_UI_LANGUAGE\": \"pt-BR\"}}",
+   "codigo": 0,
+   "out": "  Determinando os projetos a serem restaurados...\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: O pacote 'Newtonsoft.Json' 12.0.1 tem uma alta vulnerabilidade de gravidade conhecida, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n  Todos os projetos estão atualizados para restauração.\r\n",
+   "err": "",
+   "duracao_s": 1.1,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"dotnet\", \"restore\", \"<ALVO_Q>\\\\src\\\\Fx\\\\Fx.csproj\"], \"env\": {}}",
+   "codigo": 0,
+   "out": "  Determining projects to restore...\r\n<ALVO_Q>\\src\\Fx\\Fx.csproj : warning NU1903: Package 'Newtonsoft.Json' 12.0.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n  All projects are up-to-date for restore.\r\n",
+   "err": "",
+   "duracao_s": 0.9,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"dotnet\", \"test\", \"<ALVO>\\\\tests\\\\Fx.Tests\", \"--nologo\", \"--logger\", \"trx;LogFileName=prumo-0.trx\", \"--results-directory\", \"<ALVO>\\\\.prumo\\\\trx\"], \"env\": {\"DOTNET_CLI_UI_LANGUAGE\": \"pt-BR\"}}",
+   "codigo": 1,
+   "out": "  Determinando os projetos a serem restaurados...\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: O pacote 'Newtonsoft.Json' 12.0.1 tem uma alta vulnerabilidade de gravidade conhecida, https://github.com/advisories/GHSA-5crp-9r3c-p9vr [<ALVO>\\tests\\Fx.Tests\\Fx.Tests.csproj]\r\n  <ALVO>\\tests\\Fx.Tests\\Fx.Tests.csproj restaurado (em 284 ms).\r\n  1 de 2 projetos estão atualizados para restauração.\r\n<ALVO>\\src\\Fx\\Fx.csproj : warning NU1903: O pacote 'Newtonsoft.Json' 12.0.1 tem uma alta vulnerabilidade de gravidade conhecida, https://github.com/advisories/GHSA-5crp-9r3c-p9vr\r\n  Fx -> <ALVO>\\src\\Fx\\bin\\Debug\\net10.0\\Fx.dll\r\n  Fx.Tests -> <ALVO>\\tests\\Fx.Tests\\bin\\Debug\\net10.0\\Fx.Tests.dll\r\nExecução de teste para <ALVO>\\tests\\Fx.Tests\\bin\\Debug\\net10.0\\Fx.Tests.dll (.NETCoreApp,Version=v10.0)\r\n1 arquivos de teste no total corresponderam ao padrão especificado.\r\n  Com falha Fx.Tests.PlantadoTests.Vermelho [2 ms]\r\n  Mensagem de erro:\r\n   Assert.Equal() Failure: Values differ\r\nExpected: 1\r\nActual:   2\r\n  Rastreamento de pilha:\r\n     at Fx.Tests.PlantadoTests.Vermelho() in <ALVO>\\tests\\Fx.Tests\\PlantadoTests.cs:line 7\r\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)\r\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)\r\nArquivo de resultados: <ALVO>\\.prumo\\trx\\prumo-0.trx\r\n\r\nCom falha! – Com falha:     1, Aprovado:     1, Ignorado:     0, Total:     2, Duração: 22 ms - Fx.Tests.dll (net10.0)\r\n",
+   "err": "[xUnit.net 00:00:00.17]     Fx.Tests.PlantadoTests.Vermelho [FAIL]\r\n",
+   "duracao_s": 3.1,
+   "expirou": false,
+   "arquivos": {
+    "<ALVO>\\.prumo\\trx\\prumo-0.trx": "﻿<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<TestRun id=\"1fee7a06-f94f-4f65-966b-588d868cc251\" name=\"USUARIO@MAQUINA\" runUser=\"USUARIO\" xmlns=\"http://microsoft.com/schemas/VisualStudio/TeamTest/2010\">\n  <Times creation=\"2026-11-12T16:27:36.3198123-03:00\" queuing=\"2026-11-12T16:27:36.3198126-03:00\" start=\"2026-11-12T16:27:35.5753225-03:00\" finish=\"2026-11-12T16:27:36.3251251-03:00\" />\n  <TestSettings name=\"default\" id=\"faf07069-a794-43a4-9b5c-078478b8a18a\">\n    <Deployment runDeploymentRoot=\"&lt;USUARIO&gt;_DESKTOP-VPRVBHA_2026-11-12_16_27_36\" />\n  </TestSettings>\n  <Results>\n    <UnitTestResult executionId=\"92442cfd-d7da-4fac-a89a-1a505d40f33f\" testId=\"3ec2335a-933e-51ee-ecc5-59503f320334\" testName=\"Fx.Tests.PlantadoTests.Verde\" computerName=\"MAQUINA\" duration=\"00:00:00.0089041\" startTime=\"2026-11-12T16:27:36.2156575-03:00\" endTime=\"2026-11-12T16:27:36.2156963-03:00\" testType=\"13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b\" outcome=\"Passed\" testListId=\"8c84fa94-04c1-424b-9868-57a2d4851a1d\" relativeResultsDirectory=\"92442cfd-d7da-4fac-a89a-1a505d40f33f\" />\n    <UnitTestResult executionId=\"989a4533-b96f-46cd-8f91-6356491b96a3\" testId=\"374145cd-8cce-cf2f-fd94-c970452d16cb\" testName=\"Fx.Tests.PlantadoTests.Vermelho\" computerName=\"MAQUINA\" duration=\"00:00:00.0021801\" startTime=\"2026-11-12T16:27:36.2297880-03:00\" endTime=\"2026-11-12T16:27:36.2297882-03:00\" testType=\"13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b\" outcome=\"Failed\" testListId=\"8c84fa94-04c1-424b-9868-57a2d4851a1d\" relativeResultsDirectory=\"989a4533-b96f-46cd-8f91-6356491b96a3\">\n      <Output>\n        <ErrorInfo>\n          <Message>Assert.Equal() Failure: Values differ&#xD;\nExpected: 1&#xD;\nActual:   2</Message>\n          <StackTrace>   at Fx.Tests.PlantadoTests.Vermelho() in &lt;ALVO&gt;\\tests\\Fx.Tests\\PlantadoTests.cs:line 7&#xD;\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)&#xD;\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</StackTrace>\n        </ErrorInfo>\n      </Output>\n    </UnitTestResult>\n  </Results>\n  <TestDefinitions>\n    <UnitTest name=\"Fx.Tests.PlantadoTests.Vermelho\" storage=\"c:\\users\\daniel\\appdata\\local\\temp\\prumo-onda0-gauz60u6\\alvo\\tests\\fx.tests\\bin\\debug\\net10.0\\fx.tests.dll\" id=\"374145cd-8cce-cf2f-fd94-c970452d16cb\">\n      <Execution id=\"989a4533-b96f-46cd-8f91-6356491b96a3\" />\n      <TestMethod codeBase=\"&lt;ALVO&gt;\\tests\\Fx.Tests\\bin\\Debug\\net10.0\\Fx.Tests.dll\" adapterTypeName=\"executor://xunit/VsTestRunner2/netcoreapp\" className=\"Fx.Tests.PlantadoTests\" name=\"Vermelho\" />\n    </UnitTest>\n    <UnitTest name=\"Fx.Tests.PlantadoTests.Verde\" storage=\"c:\\users\\daniel\\appdata\\local\\temp\\prumo-onda0-gauz60u6\\alvo\\tests\\fx.tests\\bin\\debug\\net10.0\\fx.tests.dll\" id=\"3ec2335a-933e-51ee-ecc5-59503f320334\">\n      <Execution id=\"92442cfd-d7da-4fac-a89a-1a505d40f33f\" />\n      <TestMethod codeBase=\"&lt;ALVO&gt;\\tests\\Fx.Tests\\bin\\Debug\\net10.0\\Fx.Tests.dll\" adapterTypeName=\"executor://xunit/VsTestRunner2/netcoreapp\" className=\"Fx.Tests.PlantadoTests\" name=\"Verde\" />\n    </UnitTest>\n  </TestDefinitions>\n  <TestEntries>\n    <TestEntry testId=\"3ec2335a-933e-51ee-ecc5-59503f320334\" executionId=\"92442cfd-d7da-4fac-a89a-1a505d40f33f\" testListId=\"8c84fa94-04c1-424b-9868-57a2d4851a1d\" />\n    <TestEntry testId=\"374145cd-8cce-cf2f-fd94-c970452d16cb\" executionId=\"989a4533-b96f-46cd-8f91-6356491b96a3\" testListId=\"8c84fa94-04c1-424b-9868-57a2d4851a1d\" />\n  </TestEntries>\n  <TestLists>\n    <TestList name=\"Resultados que não estão em uma lista\" id=\"8c84fa94-04c1-424b-9868-57a2d4851a1d\" />\n    <TestList name=\"Todos os resultados carregados\" id=\"19431567-8539-422a-85d7-44ee4e166bda\" />\n  </TestLists>\n  <ResultSummary outcome=\"Failed\">\n    <Counters total=\"2\" executed=\"2\" passed=\"1\" failed=\"1\" error=\"0\" timeout=\"0\" aborted=\"0\" inconclusive=\"0\" passedButRunAborted=\"0\" notRunnable=\"0\" notExecuted=\"0\" disconnected=\"0\" warning=\"0\" completed=\"0\" inProgress=\"0\" pending=\"0\" />\n    <Output>\n      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 10.0.14)&#xD;\n[xUnit.net 00:00:00.07]   Discovering: Fx.Tests&#xD;\n[xUnit.net 00:00:00.11]   Discovered:  Fx.Tests&#xD;\n[xUnit.net 00:00:00.11]   Starting:    Fx.Tests&#xD;\n[xUnit.net 00:00:00.17]       Assert.Equal() Failure: Values differ&#xD;\n[xUnit.net 00:00:00.17]       Expected: 1&#xD;\n[xUnit.net 00:00:00.17]       Actual:   2&#xD;\n[xUnit.net 00:00:00.17]       Stack Trace:&#xD;\n[xUnit.net 00:00:00.17]         &lt;ALVO&gt;\\tests\\Fx.Tests\\PlantadoTests.cs(7,0): at Fx.Tests.PlantadoTests.Vermelho()&#xD;\n[xUnit.net 00:00:00.17]            at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)&#xD;\n[xUnit.net 00:00:00.17]            at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)&#xD;\n[xUnit.net 00:00:00.18]   Finished:    Fx.Tests&#xD;\n</StdOut>\n    </Output>\n    <RunInfos>\n      <RunInfo computerName=\"MAQUINA\" outcome=\"Error\" timestamp=\"2026-11-12T16:27:36.2276919-03:00\">\n        <Text>[xUnit.net 00:00:00.17]     Fx.Tests.PlantadoTests.Vermelho [FAIL]</Text>\n      </RunInfo>\n    </RunInfos>\n  </ResultSummary>\n</TestRun>"
+   }
+  },
+  {
+   "chave": "{\"cmd\": [\"git\", \"diff\", \"--unified=0\", \"2197523a922c40286279c3ece55ea29d1f119e81\", \"HEAD\", \"--\", \".gitleaksignore\"], \"env\": {}}",
+   "codigo": 0,
+   "out": "",
+   "err": "",
+   "duracao_s": 0.0,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"git\", \"merge-base\", \"HEAD\", \"origin/main\"], \"env\": {}}",
+   "codigo": 0,
+   "out": "2197523a922c40286279c3ece55ea29d1f119e81\n",
+   "err": "",
+   "duracao_s": 0.0,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"cmd\": [\"git\", \"rev-parse\", \"--abbrev-ref\", \"origin/HEAD\"], \"env\": {}}",
+   "codigo": 0,
+   "out": "origin/main\n",
+   "err": "",
+   "duracao_s": 0.0,
+   "expirou": false,
+   "arquivos": {}
+  },
+  {
+   "chave": "{\"executavel\": \"docker\"}",
+   "existe": true
+  },
+  {
+   "chave": "{\"executavel\": \"dotnet\"}",
+   "existe": true
+  }
+ ],
+ "observacoes": {}
+}
