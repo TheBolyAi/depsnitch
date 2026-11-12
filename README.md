@@ -8,6 +8,13 @@ do repositório e produz um relatório único, sem filtro.
 
 ---
 
+## Documentação
+
+- [`docs/guia-rapido.md`](docs/guia-rapido.md): o que é, o que precisa, como instalar, rodar e ler o relatório.
+- [`docs/referencia.md`](docs/referencia.md): perfil, etapas, gates, códigos de saída, baseline de segredos, protocolos do revisor e limites conhecidos.
+
+---
+
 ## Para que serve, e para que NÃO serve
 
 **Serve** para duas coisas, conforme o perfil:
