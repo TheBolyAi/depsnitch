@@ -1,0 +1,30 @@
+# Piloto do processo (backend). Feito de perfis/_modelo-dotnet.yml; o que ele nao cobre esta la.
+# Levantado em 2026-11-12 (prumo-notas-ci-local/gates-F0-varredura.md): 6 projetos net7.0, 1 de teste xUnit.
+# net7.0 e "no go" para o produto (precisa ir para .NET 10); a analise usa o runtime 7.0.20 desta maquina.
+nome: TextAnalyzer
+
+repo:
+  url: https://gitlab.teleperformance.com.br/arquitetura/textanalyzer.git
+  ref: master
+
+etapas:
+  - segredos
+  - dependencias
+  - dependencias-dotnet
+  - sast-dotnet
+  - testes
+  - sbom
+
+dotnet:
+  solution: TPTextAnalyzer.sln
+  test_projects:
+    - TPTextAnalyzer.Tests
+
+politica:
+  modo: portao
+  regras: [G1, G2]
+
+timeouts:
+  segredos: 1800
+  dependencias: 1800
+  sast: 5400

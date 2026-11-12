@@ -1,0 +1,28 @@
+# Piloto do processo (front). Feito de perfis/_modelo-react.yml; o que ele nao cobre esta la.
+# Levantado em 2026-11-12 (prumo-notas-ci-local/gates-F0-varredura.md): React 18 + Vite + TS, package-lock.json,
+# vitest no package.json e 0 arquivos de teste.
+nome: TextAnalyzerApp
+
+repo:
+  url: https://gitlab.teleperformance.com.br/arquitetura/textanalyzerapp.git
+  ref: master
+
+etapas:
+  - segredos
+  - dependencias
+  - sast
+
+sast:
+  caminho: src
+  regras:
+    - p/typescript
+    - p/react
+
+politica:
+  modo: portao
+  regras: [G1, G2]
+
+timeouts:
+  segredos: 1800
+  dependencias: 1800
+  sast: 5400

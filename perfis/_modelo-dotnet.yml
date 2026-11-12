@@ -1,0 +1,38 @@
+# Modelo de perfil: produto .NET sem front no mesmo repositorio.
+# Copie para perfis/<produto>.yml e troque os <...>. Decisao: ADR-0013 (prumo-notas-ci-local/03-adr).
+#
+# O QUE ESTE MODELO NAO COBRE (leia antes de confiar no relatorio):
+# - NuGet sem packages.lock.json: o osv nao le NuGet; so o dotnet list --vulnerable cobre (Onda 4).
+# - Versao flutuante (ex.: 4.10.*): o restore pode mudar entre duas corridas do mesmo commit.
+# - Projeto de teste fora de test_projects nao roda (o G1 vai acusar isso so a partir da Fase 4).
+# - Framework fora de suporte (net7.0 etc.) nao e acusado.
+# - Front no mesmo repositorio: junte o bloco sast do _modelo-react.yml e aponte sast.caminho.
+# - Sem 'sast' (semgrep) de proposito: sem TypeScript, ele le 0 arquivos e diz "executou, 0".
+nome: <Produto>
+
+repo:
+  url: https://gitlab.teleperformance.com.br/<grupo>/<repo>.git
+  ref: master            # a branch do MR vem por --ref
+
+etapas:
+  - segredos
+  - dependencias
+  - dependencias-dotnet
+  - sast-dotnet
+  - testes
+  - sbom
+
+dotnet:
+  solution: <arquivo>.sln        # a solution inteira, nao um .csproj
+  test_projects:
+    - <pasta do projeto de teste>
+
+# Lido a partir da Fase 4 (ADR-0013). Antes disso o prumo ignora este bloco.
+politica:
+  modo: portao
+  regras: [G1, G2]
+
+timeouts:
+  segredos: 1800
+  dependencias: 1800
+  sast: 5400
