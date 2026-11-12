@@ -1,39 +1,57 @@
 # Prumo: guia rápido
 
-Para quem vai **rodar** o prumo: o dev que quer conferir a própria branch e o revisor que decide um merge. Os detalhes (perfil, regras dos gates, limites) estão em [`referencia.md`](referencia.md).
+Passo a passo para quem vai **rodar** o prumo: o dev que quer conferir a própria branch antes de abrir o MR e o revisor que decide o merge.
 
-## O que é
+Os comandos são para **PowerShell no Windows**. Todos foram executados num clone novo em 12/11/2026. Os detalhes (perfil, regras completas, limites) estão em [`referencia.md`](referencia.md).
 
-O prumo clona uma branch do repositório num diretório limpo, roda um conjunto de verificações e gera **um relatório HTML**. No topo do relatório está o veredito: **PODE MERGEAR** ou **NÃO MERGEAR**.
+## Em uma frase
 
-Ele mede o repositório, não a sua máquina: arquivo não commitado e `bin/` antigo não entram.
+Você dá ao prumo o nome de uma branch. Ele baixa essa branch numa pasta limpa, roda as verificações e gera um relatório HTML que diz no topo **PODE MERGEAR** ou **NÃO MERGEAR**.
 
-## O que ele verifica
+![Topo do relatório: veredito, gates e visão geral](img/relatorio-topo.png)
 
-| verificação | ferramenta | bloqueia o merge? |
+## Palavras que aparecem aqui
+
+| palavra | o que quer dizer |
+|---|---|
+| **gate** | uma verificação que bloqueia o merge. São duas: **G1** (build e testes) e **G2** (segredos) |
+| **aviso** | qualquer outra verificação. Aparece no relatório, mas não bloqueia |
+| **perfil** | o arquivo que diz ao prumo qual repositório analisar e como. Um por repositório, em `perfis/` |
+| **ref** | o nome da branch (ou tag) a analisar |
+| **hash** | o identificador do commit analisado. Aparece no topo do relatório |
+| **segredo** | senha, token ou chave escrita no código ou no histórico do git |
+
+## Parte 1: preparar a máquina (uma vez só)
+
+### Passo 1. Instale o que falta
+
+Abra o PowerShell e confira cada item. Se o comando de conferência der erro, rode o de instalação e **abra um PowerShell novo** depois.
+
+| item | conferir | instalar |
 |---|---|---|
-| segredos no código e no histórico | gitleaks | **sim (gate G2)** |
-| build e testes (.NET) | `dotnet build` e `dotnet test` | **sim (gate G1)** |
-| dependências vulneráveis | osv-scanner, `dotnet list --vulnerable` | não, é aviso |
-| análise de código | Roslyn (C#), semgrep (TypeScript/React) | não, é aviso |
-| componentes e licenças | CycloneDX | não, é aviso |
+| Git | `git --version` | `winget install --id Git.Git -e` |
+| Python 3.11 ou mais novo | `python --version` | `winget install --id Python.Python.3.12 -e` |
+| Docker Desktop | `docker info --format "{{.ServerVersion}}"` | `winget install --id Docker.DockerDesktop -e` |
 
-Só os dois gates bloqueiam. O resto você lê e decide.
+O Docker precisa estar **aberto** (ícone na bandeja, sem aviso de erro). Se `docker info` responder com um número de versão, está ok. Se responder com erro de `dockerDesktopLinuxEngine`, o Docker Desktop está fechado: abra e espere.
 
-## O que você precisa ter na máquina
+**Só para produto .NET** (repositório com `.sln` ou `.csproj`):
 
-- **Python 3.11 ou mais novo**;
-- **Docker Desktop ligado** (gitleaks, osv e semgrep rodam em contêiner);
-- **git** com acesso de leitura ao GitLab (o login normal do Git Credential Manager serve);
-- para produto .NET: o **.NET SDK**, o **runtime do framework do produto** (um produto `net7.0` precisa do runtime 7) e a ferramenta do SBOM:
+| item | conferir | instalar |
+|---|---|---|
+| .NET SDK | `dotnet --list-sdks` | `winget install --id Microsoft.DotNet.SDK.10 -e` |
+| runtime do framework do produto | `dotnet --list-runtimes` | exemplo para `net7.0`: `winget install --id Microsoft.DotNet.Runtime.7 -e` e `winget install --id Microsoft.DotNet.AspNetCore.7 -e` |
+| ferramenta do SBOM | `dotnet tool list -g` (procure `cyclonedx`) | `dotnet tool install --global CycloneDX` |
 
-  ```powershell
-  dotnet tool install --global CycloneDX
-  ```
+Como saber o framework do produto: abra um `.csproj` do repositório e veja a linha `<TargetFramework>`. Se estiver `net7.0`, o runtime 7 precisa aparecer em `dotnet --list-runtimes`. Um SDK mais novo compila os frameworks antigos, mas **só roda os testes** se o runtime daquela versão estiver instalado.
 
-Sem o Docker, o gate de segredos não roda e o veredito sai "verificação incompleta". Sem o runtime do produto, acontece o mesmo com o gate de testes.
+### Passo 2. Garanta o acesso ao GitLab
 
-## Instalar
+O prumo usa o login do git da sua máquina. Teste clonando qualquer repositório seu do GitLab uma vez. Se o Windows pedir login, faça: ele fica guardado.
+
+### Passo 3. Baixe e instale o prumo
+
+Escolha uma pasta de trabalho (por exemplo `C:\src`) e rode:
 
 ```powershell
 git clone https://gitlab.teleperformance.com.br/amorim.286/prumo.git
@@ -42,67 +60,109 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-## Rodar
+Se o `git clone` disser que o repositório não existe, você não tem acesso a ele: peça à Arquitetura.
 
-Todos os comandos são dados na pasta do prumo.
+### Passo 4. Confira que funcionou
 
 ```powershell
-# o que o perfil vai rodar, sem executar nada
-.venv\Scripts\python -m prumo plano --perfil textanalyzer
+.venv\Scripts\python -m prumo plano --perfil textanalyzerapp
+```
 
-# verificar a branch de um MR
+Tem de aparecer algo assim, com `docker : ok`:
+
+```
+perfil    : textanalyzerapp
+repo      : https://gitlab.teleperformance.com.br/arquitetura/textanalyzerapp.git
+ref       : master
+docker    : ok — 27.4.0
+
+etapas:
+  - segredos               container
+  - dependencias           container
+  - sast                   container
+```
+
+Se aparecer `docker : INDISPONIVEL`, volte ao passo 1.
+
+## Parte 2: rodar
+
+### Passo 5. Descubra o perfil e a branch
+
+- **Perfil:** veja os arquivos em `perfis\`. O nome do perfil é o nome do arquivo sem `.yml`, e a primeira linha de cada arquivo diz de que repositório ele é. Hoje existem `textanalyzer` (backend) e `textanalyzerapp` (front). Os que começam com `_modelo` não são para rodar. Se o seu repositório não tem perfil, peça à Arquitetura (ou veja "Produto novo" na referência).
+- **Branch:** é o nome da branch do MR, como aparece no topo da página do MR no GitLab (por exemplo `1234-correcao-login`). Use o **nome**, não o hash do commit.
+
+### Passo 6. Atualize o prumo e rode
+
+Sempre dentro da pasta `prumo`:
+
+```powershell
+git pull
 .venv\Scripts\python -m prumo executar --perfil textanalyzer --ref 1234-correcao-login
 ```
 
-- `--perfil` é o nome do arquivo em `perfis/`, sem o `.yml`. Cada produto tem o seu. Se o produto tem back e front em repositórios separados, são dois perfis e duas corridas.
-- `--ref` é a **branch** (ou tag) a verificar. Sem ele, roda a branch padrão do perfil. Hash de commit não é aceito.
+Troque `textanalyzer` pelo seu perfil e `1234-correcao-login` pela sua branch. Sem o `--ref`, ele analisa a branch principal.
 
-No fim, o terminal mostra o caminho do relatório e o veredito:
+Se o MR mexe no backend e no front, e eles são repositórios separados, rode uma vez para cada perfil.
+
+Enquanto roda, o terminal mostra cada etapa. No fim aparece:
 
 ```
-[prumo] relatorio: ...\relatorios\textanalyzer-20261112-163732.html
+[prumo] relatorio: C:\src\prumo\relatorios\textanalyzer-20261112-163732.html
 [prumo] G1: PASSOU - build ok e testes verdes com TRX: TPTextAnalyzer.Tests: verde
 [prumo] G2: REPROVADO - 13 segredo(s) fora do .gitleaksignore
 [prumo] veredito: NAO MERGEAR: reprovado (codigo 1)
 ```
 
-Uma corrida do piloto .NET leva cerca de 1,5 a 2,5 minutos; a do front, cerca de 40 segundos.
+Tempo medido nos pilotos: backend .NET de 1,5 a 2,5 minutos; front cerca de 40 segundos.
 
-## Ler o relatório
+### Passo 7. Abra o relatório
 
-Abra o HTML no navegador (na pré-visualização do Teams ou do e-mail ele aparece sem abas nem busca).
+Copie o caminho da linha `[prumo] relatorio:` e abra **no navegador** (cole na barra de endereço ou dê dois cliques no arquivo). Não leia pela pré-visualização do Teams ou do e-mail: lá ele aparece sem abas e sem busca.
 
-1. **Confira o hash.** O commit no topo tem de ser o último commit do MR.
-2. **Leia o veredito** e o motivo de cada gate.
-3. **Visão geral:** quantos achados por severidade, o que olhar primeiro, as regras e os arquivos com mais achados.
-4. **Abas por categoria:** os achados vêm agrupados por regra. Use a busca e os botões de severidade para filtrar. Clicar na regra abre a documentação; clicar no arquivo abre o GitLab na linha.
+## Parte 3: ler o relatório
 
-## O que fazer com cada veredito
+### Passo 8. Confira o hash
 
-| veredito | código de saída | o que fazer |
+No topo, ao lado de `commit`, está o hash analisado. Ele tem de ser **igual ao último commit do MR** no GitLab. Se for diferente, alguém fez push depois: rode de novo.
+
+### Passo 9. Leia o veredito
+
+| o que aparece | o que significa | o que você faz |
 |---|---|---|
-| **PODE MERGEAR** | 0 | os gates passaram. Leia os avisos e siga |
-| **PODE MERGEAR; ver os avisos que não rodaram** | 2 | os gates passaram, mas uma verificação de aviso não rodou (por exemplo, sem rede). Decida se vale rodar de novo |
-| **NÃO MERGEAR: reprovado** | 1 | build quebrado, teste falhando ou segredo novo. O autor do MR corrige |
-| **NÃO MERGEAR: verificação incompleta** | 4 | um gate não rodou. Veja o motivo no cartão do gate, resolva e rode de novo |
-| (erro antes do relatório) | 3 | perfil inexistente, clone que falhou. Leia a mensagem no terminal |
+| **PODE MERGEAR** | os dois gates passaram e tudo rodou | leia os avisos (passo 10) e siga |
+| **PODE MERGEAR; ver os avisos que não rodaram** | os gates passaram, mas uma verificação de aviso não rodou | veja qual foi na faixa amarela. Se foi falta de rede, rode de novo |
+| **NÃO MERGEAR: reprovado** | build quebrado, teste falhando ou segredo novo | o cartão do gate diz qual. O autor do MR corrige e você roda de novo |
+| **NÃO MERGEAR: verificação incompleta** | um gate **não rodou**. Não quer dizer que o código está ruim | o cartão do gate diz o motivo. Veja "Deu problema" abaixo, resolva e rode de novo |
 
-**Segredo encontrado não se resolve apagando do código.** A credencial precisa ser rotacionada. O caminho para segredo antigo (baseline) está na referência.
+Cada gate tem um cartão com o estado e o motivo:
 
-## Problemas comuns
+- **G1 · build e testes:** `PASSOU`, `REPROVADO`, `NAO EXECUTADO` ou `NAO SE APLICA` (repositório sem .NET).
+- **G2 · segredos:** `PASSOU`, `REPROVADO` ou `NAO EXECUTADO`.
 
-| sintoma | causa provável | o que fazer |
-|---|---|---|
-| G2 "gitleaks indisponivel: daemon do Docker nao respondeu" | Docker Desktop fechado | abra o Docker e rode de novo |
-| G1 "nao executou (sem TRX...)" | falta o runtime do framework do produto | instale o runtime (`winget install Microsoft.DotNet.Runtime.7`, por exemplo) |
-| G1 "Build nao executou (erro de ambiente...)" com `NU1301` | NuGet inacessível (rede, proxy) | confira a rede e rode de novo |
-| G1 "Projeto de teste fora do perfil" | o repositório ganhou um projeto de teste que o perfil não lista | inclua em `dotnet.test_projects` do perfil |
-| "clone falhou ... Remote branch ... not found" | `--ref` com hash ou com nome errado | use o nome da branch |
-| "clone falhou por autenticacao" | sem credencial do GitLab | faça um `git clone` manual do repositório uma vez, para o Credential Manager guardar o login |
+### Passo 10. Leia os avisos
 
-## Depois de rodar
+Na **Visão geral**:
 
-O prumo ainda **não apaga o clone sozinho**: sobra uma pasta `prumo-*` no `%TEMP%` com o histórico do repositório. Apague depois de cada corrida:
+- os cartões de severidade mostram quantos achados há; clicar num deles filtra as abas;
+- **"O que olhar primeiro"** lista onde estão os críticos e altos;
+- os dois rankings mostram as regras e os arquivos com mais achados.
+
+Nas **abas** (Segredos, Dependências, Código...), os achados vêm agrupados por regra:
+
+![Aba de dependências: grupos por advisory, busca e filtro](img/relatorio-aba.png)
+
+- clique num grupo para abrir a lista de ocorrências;
+- digite na busca o nome de um arquivo, de uma regra ou parte da mensagem;
+- os botões `CRÍTICA`, `ALTA`... ligam e desligam cada severidade;
+- o identificador da regra é um link para a documentação dela;
+- o arquivo é um link para o GitLab, na linha e no commit analisado.
+
+Avisos não bloqueiam o merge. Eles servem para o revisor comentar e para o time priorizar.
+
+### Passo 11. Guarde o relatório e limpe a máquina
+
+1. Anexe o arquivo HTML ao card do ADO.
+2. Apague a cópia do repositório que o prumo deixa no `%TEMP%` (ele ainda não apaga sozinho):
 
 ```powershell
 Get-ChildItem $env:TEMP -Directory -Filter 'prumo-*' | ForEach-Object {
@@ -111,4 +171,76 @@ Get-ChildItem $env:TEMP -Directory -Filter 'prumo-*' | ForEach-Object {
 }
 ```
 
-Os relatórios ficam em `relatorios\` e não vão para o git. O relatório não traz o valor de nenhum segredo, mas traz o arquivo, a linha e o autor de cada um: não compartilhe fora do time.
+O relatório não traz o valor de nenhum segredo, mas traz o arquivo, a linha e o autor de cada um. Não mande para fora do time.
+
+## Deu problema
+
+Procure o texto que apareceu no cartão do gate ou no terminal.
+
+| o que apareceu | por quê | como resolver |
+|---|---|---|
+| `G2: NAO EXECUTADO - gitleaks indisponivel: daemon do Docker nao respondeu` | o Docker Desktop está fechado | abra o Docker, espere iniciar e rode de novo |
+| `G2: NAO EXECUTADO - gitleaks indisponivel: docker nao esta no PATH` | o Docker não está instalado, ou o PowerShell foi aberto antes da instalação | instale (passo 1) e abra um PowerShell novo |
+| `G1: NAO EXECUTADO - ...: nao executou (sem TRX, rc=1)` | falta o runtime do framework do produto | instale o runtime (passo 1) e rode de novo |
+| `G1: NAO EXECUTADO - Build nao executou (erro de ambiente, nao de codigo)` | o NuGet não respondeu (rede, VPN, proxy) | confira a rede e rode de novo |
+| `G1: NAO EXECUTADO - Projeto de teste fora do perfil: ...` | o repositório tem um projeto de teste que o perfil não lista | peça à Arquitetura para incluir no perfil (ou inclua em `dotnet.test_projects`) |
+| `G1: NAO EXECUTADO - Repositorio .NET sem nenhum projeto de teste` | o produto não tem teste automatizado | o G1 só passa com pelo menos um projeto de teste |
+| `G1: REPROVADO - Build falhou` | o código da branch não compila | o autor corrige |
+| `G1: REPROVADO - ...: VERMELHO` | um teste falhou | o autor corrige. O detalhe mostra quantos falharam |
+| `G2: REPROVADO - N segredo(s) fora do .gitleaksignore` | há senha, token ou chave no código ou no histórico | veja a seção abaixo |
+| `G2: REPROVADO - baseline de segredos vencida` | o prazo de rotação dos segredos antigos passou | rotacione as credenciais (seção abaixo) |
+| `clone falhou: ... Remote branch ... not found` | o nome da branch está errado, ou você passou um hash | use o nome exato da branch |
+| `clone falhou por autenticacao` | o git não tem login do GitLab | faça o passo 2 |
+| `clone falhou: ... Could not resolve host` | sem rede ou sem VPN | confira a conexão |
+| `perfil '...' nao existe. Disponiveis: ...` | nome do perfil errado | use um dos nomes listados na mensagem |
+
+## O G2 reprovou por segredo. E agora?
+
+Abra a aba **Segredos** do relatório. Cada achado mostra o arquivo, a linha e um **fingerprint** (um texto no formato `commit:arquivo:regra:linha`).
+
+**Apagar o segredo do código não resolve.** Ele continua no histórico do git, e a credencial continua valendo.
+
+### Se o segredo entrou nesta branch (é novo)
+
+1. Trate a credencial como vazada: **troque-a** no sistema de origem (rotação).
+2. Tire o valor do código e leia-o de configuração segura.
+3. Rode o prumo de novo.
+
+### Se o segredo é antigo (já estava no repositório)
+
+Ele não é culpa deste MR, mas precisa de dono e de prazo:
+
+1. Abra um card de rotação no ADO, com responsável e data.
+2. Na raiz do repositório, crie (ou edite) o arquivo `.gitleaksignore` com este bloco, usando o número do card, a data do card e os fingerprints copiados do relatório:
+
+   ```
+   # prumo:baseline card=AB#1234 valido-ate=2026-12-31
+   3e0b8424038ba4963372f35b70a2302142498f26:config/app.settings.json:gitlab-pat:3
+   ```
+
+3. Faça commit desse arquivo por MR. O revisor confere.
+4. A partir daí o G2 passa e mostra no cartão "baseline em vigor", com o card e a validade.
+5. **Quando a data vencer, o G2 volta a reprovar.** Rotacione antes.
+
+Depois de rotacionar, troque o cabeçalho por um comentário simples, **na linha de cima** do fingerprint:
+
+```
+# AB#1234 rotacionado em 2026-11-20
+3e0b8424038ba4963372f35b70a2302142498f26:config/app.settings.json:gitlab-pat:3
+```
+
+Atenção: o comentário tem de ficar **na linha de cima**. Se você escrever `# AB#1234` na mesma linha do fingerprint, o gitleaks ignora a linha inteira e o segredo continua aparecendo. O relatório avisa quando isso acontece.
+
+## Perguntas rápidas
+
+**Posso rodar na minha branch antes de abrir o MR?** Pode, e é o melhor jeito de não ser reprovado depois. A branch precisa estar no GitLab (com `git push`): o prumo analisa o que está lá, não a sua pasta.
+
+**Mudei o código e não fiz push. O prumo vê?** Não. Ele clona do GitLab.
+
+**O relatório disse "0 achados" em dependências num projeto .NET. Está limpo?** Não necessariamente. Uma das duas ferramentas de dependência não lê pacotes NuGet sem lockfile. Olhe a ferramenta `dotnet-vulnerable` na mesma aba.
+
+**Onde ficam os relatórios antigos?** Na pasta `relatorios\` do prumo. Eles não vão para o git.
+
+**O código de saída serve para quê?** Para scripts: 0 aprovado, 1 reprovado, 2 aprovado com aviso incompleto, 3 erro do prumo, 4 gate não executado.
+
+**Travou ou deu um erro que não está aqui.** Copie a mensagem do terminal e o cartão do gate e mande para a Arquitetura.
