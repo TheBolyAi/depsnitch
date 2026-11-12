@@ -10,18 +10,23 @@ do repositório e produz um relatório único, sem filtro.
 
 ## Para que serve, e para que NÃO serve
 
-**Serve** para responder *"qual o estado real deste código?"* com evidência, num relatório que dá
-para mandar por e-mail. Roda o tempo que precisar — a leitura importa mais que a velocidade.
+**Serve** para duas coisas, conforme o perfil:
 
-**Não serve** como portão de merge. Portão é a skill de review, que olha o *diff* e é rápida. Se as
-duas virarem a mesma coisa, a lenta contamina a rápida e ninguém roda nenhuma.
+1. **Diagnóstico (modo relatório):** responder *"qual o estado real deste código?"* com evidência,
+   num relatório que dá para mandar por e-mail. Roda o tempo que precisar.
+2. **Verificação do processo dos produtos (modo portão, ADR-0013):** enquanto não há CI, o revisor
+   do MR roda o prumo contra a branch do MR e decide o merge pelo **topo do relatório**, onde estão os
+   gates **G1** (build e testes) e **G2** (segredos). Ver "Gates do processo (G1 e G2)" abaixo.
 
-| | prumo | skill de review |
-|---|---|---|
-| escopo | solução inteira | o diff |
-| quando | agendado ou sob demanda | antes de cada MR |
-| duração aceitável | horas | ~1 min |
-| filtra o que já existe? | **não** — mostra tudo | **sim** — só o que o diff introduz |
+**Não substitui** a skill de review. Ela olha o *diff* e opina sobre o que mudou; o prumo olha a
+solução inteira e só bloqueia nos dois gates. Os outros achados do prumo são aviso.
+
+| | prumo (modo portão) | prumo (modo relatório) | skill de review |
+|---|---|---|---|
+| escopo | solução inteira | solução inteira | o diff |
+| quando | antes de cada merge, pelo revisor | agendado ou sob demanda | antes de cada MR |
+| bloqueia? | só G1 e G2 | nunca | veredito do revisor |
+| filtra o que já existe? | só segredo em baseline | **não**, mostra tudo | **sim**, só o que o diff introduz |
 
 ---
 
@@ -35,12 +40,23 @@ O número que sai é o do repositório, não o do notebook.
 
 ## Instalação
 
-Python 3.11+ e Docker Desktop. As ferramentas de análise vivem em container com **tag pinada** —
-nada é instalado na máquina.
+As ferramentas de segurança vivem em container com **tag pinada**. O resto é nativo.
 
-```bash
-pip install pyyaml
-```
+| o quê | por quê | sem ele |
+|---|---|---|
+| Python 3.11+ e `pip install -r requirements.txt` (`pyyaml`) | o prumo | não roda |
+| Docker Desktop ligado | gitleaks, osv, semgrep | G2 **NÃO EXECUTADO**, código 4 |
+| .NET SDK **e o runtime do framework do produto** (ex.: `net7.0` precisa do runtime 7) | build, testes, Roslyn, SBOM | G1 **NÃO EXECUTADO** (o testhost não sobe) |
+| tool global `dotnet-CycloneDX` | SBOM .NET | etapa `falhou` (aviso) |
+| `git` com leitura no GitLab (Git Credential Manager ou `PRUMO_GIT_TOKEN`) | clone | código 3 |
+
+Testes do próprio prumo: `testes/LEIAME.md` (`pip install -r requirements-dev.txt` e `python -m pytest`,
+sem Docker).
+
+⚠️ **O clone fica no `%TEMP%`** (`prumo-*\alvo\.git`, com o histórico inteiro e os segredos dele) e,
+com `PRUMO_GIT_TOKEN`, o token fica no `.git/config` desse clone **e** no Gerenciador de Credenciais do
+Windows (medido em 12/11/2026). Correção na Onda 1. Até lá, apague `%TEMP%\prumo-*` depois de rodar e
+prefira o Git Credential Manager ao token.
 
 ⚠️ **Tag pinada, nunca `latest`.** Scan que muda de resultado sozinho entre duas execuções não
 serve para comparar nada.
@@ -59,11 +75,70 @@ python -m prumo executar --perfil agentflow
 # só uma categoria, para iterar rápido
 python -m prumo executar --perfil agentflow --so segredos
 
+# verificação de um MR: a branch do MR, pelo perfil do produto (modo portão)
+python -m prumo executar --perfil textanalyzer --ref 1234-correcao-login
+
 # instala o gancho de pre-push num repositorio alvo
 python -m prumo gancho --instalar "E:/caminho/do/repo"
 ```
 
 O relatório sai em `relatorios/<perfil>-<data>.html`, autocontido.
+
+⚠️ `--ref` aceita **branch ou tag**, não hash de commit (`git clone --branch` recusa; o prumo sai com 3).
+O hash que vale é o que aparece no topo do relatório: confira com o último commit do MR.
+
+---
+
+## Gates do processo (G1 e G2)
+
+Decisão: ADR-0013 (`prumo-notas-ci-local/03-adr/`). Ligados por perfil:
+
+```yaml
+politica:
+  modo: portao        # sem o bloco = modo relatorio (sem gates)
+  regras: [G1, G2]    # outro nome = perfil invalido (codigo 3)
+```
+
+| gate | reprova quando | não executado quando | não se aplica |
+|---|---|---|---|
+| **G1** build e testes | build quebra com erro de C#, ou o TRX tem teste falhando | timeout, restore sem rede, testhost que não sobe, TRX ausente ou com 0 executados, projeto de teste do perfil ausente no clone, projeto de teste do clone fora do perfil, **repositório .NET sem nenhum projeto de teste** | o clone não tem `.sln` nem `.csproj` |
+| **G2** segredos | o gitleaks acha segredo **fora** do `.gitleaksignore`, ou a baseline de segredos venceu | Docker fechado, gitleaks sem prova de leitura (`N commits scanned` ausente ou zero, saída que não é JSON, código incoerente), bloco de baseline mal formado | — |
+
+**Gate que não rodou nunca passa.** A prova de leitura existe porque o gitleaks já respondeu
+"executou, 0" com a imagem inexistente e "no leaks found" numa pasta sem `.git`.
+
+### Código de saída
+
+| código | significado | frase no topo |
+|---|---|---|
+| 0 | aprovado e completo | PODE MERGEAR |
+| 1 | gate reprovado | NAO MERGEAR: reprovado |
+| 2 | gates aprovados, alguma etapa de aviso não terminou | PODE MERGEAR; ver os avisos que nao rodaram |
+| 3 | erro do prumo: perfil inválido, clone que falhou, erro interno | — |
+| 4 | gate não executado | NAO MERGEAR: verificacao incompleta |
+
+Precedência: 3 > 1 > 4 > 2 > 0. Sem `politica`, só 0, 2 e 3. Script que não conhece um código deve
+tratá-lo como falha.
+
+### Segredo legado: baseline e `.gitleaksignore`
+
+Segredo antigo achado na primeira verificação entra numa **baseline com prazo**, no `.gitleaksignore`
+da raiz do repositório, commitado por MR:
+
+```
+# prumo:baseline card=AB#1234 valido-ate=2026-12-31
+<fingerprint do gitleaks>
+<fingerprint do gitleaks>
+```
+
+- O fingerprint (`commit:arquivo:regra:linha`) aparece no detalhe de cada achado do G2.
+- A data vem do card de rotação; não há prazo padrão. **Baseline vencida reprova o G2.**
+- Depois de rotacionado, o fingerprint sai do bloco e fica com o comentário **na linha de cima**:
+  `# AB#1234 rotacionado em 2026-11-20`.
+- ⚠️ **Comentário na mesma linha do fingerprint não funciona:** o gitleaks não suprime e não avisa
+  (medido no 8.21.2). O prumo lista essa linha como aviso no topo do G2.
+- O topo do G2 lista as linhas do `.gitleaksignore` **alteradas nesta branch** em relação à principal:
+  o mesmo MR pode trazer o segredo e a linha que o ignora. Quem confere é o revisor.
 
 ---
 
@@ -74,11 +149,11 @@ O relatório sai em `relatorios/<perfil>-<data>.html`, autocontido.
 | segredos (inclui histórico) | gitleaks | container |
 | dependência vulnerável | osv-scanner | container |
 | dependência .NET (conferência) | `dotnet list package --vulnerable` | nativo |
-| dependência npm (conferência) | `npm audit` | nativo |
+| dependência npm (conferência) | `npm audit` | **não implementado** (o osv lê o `package-lock.json`) |
 | SAST | semgrep | container |
 | SBOM .NET | CycloneDX | nativo (tool global) |
-| SBOM npm | cyclonedx-npm | container |
-| build e testes | `dotnet build` / `dotnet test` | nativo |
+| SBOM npm | cyclonedx-npm | **não implementado** (Onda 4) |
+| build e testes | `dotnet build` / `dotnet test --logger trx` | nativo |
 
 **Docker para as ferramentas de segurança** — versão pinada, nada instalado na máquina.
 **Nativo para build e teste** — o SDK já está aí e container montando volume do Windows é lento.
@@ -91,7 +166,8 @@ dois faz o prumo depender de ambiente de pé. ZAP separado, contra a URL do depl
 ## Degradação graciosa
 
 Ferramenta indisponível — Docker fechado, binário ausente, timeout — **não derruba a execução**.
-Ela entra no relatório como não executada, com o motivo.
+Ela entra no relatório como não executada, com o motivo. Se for etapa de gate, o gate fica
+**NÃO EXECUTADO** e o código de saída é 4: degradar não pode virar aprovar.
 
 Numa corrida de horas, perder tudo no minuto 40 porque um container não subiu seria pior que o
 problema que a ferramenta ia achar.
@@ -112,6 +188,10 @@ Testes e SAST no hook seriam desligados na primeira semana.
 
 Um arquivo por projeto alvo, em `perfis/`. Ele diz o que clonar, o que analisar e o que ignorar.
 O prumo não sabe nada sobre nenhum projeto específico: tudo vem do perfil.
+
+Modelos: `perfis/_modelo-dotnet.yml` (produto .NET) e `perfis/_modelo-react.yml` (front React). O
+cabeçalho de cada um diz o que ele **não** cobre. Back e front em repositórios separados são dois
+perfis e duas corridas por MR.
 
 ---
 
