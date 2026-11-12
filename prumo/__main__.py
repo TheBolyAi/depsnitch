@@ -10,13 +10,22 @@ import argparse
 import shutil
 import sys
 import time
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import yaml
 
-from . import ferramentas, relatorio
+from . import ferramentas, gates, relatorio
 from .nucleo import Estado, Resultado, clonar_limpo, docker_disponivel
+
+# Codigo 3 = erro do proprio prumo (D6 / ADR-0013). sys.exit("texto") sairia com 1, que agora
+# significa "gate reprovado": um perfil inexistente nunca pode parecer reprovacao.
+ERRO_PRUMO = gates.ERRO_PRUMO
+
+
+def _erro(msg: str) -> "NoReturn":  # noqa: F821
+    print(msg, file=sys.stderr)
+    raise SystemExit(ERRO_PRUMO)
 
 RAIZ = Path(__file__).resolve().parent.parent
 
@@ -25,8 +34,12 @@ def carregar_perfil(nome: str) -> dict:
     caminho = RAIZ / "perfis" / f"{nome}.yml"
     if not caminho.exists():
         disponiveis = ", ".join(p.stem for p in (RAIZ / "perfis").glob("*.yml")) or "(nenhum)"
-        sys.exit(f"perfil '{nome}' nao existe. Disponiveis: {disponiveis}")
-    return yaml.safe_load(caminho.read_text(encoding="utf-8"))
+        _erro(f"perfil '{nome}' nao existe. Disponiveis: {disponiveis}")
+    perfil = yaml.safe_load(caminho.read_text(encoding="utf-8"))
+    problemas = gates.erros_de_politica(perfil)
+    if problemas:
+        _erro(f"perfil '{nome}' invalido: " + "; ".join(problemas))
+    return perfil
 
 
 def cmd_plano(args) -> int:
@@ -69,7 +82,7 @@ def cmd_executar(args) -> int:
     try:
         alvo, commit = clonar_limpo(p["repo"]["url"], p["repo"].get("ref", "main"))
     except RuntimeError as exc:
-        sys.exit(f"[prumo] {exc}")
+        _erro(f"[prumo] {exc}")
     print(f"[prumo] clone em {alvo} · commit {commit}")
 
     # UM carimbo, com SEGUNDOS, calculado no inicio e reusado no HTML la embaixo.
@@ -106,24 +119,42 @@ def cmd_executar(args) -> int:
         resultados.append(r)
         print(f" {r.estado.value}, {len(r.achados)} achados")
 
+    veredito = avaliar_corrida(p, resultados, alvo)
+
     duracao = time.monotonic() - inicio
     destino = RAIZ / "relatorios" / f"{args.perfil}-{carimbo}.html"
-    relatorio.gerar(args.perfil, p["repo"].get("ref", "main"), commit, resultados, destino, duracao)
+    relatorio.gerar(args.perfil, p["repo"].get("ref", "main"), commit, resultados, destino, duracao,
+                    veredito=veredito, repo=gates.url_sem_credencial(p["repo"]["url"]))
 
     print()
     print(f"[prumo] relatorio: {destino}")
+    for g in veredito.gates:
+        print(f"[prumo] {g.nome}: {g.estado} - {g.motivo}")
+    print(f"[prumo] veredito: {veredito.frase} (codigo {veredito.codigo})")
     if not args.manter_clone:
         shutil.rmtree(alvo.parent, ignore_errors=True)
     else:
         print(f"[prumo] clone mantido em {alvo}")
-    return 0
+    return veredito.codigo
+
+
+def avaliar_corrida(perfil: dict, resultados: list[Resultado], alvo: Path, hoje: date | None = None):
+    """Le o que o veredito precisa do clone e chama a funcao pura de gates."""
+    ign = alvo / ".gitleaksignore"
+    texto = ign.read_text(encoding="utf-8", errors="replace") if ign.exists() else None
+    try:
+        alteradas = ferramentas.gitleaksignore_alterado(alvo)
+    except Exception:  # noqa: BLE001 — sem comparacao vira aviso, nunca derruba o veredito
+        alteradas = None
+    return gates.avaliar(perfil, resultados, ferramentas.inventario(alvo), gates.ler_gitleaksignore(texto),
+                         alteradas, hoje or date.today())
 
 
 def cmd_gancho(args) -> int:
     repo = Path(args.instalar)
     hooks = repo / ".git" / "hooks"
     if not hooks.exists():
-        sys.exit(f"{repo} nao parece um repositorio git (sem .git/hooks)")
+        _erro(f"{repo} nao parece um repositorio git (sem .git/hooks)")
 
     origem = RAIZ / "ganchos" / "pre-push"
     destino = hooks / "pre-push"
@@ -159,7 +190,13 @@ def main() -> int:
     c.set_defaults(fn=cmd_gancho)
 
     args = ap.parse_args()
-    return args.fn(args)
+    try:
+        return args.fn(args)
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001 — excecao fora das etapas: erro do prumo, nunca "reprovado"
+        print(f"[prumo] erro interno: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return ERRO_PRUMO
 
 
 if __name__ == "__main__":

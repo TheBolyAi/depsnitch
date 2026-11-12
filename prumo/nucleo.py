@@ -177,7 +177,7 @@ def _mascarar(texto: str) -> str:
 
 
 def clonar_limpo(url: str, ref: str, destino_pai: Path | None = None) -> tuple[Path, str]:
-    """Clona a ref num diretorio temporario e devolve (caminho, hash curto).
+    """Clona a ref num diretorio temporario e devolve (caminho, hash completo do HEAD).
 
     Aceita URL https ou caminho local. Com PRUMO_GIT_TOKEN definida, autentica sem prompt.
 
@@ -211,7 +211,8 @@ def clonar_limpo(url: str, ref: str, destino_pai: Path | None = None) -> tuple[P
             )
         raise RuntimeError(f"clone falhou: {erro}")
 
-    h = rodar(["git", "rev-parse", "--short", "HEAD"], cwd=alvo)
+    # Hash COMPLETO (ADR-0013): o revisor confere com o ultimo commit do MR, e hash curto pode colidir.
+    h = rodar(["git", "rev-parse", "HEAD"], cwd=alvo)
     return alvo, h.out.strip()
 
 

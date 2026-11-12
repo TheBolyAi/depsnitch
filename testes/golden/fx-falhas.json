@@ -1,14 +1,32 @@
 {
+ "gates": {
+  "modo": "portao",
+  "codigo": 1,
+  "frase": "NAO MERGEAR: reprovado",
+  "gates": [
+   {
+    "gate": "G1",
+    "estado": "REPROVADO",
+    "motivo": "Build falhou"
+   },
+   {
+    "gate": "G2",
+    "estado": "NAO EXECUTADO",
+    "motivo": "gitleaks falhou: sem prova de leitura: a saida do gitleaks nao e JSON (rc=125). docker: Error response from daemon: failed to resolve reference \"docker.io/zricethezav/gitleaks:0.0.0-nao-existe\": docker.io/zricethezav/gitleaks:0.0.0-nao-existe: not found."
+   }
+  ]
+ },
  "leituraIncompleta": [
-  "Leitura incompleta.</b> Nem toda ferramenta executou: <b>F5b testes com C# quebrado :: dotnet-test"
+  "Leitura incompleta.</b> Nem toda ferramenta executou: <b>F1 gitleaks imagem inexistente :: gitleaks",
+  "F5b testes com C# quebrado :: dotnet-test"
  ],
  "ferramentas": [
   {
    "ferramenta": "F1 gitleaks imagem inexistente :: gitleaks",
    "categoria": "segredos",
-   "estado": "executou",
+   "estado": "falhou",
    "achados": 0,
-   "obs": ""
+   "obs": "sem prova de leitura: a saida do gitleaks nao e JSON (rc=125). docker: Error response from daemon: failed to resolve reference \"docker.io/zricethezav/gitleaks:0"
   },
   {
    "ferramenta": "F2 osv imagem inexistente :: osv-scanner",
@@ -29,7 +47,7 @@
    "categoria": "segredos",
    "estado": "executou",
    "achados": 2,
-   "obs": ""
+   "obs": "5 commits lidos"
   },
   {
    "ferramenta": "F4b osv sem rede :: osv-scanner",
@@ -158,14 +176,14 @@
    "secao": "testes · F5b testes com C# quebrado :: dotnet-test",
    "total": 1,
    "contagem": {
-    "critica|": 1
+    "critica|build-quebrado": 1
    },
    "achados": [
     {
      "sev": "critica",
      "titulo": "Build falhou",
      "local": "",
-     "regra": ""
+     "regra": "build-quebrado"
     }
    ]
   },
@@ -225,21 +243,21 @@
    "secao": "testes · F6b testes pt-BR :: dotnet-test",
    "total": 2,
    "contagem": {
-    "critica|": 1,
-    "info|": 1
+    "critica|teste-vermelho": 1,
+    "info|build-ok": 1
    },
    "achados": [
     {
      "sev": "critica",
      "titulo": "tests/Fx.Tests: VERMELHO",
      "local": "tests/Fx.Tests",
-     "regra": ""
+     "regra": "teste-vermelho"
     },
     {
      "sev": "info",
      "titulo": "Build ok com 1 warnings distintos",
      "local": "",
-     "regra": ""
+     "regra": "build-ok"
     }
    ]
   },

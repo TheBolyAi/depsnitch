@@ -115,13 +115,36 @@ class Gravador:
         return s
 
     def _arquivos_produzidos(self, cmd) -> dict[str, str]:
-        """Arquivo que a ferramenta escreve e o prumo le depois (hoje so o SBOM: `-o <dir> -f <nome>`)."""
+        """Arquivo que a ferramenta escreve e o prumo le depois.
+
+        - SBOM: `-o <dir> -f <nome>`;
+        - TRX do `dotnet test` (gates, ADR-0013): `--logger trx;LogFileName=<nome> --results-directory <dir>`.
+        """
         cmd = [str(c) for c in cmd]
+        candidatos = []
         if "-o" in cmd and "-f" in cmd:
-            p = Path(cmd[cmd.index("-o") + 1]) / cmd[cmd.index("-f") + 1]
-            if p.exists():
-                return {self.normalizar(str(p)): self._limpar(p.read_text(encoding="utf-8", errors="replace"))}
-        return {}
+            candidatos.append(Path(cmd[cmd.index("-o") + 1]) / cmd[cmd.index("-f") + 1])
+        if "--results-directory" in cmd:
+            nome = next((c.split("LogFileName=", 1)[1] for c in cmd if "LogFileName=" in c), None)
+            if nome:
+                candidatos.append(Path(cmd[cmd.index("--results-directory") + 1]) / nome)
+        return {self.normalizar(str(p)): self._sem_maquina(self._limpar(p.read_text(encoding="utf-8", errors="replace")))
+                for p in candidatos if p.exists()}
+
+    @staticmethod
+    def _sem_maquina(texto: str) -> str:
+        """O TRX traz usuario do dominio e nome da maquina em atributos: nao vao para o repositorio.
+
+        So para XML (TRX): os marcadores (<ALVO>, <USUARIO>...) viram &lt;...&gt;, senao o XML fica
+        invalido e a reproducao le "sem TRX" (medido na 1a regravacao da Fase 4). O prumo so le os
+        contadores, entao o caminho nao precisa ser restaurado.
+        """
+        if not texto.lstrip("﻿").startswith("<?xml"):
+            return texto
+        texto = re.sub(r'runUser="[^"]*"', 'runUser="USUARIO"', texto)
+        texto = re.sub(r'name="[^"@]*@[^"]*"', 'name="USUARIO@MAQUINA"', texto)  # nome do TestRun
+        texto = re.sub(r'computerName="[^"]*"', 'computerName="MAQUINA"', texto)
+        return re.sub(r"<([A-Z][A-Z_]+)>", r"&lt;\1&gt;", texto)
 
     def _tem_executavel(self, nome: str) -> bool:
         k = json.dumps({"executavel": nome})

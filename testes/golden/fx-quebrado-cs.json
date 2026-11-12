@@ -1,4 +1,21 @@
 {
+ "gates": {
+  "modo": "portao",
+  "codigo": 1,
+  "frase": "NAO MERGEAR: reprovado",
+  "gates": [
+   {
+    "gate": "G1",
+    "estado": "REPROVADO",
+    "motivo": "Build falhou"
+   },
+   {
+    "gate": "G2",
+    "estado": "REPROVADO",
+    "motivo": "2 segredo(s) fora do .gitleaksignore"
+   }
+  ]
+ },
  "leituraIncompleta": [
   "Leitura incompleta.</b> Nem toda ferramenta executou: <b>dotnet-test"
  ],
@@ -8,7 +25,7 @@
    "categoria": "segredos",
    "estado": "executou",
    "achados": 2,
-   "obs": ""
+   "obs": "5 commits lidos"
   },
   {
    "ferramenta": "osv-scanner",
@@ -159,14 +176,14 @@
    "secao": "testes · dotnet-test",
    "total": 1,
    "contagem": {
-    "critica|": 1
+    "critica|build-quebrado": 1
    },
    "achados": [
     {
      "sev": "critica",
      "titulo": "Build falhou",
      "local": "",
-     "regra": ""
+     "regra": "build-quebrado"
     }
    ]
   },

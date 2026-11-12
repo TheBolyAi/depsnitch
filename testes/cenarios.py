@@ -13,9 +13,11 @@ import os
 import shutil
 import stat
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 
 from prumo import ferramentas as F
+from prumo import gates as G
 from prumo import nucleo as N
 from prumo import relatorio as R
 from prumo.nucleo import Estado, Resultado
@@ -33,7 +35,11 @@ PERFIL_FX = {
     "dotnet": {"solution": "src/Fx/Fx.csproj", "test_projects": ["tests/Fx.Tests"]},
     "sast": {"caminho": "web/src", "regras": ["p/typescript", "p/react"]},
     "timeouts": {"segredos": 600, "dependencias": 600, "sast": 1200},
+    "politica": {"modo": "portao", "regras": ["G1", "G2"]},
 }
+
+# Data fixa: o veredito depende do prazo da baseline, e o golden nao pode mudar com o calendario.
+HOJE_FX = date(2026, 11, 12)
 
 CENARIOS = ("fx-main", "fx-quebrado-cs", "fx-env-vaza", "fx-falhas")
 
@@ -156,5 +162,10 @@ def executar(cenario: str, trabalho: Path, modo: str) -> tuple[Path, Gravador]:
             g.observar("espiao", lido)
         else:
             resultados = _etapas(alvo, PERFIL_FX, saida, PERFIL_FX["etapas"])
-        html = R.gerar(cenario, ref, "fixture", resultados, trabalho / f"{cenario}.html", 0)
+        ign = alvo / ".gitleaksignore"
+        veredito = G.avaliar(PERFIL_FX, resultados, F.inventario(alvo),
+                             G.ler_gitleaksignore(ign.read_text(encoding="utf-8") if ign.exists() else None),
+                             F.gitleaksignore_alterado(alvo), HOJE_FX)
+        html = R.gerar(cenario, ref, "fixture", resultados, trabalho / f"{cenario}.html", 0,
+                       veredito=veredito, repo="(fixture gerada)")
     return html, g

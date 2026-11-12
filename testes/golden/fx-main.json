@@ -1,4 +1,21 @@
 {
+ "gates": {
+  "modo": "portao",
+  "codigo": 1,
+  "frase": "NAO MERGEAR: reprovado",
+  "gates": [
+   {
+    "gate": "G1",
+    "estado": "REPROVADO",
+    "motivo": "tests/Fx.Tests: VERMELHO"
+   },
+   {
+    "gate": "G2",
+    "estado": "REPROVADO",
+    "motivo": "2 segredo(s) fora do .gitleaksignore"
+   }
+  ]
+ },
  "leituraIncompleta": [],
  "ferramentas": [
   {
@@ -6,7 +23,7 @@
    "categoria": "segredos",
    "estado": "executou",
    "achados": 2,
-   "obs": ""
+   "obs": "5 commits lidos"
   },
   {
    "ferramenta": "osv-scanner",
@@ -179,21 +196,21 @@
    "secao": "testes · dotnet-test",
    "total": 2,
    "contagem": {
-    "critica|": 1,
-    "info|": 1
+    "critica|teste-vermelho": 1,
+    "info|build-ok": 1
    },
    "achados": [
     {
      "sev": "critica",
      "titulo": "tests/Fx.Tests: VERMELHO",
      "local": "tests/Fx.Tests",
-     "regra": ""
+     "regra": "teste-vermelho"
     },
     {
      "sev": "info",
      "titulo": "Build ok com 1 warnings distintos",
      "local": "",
-     "regra": ""
+     "regra": "build-ok"
     }
    ]
   },

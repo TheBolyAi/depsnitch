@@ -1,0 +1,258 @@
+"""Veredito dos gates G1 e G2 e codigo de saida (ADR-0013).
+
+Funcoes puras: recebem o perfil, os Resultados, o inventario do clone e o .gitleaksignore ja lidos.
+Nada aqui roda processo nem le disco, para que cada linha da tabela do veredito vire um teste.
+
+Regra que manda em tudo: GATE QUE NAO RODOU NUNCA PASSA. Um "PASSOU" so sai com prova de leitura.
+
+Codigos (D6 + ADR-0013): 0 aprovado e completo · 1 gate reprovado · 2 so aviso incompleto ·
+3 erro do prumo · 4 gate nao executado. Precedencia: 3 > 1 > 4 > 2 > 0.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+
+from .nucleo import Estado, Resultado
+
+PASSOU = "PASSOU"
+REPROVADO = "REPROVADO"
+NAO_EXECUTADO = "NAO EXECUTADO"
+NAO_SE_APLICA = "NAO SE APLICA"
+
+REGRAS_CONHECIDAS = ("G1", "G2")
+MODOS = ("relatorio", "portao")
+
+# Regras de achado da etapa `testes` (ferramentas.build_e_testes) que decidem o G1.
+G1_REPROVA = frozenset({"build-quebrado", "teste-vermelho"})
+G1_NAO_EXECUTOU = frozenset({
+    "build-nao-executou", "teste-nao-executou", "teste-ausente-no-clone",
+    "teste-fora-do-perfil", "sem-projeto-de-teste", "zero-testes",
+})
+
+OK, REPROVA, AVISO_INCOMPLETO, ERRO_PRUMO, GATE_NAO_EXECUTADO = 0, 1, 2, 3, 4
+
+# Fingerprint do gitleaks em modo git: commit:arquivo:regra:linha
+_FINGERPRINT = re.compile(r"^[0-9a-f]{40}:.+:[\w-]+:\d+$")
+_BASELINE = re.compile(r"^#\s*prumo:baseline\b(?P<resto>.*)$")
+
+
+@dataclass
+class Gate:
+    nome: str
+    estado: str
+    motivo: str
+    detalhes: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Veredito:
+    modo: str                     # "portao" ou "relatorio"
+    gates: list[Gate]
+    incompletas: list[str]        # etapas fora dos gates que nao terminaram ok
+    codigo: int
+    frase: str
+
+
+# --------------------------------------------------------------------------- perfil
+def politica(perfil: dict) -> tuple[str, list[str]]:
+    p = perfil.get("politica") or {}
+    return str(p.get("modo", "relatorio")), list(p.get("regras") or [])
+
+
+def erros_de_politica(perfil: dict) -> list[str]:
+    """Perfil invalido para a politica: o prumo para antes do clone, com codigo 3."""
+    modo, regras = politica(perfil)
+    erros = []
+    if modo not in MODOS:
+        erros.append(f"politica.modo desconhecido: {modo!r} (aceitos: {', '.join(MODOS)})")
+    desconhecidas = [r for r in regras if r not in REGRAS_CONHECIDAS]
+    if desconhecidas:
+        erros.append(f"politica.regras desconhecidas: {desconhecidas} (aceitas: {', '.join(REGRAS_CONHECIDAS)})")
+    if modo == "portao" and not regras:
+        erros.append("politica.modo = portao sem nenhuma regra")
+    return erros
+
+
+# --------------------------------------------------------------------------- .gitleaksignore
+@dataclass
+class Baseline:
+    card: str
+    valido_ate: date | None
+    fingerprints: int
+    problema: str = ""            # bloco mal formado: o G2 fica NAO EXECUTADO
+
+
+@dataclass
+class Ignore:
+    existe: bool = False
+    comuns: int = 0               # fingerprints fora de bloco de baseline (rotacionados)
+    baselines: list[Baseline] = field(default_factory=list)
+    malformadas: list[str] = field(default_factory=list)
+
+
+def ler_gitleaksignore(texto: str | None) -> Ignore:
+    """Le o .gitleaksignore do clone.
+
+    Bloco de baseline: a linha `# prumo:baseline card=AB#123 valido-ate=AAAA-MM-DD` vale para os
+    fingerprints logo abaixo, ate a proxima linha em branco ou o proximo comentario. Medido na Fase 3:
+    o gitleaks 8.21.2 trata o cabecalho como comentario e o fingerprint abaixo suprime. Comentario na
+    MESMA linha do fingerprint nao suprime e nao avisa: por isso a linha malformada vira aviso aqui.
+    """
+    if texto is None:
+        return Ignore()
+    ig = Ignore(existe=True)
+    atual: Baseline | None = None
+    for bruta in texto.splitlines():
+        linha = bruta.strip()
+        if not linha:
+            atual = None
+            continue
+        m = _BASELINE.match(linha)
+        if m:
+            atual = _cabecalho(m["resto"])
+            ig.baselines.append(atual)
+            continue
+        if linha.startswith("#"):
+            atual = None
+            continue
+        if not _FINGERPRINT.match(linha):
+            ig.malformadas.append(linha[:200])
+            continue
+        if atual is not None:
+            atual.fingerprints += 1
+        else:
+            ig.comuns += 1
+    return ig
+
+
+def _cabecalho(resto: str) -> Baseline:
+    campos = dict(re.findall(r"([\w-]+)=(\S+)", resto))
+    card = campos.get("card", "")
+    bruto = campos.get("valido-ate", "")
+    problemas = []
+    if not re.fullmatch(r"AB#\d+", card):
+        problemas.append("sem card=AB#<n>")
+    valido = None
+    try:
+        valido = date.fromisoformat(bruto)
+    except ValueError:
+        problemas.append(f"valido-ate invalido ({bruto or 'ausente'})")
+    return Baseline(card, valido, 0, "; ".join(problemas))
+
+
+# --------------------------------------------------------------------------- avaliacao
+def _primeiro(resultados: list[Resultado], categoria: str) -> Resultado | None:
+    return next((r for r in resultados if r.categoria == categoria), None)
+
+
+def avaliar_g2(resultados: list[Resultado], ignore: Ignore, alteradas: list[str] | None, hoje: date) -> Gate:
+    r = _primeiro(resultados, "segredos")
+    detalhes = _detalhes_ignore(ignore, alteradas, hoje)
+    if r is None:
+        return Gate("G2", NAO_EXECUTADO, "a etapa segredos nao rodou nesta corrida", detalhes)
+    if r.estado is not Estado.OK:
+        return Gate("G2", NAO_EXECUTADO, f"gitleaks {r.estado.value}: {r.mensagem or 'sem motivo'}"[:300], detalhes)
+    ruins = [b for b in ignore.baselines if b.problema]
+    if ruins:
+        return Gate("G2", NAO_EXECUTADO,
+                    "bloco de baseline mal formado no .gitleaksignore: " + " | ".join(b.problema for b in ruins), detalhes)
+    if r.achados:
+        return Gate("G2", REPROVADO, f"{len(r.achados)} segredo(s) fora do .gitleaksignore", detalhes)
+    vencidas = [b for b in ignore.baselines if b.valido_ate and b.valido_ate < hoje]
+    if vencidas:
+        txt = ", ".join(f"{b.card} em {b.valido_ate.isoformat()}" for b in vencidas)
+        return Gate("G2", REPROVADO, f"baseline de segredos vencida ({txt})", detalhes)
+    return Gate("G2", PASSOU, "gitleaks leu o historico e nao achou segredo fora do .gitleaksignore", detalhes)
+
+
+def _detalhes_ignore(ig: Ignore, alteradas: list[str] | None, hoje: date) -> list[str]:
+    d = []
+    for b in ig.baselines:
+        if b.problema:
+            continue
+        estado = "VENCIDA" if b.valido_ate < hoje else "em vigor"
+        d.append(f"baseline {estado}: {b.fingerprints} segredo(s) legado(s), {b.card}, valido ate {b.valido_ate.isoformat()}")
+    if ig.comuns:
+        d.append(f"{ig.comuns} fingerprint(s) ignorado(s) fora de baseline (rotacionados)")
+    for m in ig.malformadas:
+        d.append(f"AVISO: linha do .gitleaksignore que o gitleaks nao reconhece (nao suprime nada): {m}")
+    if alteradas is None:
+        d.append("AVISO: nao foi possivel comparar o .gitleaksignore com a branch principal")
+    else:
+        for a in alteradas:
+            d.append(f"ALTERADO NESTA BRANCH (confira no MR): {a}")
+    return d
+
+
+def avaliar_g1(perfil: dict, resultados: list[Resultado], inventario: dict) -> Gate:
+    tem_dotnet = inventario.get("tem_dotnet", False)
+    sln = (perfil.get("dotnet") or {}).get("solution")
+    if not tem_dotnet:
+        return Gate("G1", NAO_SE_APLICA, "o clone nao tem .sln nem .csproj")
+    if not sln:
+        n = inventario.get("csproj", 0)
+        return Gate("G1", NAO_EXECUTADO, f"o perfil diz que nao e .NET, mas o clone tem {n} .csproj")
+    r = _primeiro(resultados, "testes")
+    if r is None:
+        return Gate("G1", NAO_EXECUTADO, "a etapa testes nao rodou nesta corrida")
+    regras = {a.regra for a in r.achados}
+    reprova = [a for a in r.achados if a.regra in G1_REPROVA]
+    if reprova:
+        return Gate("G1", REPROVADO, "; ".join(a.titulo for a in reprova)[:300])
+    nao_rodou = [a for a in r.achados if a.regra in G1_NAO_EXECUTOU]
+    if nao_rodou:
+        return Gate("G1", NAO_EXECUTADO, "; ".join(a.titulo for a in nao_rodou)[:300])
+    if r.estado is not Estado.OK:
+        return Gate("G1", NAO_EXECUTADO, f"testes {r.estado.value}: {r.mensagem or 'sem motivo'}"[:300])
+    if "teste-verde" not in regras:
+        return Gate("G1", NAO_EXECUTADO, "nenhum projeto de teste com prova de execucao (TRX)")
+    verdes = [a.titulo for a in r.achados if a.regra == "teste-verde"]
+    return Gate("G1", PASSOU, "build ok e testes verdes com TRX: " + "; ".join(verdes)[:250])
+
+
+def avaliar(perfil: dict, resultados: list[Resultado], inventario: dict, ignore: Ignore,
+            alteradas: list[str] | None, hoje: date) -> Veredito:
+    modo, regras = politica(perfil)
+    etapas_gate = set()
+    gates: list[Gate] = []
+    if modo == "portao":
+        if "G1" in regras:
+            gates.append(avaliar_g1(perfil, resultados, inventario))
+            etapas_gate.add("testes")
+        if "G2" in regras:
+            gates.append(avaliar_g2(resultados, ignore, alteradas, hoje))
+            etapas_gate.add("segredos")
+    incompletas = [f"{r.ferramenta} ({r.estado.value})" for r in resultados
+                   if r.categoria not in etapas_gate and r.estado is not Estado.OK]
+    codigo = codigo_de_saida(gates, incompletas)
+    return Veredito(modo, gates, incompletas, codigo, frase(modo, codigo))
+
+
+def codigo_de_saida(gates: list[Gate], incompletas: list[str]) -> int:
+    estados = {g.estado for g in gates}
+    if REPROVADO in estados:
+        return REPROVA
+    if NAO_EXECUTADO in estados:
+        return GATE_NAO_EXECUTADO
+    if incompletas:
+        return AVISO_INCOMPLETO
+    return OK
+
+
+def frase(modo: str, codigo: int) -> str:
+    if modo != "portao":
+        return {OK: "modo relatorio, sem gates: leitura completa",
+                AVISO_INCOMPLETO: "modo relatorio, sem gates: leitura INCOMPLETA"}.get(codigo, "")
+    return {
+        OK: "PODE MERGEAR",
+        REPROVA: "NAO MERGEAR: reprovado",
+        GATE_NAO_EXECUTADO: "NAO MERGEAR: verificacao incompleta, rode de novo",
+        AVISO_INCOMPLETO: "PODE MERGEAR; ver os avisos que nao rodaram",
+    }[codigo]
+
+
+def url_sem_credencial(url: str) -> str:
+    """Tira usuario e senha da URL antes de ela ir para o relatorio (`https://u:tok@host/x` -> `https://host/x`)."""
+    return re.sub(r"^([a-zA-Z][\w+.-]*://)[^/@]+@", r"\1", url or "")

@@ -52,4 +52,22 @@ def extrair(conteudo: str, trocas: dict[str, str] | None = None, modo: str = "li
             s["achados"] = sorted(achados, key=lambda a: (a["sev"], a["regra"], a["local"], a["titulo"]))
         secoes.append(s)
 
-    return {"leituraIncompleta": citadas, "ferramentas": ferramentas, "secoes": secoes}
+    return {"gates": _gates(conteudo), "leituraIncompleta": citadas, "ferramentas": ferramentas, "secoes": secoes}
+
+
+def _gates(conteudo: str) -> dict | None:
+    """Topo do relatorio (gates, ADR-0013): modo, codigo, frase e o estado de cada gate.
+
+    Guarda o motivo, mas nao os detalhes (fingerprint e linha do .gitleaksignore mudam a cada fixture).
+    """
+    m = re.search(r"<div class='gates cod-\d+' data-modo='(\w+)' data-codigo='(\d+)'>(.*?)<p class=\"sub\">",
+                  conteudo, re.S)
+    if not m:
+        return None
+    frase = _texto(re.search(r"<div class='frase'>(.*?)<span", m.group(3), re.S).group(1))
+    gates = []
+    for nome, estado, motivo in re.findall(
+            r"<tr><td><b>(G\d)</b></td><td class='g-[^']*'>(.*?)</td><td>(.*?)(?:<div class='det'>|</td>)",
+            m.group(3), re.S):
+        gates.append({"gate": nome, "estado": _texto(estado), "motivo": _texto(motivo)})
+    return {"modo": m.group(1), "codigo": int(m.group(2)), "frase": frase, "gates": gates}

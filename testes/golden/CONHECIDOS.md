@@ -10,13 +10,13 @@ As notas citadas estão em `prumo-notas-ci-local/` (fora deste repositório).
 
 | caso | hoje | o certo | achado | onda |
 |---|---|---|---|---|
-| F1 gitleaks, imagem inexistente | `executou`, 0 achados | `falhou`, com motivo | MOD-001 | 1 |
+| ~~F1 gitleaks, imagem inexistente~~ | **corrigido na Fase 4 dos gates** (prova de leitura): agora `falhou`, "sem prova de leitura" | — | MOD-001 | gates |
 | F2 osv, imagem inexistente | `executou`, 0 | `falhou` | MOD-001 | 1 |
 | F3 semgrep, imagem inexistente | `executou`, 0, "0 arquivos lidos" | `falhou` | MOD-001 | 1 |
 | F4b osv sem rede | `executou`, 0 (na rede eram 5) | `falhou` | MOD-001 | 1 |
 | F4c semgrep sem rede | `executou`, 0, "0 arquivos lidos" | `falhou` | MOD-001 | 1 |
 | F5a Roslyn com C# quebrado | `executou`, 0 em 0 regras (o CA5351 some) | `falhou` | MOD-001 | 1 |
-| F6b testes em pt-BR | o detalhe "Passed!/Failed!" some (a linha é "Com falha! – ...") | detalhe lido do TRX | POR-004 | 3 |
+| ~~F6b testes em pt-BR~~ | **corrigido na Fase 4 dos gates**: o detalhe vem do TRX (`1/2 passaram, 1 falharam...`) | — | POR-004 | gates |
 
 O F4a (gitleaks sem rede) **acerta** hoje: o gitleaks não precisa de rede. O F5b (testes com build
 quebrado) também acerta: é a única etapa que se denuncia.
@@ -56,3 +56,23 @@ quebrado) também acerta: é a única etapa que se denuncia.
   `arquivo:linha` de segredo; as contagens de osv e semgrep marcadas como voláteis (dependem da base
   online e do registry).
 - O pre-push (`ganchos/pre-push`): é shell, fora do seam. O critério dele é da Onda 1 (H1-H3 no Git for Windows).
+
+## Fase 4 dos gates (ADR-0013): diferenças esperadas, escritas ANTES do código
+
+Decisão: `prumo-notas-ci-local/03-adr/ADR-0013-gates-g1-g2-politica-do-processo.md`. Desenho:
+`gates-F1-desenho.md` §2.3 e §9. Estas são as **únicas** diferenças de golden aceitas nesta fase:
+
+| onde | antes | depois | por quê |
+|---|---|---|---|
+| todos os golden | sem a chave `gates` | chave `gates` nova (modo, veredito, código, G1 e G2 com estado) lida do topo do HTML | P3: veredito no topo; o extrator passa a ler o bloco |
+| fx-falhas F1 (gitleaks, imagem inexistente) | `executou`, 0 | `falhou`, motivo "sem prova de leitura" | prova de execução do gitleaks (resposta 3-a da Fase 0; parte da MOD-001 adiantada) |
+| fx-falhas, aviso "Leitura incompleta" | cita só F5b | cita também F1 | consequência da linha acima |
+| achados da etapa `testes` | `regra` vazia | `build-quebrado`, `build-ok`, `teste-verde`, `teste-vermelho` (e as de não execução, se houver) | o G1 decide pela regra do achado, não pelo texto |
+| gravações `fx-*` com `dotnet test` | sem logger | `--logger trx;LogFileName=...` e `--results-directory`; o TRX entra em `arquivos` | prova do G1 pelo TRX, independente do idioma (fecha o F6b abaixo) |
+| gravações `fx-*` | sem chamadas git | `git rev-parse --abbrev-ref origin/HEAD`, `merge-base` e `diff` do `.gitleaksignore` | resposta 3-a da Fase 3: linhas do `.gitleaksignore` alteradas em relação à principal |
+
+O F6b (detalhe dos testes em pt-BR) deixa de depender do texto do console: o detalhe passa a vir do TRX.
+Ele sai da tabela de cima quando o golden for regravado.
+
+Continuam iguais, de propósito: F2, F3, F4b, F4c e F5a (`executou, 0`), porque a prova de execução
+desta fase cobre só as duas etapas de gate. O resto é da Onda 1.
