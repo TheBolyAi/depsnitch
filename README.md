@@ -82,7 +82,16 @@ python -m prumo executar --perfil textanalyzer --ref 1234-correcao-login
 python -m prumo gancho --instalar "E:/caminho/do/repo"
 ```
 
-O relatório sai em `relatorios/<perfil>-<data>.html`, autocontido.
+O relatório sai em `relatorios/<perfil>-<data>.html`, autocontido. É um **painel** (ADR-0014):
+
+- o veredito e os gates no topo;
+- uma visão geral com as severidades, o que olhar primeiro, as regras e os arquivos com mais achados;
+- uma aba por categoria, com os achados **agrupados por regra** e recolhidos, busca e filtro por severidade;
+- links para a documentação de cada regra e para o arquivo no GitLab, no commit analisado.
+
+Nada é carregado de fora: os gráficos são HTML e CSS, e há um único script embutido. Na
+pré-visualização do Teams ou do e-mail (sem script) a página aparece empilhada, sem abas nem busca:
+baixe o arquivo e abra no navegador.
 
 ⚠️ `--ref` aceita **branch ou tag**, não hash de commit (`git clone --branch` recusa; o prumo sai com 3).
 O hash que vale é o que aparece no topo do relatório: confira com o último commit do MR.

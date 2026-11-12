@@ -100,9 +100,9 @@ def test_decodificar_bom_fica():
 
 # ------------------------------------------------------------------ _duracao
 @pytest.mark.parametrize("s, esperado", [
-    (0, "0s"), (59.4, "59s"),
-    (59.6, "60s"),  # CONHECIDO: arredonda para "60s" em vez de "1 min 00s"
-    (60, "1 min 00s"), (754, "12 min 34s"),
+    (0, "0 s"), (59.4, "59 s"),
+    (59.6, "60 s"),  # CONHECIDO: arredonda para "60 s" em vez de "1 min 00 s"
+    (60, "1 min 00 s"), (754, "12 min 34 s"),
 ])
 def test_duracao(s, esperado):
     assert _duracao(s) == esperado

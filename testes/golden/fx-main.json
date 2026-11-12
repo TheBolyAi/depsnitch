@@ -51,7 +51,7 @@
    "categoria": "sast",
    "estado": "executou",
    "achados": 2,
-   "obs": "analisadores do .NET SDK (parser do Roslyn), AnalysisMode=All · 2 achados em 2 regras CA distintas. AnalysisMode=All liga TUDO, inclusive estilo e microperforma"
+   "obs": "analisadores do .NET SDK (parser do Roslyn), AnalysisMode=All · 2 achados em 2 regras CA distintas. AnalysisMode=All liga TUDO, inclusive estilo e microperformance — ordene pela severidade, nao pelo total."
   },
   {
    "ferramenta": "dotnet-test",
@@ -181,13 +181,13 @@
     {
      "sev": "alta",
      "titulo": "Hash uses a broken cryptographic algorithm MD5 (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca5351)",
-     "local": "src\\Fx\\Cripto.cs:8",
+     "local": "src/Fx/Cripto.cs:8",
      "regra": "CA5351"
     },
     {
      "sev": "baixa",
      "titulo": "Prefer static 'System.Security.Cryptography.MD5.HashData' method over 'ComputeHash' (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1850)",
-     "local": "src\\Fx\\Cripto.cs:9",
+     "local": "src/Fx/Cripto.cs:9",
      "regra": "CA1850"
     }
    ]

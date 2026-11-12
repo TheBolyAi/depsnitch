@@ -17,7 +17,7 @@
   ]
  },
  "leituraIncompleta": [
-  "Leitura incompleta.</b> Nem toda ferramenta executou: <b>dotnet-test"
+  "dotnet-test"
  ],
  "ferramentas": [
   {
@@ -53,7 +53,7 @@
    "categoria": "sast",
    "estado": "executou",
    "achados": 0,
-   "obs": "analisadores do .NET SDK (parser do Roslyn), AnalysisMode=All · 0 achados em 0 regras CA distintas. AnalysisMode=All liga TUDO, inclusive estilo e microperforma"
+   "obs": "analisadores do .NET SDK (parser do Roslyn), AnalysisMode=All · 0 achados em 0 regras CA distintas. AnalysisMode=All liga TUDO, inclusive estilo e microperformance — ordene pela severidade, nao pelo total."
   },
   {
    "ferramenta": "dotnet-test",
