@@ -276,6 +276,6 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 - JSON da corrida (envelope SARIF/CycloneDX): Onda 2.
 - Comparação com a corrida anterior ("novo / já existia / corrigido"): Onda 4b.
 - Modo rápido, `.prumo.yml` no próprio repositório, cobertura de testes, IaC: Onda 4.
-- Segredo redigido na saída do gitleaks e pre-push no Windows: Onda 1. Já entraram em 24/11: prova de execução em todas as etapas, clone apagado, token fora da URL e ambiente mínimo.
+- Pre-push no Windows: Onda 1. Já entraram em 24/11: prova de execução em todas as etapas, clone apagado, token fora da URL, ambiente mínimo e gitleaks com `--redact` (o valor do segredo não sai da ferramenta).
 - Análise de arquitetura (grafo e matriz de dependência, acoplamento, instabilidade, dívida): Ondas 8 a 10.
 - DAST: Onda 7.

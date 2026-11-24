@@ -43,7 +43,8 @@ def segredos(alvo: Path, perfil: dict) -> Resultado:
     # vivo no objeto anterior — e continua valido, porque remover do codigo nao revoga a chave.
     s = rodar_container(
         IMG_GITLEAKS,
-        ["detect", "--source", "/alvo", "--report-format", "json", "--report-path", "/dev/stdout", "--no-banner"],
+        ["detect", "--source", "/alvo", "--report-format", "json", "--report-path", "/dev/stdout", "--no-banner",
+         "--redact"],  # SEG-005: o valor do segredo nunca sai do gitleaks
         alvo,
         timeout=perfil.get("timeouts", {}).get("segredos", 1800),
     )

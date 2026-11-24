@@ -250,3 +250,22 @@ Conferido fora dos testes, em 24/11:
 - clone com token falso contra o servidor real: cabeçalho `Authorization` enviado, resposta 401, falha sem cair no gerenciador de credenciais, token ausente da saída.
 
 Não conferido: clone com um token **válido**.
+
+## `--redact` na etapa de segredos (Onda 1, SEG-005, 2026-11-24): escrito ANTES do código
+
+Feature AB#10810. A etapa `segredos` passa a chamar o gitleaks com `--redact`, como o gancho já fazia. É
+pré-condição da Onda 2, que vai gravar a saída crua de cada ferramenta.
+
+**O comando muda, então as gravações `fx-main`, `fx-quebrado-cs` e `fx-falhas` são refeitas.** A
+`fx-env-vaza` não chama o gitleaks e fica como está.
+
+Diferença de golden esperada: **nenhuma**. O prumo nunca usou os campos `Secret` e `Match`; regra, arquivo,
+linha, fingerprint e contagem não dependem deles.
+
+Risco conhecido de regravar: as respostas do osv-scanner e do semgrep dependem da base online e do registro
+de regras (ver "O que ainda não está congelado"). Se a contagem deles mudar, a diferença é registrada aqui
+embaixo, com o motivo, antes do commit.
+
+**Resultado da regravação (24/11):** nenhum golden mudou, nem os do osv e do semgrep. Nas três gravações o
+JSON do gitleaks traz `Secret` e `Match` com o texto `REDACTED`. Isso fecha o `[VERIFICAR]` do SEG-005: o
+`--redact` mascara também o relatório em JSON, não só o log.
