@@ -1,0 +1,72 @@
+# 4. Como roda local
+
+Definido em 24/11/2026. Descreve a V1; ainda não é assim que o prumo roda hoje.
+
+## Em uma frase
+
+O dev entra na pasta do repositório e digita `prumo`. O relatório abre no fim.
+
+## O que a máquina precisa
+
+| Item | Para quê |
+|---|---|
+| Docker Engine no WSL2, ou Podman | rodar a imagem. Não precisa de Docker Desktop |
+| git | o repositório já está clonado na máquina |
+| O lançador do prumo | um script, instalado uma vez |
+
+Não precisa de Python nem do SDK do .NET: os dois estão dentro da imagem.
+
+## A configuração fica no repositório do produto
+
+Um arquivo `.prumo.yml` na raiz do repositório:
+
+```yaml
+dotnet:
+  solution: Produto.sln
+politica:
+  modo: portao        # ou "relatorio": mostra tudo e não barra
+  regras: [G1, G2]
+```
+
+Mudar esse arquivo passa por merge request do próprio produto. Os projetos de teste não precisam ser listados: o prumo encontra todos.
+
+## Os comandos
+
+| Comando | O que faz | Usa rede? |
+|---|---|---|
+| `prumo` | analisa o repositório da pasta atual e abre o relatório | só para pacotes NuGet |
+| `prumo atualizar` | baixa a base de vulnerabilidades para o volume | sim |
+| `prumo doutor` | confere se a máquina está pronta e diz o que falta | não |
+
+## O que acontece quando o dev digita `prumo`
+
+1. O lançador acha o runtime de contêiner e a imagem, pelo digest.
+2. Monta a pasta do repositório **somente para leitura** e o volume da base de vulnerabilidades.
+3. Dentro do contêiner, o prumo copia o que está **commitado** na branch atual e roda as etapas.
+4. O relatório e os arquivos da corrida vão para uma pasta fora do repositório.
+5. O terminal mostra o veredito e o caminho do relatório.
+
+## Três coisas que o dev precisa saber
+
+- **O prumo analisa o que está commitado.** Alteração não commitada fica de fora, e o terminal avisa quando existe. É o mesmo que o revisor e a esteira vão ver.
+- **A primeira corrida do dia pode pedir `prumo atualizar`.** Com a base de vulnerabilidades velha, a etapa de dependências não sai "ok": ela avisa a idade da base.
+- **O resultado é o mesmo da esteira.** Mesma imagem, mesmas versões, mesmo arquivo de configuração.
+
+## Onde fica o resultado
+
+Fora do repositório, na pasta do usuário: `prumo\relatorios\<repositório>-<data>-<hora>\`. O prumo nunca escreve dentro do repositório analisado.
+
+## O veredito no terminal
+
+| Código | Quer dizer |
+|---|---|
+| 0 | pode mergear |
+| 1 | não mergear: um gate reprovou |
+| 2 | pode mergear, mas alguma verificação de aviso não rodou |
+| 3 | erro do próprio prumo ou da configuração |
+| 4 | não mergear: um gate não rodou; o motivo está no relatório |
+
+## Em aberto
+
+- **Gancho de pre-push.** Hoje ele usa o gitleaks por `docker run`. Na V1 ele não pode depender da imagem inteira, que é grande para rodar a cada push. Decidir entre um gitleaks nativo só para o gancho e deixar o gancho fora da V1.
+- **Como o dev recebe o lançador e a imagem** (de qual registro, e como atualiza).

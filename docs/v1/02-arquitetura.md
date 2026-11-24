@@ -62,6 +62,10 @@ flowchart LR
 | clone no `%TEMP%` do Windows | cópia dentro do contêiner, que some com ele |
 | osv consulta a internet a cada corrida | base local no volume |
 
+## Onde fica a configuração do produto
+
+Decisão de 24/11: num arquivo `.prumo.yml` na raiz do **repositório do produto**. O dev e o job do Kubernetes leem o mesmo arquivo, e mudar a configuração passa por merge request do produto.
+
 ## Em aberto
 
-- **Onde fica o perfil do produto.** Hoje fica no repositório do prumo. No Kubernetes o job roda dentro do repositório do produto, então o perfil precisa estar lá. Decidir na página 5.
+Nada nesta página.
