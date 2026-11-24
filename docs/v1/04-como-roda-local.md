@@ -66,7 +66,10 @@ Fora do repositório, na pasta do usuário: `prumo\relatorios\<repositório>-<da
 | 3 | erro do próprio prumo ou da configuração |
 | 4 | não mergear: um gate não rodou; o motivo está no relatório |
 
+## Gancho de pre-push
+
+Decisão de 24/11: **fica fora da V1.** O G2 já pega segredo no merge request, antes do merge. O gancho atual (`ganchos/pre-push`, com Docker) continua disponível para quem quiser.
+
 ## Em aberto
 
-- **Gancho de pre-push.** Hoje ele usa o gitleaks por `docker run`. Na V1 ele não pode depender da imagem inteira, que é grande para rodar a cada push. Decidir entre um gitleaks nativo só para o gancho e deixar o gancho fora da V1.
 - **Como o dev recebe o lançador e a imagem** (de qual registro, e como atualiza).

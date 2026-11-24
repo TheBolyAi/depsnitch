@@ -29,6 +29,7 @@ A V1 analisa um repositório .NET e diz, num relatório só, se ele pode ser mer
 | Gate de arquitetura e nota de dívida técnica | precisam de linha de base estável; a V1 mostra, ainda não barra |
 | Duplicação, hotspots e teste de mutação | complementos; não mudam a decisão de merge |
 | Análise de front (TypeScript) | a V1 é só .NET |
+| Gancho de pre-push | o G2 já pega segredo no merge request; o gancho atual continua disponível |
 | DAST | precisa do produto no ar |
 | Publicação como open source | depende de licença e autorização |
 
