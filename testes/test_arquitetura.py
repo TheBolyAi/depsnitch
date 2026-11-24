@@ -1,0 +1,227 @@
+"""Metricas de arquitetura: cada formula com valor calculado a mao, e o grafo da fixture aresta por aresta.
+
+Nada aqui precisa de SDK: a estrutura da fixture esta gravada em `fixtures/arq/estrutura.json`
+(`python -m testes.gravar_estrutura` regrava). O teste que recompila e compara e `test_estrutura_extrator.py`.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from prumo.arquitetura import analise, grafo, metricas
+
+ESTRUTURA = json.loads((Path(__file__).parent / "fixtures" / "arq" / "estrutura.json").read_text(encoding="utf-8"))
+
+
+# ------------------------------------------------------------------ formulas
+@pytest.mark.parametrize("ca, ce, esperado", [(0, 0, None), (3, 1, 0.25), (0, 5, 1.0), (5, 0, 0.0)])
+def test_instabilidade(ca, ce, esperado):
+    assert metricas.instabilidade(ca, ce) == esperado
+
+
+@pytest.mark.parametrize("abstratos, tipos, esperado", [(0, 0, None), (2, 10, 0.2), (4, 4, 1.0)])
+def test_abstracao(abstratos, tipos, esperado):
+    assert metricas.abstracao(abstratos, tipos) == esperado
+
+
+@pytest.mark.parametrize("a, i, d, z", [
+    (0.5, 0.5, 0.0, "equilibrio"),      # em cima da sequencia principal
+    (0.0, 0.0, 1.0, "dor"),             # concreto e estavel
+    (1.0, 1.0, 1.0, "inutilidade"),     # abstrato e sem ninguem usando
+    (0.2, 0.0, 0.8, "dor"),
+    (0.2, 0.1, 0.7, "equilibrio"),      # o limiar e "maior que 0,7"
+    (None, 0.5, None, ""),
+])
+def test_distancia_e_zona(a, i, d, z):
+    obtido = metricas.distancia(a, i)
+    assert obtido == pytest.approx(d) if d is not None else obtido is None
+    assert metricas.zona(a, i) == z
+
+
+def test_coesao_relacional():
+    assert metricas.coesao_relacional(5, 4) == 1.5          # (5 + 1) / 4
+    assert metricas.coesao_relacional(0, 0) is None
+
+
+def test_lcom_calculado_a_mao():
+    # 3 metodos, 2 campos, cada campo usado por 2 metodos: 1 - 4/(3x2)
+    assert metricas.lcom(3, [2, 2]) == pytest.approx(1 / 3)
+    assert metricas.lcom_hs(3, [2, 2]) == pytest.approx(0.5)      # (3 - 4/2) / (3 - 1)
+    # cada campo usado por 1 metodo
+    assert metricas.lcom(3, [1, 1]) == pytest.approx(2 / 3)
+    assert metricas.lcom_hs(3, [1, 1]) == pytest.approx(1.0)
+    # extremos e casos sem resposta
+    assert metricas.lcom(2, [2, 2]) == 0.0
+    assert metricas.lcom(2, [0, 0]) == 1.0
+    assert metricas.lcom(0, [1]) is None and metricas.lcom(3, []) is None
+    assert metricas.lcom_hs(1, [1]) is None
+
+
+def test_grupos_de_coesao():
+    assert metricas.grupos_de_coesao({"A": ["x"], "B": ["y"]}, {}) == 2
+    assert metricas.grupos_de_coesao({"A": ["x"], "B": ["x", "y"], "C": ["y"]}, {}) == 1     # B liga os dois
+    assert metricas.grupos_de_coesao({"A": ["x"], "B": []}, {"B": ["A"]}) == 1               # chamada tambem liga
+    assert metricas.grupos_de_coesao({"A": [], "B": []}, {"A": ["Fora"]}) == 2               # chamada a quem nao esta na lista nao liga
+    assert metricas.grupos_de_coesao({}, {}) == 0
+
+
+def test_complexidade_il():
+    assert metricas.complexidade_il(0) == 1 and metricas.complexidade_il(4) == 5
+
+
+# ------------------------------------------------------------------ grafo
+def test_ciclos_acha_so_componentes_com_mais_de_um_no():
+    g = {"a": {"b"}, "b": {"c"}, "c": {"a"}, "d": {"a"}, "e": {"e"}, "f": set()}
+    assert grafo.ciclos(g) == [["a", "b", "c"]]              # "e" usa a si mesmo: nao e ciclo entre elementos
+    assert grafo.ciclos({"a": {"b"}, "b": set()}) == []
+
+
+def test_ciclos_dois_grupos_separados_e_destino_que_nao_e_chave():
+    g = {"a": {"b"}, "b": {"a", "z"}, "x": {"y"}, "y": {"x"}}
+    assert grafo.ciclos(g) == [["a", "b"], ["x", "y"]]
+
+
+def test_componentes_em_grafo_fundo_nao_estouram_a_recursao():
+    n = 5000
+    g = {i: {i + 1} for i in range(n)} | {n: {0}}
+    assert len(grafo.ciclos(g)[0]) == n + 1
+
+
+def test_niveis():
+    g = {"folha": set(), "so_terceiro": set(), "meio": {"folha"}, "topo": {"meio", "so_terceiro"},
+         "p": {"q"}, "q": {"p"}, "acima_do_ciclo": {"p"}}
+    n = grafo.niveis(g, {"so_terceiro": True})
+    assert n == {"folha": 0, "so_terceiro": 1, "meio": 1, "topo": 2, "p": None, "q": None, "acima_do_ciclo": None}
+
+
+def test_rank_tem_media_um_e_premia_quem_e_mais_usado():
+    r = grafo.rank({"a": {"nucleo"}, "b": {"nucleo"}, "c": {"nucleo"}, "nucleo": set()})
+    assert sum(r.values()) / len(r) == pytest.approx(1.0)
+    assert r["nucleo"] > r["a"] == pytest.approx(r["b"])
+    assert grafo.rank({}) == {}
+
+
+# ------------------------------------------------------------------ fixture: o grafo esperado, escrito a mao
+DOC = analise.analisar(ESTRUTURA)
+TIPO = {t["nome"]: t for t in DOC["tipos"]}
+NS = {n["nome"]: n for n in DOC["namespaces"]}
+ASM = {a["nome"]: a for a in DOC["assemblies"]}
+
+# tipo -> tipos DO PRODUTO que ele usa, lido do fonte de testes/fixtures/arq
+D, S, C, K = "Fx.Nucleo.Dominio.", "Fx.Nucleo.Servicos.", "Fx.Nucleo.Ciclo.", "Fx.Nucleo.Coesao."
+USA_NO_PRODUTO = {
+    D + "Entidade": set(),
+    D + "Estado": set(),
+    D + "Item": set(),
+    D + "IRepositorio`1": {D + "Entidade"},                           # restricao "where T : Entidade"
+    D + "Pedido": {D + "Entidade", D + "Item", D + "Estado"},
+    S + "ServicoDePedidos": {D + "IRepositorio`1", D + "Pedido", D + "Item"},
+    C + "Ida.Ping": {C + "Volta.Pong"},
+    C + "Volta.Pong": {C + "Ida.Ping"},
+    K + "Coesa": set(),
+    K + "SemCoesao": set(),
+    "Fx.App.RepositorioEmMemoria": {D + "IRepositorio`1", D + "Pedido"},
+    "Fx.App.Aplicacao": {S + "ServicoDePedidos", "Fx.App.RepositorioEmMemoria", D + "Item", D + "Pedido"},
+}
+
+
+def test_nenhum_tipo_gerado_pelo_compilador_no_modelo():
+    nomes = [t["nome"] for a in ESTRUTURA["assemblies"] for t in a["tipos"]]
+    assert sorted(nomes) == sorted(USA_NO_PRODUTO)                    # nem closure, nem maquina de estados, nem <Module>
+    assert not [n for n in nomes if "<" in n]
+
+
+@pytest.mark.parametrize("tipo", sorted(USA_NO_PRODUTO))
+def test_dependencias_no_produto_sao_exatamente_as_esperadas(tipo):
+    produto = set(USA_NO_PRODUTO)
+    bruto = next(t for a in ESTRUTURA["assemblies"] for t in a["tipos"] if t["nome"] == tipo)
+    obtido = {d["tipo"] for d in bruto["dependencias"] if d["tipo"] in produto}
+    assert obtido == USA_NO_PRODUTO[tipo]                             # toda aresta esperada, e nenhuma a mais
+
+
+def test_origem_da_dependencia():
+    def origens(tipo, alvo):
+        bruto = next(t for a in ESTRUTURA["assemblies"] for t in a["tipos"] if t["nome"] == tipo)
+        return next(d["origens"] for d in bruto["dependencias"] if d["tipo"] == alvo)
+    assert "heranca" in origens(D + "Pedido", D + "Entidade")
+    assert "campo" in origens(D + "Pedido", D + "Estado")
+    assert "interface" in origens("Fx.App.RepositorioEmMemoria", D + "IRepositorio`1")
+    assert set(origens(C + "Ida.Ping", C + "Volta.Pong")) == {"assinatura", "corpo"}
+    # Item so aparece dentro de lambda e de async em ServicoDePedidos: tem de contar no tipo, pelo corpo
+    assert origens(S + "ServicoDePedidos", D + "Item")["corpo"] > 0
+
+
+def test_codigo_gerado_conta_no_metodo_de_origem():
+    servico = next(t for a in ESTRUTURA["assemblies"] for t in a["tipos"] if t["nome"] == S + "ServicoDePedidos")
+    metodo = {m["nome"].split("(")[0]: m for m in servico["metodos"]}
+    # a funcao local Registrar, dentro do async CriarAsync, toca os dois campos
+    assert metodo["CriarAsync"]["camposAcessados"] == ["_criados", "_repositorio"]
+    # o iterador Caros le _repositorio de dentro da maquina de estados
+    assert metodo["Caros"]["camposAcessados"] == ["_repositorio"]
+    assert metodo["CriarAsync"]["pontosDeSequencia"] > 5 and metodo["CriarAsync"]["linha"] is not None
+    assert sorted(metodo) == [".ctor", "Caros", "Criados", "CriarAsync"]   # nenhum "<CriarAsync>g__Registrar"
+
+
+def test_acoplamento_dos_tipos():
+    assert {n: TIPO[n]["ceNoProduto"] for n in USA_NO_PRODUTO} == {n: len(v) for n, v in USA_NO_PRODUTO.items()}
+    usado_por = {n: sum(1 for v in USA_NO_PRODUTO.values() if n in v) for n in USA_NO_PRODUTO}
+    assert {n: TIPO[n]["ca"] for n in USA_NO_PRODUTO} == usado_por
+    assert TIPO[D + "Pedido"]["ca"] == 3 and TIPO[D + "Entidade"]["ca"] == 2
+
+
+def test_coesao_na_fixture():
+    assert (TIPO[K + "Coesa"]["lcom"], TIPO[K + "Coesa"]["lcomHs"], TIPO[K + "Coesa"]["gruposDeCoesao"]) == (0.3333, 0.5, 1)
+    assert (TIPO[K + "SemCoesao"]["lcom"], TIPO[K + "SemCoesao"]["lcomHs"], TIPO[K + "SemCoesao"]["gruposDeCoesao"]) == (0.6667, 1.0, 2)
+    # record: Equals, ToString, copia etc. nao entram; sobram o construtor e 5 acessores (Nome, Preco, EqualityContract)
+    assert TIPO[D + "Item"]["metodos"] == 6 and TIPO[D + "Item"]["gruposDeCoesao"] is None
+    assert TIPO[D + "Estado"]["lcom"] is None and TIPO[D + "IRepositorio`1"]["gruposDeCoesao"] is None
+
+
+def test_pacotes_da_fixture():
+    nucleo, app = ASM["Fx.Nucleo"], ASM["Fx.App"]
+    assert (nucleo["tipos"], nucleo["tiposAbstratos"], nucleo["abstracao"]) == (10, 2, 0.2)   # Entidade e IRepositorio
+    assert (app["tipos"], app["tiposAbstratos"]) == (2, 0)              # classe estatica nao e abstrata
+    assert (nucleo["ca"], nucleo["ceNoProduto"], app["ca"], app["ceNoProduto"]) == (2, 0, 0, 4)
+    # no produto: o nucleo so e usado (I = 0) e e quase todo concreto (A = 0,2): D = 0,8, zona da dor
+    assert (nucleo["instabilidadeNoProduto"], nucleo["distanciaNoProduto"], nucleo["zonaNoProduto"]) == (0.0, 0.8, "dor")
+    assert (app["instabilidadeNoProduto"], app["distanciaNoProduto"], app["zonaNoProduto"]) == (1.0, 0.0, "equilibrio")
+    # com terceiros no Ce (definicao do NDepend) tudo fica perto de 1
+    assert nucleo["instabilidade"] > 0.9 and nucleo["ce"] > 20
+    # relacoes internas do nucleo: 1 + 3 + 3 + 1 + 1 = 9 -> H = (9 + 1) / 10
+    assert nucleo["coesaoRelacional"] == 1.0
+    assert (app["usa"], nucleo["usadoPor"], nucleo["nivel"], app["nivel"]) == (["Fx.Nucleo"], ["Fx.App"], 1, 2)
+
+
+def test_namespaces_e_ciclo_da_fixture():
+    assert sorted(NS) == ["Fx.App", C + "Ida", C + "Volta", "Fx.Nucleo.Coesao", "Fx.Nucleo.Dominio", "Fx.Nucleo.Servicos"]
+    assert DOC["ciclos"]["namespaces"] == [[C + "Ida", C + "Volta"]]
+    assert DOC["ciclos"]["tipos"] == [[C + "Ida.Ping", C + "Volta.Pong"]]
+    assert NS[C + "Ida"]["nivel"] is None and NS["Fx.Nucleo.Dominio"]["nivel"] == 1
+    assert NS["Fx.Nucleo.Servicos"]["nivel"] == 2 and NS["Fx.App"]["nivel"] == 3
+    assert NS["Fx.Nucleo.Dominio"]["usadoPor"] == ["Fx.App", "Fx.Nucleo.Servicos"]
+    assert {(d["de"], d["para"]): d["tipos"] for d in DOC["dependencias"]["namespaces"]} == {
+        ("Fx.App", "Fx.Nucleo.Dominio"): 4, ("Fx.App", "Fx.Nucleo.Servicos"): 1,
+        (C + "Ida", C + "Volta"): 1, (C + "Volta", C + "Ida"): 1, ("Fx.Nucleo.Servicos", "Fx.Nucleo.Dominio"): 3}
+    assert DOC["resumo"]["ciclosDeNamespace"] == 1 and DOC["resumo"]["tipos"] == 12
+
+
+def test_assembly_de_teste_fica_fora_das_metricas():
+    doc = analise.analisar(ESTRUTURA, frozenset({"Fx.App"}))
+    assert [a["nome"] for a in doc["assemblies"]] == ["Fx.Nucleo"]
+    assert doc["assemblies"][0]["ca"] == 0                              # quem dependia era so o "teste"
+    assert doc["resumo"]["assembliesDeTesteIgnorados"] == ["Fx.App"]
+
+
+def test_analise_e_deterministica_e_recusa_esquema_desconhecido():
+    assert json.dumps(analise.analisar(ESTRUTURA), sort_keys=True) == json.dumps(DOC, sort_keys=True)
+    with pytest.raises(ValueError, match="esquema"):
+        analise.analisar({"esquema": "outro/9", "assemblies": []})
+
+
+def test_nenhum_caminho_absoluto_nem_nome_de_maquina_na_estrutura():
+    texto = json.dumps(ESTRUTURA)
+    assert ":\\\\" not in texto and str(Path.home().name) not in texto
+    arquivos = {t["arquivo"] for a in ESTRUTURA["assemblies"] for t in a["tipos"] if t["arquivo"]}
+    assert all(not a.startswith("/") and "\\" not in a for a in arquivos)

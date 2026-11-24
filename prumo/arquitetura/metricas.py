@@ -1,0 +1,126 @@
+"""As formulas. Cada funcao recebe numeros ou conjuntos e devolve um numero; nenhuma conhece o formato do JSON.
+
+Fonte das definicoes: NDepend, "Code Metrics Definitions" (https://www.ndepend.com/docs/code-metrics),
+lida em 24/11/2026. As metricas de pacote sao as de Robert C. Martin ("Agile Software Development", cap. 20).
+
+`None` quer dizer "nao se aplica" (divisao por zero na formula), nunca zero: um tipo sem campo nao tem coesao
+zero, ele nao tem coesao a medir.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+
+# Limiares de partida, os do NDepend. Sao sugestao para ordenar o que olhar, nao sentenca.
+LIMIAR_DISTANCIA = 0.7          # "D > 0.7 may be problematic"
+LIMIAR_TIPO_CE = 50             # "TypeCe > 50": tipo com dependencias demais
+LIMIAR_LCOM = 0.8               # com mais de 10 campos e mais de 10 metodos
+LIMIAR_LCOM_HS = 1.0
+LIMIAR_LCOM_CAMPOS = 10
+LIMIAR_LCOM_METODOS = 10
+COESAO_RELACIONAL_BOA = (1.5, 4.0)
+
+
+def instabilidade(ca: int, ce: int) -> float | None:
+    """I = Ce / (Ce + Ca). De 0 (estavel: muitos dependem dele, ele depende de poucos) a 1 (instavel).
+
+    Estavel aqui nao e elogio: quer dizer dificil de mudar, porque a mudanca atinge quem depende.
+    """
+    return None if ca + ce == 0 else ce / (ca + ce)
+
+
+def abstracao(tipos_abstratos: int, tipos: int) -> float | None:
+    """A = tipos abstratos (interface e classe abstrata) / total de tipos. De 0 (concreto) a 1 (abstrato)."""
+    return None if tipos == 0 else tipos_abstratos / tipos
+
+
+def distancia(a: float | None, i: float | None) -> float | None:
+    """D = |A + I - 1|: distancia normalizada da "sequencia principal", a reta A + I = 1.
+
+    Perto de 0 e o equilibrio: o que e estavel e abstrato (da para estender sem mexer), o que e instavel e
+    concreto (da para mudar sem atingir ninguem). Os dois cantos ruins:
+
+    - A = 0 e I = 0, "zona da dor": concreto e com muita gente dependendo. Mudar doi;
+    - A = 1 e I = 1, "zona da inutilidade": abstrato e sem ninguem usando.
+
+    A pagina do NDepend descreve a metrica e nao imprime a formula; esta e a forma normalizada de Martin.
+    """
+    return None if a is None or i is None else abs(a + i - 1.0)
+
+
+def zona(a: float | None, i: float | None, limiar: float = LIMIAR_DISTANCIA) -> str:
+    """Em que canto o elemento esta: "dor", "inutilidade", "equilibrio" ou "" quando nao da para dizer."""
+    d = distancia(a, i)
+    if d is None:
+        return ""
+    if d <= limiar:
+        return "equilibrio"
+    return "dor" if a + i < 1.0 else "inutilidade"
+
+
+def coesao_relacional(relacoes_internas: int, tipos: int) -> float | None:
+    """H = (R + 1) / N: R relacoes entre tipos do proprio assembly, N tipos.
+
+    Abaixo de 1,5 os tipos mal se falam (por que estao juntos?); acima de 4,0 estao amarrados demais.
+    """
+    return None if tipos == 0 else (relacoes_internas + 1) / tipos
+
+
+def lcom(metodos: int, acessos_por_campo: Sequence[int]) -> float | None:
+    """LCOM = 1 - soma(MF) / (M x F). De 0 (todo metodo usa todo campo) a 1 (nenhum metodo usa campo).
+
+    M = metodos do tipo, F = campos de instancia, MF = quantos metodos acessam cada campo.
+    """
+    f = len(acessos_por_campo)
+    return None if metodos == 0 or f == 0 else 1.0 - sum(acessos_por_campo) / (metodos * f)
+
+
+def lcom_hs(metodos: int, acessos_por_campo: Sequence[int]) -> float | None:
+    """LCOM de Henderson-Sellers = (M - soma(MF)/F) / (M - 1). De 0 a 2; acima de 1 e alarmante."""
+    f = len(acessos_por_campo)
+    return None if metodos <= 1 or f == 0 else (metodos - sum(acessos_por_campo) / f) / (metodos - 1)
+
+
+def grupos_de_coesao(metodos: Mapping[str, Iterable[str]], chamadas: Mapping[str, Iterable[str]]) -> int:
+    """Quantos grupos de metodos nao se relacionam dentro do tipo (LCOM4, Hitz e Montazeri).
+
+    Dois metodos estao no mesmo grupo se usam um campo em comum ou se um chama o outro. `metodos` e
+    `nome -> campos que acessa`; `chamadas` e `nome -> metodos do proprio tipo que chama`.
+
+    1 e o ideal. 2 ou mais quer dizer que o tipo junta responsabilidades que nao conversam e pode ser
+    dividido exatamente nesses grupos. E mais facil de agir que o LCOM, que so da um indice. Nao e metrica
+    do NDepend; entra como complemento.
+    """
+    nomes = sorted(metodos)
+    pai = {n: n for n in nomes}
+
+    def raiz(n: str) -> str:
+        while pai[n] != n:
+            pai[n] = pai[pai[n]]
+            n = pai[n]
+        return n
+
+    def unir(a: str, b: str) -> None:
+        ra, rb = raiz(a), raiz(b)
+        if ra != rb:
+            pai[max(ra, rb)] = min(ra, rb)
+
+    por_campo: dict[str, str] = {}
+    for n in nomes:
+        for campo in metodos[n]:
+            if campo in por_campo:
+                unir(n, por_campo[campo])
+            else:
+                por_campo[campo] = n
+        for chamado in chamadas.get(n, ()):
+            if chamado in pai:
+                unir(n, chamado)
+    return len({raiz(n) for n in nomes})
+
+
+def complexidade_il(desvios: int) -> int:
+    """Complexidade ciclomatica de IL = 1 + destinos distintos de desvio (definicao do NDepend).
+
+    Sai um pouco acima da de fonte (um `foreach` gera tres destinos). Em metodo async ou iterador o desvio
+    esta na maquina de estados, e o numero do corpo proprio fica baixo: para esses, vale a de fonte.
+    """
+    return 1 + desvios

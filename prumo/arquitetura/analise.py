@@ -1,0 +1,233 @@
+"""Da estrutura lida pelo extrator para o documento de arquitetura: metricas por nivel, dependencias e ciclos.
+
+Entrada: o JSON do `prumo-estrutura` (esquema `prumo-estrutura/1`), ja carregado.
+Saida: um dicionario pronto para virar `arquitetura.json` (esquema `prumo-arquitetura/1`).
+
+O que conta como "o produto": os assemblies analisados que nao sao de teste. Tudo fora deles e "terceiro"
+(a biblioteca base do .NET, pacotes NuGet). Um projeto de teste depende do produto inteiro por definicao; se
+entrasse na conta, todo assembly pareceria mais estavel do que e.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+
+from . import grafo, metricas
+
+ESQUEMA_DA_ESTRUTURA = "prumo-estrutura/1"
+ESQUEMA = "prumo-arquitetura/1"
+CASAS = 4  # casas decimais gravadas: o bastante para ordenar, e estavel entre plataformas
+
+
+def _r(valor: float | None) -> float | None:
+    return None if valor is None else round(valor, CASAS)
+
+
+def _namespace_de(nome_do_tipo: str) -> str:
+    """Namespace pelo nome completo: tudo antes do ultimo ponto do tipo mais externo ("A.B.C+D" -> "A.B")."""
+    externo = nome_do_tipo.split("+", 1)[0].split("`", 1)[0]
+    return externo.rsplit(".", 1)[0] if "." in externo else ""
+
+
+def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = frozenset()) -> dict:
+    """Calcula o documento de arquitetura. Funcao pura: a mesma estrutura da sempre o mesmo documento."""
+    if estrutura.get("esquema") != ESQUEMA_DA_ESTRUTURA:
+        raise ValueError(f"esquema de estrutura desconhecido: {estrutura.get('esquema')!r} (esperado {ESQUEMA_DA_ESTRUTURA})")
+
+    produto = [a for a in estrutura["assemblies"] if a["nome"] not in assemblies_de_teste]
+    nomes_do_produto = {a["nome"] for a in produto}
+
+    # ---- indices: cada tipo do produto, e o que ele usa (dentro e fora do produto)
+    tipo_info: dict[str, dict] = {}
+    usa_dentro: dict[str, set[str]] = {}
+    usa_fora: dict[str, set[tuple[str, str]]] = {}
+    for a in produto:
+        for t in a["tipos"]:
+            tipo_info[t["nome"]] = {**t, "assembly": a["nome"]}
+    for nome, t in tipo_info.items():
+        dentro, fora = set(), set()
+        for d in t["dependencias"]:
+            if d["assembly"] in nomes_do_produto and d["tipo"] in tipo_info:
+                if d["tipo"] != nome:
+                    dentro.add(d["tipo"])
+            else:
+                fora.add((d["tipo"], d["assembly"]))
+        usa_dentro[nome], usa_fora[nome] = dentro, fora
+
+    usado_por: dict[str, set[str]] = defaultdict(set)
+    for nome, destinos in usa_dentro.items():
+        for d in destinos:
+            usado_por[d].add(nome)
+
+    ns_de = {nome: t["namespace"] for nome, t in tipo_info.items()}
+    asm_de = {nome: t["assembly"] for nome, t in tipo_info.items()}
+
+    # ---- tipos
+    nivel_tipo = grafo.niveis(usa_dentro, {n: bool(usa_fora[n]) for n in tipo_info})
+    rank_tipo = grafo.rank(usa_dentro)
+    tipos = [_metricas_do_tipo(t, usado_por[nome], usa_dentro[nome], usa_fora[nome], nivel_tipo[nome], rank_tipo[nome])
+             for nome, t in sorted(tipo_info.items())]
+
+    # ---- pacotes (assembly e namespace): a mesma conta, mudando so o agrupamento
+    assemblies, dep_assemblies, grafo_asm, _ = _pacotes(tipo_info, usa_dentro, usa_fora, usado_por, asm_de,
+                                                        terceiro=lambda par: par[1])
+    namespaces, dep_namespaces, grafo_ns, fora_ns = _pacotes(tipo_info, usa_dentro, usa_fora, usado_por, ns_de,
+                                                             terceiro=lambda par: _namespace_de(par[0]))
+    for n in namespaces:
+        n["assemblies"] = sorted({asm_de[t] for t in tipo_info if ns_de[t] == n["nome"]})
+    nivel_ns = grafo.niveis(grafo_ns, {n: bool(fora_ns[n]) for n in grafo_ns})
+    for n in namespaces:
+        n["nivel"] = nivel_ns[n["nome"]]
+    nivel_asm = grafo.niveis(grafo_asm, {a: True for a in grafo_asm})
+    for a in assemblies:
+        a["nivel"] = nivel_asm[a["nome"]]
+
+    ciclos_ns = grafo.ciclos(grafo_ns)
+    ciclos_tipo = grafo.ciclos(usa_dentro)
+
+    return {
+        "esquema": ESQUEMA,
+        "resumo": {
+            "assemblies": len(assemblies),
+            "namespaces": len(namespaces),
+            "tipos": len(tipos),
+            "metodos": sum(t["metodos"] for t in tipos),
+            "pontosDeSequencia": sum(t["pontosDeSequencia"] for t in tipos),
+            "ciclosDeNamespace": len(ciclos_ns),
+            "namespacesEmCiclo": sum(len(c) for c in ciclos_ns),
+            "ciclosDeTipo": len(ciclos_tipo),
+            "tiposEmCiclo": sum(len(c) for c in ciclos_tipo),
+            "assembliesDeTesteIgnorados": sorted(set(assemblies_de_teste) & {a["nome"] for a in estrutura["assemblies"]}),
+            "assembliesSemPdb": sorted(a["nome"] for a in produto if not a["temPdb"]),
+        },
+        "assemblies": assemblies,
+        "namespaces": namespaces,
+        "tipos": tipos,
+        "dependencias": {"assemblies": dep_assemblies, "namespaces": dep_namespaces},
+        "ciclos": {"namespaces": ciclos_ns, "tipos": ciclos_tipo},
+        "naoCobre": list(estrutura.get("naoCobre", [])),
+        "avisos": list(estrutura.get("avisos", [])),
+    }
+
+
+def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fora: set, nivel, rank: float) -> dict:
+    """Metricas de um tipo.
+
+    Para a coesao, M segue o NDepend (todo metodo: estatico, construtor, acessor), com uma excecao: os
+    metodos que o compilador escreve para um `record` (Equals, ToString, copia...) ficam de fora. Ninguem os
+    escreveu, e um record de dois campos sairia com coesao pessima sem ter defeito nenhum.
+    """
+    metodos = [m for m in t["metodos"] if not (m["sintetizado"] and m["especie"] != "acessor")]
+    campos = sorted(c["nome"] for c in t["campos"] if not c["estatico"])
+    acessos = [sum(1 for m in metodos if c in m["camposAcessados"]) for c in campos]
+
+    # Grupos de coesao (LCOM4): so o que alguem escreveu e que opera sobre a instancia. Construtor fica de
+    # fora, porque inicializa tudo e juntaria todos os grupos num so.
+    # Acessor de propriedade automatica tambem sai: cada um toca so o proprio campo e viraria um grupo.
+    # Sem campo de instancia nao ha estado a dividir, e a conta nao se aplica.
+    de_instancia = [m for m in metodos if not m["estatico"] and not m["abstrato"] and not m["sintetizado"]
+                    and m["especie"] != "construtor"]
+    grupos = metricas.grupos_de_coesao(
+        {m["nome"]: m["camposAcessados"] for m in de_instancia},
+        {m["nome"]: m["metodosChamados"] for m in de_instancia},
+    ) if de_instancia and campos else None
+
+    return {
+        "nome": t["nome"],
+        "namespace": t["namespace"],
+        "assembly": t["assembly"],
+        "especie": t["especie"],
+        "abstrato": t["abstrato"],
+        "visibilidade": t["visibilidade"],
+        "arquivo": t["arquivo"],
+        "linha": t["linha"],
+        "ca": len(usado_por),
+        "ce": len(usa_dentro) + len(usa_fora),
+        "ceNoProduto": len(usa_dentro),
+        "metodos": len(metodos),
+        "campos": len(campos),
+        "pontosDeSequencia": sum(m["pontosDeSequencia"] for m in metodos),
+        "instrucoes": sum(m["instrucoes"] for m in metodos),
+        "maiorComplexidadeIl": max((metricas.complexidade_il(m["desviosIl"]) for m in metodos), default=None),
+        "lcom": _r(metricas.lcom(len(metodos), acessos)),
+        "lcomHs": _r(metricas.lcom_hs(len(metodos), acessos)),
+        "gruposDeCoesao": grupos,
+        "nivel": nivel,
+        "rank": _r(rank),
+    }
+
+
+def _pacotes(tipo_info, usa_dentro, usa_fora, usado_por, grupo_de: dict[str, str], terceiro):
+    """Metricas de pacote para um agrupamento de tipos (por assembly ou por namespace).
+
+    Definicoes do NDepend para assembly, aplicadas igual ao namespace:
+
+    - Ca: tipos de FORA do pacote (no produto) que dependem de tipos de dentro;
+    - Ce: tipos de FORA do pacote usados por tipos de dentro, terceiros incluidos.
+
+    Duas instabilidades saem, porque respondem perguntas diferentes:
+
+    - `instabilidade` (e `distancia`, `zona`): a do NDepend, com terceiros no Ce. Como todo codigo usa dezenas
+      de tipos da biblioteca base, ela fica perto de 1 em quase tudo e separa pouco;
+    - `instabilidadeNoProduto` (e `distanciaNoProduto`, `zonaNoProduto`): so com as dependencias entre os
+      pacotes do proprio produto. E a que mostra quem sustenta quem la dentro, e a que o grafico usa.
+
+    Para namespace o NDepend publica so Ca e Ce contados em namespaces. Instabilidade, abstracao e distancia
+    por namespace sao extensao do prumo, com a mesma formula do assembly: num monolito de um assembly so, e no
+    namespace que a arquitetura aparece.
+
+    Devolve (linhas, dependencias, grafo entre pacotes do produto, terceiros usados por pacote).
+    """
+    membros: dict[str, list[str]] = defaultdict(list)
+    for nome in tipo_info:
+        membros[grupo_de[nome]].append(nome)
+
+    grafo_pacotes: dict[str, set[str]] = {g: set() for g in membros}
+    pesos: dict[tuple[str, str], int] = defaultdict(int)
+    terceiros_usados: dict[str, set[str]] = {g: set() for g in membros}
+    linhas = []
+    for g in sorted(membros):
+        dentro = set(membros[g])
+        entram = {u for t in dentro for u in usado_por.get(t, ()) if u not in dentro}
+        saem_produto = {d for t in dentro for d in usa_dentro[t] if d not in dentro}
+        saem_terceiros = {par for t in dentro for par in usa_fora[t]}
+        relacoes = sum(1 for t in dentro for d in usa_dentro[t] if d in dentro)
+        for t in dentro:
+            for d in usa_dentro[t]:
+                if d not in dentro:
+                    grafo_pacotes[g].add(grupo_de[d])
+                    pesos[(g, grupo_de[d])] += 1
+        terceiros_usados[g] = {terceiro(par) for par in saem_terceiros}
+
+        ca, ce = len(entram), len(saem_produto) + len(saem_terceiros)
+        abstratos = sum(1 for t in dentro if tipo_info[t]["abstrato"])
+        a = metricas.abstracao(abstratos, len(dentro))
+        i = metricas.instabilidade(ca, ce)
+        i_produto = metricas.instabilidade(ca, len(saem_produto))
+        linhas.append({
+            "nome": g,
+            "tipos": len(dentro),
+            "tiposAbstratos": abstratos,
+            "ca": ca,
+            "ce": ce,
+            "ceNoProduto": len(saem_produto),
+            "instabilidade": _r(i),
+            "abstracao": _r(a),
+            "distancia": _r(metricas.distancia(a, i)),
+            "zona": metricas.zona(a, i),
+            "instabilidadeNoProduto": _r(i_produto),
+            "distanciaNoProduto": _r(metricas.distancia(a, i_produto)),
+            "zonaNoProduto": metricas.zona(a, i_produto),
+            "coesaoRelacional": _r(metricas.coesao_relacional(relacoes, len(dentro))),
+            "usa": sorted(grafo_pacotes[g]),
+            "usadoPor": [],
+            "terceiros": sorted(terceiros_usados[g]),
+        })
+    por_nome = {l["nome"]: l for l in linhas}
+    for g, destinos in grafo_pacotes.items():
+        for d in destinos:
+            por_nome[d]["usadoPor"].append(g)
+    for l in linhas:
+        l["usadoPor"].sort()
+
+    dependencias = [{"de": de, "para": para, "tipos": peso} for (de, para), peso in sorted(pesos.items())]
+    return linhas, dependencias, grafo_pacotes, terceiros_usados

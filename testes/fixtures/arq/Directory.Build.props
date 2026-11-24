@@ -1,0 +1,13 @@
+<Project>
+  <!-- Fixture: sem analisador e sem aviso, para o build ser rapido e igual em qualquer SDK do .NET 8 em diante. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <DebugType>portable</DebugType>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

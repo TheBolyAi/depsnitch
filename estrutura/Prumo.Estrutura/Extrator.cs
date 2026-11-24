@@ -1,0 +1,454 @@
+using Mono.Cecil;
+using Mono.Cecil.Cil;
+
+namespace Prumo.Estrutura;
+
+/// <summary>
+/// Le um assembly e devolve os fatos: tipos, membros e quem usa quem.
+/// Nao resolve referencias em disco para montar o grafo: o assembly de destino vem do escopo da referencia.
+/// Assim um pacote ausente na pasta nao derruba a leitura nem muda o resultado.
+/// </summary>
+public sealed class Extrator
+{
+    public const string Heranca = "heranca";
+    public const string Interface = "interface";
+    public const string CampoOrigem = "campo";
+    public const string Assinatura = "assinatura";
+    public const string Atributo = "atributo";
+    public const string Corpo = "corpo";
+
+    private readonly string _raiz;
+    private readonly IReadOnlyList<string> _pastasDeBusca;
+    private readonly SortedSet<string> _avisos = new(StringComparer.Ordinal);
+
+    public Extrator(string raiz, IEnumerable<string> pastasDeBusca)
+    {
+        _raiz = Path.GetFullPath(raiz);
+        _pastasDeBusca = pastasDeBusca.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public IReadOnlyCollection<string> Avisos => _avisos;
+
+    /// <summary>Le um arquivo. Devolve null, com aviso, se ele nao for um assembly .NET legivel.</summary>
+    public Montagem? Ler(string caminho)
+    {
+        var rel = Relativo(caminho) ?? Path.GetFileName(caminho);
+        AssemblyDefinition? asm = null;
+        var temPdb = false;
+        try
+        {
+            (asm, temPdb) = Abrir(caminho);
+            var tipos = asm.Modules.SelectMany(m => m.Types).SelectMany(ComAninhados)
+                .Where(t => !Nomes.TipoGerado(t))
+                .Select(t => LerTipo(t, temPdb))
+                .OrderBy(t => t.Nome, StringComparer.Ordinal)
+                .ToList();
+            if (!temPdb)
+                _avisos.Add($"{rel}: sem PDB legivel; os tipos saem sem arquivo, linha e pontos de sequencia");
+            return new Montagem(
+                asm.Name.Name,
+                asm.Name.Version?.ToString() ?? "",
+                rel,
+                temPdb,
+                asm.MainModule.AssemblyReferences.Select(r => r.Name).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList(),
+                tipos);
+        }
+        catch (BadImageFormatException)
+        {
+            _avisos.Add($"{rel}: nao e um assembly .NET; ignorado");
+            return null;
+        }
+        finally
+        {
+            asm?.Dispose();
+        }
+    }
+
+    private (AssemblyDefinition, bool) Abrir(string caminho)
+    {
+        ReaderParameters Parametros(bool simbolos)
+        {
+            var resolvedor = new DefaultAssemblyResolver();
+            foreach (var pasta in _pastasDeBusca)
+                resolvedor.AddSearchDirectory(pasta);
+            return new ReaderParameters { ReadSymbols = simbolos, InMemory = true, AssemblyResolver = resolvedor };
+        }
+
+        if (File.Exists(Path.ChangeExtension(caminho, ".pdb")))
+        {
+            try
+            {
+                return (AssemblyDefinition.ReadAssembly(caminho, Parametros(true)), true);
+            }
+            catch (Exception e) when (e is SymbolsNotFoundException or SymbolsNotMatchingException or InvalidOperationException or NotSupportedException)
+            {
+                // PDB de outro build, ou em formato que o Cecil nao le: segue sem simbolos, com aviso.
+            }
+        }
+        return (AssemblyDefinition.ReadAssembly(caminho, Parametros(false)), false);
+    }
+
+    private static IEnumerable<TypeDefinition> ComAninhados(TypeDefinition tipo) =>
+        new[] { tipo }.Concat(tipo.NestedTypes.SelectMany(ComAninhados));
+
+    // ------------------------------------------------------------------ tipo
+
+    private Tipo LerTipo(TypeDefinition tipo, bool temPdb)
+    {
+        // Tudo o que o compilador gerou para este tipo (closures, maquinas de estado) e lido como parte dele.
+        var gerados = tipo.NestedTypes.SelectMany(ComAninhados)
+            .Where(g => Nomes.TipoGerado(g) && ReferenceEquals(Nomes.Dono(g), tipo))
+            .ToList();
+        var usos = new Usos(tipo);
+
+        usos.Registrar(tipo.BaseType, Heranca);
+        foreach (var i in tipo.Interfaces)
+            usos.Registrar(i.InterfaceType, Interface);
+        foreach (var p in tipo.GenericParameters)
+            foreach (var r in p.Constraints)
+                usos.Registrar(r.ConstraintType, Assinatura);
+        RegistrarAtributos(usos, tipo);
+        foreach (var p in tipo.Properties)
+            RegistrarAtributos(usos, p);
+        foreach (var e in tipo.Events)
+            RegistrarAtributos(usos, e);
+
+        foreach (var campo in tipo.Fields)
+        {
+            usos.Registrar(campo.FieldType, CampoOrigem);
+            RegistrarAtributos(usos, campo);
+        }
+        foreach (var metodo in tipo.Methods)
+        {
+            var declarado = !Nomes.MetodoGerado(metodo);
+            RegistrarAssinatura(usos, metodo, declarado ? Assinatura : Corpo);
+            if (declarado)
+                RegistrarAtributos(usos, metodo);
+            RegistrarCorpo(usos, metodo);
+        }
+        foreach (var g in gerados)
+        {
+            foreach (var campo in g.Fields)            // variavel capturada por lambda: e uso dentro de corpo
+                usos.Registrar(campo.FieldType, Corpo);
+            foreach (var metodo in g.Methods)
+            {
+                RegistrarAssinatura(usos, metodo, Corpo);
+                RegistrarCorpo(usos, metodo);
+            }
+        }
+
+        var metodos = LerMetodos(tipo, gerados);
+        var primeiro = metodos.Where(m => m.Arquivo is not null).OrderBy(m => m.Linha).FirstOrDefault();
+
+        return new Tipo(
+            Nomes.Completo(tipo),
+            NamespaceDe(tipo),
+            Especie(tipo),
+            tipo.IsInterface || (tipo.IsAbstract && !tipo.IsSealed),
+            tipo.IsAbstract && tipo.IsSealed,
+            Visibilidade(tipo),
+            tipo.BaseType is null ? null : Nomes.Completo(SemArgumentos(tipo.BaseType)),
+            tipo.Interfaces.Select(i => Nomes.Completo(SemArgumentos(i.InterfaceType))).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList(),
+            temPdb ? primeiro?.Arquivo : null,
+            temPdb ? primeiro?.Linha : null,
+            tipo.Fields.Where(c => !c.IsRuntimeSpecialName)   // value__ do enum
+                .Where(c => !c.Name.StartsWith('<') || Nomes.PropriedadeDoCampo(c.Name) is not null)
+                .Select(c => new Campo(Nomes.PropriedadeDoCampo(c.Name) ?? c.Name, Nomes.Completo(c.FieldType), c.IsStatic, Nomes.PropriedadeDoCampo(c.Name) is not null))
+                .OrderBy(c => c.Nome, StringComparer.Ordinal).ToList(),
+            metodos,
+            usos.Listar());
+    }
+
+    private static TypeReference SemArgumentos(TypeReference tipo) =>
+        tipo is GenericInstanceType g ? g.ElementType : tipo;
+
+    private static string NamespaceDe(TypeDefinition tipo)
+    {
+        while (tipo.DeclaringType is not null)
+            tipo = tipo.DeclaringType;
+        return tipo.Namespace ?? "";
+    }
+
+    private static string Especie(TypeDefinition tipo) =>
+        tipo.IsInterface ? "interface"
+        : tipo.IsEnum ? "enum"
+        : tipo.BaseType?.FullName == "System.MulticastDelegate" ? "delegate"
+        : tipo.IsValueType ? "struct"
+        : "classe";
+
+    private static string Visibilidade(TypeDefinition t) =>
+        t.IsPublic || t.IsNestedPublic ? "public"
+        : t.IsNestedFamily ? "protected"
+        : t.IsNestedFamilyOrAssembly ? "protected internal"
+        : t.IsNestedFamilyAndAssembly ? "private protected"
+        : t.IsNestedPrivate ? "private"
+        : "internal";
+
+    private static string Visibilidade(MethodDefinition m) =>
+        m.IsPublic ? "public"
+        : m.IsFamily ? "protected"
+        : m.IsFamilyOrAssembly ? "protected internal"
+        : m.IsFamilyAndAssembly ? "private protected"
+        : m.IsAssembly ? "internal"
+        : "private";
+
+    // ------------------------------------------------------------------ usos (dependencias)
+
+    private void RegistrarAtributos(Usos usos, ICustomAttributeProvider membro)
+    {
+        if (!membro.HasCustomAttributes)
+            return;
+        foreach (var atributo in membro.CustomAttributes)
+        {
+            usos.Registrar(atributo.AttributeType, Atributo);
+            try
+            {
+                // typeof(X) passado ao atributo. Ler os argumentos pode exigir abrir outro assembly (enum):
+                // se ele nao estiver na pasta, o tipo do atributo ja foi contado e o argumento fica de fora.
+                foreach (var argumento in atributo.ConstructorArguments)
+                    if (argumento.Value is TypeReference t)
+                        usos.Registrar(t, Atributo);
+            }
+            catch (Exception e) when (e is AssemblyResolutionException or NotSupportedException or InvalidOperationException)
+            {
+                _avisos.Add("argumentos de atributo nao lidos em pelo menos um membro (assembly de um enum ausente na pasta)");
+            }
+        }
+    }
+
+    private static void RegistrarAssinatura(Usos usos, MethodDefinition metodo, string origem)
+    {
+        usos.Registrar(metodo.ReturnType, origem);
+        foreach (var p in metodo.Parameters)
+            usos.Registrar(p.ParameterType, origem);
+        foreach (var g in metodo.GenericParameters)
+            foreach (var r in g.Constraints)
+                usos.Registrar(r.ConstraintType, origem);
+    }
+
+    private static void RegistrarCorpo(Usos usos, MethodDefinition metodo)
+    {
+        if (!metodo.HasBody)
+            return;
+        foreach (var variavel in metodo.Body.Variables)
+            usos.Registrar(variavel.VariableType, Corpo);
+        foreach (var tratador in metodo.Body.ExceptionHandlers)
+            usos.Registrar(tratador.CatchType, Corpo);
+        foreach (var instrucao in metodo.Body.Instructions)
+        {
+            switch (instrucao.Operand)
+            {
+                case TypeReference t:
+                    usos.Registrar(t, Corpo);
+                    break;
+                case FieldReference c:
+                    usos.Registrar(c.DeclaringType, Corpo);
+                    usos.Registrar(c.FieldType, Corpo);
+                    break;
+                case MethodReference m:
+                    usos.Registrar(m.DeclaringType, Corpo);
+                    if (m is GenericInstanceMethod g)
+                        foreach (var argumento in g.GenericArguments)
+                            usos.Registrar(argumento, Corpo);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>Acumula os tipos usados por um tipo, ja sem o que o compilador gerou e sem o proprio tipo.</summary>
+    private sealed class Usos(TypeDefinition dono)
+    {
+        private readonly SortedDictionary<(string Tipo, string Assembly), SortedDictionary<string, int>> _mapa = new();
+
+        public void Registrar(TypeReference? referencia, string origem)
+        {
+            switch (referencia)
+            {
+                case null or GenericParameter:
+                    return;
+                case GenericInstanceType g:
+                    Registrar(g.ElementType, origem);
+                    foreach (var argumento in g.GenericArguments)
+                        Registrar(argumento, origem);
+                    return;
+                case FunctionPointerType f:
+                    Registrar(f.ReturnType, origem);
+                    foreach (var p in f.Parameters)
+                        Registrar(p.ParameterType, origem);
+                    return;
+                case TypeSpecification e:                    // array, ref, ponteiro, modificador
+                    Registrar(e.ElementType, origem);
+                    return;
+            }
+
+            var alvo = referencia;
+            if (referencia is TypeDefinition definicao)
+            {
+                var escrito = Nomes.Dono(definicao);       // referencia a closure ou maquina de estados: vale o tipo que a contem
+                if (escrito is null || ReferenceEquals(escrito, dono))
+                    return;
+                alvo = escrito;
+            }
+            else if (referencia.Name.StartsWith('<'))
+            {
+                return;                                     // tipo gerado de outro assembly: nao e dependencia de ninguem
+            }
+
+            var chave = (Nomes.Completo(alvo), Nomes.AssemblyDe(alvo));
+            if (!_mapa.TryGetValue(chave, out var origens))
+                _mapa[chave] = origens = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            origens[origem] = origens.GetValueOrDefault(origem) + 1;
+        }
+
+        public IReadOnlyList<Dependencia> Listar() =>
+            _mapa.OrderBy(p => p.Key.Tipo, StringComparer.Ordinal).ThenBy(p => p.Key.Assembly, StringComparer.Ordinal)
+                .Select(p => new Dependencia(p.Key.Tipo, p.Key.Assembly, p.Value)).ToList();
+    }
+
+    // ------------------------------------------------------------------ metodos
+
+    private List<Metodo> LerMetodos(TypeDefinition tipo, List<TypeDefinition> gerados)
+    {
+        // Corpos que o compilador gerou, agrupados pelo nome do metodo escrito a que pertencem.
+        var geradosPorDono = new Dictionary<string, List<MethodDefinition>>(StringComparer.Ordinal);
+        var orfaos = 0;
+        void Dobrar(MethodDefinition corpo, string? dono)
+        {
+            if (!corpo.HasBody)
+                return;
+            if (dono is null)
+            {
+                orfaos++;
+                return;
+            }
+            if (!geradosPorDono.TryGetValue(dono, out var lista))
+                geradosPorDono[dono] = lista = [];
+            lista.Add(corpo);
+        }
+
+        foreach (var m in tipo.Methods.Where(Nomes.MetodoGerado))
+            Dobrar(m, Nomes.DonoPeloNome(m.Name));
+        foreach (var g in gerados)
+        {
+            var donoDoTipo = DonoPelaCadeia(g, tipo);
+            // O construtor de uma closure ou maquina de estados nao e codigo de ninguem: nao entra em metodo nenhum.
+            foreach (var m in g.Methods.Where(m => !m.IsConstructor || donoDoTipo is not null))
+                Dobrar(m, donoDoTipo ?? Nomes.DonoPeloNome(m.Name));
+        }
+        if (orfaos > 0)
+            _avisos.Add($"{Nomes.Completo(tipo)}: {orfaos} corpo(s) gerado(s) pelo compilador sem metodo de origem identificado; contam nas dependencias do tipo, nao em metodo");
+
+        var camposDeInstancia = tipo.Fields.Where(c => !c.IsStatic)
+            .ToDictionary(c => c.Name, c => Nomes.PropriedadeDoCampo(c.Name) ?? c.Name, StringComparer.Ordinal);
+
+        return tipo.Methods.Where(m => !Nomes.MetodoGerado(m))
+            .Select(m => LerMetodo(tipo, m, geradosPorDono.GetValueOrDefault(m.Name) ?? [], camposDeInstancia))
+            .OrderBy(m => m.Nome, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    /// <summary>Nome do metodo de origem, olhando o tipo gerado e os tipos gerados que o contem.</summary>
+    private static string? DonoPelaCadeia(TypeDefinition gerado, TypeDefinition tipo)
+    {
+        for (var atual = gerado; atual is not null && !ReferenceEquals(atual, tipo); atual = atual.DeclaringType)
+            if (Nomes.DonoPeloNome(atual.Name) is { } dono)
+                return dono;
+        return null;
+    }
+
+    private Metodo LerMetodo(TypeDefinition tipo, MethodDefinition metodo, List<MethodDefinition> gerados, Dictionary<string, string> camposDeInstancia)
+    {
+        var corpos = new[] { metodo }.Concat(gerados).Where(c => c.HasBody).ToList();
+        var campos = new SortedSet<string>(StringComparer.Ordinal);
+        var chamados = new SortedSet<string>(StringComparer.Ordinal);
+        var propria = Nomes.Assinatura(metodo);
+
+        foreach (var instrucao in corpos.SelectMany(c => c.Body.Instructions))
+        {
+            switch (instrucao.Operand)
+            {
+                case FieldReference c when DoTipo(c.DeclaringType, tipo) && camposDeInstancia.TryGetValue(c.Name, out var nome):
+                    campos.Add(nome);
+                    break;
+                case MethodReference m when DoTipo(m.DeclaringType, tipo) && !m.Name.StartsWith('<'):
+                    var assinatura = Nomes.Assinatura(m is GenericInstanceMethod g ? g.ElementMethod : m);
+                    if (assinatura != propria)
+                        chamados.Add(assinatura);
+                    break;
+            }
+        }
+
+        var pontos = corpos.SelectMany(c => c.DebugInformation.SequencePoints).Where(p => !p.IsHidden).ToList();
+        var inicio = pontos.OrderBy(p => p.StartLine).FirstOrDefault();
+        // O primeiro ponto do corpo proprio da a linha da declaracao; metodo async ou iterador so tem pontos no gerado.
+        var proprio = metodo.HasBody ? metodo.DebugInformation.SequencePoints.FirstOrDefault(p => !p.IsHidden) : null;
+        var local = proprio ?? inicio;
+
+        return new Metodo(
+            propria,
+            EspecieDe(metodo),
+            metodo.IsStatic,
+            metodo.IsAbstract,
+            Visibilidade(metodo),
+            Nomes.TemAtributoDeGerado(metodo),
+            metodo.Parameters.Count,
+            corpos.Sum(c => c.Body.Instructions.Count),
+            metodo.HasBody ? DesviosDistintos(metodo.Body) : 0,
+            pontos.Count,
+            local is null ? null : Relativo(local.Document.Url),
+            local?.StartLine,
+            campos.ToList(),
+            chamados.ToList());
+    }
+
+    private static bool DoTipo(TypeReference referencia, TypeDefinition tipo) =>
+        ReferenceEquals(SemArgumentos(referencia), tipo) || SemArgumentos(referencia).FullName == tipo.FullName;
+
+    private static string EspecieDe(MethodDefinition m) =>
+        m.IsConstructor ? "construtor"
+        : m.IsGetter || m.IsSetter || m.IsAddOn || m.IsRemoveOn ? "acessor"
+        : m.IsSpecialName && m.Name.StartsWith("op_", StringComparison.Ordinal) ? "operador"
+        : "metodo";
+
+    /// <summary>Destinos distintos de desvio: a complexidade ciclomatica de IL e 1 + este numero.</summary>
+    private static int DesviosDistintos(MethodBody corpo)
+    {
+        var destinos = new HashSet<int>();
+        foreach (var instrucao in corpo.Instructions)
+        {
+            if (instrucao.Operand is Instruction um)
+                destinos.Add(um.Offset);
+            else if (instrucao.Operand is Instruction[] varios)
+                foreach (var d in varios)
+                    destinos.Add(d.Offset);
+        }
+        return destinos.Count;
+    }
+
+    // ------------------------------------------------------------------ caminhos
+
+    /// <summary>Caminho relativo a raiz, com barra normal. Null se o arquivo estiver fora dela: caminho absoluto nao sai no JSON.</summary>
+    private string? Relativo(string caminho)
+    {
+        if (string.IsNullOrEmpty(caminho))
+            return null;
+        if (caminho.StartsWith("/_/", StringComparison.Ordinal))   // build deterministico (ContinuousIntegrationBuild)
+            return caminho[3..];
+        string completo;
+        try
+        {
+            completo = Path.GetFullPath(caminho);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+        var rel = Path.GetRelativePath(_raiz, completo);
+        if (Path.IsPathRooted(rel) || rel.StartsWith("..", StringComparison.Ordinal))
+        {
+            _avisos.Add("ha arquivo-fonte fora da raiz informada (codigo gerado ou pacote com fonte embutido); sai sem caminho");
+            return null;
+        }
+        return rel.Replace('\\', '/');
+    }
+}

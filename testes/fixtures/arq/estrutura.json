@@ -1,0 +1,1874 @@
+{
+  "esquema": "prumo-estrutura/1",
+  "extrator": {
+    "versao": "1.0.0",
+    "cecil": "0.11.6.0"
+  },
+  "assemblies": [
+    {
+      "nome": "Fx.App",
+      "versao": "1.0.0.0",
+      "arquivo": "Fx.App/bin/Debug/net8.0/Fx.App.dll",
+      "temPdb": true,
+      "referencias": [
+        "Fx.Nucleo",
+        "System.Collections",
+        "System.Runtime"
+      ],
+      "tipos": [
+        {
+          "nome": "Fx.App.Aplicacao",
+          "namespace": "Fx.App",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": true,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "interfaces": [],
+          "arquivo": "Fx.App/Aplicacao.cs",
+          "linha": 10,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": "RodarAsync()",
+              "especie": "metodo",
+              "estatico": true,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 135,
+              "desviosIl": 0,
+              "pontosDeSequencia": 5,
+              "arquivo": "Fx.App/Aplicacao.cs",
+              "linha": 10,
+              "camposAcessados": [],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "Fx.App.RepositorioEmMemoria",
+              "assembly": "Fx.App",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "Fx.Nucleo.Dominio.Item",
+              "assembly": "Fx.Nucleo",
+              "origens": {
+                "corpo": 4
+              }
+            },
+            {
+              "tipo": "Fx.Nucleo.Dominio.Pedido",
+              "assembly": "Fx.Nucleo",
+              "origens": {
+                "corpo": 20
+              }
+            },
+            {
+              "tipo": "Fx.Nucleo.Servicos.ServicoDePedidos",
+              "assembly": "Fx.Nucleo",
+              "origens": {
+                "corpo": 7
+              }
+            },
+            {
+              "tipo": "System.Decimal",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 17
+              }
+            },
+            {
+              "tipo": "System.Diagnostics.DebuggerStepThroughAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Exception",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 2
+              }
+            },
+            {
+              "tipo": "System.Int32",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 8
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.AsyncStateMachineAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 13
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.IAsyncStateMachine",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.TaskAwaiter`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 9
+              }
+            },
+            {
+              "tipo": "System.Threading.Tasks.Task`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 3
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.App.RepositorioEmMemoria",
+          "namespace": "Fx.App",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "interfaces": [
+            "Fx.Nucleo.Dominio.IRepositorio`1"
+          ],
+          "arquivo": "Fx.App/RepositorioEmMemoria.cs",
+          "linha": 8,
+          "campos": [
+            {
+              "nome": "_pedidos",
+              "tipo": "System.Collections.Generic.List`1<Fx.Nucleo.Dominio.Pedido>",
+              "estatico": false,
+              "autoPropriedade": false
+            }
+          ],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 7,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.App/RepositorioEmMemoria.cs",
+              "linha": 8,
+              "camposAcessados": [
+                "_pedidos"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Salvar(Fx.Nucleo.Dominio.Pedido)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 6,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.App/RepositorioEmMemoria.cs",
+              "linha": 10,
+              "camposAcessados": [
+                "_pedidos"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Todos()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 3,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.App/RepositorioEmMemoria.cs",
+              "linha": 12,
+              "camposAcessados": [
+                "_pedidos"
+              ],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "Fx.Nucleo.Dominio.IRepositorio`1",
+              "assembly": "Fx.Nucleo",
+              "origens": {
+                "interface": 1
+              }
+            },
+            {
+              "tipo": "Fx.Nucleo.Dominio.Pedido",
+              "assembly": "Fx.Nucleo",
+              "origens": {
+                "assinatura": 2,
+                "campo": 1,
+                "corpo": 5,
+                "interface": 1
+              }
+            },
+            {
+              "tipo": "System.Collections.Generic.IReadOnlyList`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            },
+            {
+              "tipo": "System.Collections.Generic.List`1",
+              "assembly": "System.Collections",
+              "origens": {
+                "campo": 1,
+                "corpo": 5
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nome": "Fx.Nucleo",
+      "versao": "1.0.0.0",
+      "arquivo": "Fx.Nucleo/bin/Debug/net8.0/Fx.Nucleo.dll",
+      "temPdb": true,
+      "referencias": [
+        "System.Collections",
+        "System.Linq",
+        "System.Runtime"
+      ],
+      "tipos": [
+        {
+          "nome": "Fx.Nucleo.Ciclo.Ida.Ping",
+          "namespace": "Fx.Nucleo.Ciclo.Ida",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "interfaces": [],
+          "arquivo": "Fx.Nucleo/Ciclo/Ping.cs",
+          "linha": 8,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Responder()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 2,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Ciclo/Ping.cs",
+              "linha": 8,
+              "camposAcessados": [],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "Fx.Nucleo.Ciclo.Volta.Pong",
+              "assembly": "Fx.Nucleo",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Nucleo.Ciclo.Volta.Pong",
+          "namespace": "Fx.Nucleo.Ciclo.Volta",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "interfaces": [],
+          "arquivo": "Fx.Nucleo/Ciclo/Pong.cs",
+          "linha": 7,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Devolver()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 2,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Ciclo/Pong.cs",
+              "linha": 7,
+              "camposAcessados": [],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "Fx.Nucleo.Ciclo.Ida.Ping",
+              "assembly": "Fx.Nucleo",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Nucleo.Coesao.Coesa",
+          "namespace": "Fx.Nucleo.Coesao",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "interfaces": [],
+          "arquivo": "Fx.Nucleo/Coesao/Coesa.cs",
+          "linha": 9,
+          "campos": [
+            {
+              "nome": "_a",
+              "tipo": "System.Int32",
+              "estatico": false,
+              "autoPropriedade": false
+            },
+            {
+              "nome": "_b",
+              "tipo": "System.Int32",
+              "estatico": false,
+              "autoPropriedade": false
+            }
+          ],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Soma()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 6,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Coesao/Coesa.cs",
+              "linha": 9,
+              "camposAcessados": [
+                "_a",
+                "_b"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Trocar()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 13,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Coesao/Coesa.cs",
+              "linha": 11,
+              "camposAcessados": [
+                "_a",
+                "_b"
+              ],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "System.Int32",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "campo": 2,
+                "corpo": 8
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 2
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Nucleo.Coesao.SemCoesao",
+          "namespace": "Fx.Nucleo.Coesao",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "interfaces": [],
+          "arquivo": "Fx.Nucleo/Coesao/SemCoesao.cs",
+          "linha": 9,
+          "campos": [
+            {
+              "nome": "_a",
+              "tipo": "System.Int32",
+              "estatico": false,
+              "autoPropriedade": false
+            },
+            {
+              "nome": "_b",
+              "tipo": "System.Int32",
+              "estatico": false,
+              "autoPropriedade": false
+            }
+          ],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "UsaA()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 10,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Coesao/SemCoesao.cs",
+              "linha": 9,
+              "camposAcessados": [
+                "_a"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "UsaB()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 10,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Coesao/SemCoesao.cs",
+              "linha": 11,
+              "camposAcessados": [
+                "_b"
+              ],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "System.Int32",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 2,
+                "campo": 2,
+                "corpo": 6
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Nucleo.Dominio.Entidade",
+          "namespace": "Fx.Nucleo.Dominio",
+          "especie": "classe",
+          "abstrato": true,
+          "estatico": false,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "interfaces": [],
+          "arquivo": "Fx.Nucleo/Dominio/Entidade.cs",
+          "linha": 6,
+          "campos": [
+            {
+              "nome": "Id",
+              "tipo": "System.Guid",
+              "estatico": false,
+              "autoPropriedade": true
+            }
+          ],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "protected",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 7,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Dominio/Entidade.cs",
+              "linha": 6,
+              "camposAcessados": [
+                "Id"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "get_Id()",
+              "especie": "acessor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 0,
+              "instrucoes": 3,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Dominio/Entidade.cs",
+              "linha": 6,
+              "camposAcessados": [
+                "Id"
+              ],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "System.Diagnostics.DebuggerBrowsableAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Guid",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "campo": 1,
+                "corpo": 3
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.CompilerGeneratedAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 2
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Nucleo.Dominio.Estado",
+          "namespace": "Fx.Nucleo.Dominio",
+          "especie": "enum",
+          "abstrato": false,
+          "estatico": false,
+          "visibilidade": "public",
+          "base": "System.Enum",
+          "interfaces": [],
+          "arquivo": null,
+          "linha": null,
+          "campos": [
+            {
+              "nome": "Aberto",
+              "tipo": "Fx.Nucleo.Dominio.Estado",
+              "estatico": true,
+              "autoPropriedade": false
+            },
+            {
+              "nome": "Fechado",
+              "tipo": "Fx.Nucleo.Dominio.Estado",
+              "estatico": true,
+              "autoPropriedade": false
+            }
+          ],
+          "metodos": [],
+          "dependencias": [
+            {
+              "tipo": "System.Enum",
+              "assembly": "System.Runtime",
+              "origens": {
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Int32",
+              "assembly": "System.Runtime",
+              "origens": {
+                "campo": 1
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Nucleo.Dominio.IRepositorio`1",
+          "namespace": "Fx.Nucleo.Dominio",
+          "especie": "interface",
+          "abstrato": true,
+          "estatico": false,
+          "visibilidade": "public",
+          "base": null,
+          "interfaces": [],
+          "arquivo": null,
+          "linha": null,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": "Salvar(T)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": true,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 0,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Todos()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": true,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 0,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "Fx.Nucleo.Dominio.Entidade",
+              "assembly": "Fx.Nucleo",
+              "origens": {
+                "assinatura": 1
+              }
+            },
+            {
+              "tipo": "System.Collections.Generic.IReadOnlyList`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Nucleo.Dominio.Item",
+          "namespace": "Fx.Nucleo.Dominio",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "interfaces": [
+            "System.IEquatable`1"
+          ],
+          "arquivo": "Fx.Nucleo/Dominio/Item.cs",
+          "linha": 4,
+          "campos": [
+            {
+              "nome": "Nome",
+              "tipo": "System.String",
+              "estatico": false,
+              "autoPropriedade": true
+            },
+            {
+              "nome": "Preco",
+              "tipo": "System.Decimal",
+              "estatico": false,
+              "autoPropriedade": true
+            }
+          ],
+          "metodos": [
+            {
+              "nome": ".ctor(Fx.Nucleo.Dominio.Item)",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "protected",
+              "sintetizado": true,
+              "parametros": 1,
+              "instrucoes": 13,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Dominio/Item.cs",
+              "linha": 4,
+              "camposAcessados": [
+                "Nome",
+                "Preco"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": ".ctor(System.String,System.Decimal)",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 2,
+              "instrucoes": 10,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Dominio/Item.cs",
+              "linha": 4,
+              "camposAcessados": [
+                "Nome",
+                "Preco"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "<Clone>$()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 0,
+              "instrucoes": 3,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": [
+                ".ctor(Fx.Nucleo.Dominio.Item)"
+              ]
+            },
+            {
+              "nome": "Deconstruct(System.String&,System.Decimal&)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 2,
+              "instrucoes": 9,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": [
+                "get_Nome()",
+                "get_Preco()"
+              ]
+            },
+            {
+              "nome": "Equals(Fx.Nucleo.Dominio.Item)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 1,
+              "instrucoes": 29,
+              "desviosIl": 4,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [
+                "Nome",
+                "Preco"
+              ],
+              "metodosChamados": [
+                "get_EqualityContract()"
+              ]
+            },
+            {
+              "nome": "Equals(System.Object)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 1,
+              "instrucoes": 5,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": [
+                "Equals(Fx.Nucleo.Dominio.Item)"
+              ]
+            },
+            {
+              "nome": "GetHashCode()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 0,
+              "instrucoes": 19,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [
+                "Nome",
+                "Preco"
+              ],
+              "metodosChamados": [
+                "get_EqualityContract()"
+              ]
+            },
+            {
+              "nome": "PrintMembers(System.Text.StringBuilder)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "protected",
+              "sintetizado": true,
+              "parametros": 1,
+              "instrucoes": 25,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": [
+                "get_Nome()",
+                "get_Preco()"
+              ]
+            },
+            {
+              "nome": "ToString()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 0,
+              "instrucoes": 25,
+              "desviosIl": 1,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": [
+                "PrintMembers(System.Text.StringBuilder)"
+              ]
+            },
+            {
+              "nome": "get_EqualityContract()",
+              "especie": "acessor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "protected",
+              "sintetizado": true,
+              "parametros": 0,
+              "instrucoes": 3,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "get_Nome()",
+              "especie": "acessor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 0,
+              "instrucoes": 3,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Dominio/Item.cs",
+              "linha": 4,
+              "camposAcessados": [
+                "Nome"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "get_Preco()",
+              "especie": "acessor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 0,
+              "instrucoes": 3,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Dominio/Item.cs",
+              "linha": 4,
+              "camposAcessados": [
+                "Preco"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "op_Equality(Fx.Nucleo.Dominio.Item,Fx.Nucleo.Dominio.Item)",
+              "especie": "operador",
+              "estatico": true,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 2,
+              "instrucoes": 13,
+              "desviosIl": 4,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": [
+                "Equals(Fx.Nucleo.Dominio.Item)"
+              ]
+            },
+            {
+              "nome": "op_Inequality(Fx.Nucleo.Dominio.Item,Fx.Nucleo.Dominio.Item)",
+              "especie": "operador",
+              "estatico": true,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 2,
+              "instrucoes": 6,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": [
+                "op_Equality(Fx.Nucleo.Dominio.Item,Fx.Nucleo.Dominio.Item)"
+              ]
+            },
+            {
+              "nome": "set_Nome(System.String)",
+              "especie": "acessor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 1,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Dominio/Item.cs",
+              "linha": 4,
+              "camposAcessados": [
+                "Nome"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "set_Preco(System.Decimal)",
+              "especie": "acessor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 1,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Dominio/Item.cs",
+              "linha": 4,
+              "camposAcessados": [
+                "Preco"
+              ],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "System.Boolean",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 5
+              }
+            },
+            {
+              "tipo": "System.Collections.Generic.EqualityComparer`1",
+              "assembly": "System.Collections",
+              "origens": {
+                "corpo": 10
+              }
+            },
+            {
+              "tipo": "System.Decimal",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 4,
+                "campo": 1,
+                "corpo": 15
+              }
+            },
+            {
+              "tipo": "System.Diagnostics.DebuggerBrowsableAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 2
+              }
+            },
+            {
+              "tipo": "System.IEquatable`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "interface": 1
+              }
+            },
+            {
+              "tipo": "System.Int32",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 4,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.CompilerGeneratedAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 18
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 5
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.RuntimeHelpers",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.String",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 5,
+                "campo": 1,
+                "corpo": 12
+              }
+            },
+            {
+              "tipo": "System.Text.StringBuilder",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 10
+              }
+            },
+            {
+              "tipo": "System.Type",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 4
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 5
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Nucleo.Dominio.Pedido",
+          "namespace": "Fx.Nucleo.Dominio",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "visibilidade": "public",
+          "base": "Fx.Nucleo.Dominio.Entidade",
+          "interfaces": [],
+          "arquivo": "Fx.Nucleo/Dominio/Pedido.cs",
+          "linha": 6,
+          "campos": [
+            {
+              "nome": "_estado",
+              "tipo": "Fx.Nucleo.Dominio.Estado",
+              "estatico": false,
+              "autoPropriedade": false
+            },
+            {
+              "nome": "_itens",
+              "tipo": "System.Collections.Generic.List`1<Fx.Nucleo.Dominio.Item>",
+              "estatico": false,
+              "autoPropriedade": false
+            }
+          ],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 10,
+              "desviosIl": 0,
+              "pontosDeSequencia": 2,
+              "arquivo": "Fx.Nucleo/Dominio/Pedido.cs",
+              "linha": 6,
+              "camposAcessados": [
+                "_estado",
+                "_itens"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Adicionar(Fx.Nucleo.Dominio.Item)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 17,
+              "desviosIl": 1,
+              "pontosDeSequencia": 5,
+              "arquivo": "Fx.Nucleo/Dominio/Pedido.cs",
+              "linha": 10,
+              "camposAcessados": [
+                "_estado",
+                "_itens"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Fechar()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Dominio/Pedido.cs",
+              "linha": 18,
+              "camposAcessados": [
+                "_estado"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Total()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 16,
+              "desviosIl": 1,
+              "pontosDeSequencia": 2,
+              "arquivo": "Fx.Nucleo/Dominio/Pedido.cs",
+              "linha": 16,
+              "camposAcessados": [
+                "_itens"
+              ],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "Fx.Nucleo.Dominio.Entidade",
+              "assembly": "Fx.Nucleo",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "Fx.Nucleo.Dominio.Estado",
+              "assembly": "Fx.Nucleo",
+              "origens": {
+                "campo": 1,
+                "corpo": 3
+              }
+            },
+            {
+              "tipo": "Fx.Nucleo.Dominio.Item",
+              "assembly": "Fx.Nucleo",
+              "origens": {
+                "assinatura": 1,
+                "campo": 1,
+                "corpo": 12
+              }
+            },
+            {
+              "tipo": "System.Boolean",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Collections.Generic.List`1",
+              "assembly": "System.Collections",
+              "origens": {
+                "campo": 1,
+                "corpo": 5
+              }
+            },
+            {
+              "tipo": "System.Decimal",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 5
+              }
+            },
+            {
+              "tipo": "System.Func`2",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 4
+              }
+            },
+            {
+              "tipo": "System.InvalidOperationException",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Linq.Enumerable",
+              "assembly": "System.Linq",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 3,
+                "corpo": 2
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Nucleo.Servicos.ServicoDePedidos",
+          "namespace": "Fx.Nucleo.Servicos",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "interfaces": [],
+          "arquivo": "Fx.Nucleo/Servicos/ServicoDePedidos.cs",
+          "linha": 12,
+          "campos": [
+            {
+              "nome": "_criados",
+              "tipo": "System.Int32",
+              "estatico": false,
+              "autoPropriedade": false
+            },
+            {
+              "nome": "_repositorio",
+              "tipo": "Fx.Nucleo.Dominio.IRepositorio`1<Fx.Nucleo.Dominio.Pedido>",
+              "estatico": false,
+              "autoPropriedade": false
+            }
+          ],
+          "metodos": [
+            {
+              "nome": ".ctor(Fx.Nucleo.Dominio.IRepositorio`1<Fx.Nucleo.Dominio.Pedido>)",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 7,
+              "desviosIl": 0,
+              "pontosDeSequencia": 2,
+              "arquivo": "Fx.Nucleo/Servicos/ServicoDePedidos.cs",
+              "linha": 12,
+              "camposAcessados": [
+                "_repositorio"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Caros(System.Decimal)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 175,
+              "desviosIl": 0,
+              "pontosDeSequencia": 8,
+              "arquivo": "Fx.Nucleo/Servicos/ServicoDePedidos.cs",
+              "linha": 31,
+              "camposAcessados": [
+                "_repositorio"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Criados()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 3,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Nucleo/Servicos/ServicoDePedidos.cs",
+              "linha": 37,
+              "camposAcessados": [
+                "_criados"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "CriarAsync(System.Collections.Generic.IEnumerable`1<Fx.Nucleo.Dominio.Item>,System.Decimal)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 2,
+              "instrucoes": 213,
+              "desviosIl": 0,
+              "pontosDeSequencia": 16,
+              "arquivo": "Fx.Nucleo/Servicos/ServicoDePedidos.cs",
+              "linha": 15,
+              "camposAcessados": [
+                "_criados",
+                "_repositorio"
+              ],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "Fx.Nucleo.Dominio.IRepositorio`1",
+              "assembly": "Fx.Nucleo",
+              "origens": {
+                "assinatura": 1,
+                "campo": 1,
+                "corpo": 5
+              }
+            },
+            {
+              "tipo": "Fx.Nucleo.Dominio.Item",
+              "assembly": "Fx.Nucleo",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 24
+              }
+            },
+            {
+              "tipo": "Fx.Nucleo.Dominio.Pedido",
+              "assembly": "Fx.Nucleo",
+              "origens": {
+                "assinatura": 3,
+                "campo": 1,
+                "corpo": 52
+              }
+            },
+            {
+              "tipo": "System.Boolean",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 9
+              }
+            },
+            {
+              "tipo": "System.Collections.Generic.IEnumerable`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 2,
+                "corpo": 5
+              }
+            },
+            {
+              "tipo": "System.Collections.Generic.IEnumerator`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 18
+              }
+            },
+            {
+              "tipo": "System.Collections.IEnumerator",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 3
+              }
+            },
+            {
+              "tipo": "System.Decimal",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 2,
+                "corpo": 14
+              }
+            },
+            {
+              "tipo": "System.Diagnostics.DebuggerStepThroughAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Environment",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 2
+              }
+            },
+            {
+              "tipo": "System.Exception",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 2
+              }
+            },
+            {
+              "tipo": "System.Func`2",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 5
+              }
+            },
+            {
+              "tipo": "System.IDisposable",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 2
+              }
+            },
+            {
+              "tipo": "System.Int32",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "campo": 1,
+                "corpo": 29
+              }
+            },
+            {
+              "tipo": "System.Linq.Enumerable",
+              "assembly": "System.Linq",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.NotSupportedException",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 5,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.AsyncStateMachineAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 13
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.IAsyncStateMachine",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.IteratorStateMachineAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.YieldAwaitable",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 2
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.YieldAwaitable+YieldAwaiter",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 9
+              }
+            },
+            {
+              "tipo": "System.Threading.Tasks.Task",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Threading.Tasks.Task`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 9
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "naoCobre": [
+    "uso de nameof(X) e de constante de outro tipo: o compilador troca pelo valor e nao sobra referencia no IL",
+    "tipo declarado com 'file' (C# 11): o nome gerado pelo compilador faz ele ser tratado como codigo gerado",
+    "lambda, async, iterador ou funcao local em metodo com sobrecarga: o codigo gerado e somado a todas as sobrecargas de mesmo nome",
+    "chamada por reflexao, dynamic ou injecao de dependencia configurada por texto"
+  ],
+  "avisos": []
+}
