@@ -1,0 +1,14 @@
+# Prumo V1
+
+Definição da primeira versão do prumo. Cada página trata de um assunto e cabe numa tela.
+
+| # | Página | Estado |
+|---|---|---|
+| 1 | [Escopo](01-escopo.md): o que a V1 entrega e o que fica de fora | definido em 24/11/2026 |
+| 2 | Arquitetura: as peças e como conversam | a definir |
+| 3 | Stack: ferramentas, versões e licenças | a definir |
+| 4 | Como roda local | a definir |
+| 5 | Como roda no Kubernetes | a definir |
+| 6 | O que sai: relatório, arquivos e códigos de saída | a definir |
+
+Uma página só entra aqui depois de decidida. O que ainda é dúvida fica escrito na própria página, em "Em aberto".
