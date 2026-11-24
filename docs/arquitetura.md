@@ -1,0 +1,117 @@
+# Análise de arquitetura (etapa `estrutura`)
+
+A etapa `estrutura` lê o produto **já compilado** e responde três perguntas: quem depende de quem, onde há ciclo e quais partes estão amarradas demais. Ela é de aviso: não entra em nenhum gate.
+
+Vale só para .NET 6 ou mais novo.
+
+## Como ligar
+
+1. No perfil do produto, acrescente `estrutura` ao fim da lista de etapas:
+
+   ```yaml
+   etapas:
+     - segredos
+     - testes
+     - estrutura
+   ```
+
+2. Rode normalmente, ou só esta etapa:
+
+   ```powershell
+   .venv\Scripts\python -m prumo executar --perfil <produto> --so estrutura
+   ```
+
+3. Confira no terminal: `estrutura... ok`. Na primeira vez numa máquina demora mais, porque o prumo compila o extrator (precisa do NuGet uma vez).
+
+## O que sai
+
+Na pasta da corrida, `relatorios\<produto>-<data>-<hora>\`:
+
+| arquivo | o que é |
+|---|---|
+| `estrutura.json` | os fatos lidos do binário: tipos, membros e quem usa quem |
+| `arquitetura.json` | as métricas por assembly, namespace e tipo, as dependências entre eles e os ciclos |
+
+No relatório HTML, a aba **Arquitetura** mostra o resumo e um aviso por ciclo entre namespaces. Os diagramas (grafo, matriz, gráfico de abstração por instabilidade) entram na Onda 9; por enquanto os números estão no `arquitetura.json`.
+
+## Como ler os números
+
+### Por assembly e por namespace
+
+| campo | o que é | como ler |
+|---|---|---|
+| `ca` | quantos tipos **de fora** dependem de tipos daqui | alto: muita gente quebra se isto mudar |
+| `ce` | quantos tipos de fora este pacote usa, contando a biblioteca do .NET e os pacotes NuGet | |
+| `ceNoProduto` | o mesmo, contando só os tipos do próprio produto | alto: este pacote quebra quando os outros mudam |
+| `instabilidadeNoProduto` | `ceNoProduto / (ca + ceNoProduto)` | 0 é estável (difícil de mudar), 1 é instável (fácil de mudar) |
+| `abstracao` | interfaces e classes abstratas, sobre o total de tipos | 0 é todo concreto, 1 é todo abstrato |
+| `distanciaNoProduto` | o quanto o pacote foge do equilíbrio entre os dois acima | acima de 0,7 merece olhar |
+| `zonaNoProduto` | `equilibrio`, `dor` ou `inutilidade` | ver abaixo |
+| `coesaoRelacional` | relações entre os tipos do próprio pacote, mais 1, sobre o número de tipos | bom entre 1,5 e 4,0 |
+| `nivel` | em que camada o pacote está | vazio (`null`) quer dizer que ele está num ciclo ou depende de um |
+| `usa`, `usadoPor` | os pacotes do produto de que ele depende, e os que dependem dele | |
+
+**As duas zonas ruins:**
+
+- **dor:** concreto e com muita gente dependendo. Qualquer mudança ali atinge o resto. O remédio costuma ser extrair interfaces para os tipos mais usados.
+- **inutilidade:** abstrato e sem ninguém usando. Costuma ser abstração criada antes da hora.
+
+Há também `instabilidade`, `distancia` e `zona` sem o sufixo. São os mesmos cálculos com a definição do NDepend, que conta a biblioteca do .NET no `ce`. Como todo código usa dezenas de tipos dela, esses saem perto de 1 em quase tudo. Use os com sufixo `NoProduto` para decidir, e os sem sufixo para comparar com um relatório do NDepend.
+
+### Por tipo
+
+| campo | o que é | como ler |
+|---|---|---|
+| `ca` | quantos tipos do produto usam este | alto: é um tipo central; teste e revisão rendem mais aqui |
+| `ce` | quantos tipos este usa | acima de 50: depende de coisas demais |
+| `gruposDeCoesao` | em quantos grupos os métodos se dividem, sem campo nem chamada em comum entre os grupos | 1 é o normal; 2 ou mais: a classe junta coisas que não conversam e pode ser dividida nesses grupos |
+| `lcom`, `lcomHs` | falta de coesão, nas duas fórmulas clássicas | `lcom` acima de 0,8 em classe com mais de 10 campos e 10 métodos |
+| `maiorComplexidadeIl` | a complexidade do método mais complicado, medida no binário | acima de 20 é difícil de manter; acima de 40, dividir |
+| `pontosDeSequencia` | linhas lógicas de código do tipo | |
+| `nivel` | camada | vazio: o tipo está num ciclo ou depende de um |
+| `rank` | importância pelo grafo: sobe quando muitos dependem dele, ou quando tipos importantes dependem | média 1; os maiores são onde um defeito se espalha mais |
+
+### Ciclos
+
+`ciclos.namespaces` e `ciclos.tipos` listam os grupos que dependem uns dos outros em círculo. Dentro de um grupo, nenhum elemento pode ser entendido, testado ou movido sem os outros.
+
+Ciclo entre **tipos** de um mesmo namespace é comum e muitas vezes aceitável (entidades com navegação nos dois sentidos). Ciclo entre **namespaces** é o que cobra o preço: é ele que vira aviso no relatório.
+
+## O que esta etapa não vê
+
+Está escrito também no `naoCobre` de cada `arquitetura.json`.
+
+- **`nameof(X)` e constante de outro tipo:** o compilador troca pelo valor, e não sobra referência no binário.
+- **Reflexão, `dynamic` e injeção de dependência configurada por texto.**
+- **Tipo declarado com `file`** (C# 11): o nome que o compilador dá faz ele ser tratado como código gerado.
+- **Lambda, `async`, iterador ou função local em método com sobrecarga:** o código gerado é somado a todas as sobrecargas de mesmo nome.
+- **Complexidade de método `async` ou iterador:** no binário, os desvios ficam na máquina de estados, e o número sai baixo.
+- **Projeto de teste:** fica fora das métricas de propósito. Um projeto de teste depende do produto inteiro, e faria todo assembly parecer mais estável do que é.
+
+## Deu problema
+
+| o que apareceu | por quê | como resolver |
+|---|---|---|
+| `build falhou (rc=...)` | o produto não compila; sem binário não há o que ler | o autor corrige (o G1 também vai reprovar) |
+| `nao consegui compilar o extrator` | faltou rede para o NuGet na primeira vez, ou não há SDK do .NET 8 ou mais novo | confira a rede e o `dotnet --list-sdks`, e rode de novo |
+| `Sem assembly compilado: <projeto>` | um projeto da solution não gerou DLL | veja se ele está fora da configuração de build da solution |
+| `sem PDB` na observação | o projeto compila sem símbolos | as métricas saem, mas sem arquivo, linha e linhas lógicas |
+| `saida incoerente do extrator` | o arquivo lido não é o desta corrida | rode de novo; se repetir, é defeito do prumo |
+
+## Para quem mantém o prumo
+
+| peça | onde | o que faz |
+|---|---|---|
+| extrator | `estrutura/Prumo.Estrutura` (C#, Mono.Cecil) | lê o binário e grava **fatos**. Não calcula métrica |
+| métricas | `prumo/arquitetura` (Python, funções puras) | calcula tudo o que é derivado. Cada fórmula tem a fonte no docstring e um teste com valor feito à mão |
+| etapa | `prumo/etapa_estrutura.py` | build, descoberta das DLLs, chamada do extrator e prova de leitura |
+| fixture | `testes/fixtures/arq` | solution mínima com o grafo esperado escrito à mão em `testes/test_arquitetura.py` |
+
+Mudou o extrator ou a fixture? Regrave e explique a diferença no commit:
+
+```powershell
+.venv\Scripts\python -m testes.gravar_estrutura
+$env:PRUMO_TESTE_DOTNET = "1"; .venv\Scripts\python -m pytest testes/test_etapa_estrutura.py
+```
+
+As definições das métricas seguem a documentação do NDepend (<https://www.ndepend.com/docs/code-metrics>) e Robert C. Martin. Onde o prumo se afasta, o docstring da função diz onde e por quê.

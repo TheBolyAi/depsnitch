@@ -120,14 +120,18 @@ def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fo
     campos = sorted(c["nome"] for c in t["campos"] if not c["estatico"])
     acessos = [sum(1 for m in metodos if c in m["camposAcessados"]) for c in campos]
 
-    # Grupos de coesao (LCOM4): so o que alguem escreveu e que opera sobre a instancia. Construtor fica de
-    # fora, porque inicializa tudo e juntaria todos os grupos num so.
-    # Acessor de propriedade automatica tambem sai: cada um toca so o proprio campo e viraria um grupo.
-    # Sem campo de instancia nao ha estado a dividir, e a conta nao se aplica.
-    de_instancia = [m for m in metodos if not m["estatico"] and not m["abstrato"] and not m["sintetizado"]
-                    and m["especie"] != "construtor"]
+    # Grupos de coesao (LCOM4): so metodo que alguem escreveu e que opera sobre a instancia.
+    # - construtor fica de fora: inicializa tudo e juntaria todos os grupos num so;
+    # - acessor de propriedade tambem: cada um toca so o proprio campo, e uma classe de dados com 40
+    #   propriedades sairia com 40 "grupos" sem ter defeito nenhum. Em troca, o metodo que LE uma propriedade
+    #   conta como quem usa o campo por tras dela.
+    # Sem campo de instancia, ou sem metodo que nao seja acessor, nao ha o que dividir: a conta nao se aplica.
+    campos_do_acessor = {m["nome"]: m["camposAcessados"] for m in metodos if m["especie"] == "acessor"}
+    de_instancia = [m for m in metodos if not m["estatico"] and not m["abstrato"]
+                    and m["especie"] not in ("construtor", "acessor")]
     grupos = metricas.grupos_de_coesao(
-        {m["nome"]: m["camposAcessados"] for m in de_instancia},
+        {m["nome"]: sorted(set(m["camposAcessados"]).union(
+            *(campos_do_acessor.get(c, ()) for c in m["metodosChamados"]))) for m in de_instancia},
         {m["nome"]: m["metodosChamados"] for m in de_instancia},
     ) if de_instancia and campos else None
 

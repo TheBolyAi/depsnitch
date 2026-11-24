@@ -110,6 +110,7 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 | `sast-dotnet` | analisadores do .NET SDK (Roslyn) | `dotnet build` com `AnalysisMode=All` | C# da `solution`. Prova de leitura: build com código 0 e ao menos uma linha `Projeto -> ….dll` | `CA5xxx` e regras de injeção/cripto alta; correção média; estilo baixa |
 | `testes` | `dotnet build --no-incremental` e `dotnet test --logger trx` | nativo | a `solution` e cada projeto de `test_projects` | ver G1 |
 | `sbom` | `dotnet CycloneDX` (tool global) | nativo | componentes NuGet e licenças | copyleft alta; licença não identificada baixa |
+| `estrutura` | extrator próprio, `estrutura/` (C#, Mono.Cecil `0.11.6`) | nativo, depois de `dotnet build` | o binário de cada projeto da `solution`, menos os de teste. Prova de leitura: build com código 0, ao menos um assembly e um tipo lidos, e o resumo do extrator igual ao arquivo gravado | ciclo entre namespaces média; o resto é dado em `arquitetura.json`. Ver `docs/arquitetura.md` |
 
 **Limites conhecidos** (lista completa em `testes/golden/CONHECIDOS.md`):
 - **osv não lê NuGet sem `packages.lock.json`.** Num repositório .NET sem lockfile a etapa sai **pulada**, com o motivo, e entra no aviso "Leitura incompleta". Quem cobre o NuGet é o `dotnet list`. Gerar o lockfile no clone é da Onda 4.
@@ -285,5 +286,5 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 - Comparação com a corrida anterior ("novo / já existia / corrigido"): Onda 4b.
 - Modo rápido, `.prumo.yml` no próprio repositório, cobertura de testes, IaC: Onda 4.
 - Já entraram em 24/11 (Onda 1): pre-push no Windows, prova de execução em todas as etapas, clone apagado, token fora da URL, ambiente mínimo e gitleaks com `--redact` (o valor do segredo não sai da ferramenta).
-- Análise de arquitetura (grafo e matriz de dependência, acoplamento, instabilidade, dívida): Ondas 8 a 10.
+- Arquitetura: as métricas e os ciclos já saem em `arquitetura.json` (etapa `estrutura`, Onda 8). Diagramas no relatório: Onda 9. Regras, gate e dívida: Onda 10.
 - DAST: Onda 7.

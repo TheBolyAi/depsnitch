@@ -35,7 +35,7 @@ ROTULO_ESTADO = {
 }
 ABAS = OrderedDict([
     ("segredos", "Segredos"), ("dependencias", "Dependências"), ("sast", "Código"),
-    ("testes", "Build e testes"), ("sbom", "SBOM e licenças"),
+    ("testes", "Build e testes"), ("sbom", "SBOM e licenças"), ("arquitetura", "Arquitetura"),
 ])
 
 

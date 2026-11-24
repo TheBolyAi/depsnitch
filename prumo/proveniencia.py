@@ -23,7 +23,7 @@ _IMAGENS = {
     "dependencias": ("osv-scanner", ferramentas.IMG_OSV),
     "sast": ("semgrep", ferramentas.IMG_SEMGREP),
 }
-_ETAPAS_DOTNET = frozenset({"dependencias-dotnet", "sast-dotnet", "testes", "sbom"})
+_ETAPAS_DOTNET = frozenset({"dependencias-dotnet", "sast-dotnet", "testes", "sbom", "estrutura"})
 
 
 def primeira_linha(saida: nucleo.Saida) -> str:

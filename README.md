@@ -169,6 +169,7 @@ da raiz do repositório, commitado por MR:
 | dependência npm (conferência) | `npm audit` | **não implementado** (o osv lê o `package-lock.json`) |
 | SAST | semgrep | container |
 | SBOM .NET | CycloneDX | nativo (tool global) |
+| arquitetura .NET (dependências, acoplamento, ciclos) | extrator próprio sobre o binário, `estrutura/` | nativo. Ver `docs/arquitetura.md` |
 | SBOM npm | cyclonedx-npm | **não implementado** (Onda 4) |
 | build e testes | `dotnet build` / `dotnet test --logger trx` | nativo |
 

@@ -23,6 +23,7 @@ etapas:
   - sast-dotnet
   - testes
   - sbom
+  - estrutura            # arquitetura: dependencias, acoplamento e ciclos (docs/arquitetura.md). So aviso
 
 dotnet:
   solution: <arquivo>.sln        # a solution inteira, nao um .csproj

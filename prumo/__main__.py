@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-from . import ferramentas, gates, proveniencia, relatorio
+from . import etapa_estrutura, ferramentas, gates, proveniencia, relatorio
 from .nucleo import Estado, Resultado, apagar_arvore, clonar_limpo, docker_disponivel, permitir_no_ambiente
 
 # Codigo 3 = erro do proprio prumo (D6 / ADR-0013). sys.exit("texto") sairia com 1, que agora
@@ -27,6 +27,10 @@ def _erro(msg: str) -> "NoReturn":  # noqa: F821
     raise SystemExit(ERRO_PRUMO)
 
 RAIZ = Path(__file__).resolve().parent.parent
+
+# Etapas que gravam artefato na pasta da corrida: recebem o diretorio de saida e rodam depois das outras,
+# na ordem do perfil. A `estrutura` vem por ultimo de proposito: reaproveita o build que as outras fizeram.
+COM_ARTEFATO = {"sbom": ferramentas.sbom_dotnet, "estrutura": etapa_estrutura.executar}
 
 
 def carregar_perfil(nome: str) -> dict:
@@ -52,7 +56,7 @@ def cmd_plano(args) -> int:
     print()
     print("etapas:")
     for etapa in p.get("etapas", []):
-        conhecida = etapa in ferramentas.CATALOGO or etapa == "sbom"
+        conhecida = etapa in ferramentas.CATALOGO or etapa in COM_ARTEFATO
         container = etapa in ("segredos", "dependencias", "sast")
         if not conhecida:
             estado = "DESCONHECIDA — vai ser ignorada"
@@ -97,7 +101,7 @@ def cmd_executar(args) -> int:
     resultados: list[Resultado] = []
 
     for etapa in etapas:
-        if etapa == "sbom":
+        if etapa in COM_ARTEFATO:
             continue  # tratada abaixo, tem assinatura propria (precisa do diretorio de saida)
         fn = ferramentas.CATALOGO.get(etapa)
         if not fn:
@@ -113,11 +117,14 @@ def cmd_executar(args) -> int:
 
     # So `etapas`: quando nao ha --so ele ja E a lista do perfil. Olhar tambem para o perfil aqui
     # fazia o sbom rodar mesmo com `--so testes`, que e justamente o oposto do que --so pede.
-    if "sbom" in etapas:
-        print("[prumo] sbom...", end="", flush=True)
-        r = ferramentas.sbom_dotnet(alvo, p, saida_artefatos)
+    for etapa in (e for e in etapas if e in COM_ARTEFATO):
+        print(f"[prumo] {etapa}...", end="", flush=True)
+        try:
+            r = COM_ARTEFATO[etapa](alvo, p, saida_artefatos)
+        except Exception as exc:  # noqa: BLE001 — nenhuma ferramenta pode derrubar a corrida
+            r = Resultado(etapa, etapa, Estado.FALHOU, mensagem=f"excecao nao tratada: {exc}")
         resultados.append(r)
-        print(f" {r.estado.value}, {len(r.achados)} achados")
+        print(f" {r.estado.value}, {len(r.achados)} achados, {r.duracao_s:.0f}s")
 
     veredito = avaliar_corrida(p, resultados, alvo)
 
