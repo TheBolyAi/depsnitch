@@ -12,9 +12,9 @@ As notas citadas estão em `prumo-notas-ci-local/` (fora deste repositório).
 |---|---|---|---|---|
 | ~~F1 gitleaks, imagem inexistente~~ | **corrigido na Fase 4 dos gates** (prova de leitura): agora `falhou`, "sem prova de leitura" | — | MOD-001 | gates |
 | ~~F2 osv, imagem inexistente~~ | **corrigido em 24/11** (prova de leitura do osv, ver o fim deste arquivo): agora `falhou` | — | MOD-001 | 1 |
-| F3 semgrep, imagem inexistente | `executou`, 0, "0 arquivos lidos" | `falhou` | MOD-001 | 1 |
+| ~~F3 semgrep, imagem inexistente~~ | **corrigido em 24/11** (prova de leitura do semgrep): agora `falhou` | — | MOD-001 | 1 |
 | ~~F4b osv sem rede~~ | **corrigido em 24/11**: agora `falhou` | — | MOD-001 | 1 |
-| F4c semgrep sem rede | `executou`, 0, "0 arquivos lidos" | `falhou` | MOD-001 | 1 |
+| ~~F4c semgrep sem rede~~ | **corrigido em 24/11**: agora `falhou` | — | MOD-001 | 1 |
 | F5a Roslyn com C# quebrado | `executou`, 0 em 0 regras (o CA5351 some) | `falhou` | MOD-001 | 1 (adiantado pelo ADR-0015, ver o fim deste arquivo) |
 | ~~F6b testes em pt-BR~~ | **corrigido na Fase 4 dos gates**: o detalhe vem do TRX (`1/2 passaram, 1 falharam...`) | — | POR-004 | gates |
 
@@ -198,3 +198,32 @@ Continuam iguais, de propósito:
 - F3 e F4c (semgrep): continuam `executou, 0`. São o próximo item da Onda 1.
 
 Com isto saem da primeira tabela deste arquivo as linhas F2 e F4b.
+
+## Prova de execução no semgrep (Onda 1, 2026-11-24): diferenças esperadas, escritas ANTES do código
+
+Último item da prova de execução (MOD-001), Feature AB#10810. **Nenhuma gravação é regravada.**
+
+O que as gravações mostram (semgrep 1.97.0, sem `--error`):
+
+| situação | código | stdout |
+|---|---|---|
+| leu, com ou sem achado | 0 | JSON com `version`, `results`, `errors` e `paths.scanned` |
+| sem rede, não baixa as regras (F4c) | 2 | vazio |
+| imagem que não sobe (F3) | 125 | vazio |
+
+A regra nova:
+
+- `ok` só com stdout em JSON que tenha a lista `paths.scanned` e código 0 ou 1 (o 1 é o de "achou", quando alguém liga `--error`);
+- JSON válido com `paths.scanned` vazio vira `pulada`, com o motivo: nenhuma regra abriu nenhum arquivo, e "0 achados" ali seria cegueira;
+- o resto vira `falhou`, com o motivo. A recusa de C# (ADR-0015) continua valendo depois da prova.
+
+### As únicas diferenças de golden aceitas
+
+| onde | antes | depois |
+|---|---|---|
+| fx-falhas F3 (semgrep, imagem inexistente) | `executou`, 0, "0 arquivos lidos" | `falhou`, "sem prova de leitura" |
+| fx-falhas F4c (semgrep sem rede) | `executou`, 0, "0 arquivos lidos" | `falhou`, "sem prova de leitura" |
+| fx-falhas, aviso "Leitura incompleta" | F1, F2, F4b, F5a, F5b | mais F3 e F4c |
+
+fx-main e fx-quebrado-cs: sem diferença. Com isto saem da primeira tabela deste arquivo as linhas F3 e F4c,
+e a prova de execução da Onda 1 cobre todas as etapas.

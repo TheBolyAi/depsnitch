@@ -106,7 +106,7 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 **Limites conhecidos** (lista completa em `testes/golden/CONHECIDOS.md`):
 - **osv não lê NuGet sem `packages.lock.json`.** Num repositório .NET sem lockfile a etapa sai **pulada**, com o motivo, e entra no aviso "Leitura incompleta". Quem cobre o NuGet é o `dotnet list`. Gerar o lockfile no clone é da Onda 4.
 - **osv sem rede ou com imagem que não sobe** sai **falhou**, com o motivo.
-- **semgrep sem rede** ainda aparece como "executou, 0". É o item que falta na prova de execução (Onda 1).
+- **semgrep sem rede ou com imagem que não sobe** sai **falhou**, com o motivo. Se ele não abrir nenhum arquivo (repositório sem front com a etapa ligada), sai **pulada**.
 - **Roslyn com erro de compilação** aparece como **falhou**, com a primeira linha `error CS…` (ADR-0015). Os achados CA lidos antes da falha continuam no relatório.
 - **O fluxo de dado do Roslyn (CA3001 a CA3012) não atravessa assembly.** Uma entrada que chega na API e vira SQL num projeto de repositório separado não é seguida (ADR-0015).
 - **Não existem:** `npm audit`, SBOM npm, testes de front, DAST.
@@ -268,6 +268,6 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 - JSON da corrida (envelope SARIF/CycloneDX): Onda 2.
 - Comparação com a corrida anterior ("novo / já existia / corrigido"): Onda 4b.
 - Modo rápido, `.prumo.yml` no próprio repositório, cobertura de testes, IaC: Onda 4.
-- Prova de execução para o semgrep (a do Roslyn entrou com o ADR-0015; a do osv e do `dotnet list`, em 24/11); limpeza do clone; token fora da URL; pre-push no Windows: Onda 1.
+- Limpeza do clone; token fora da URL; pre-push no Windows: Onda 1. A prova de execução já cobre todas as etapas (24/11).
 - Análise de arquitetura (grafo e matriz de dependência, acoplamento, instabilidade, dívida): Ondas 8 a 10.
 - DAST: Onda 7.

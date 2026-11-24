@@ -359,7 +359,15 @@ def sast(alvo: Path, perfil: dict) -> Resultado:
     if s.expirou:
         return Resultado("semgrep", "sast", Estado.TIMEOUT, s.duracao_s, s.err)
 
-    dados = ler_json(s.out) or {}
+    dados = ler_json(s.out)
+    falta = prova_semgrep(s.codigo, s.err, dados)
+    if falta:
+        # MOD-001: imagem que nao sobe (rc 125) e regras que nao baixam (rc 2) saiam "executou, 0".
+        return Resultado("semgrep", "sast", Estado.FALHOU, s.duracao_s, falta)
+    if not dados["paths"]["scanned"]:
+        return Resultado("semgrep", "sast", Estado.PULADA, s.duracao_s, (
+            f"o semgrep nao abriu nenhum arquivo em '{caminho}' com as regras {', '.join(map(str, regras))}. "
+            "Confira sast.caminho e sast.regras no perfil, ou tire a etapa se o repositorio nao tem front."))
 
     # Sem isto, "0 achados" e indistinguivel de "nao consegui ler o codigo".
     caminhos = dados.get("paths") or {}
@@ -389,6 +397,23 @@ def sast(alvo: Path, perfil: dict) -> Resultado:
             f"{cs_cegos} arquivo(s) .cs lido(s) so em parte: o semgrep gratuito nao le C# 12 ou mais novo "
             f"(ADR-0015). Restrinja sast.caminho/regras ao front; o C# e da etapa sast-dotnet. {nota}"), achados)
     return Resultado("semgrep", "sast", Estado.OK, s.duracao_s, nota, achados)
+
+
+def prova_semgrep(codigo: int, err: str, dados) -> str:
+    """Devolve o motivo da FALTA de prova de leitura, ou "" se o semgrep provou que rodou.
+
+    Duas coisas (MOD-001; formato conferido nas gravacoes da 1.97.0): stdout em JSON com a lista
+    `paths.scanned`, e codigo 0 ou 1 (o 1 so aparece com `--error`, quando ha achado). Lista vazia nao e
+    falta de prova: e "nao abriu nenhum arquivo", que quem chama trata como etapa pulada.
+    """
+    linhas = [l.strip() for l in _ANSI.sub("", err or "").splitlines() if l.strip()]
+    motivo = next((l for l in linhas if re.search(r"error|failed", l, re.IGNORECASE)), linhas[-1] if linhas else "")
+    caminhos = dados.get("paths") if isinstance(dados, dict) else None
+    if not isinstance(caminhos, dict) or not isinstance(caminhos.get("scanned"), list):
+        return f"sem prova de leitura: a saida do semgrep nao e JSON com paths.scanned (rc={codigo}). {motivo}"[:300].rstrip()
+    if codigo not in (0, 1):
+        return f"semgrep saiu com rc={codigo} apesar do JSON. {motivo}"[:300].rstrip()
+    return ""
 
 
 def _cs_com_erro_de_parsing(dados: dict) -> int:

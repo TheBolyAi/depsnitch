@@ -19,7 +19,9 @@
  "leituraIncompleta": [
   "F1 gitleaks imagem inexistente :: gitleaks",
   "F2 osv imagem inexistente :: osv-scanner",
+  "F3 semgrep imagem inexistente :: semgrep",
   "F4b osv sem rede :: osv-scanner",
+  "F4c semgrep sem rede :: semgrep",
   "F5a roslyn com C# quebrado :: roslyn",
   "F5b testes com C# quebrado :: dotnet-test"
  ],
@@ -69,16 +71,16 @@
   {
    "ferramenta": "F3 semgrep imagem inexistente :: semgrep",
    "categoria": "sast",
-   "estado": "executou",
+   "estado": "falhou",
    "achados": 0,
-   "obs": "0 arquivos lidos"
+   "obs": "sem prova de leitura: a saida do semgrep nao e JSON com paths.scanned (rc=125). docker: Error response from daemon: failed to resolve reference \"docker.io/semgrep/semgrep:0.0.0-nao-existe\": docker.io/semgrep/semgrep:0.0.0-nao-existe: not found."
   },
   {
    "ferramenta": "F4c semgrep sem rede :: semgrep",
    "categoria": "sast",
-   "estado": "executou",
+   "estado": "falhou",
    "achados": 0,
-   "obs": "0 arquivos lidos"
+   "obs": "sem prova de leitura: a saida do semgrep nao e JSON com paths.scanned (rc=2)."
   },
   {
    "ferramenta": "F5a roslyn com C# quebrado :: roslyn",

@@ -199,6 +199,8 @@ Procure o texto que apareceu no cartão do gate ou no terminal.
 | aviso "não rodou": `osv-scanner` com `nao achou arquivo de dependencia que ele leia` | o repositório não tem lockfile (`package-lock.json`, `packages.lock.json`). É o normal em produto só .NET | nada a fazer: os pacotes NuGet são conferidos pelo `dotnet-vulnerable`. Confira que ele está "executou" |
 | aviso "não rodou": `osv-scanner` com `sem prova de leitura` | a imagem não subiu ou a consulta à base de vulnerabilidades falhou (rede, VPN, proxy) | confira a rede e o Docker e rode de novo |
 | aviso "não rodou": `dotnet-vulnerable` com `dotnet list falhou (rc=...)` | o `dotnet list` não conseguiu ler a `solution` ou falar com o NuGet | leia o erro que vem depois dos dois-pontos; em geral é rede. Rode de novo |
+| aviso "não rodou": `semgrep` com `sem prova de leitura` | a imagem não subiu ou as regras não baixaram (rede, VPN, proxy) | confira a rede e o Docker e rode de novo |
+| aviso "não rodou": `semgrep` com `nao abriu nenhum arquivo` | o `sast.caminho` do perfil não tem TypeScript, ou o repositório não tem front | peça à Arquitetura para corrigir o caminho ou tirar a etapa `sast` do perfil |
 
 ## O G2 reprovou por segredo. E agora?
 

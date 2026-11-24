@@ -360,3 +360,39 @@ def test_dotnet_list_com_prova_diz_os_projetos(monkeypatch, tmp_path):
     assert r.estado.value == "ok"
     assert r.mensagem == "2 projeto(s) conferido(s): Fx, Fx.Testes"
     assert [a.severidade for a in r.achados] == [Severidade.ALTA]
+
+
+# ------------------------------------------------------------------ prova de leitura do semgrep (Onda 1, MOD-001)
+_SG_OK = {"version": "1.97.0", "results": [], "errors": [], "paths": {"scanned": ["/alvo/web/src/App.tsx"]}}
+
+
+@pytest.mark.parametrize("codigo, err, dados, esperado", [
+    (0, "", _SG_OK, ""),
+    (1, "", _SG_OK, ""),                                   # com --error, 1 e "achou"
+    (0, "", {"paths": {"scanned": []}}, ""),               # lista vazia nao e falta de prova: quem chama pula
+    # F4c: sem rede as regras nao baixam; rc 2 e stdout vazio
+    (2, "", None, "sem prova de leitura: a saida do semgrep nao e JSON com paths.scanned (rc=2)"),
+    # F3: imagem que nao sobe
+    (125, "Unable to find image\ndocker: Error response from daemon: not found.\nSee 'docker run --help'.", None,
+     "sem prova de leitura: a saida do semgrep nao e JSON com paths.scanned (rc=125). docker: Error response"),
+    (0, "", {"results": []}, "sem prova de leitura"),      # JSON sem paths.scanned
+    (0, "", {"paths": {"scanned": None}}, "sem prova de leitura"),
+    (2, "Fatal error", _SG_OK, "semgrep saiu com rc=2 apesar do JSON. Fatal error"),
+])
+def test_prova_semgrep(codigo, err, dados, esperado):
+    obtido = F.prova_semgrep(codigo, err, dados)
+    assert obtido.startswith(esperado) if esperado else obtido == ""
+
+
+def test_semgrep_que_nao_abre_arquivo_e_pulado_nunca_ok(monkeypatch, tmp_path):
+    # repositorio sem front com a etapa ligada: "0 achados" ali e cegueira
+    r, _ = _semgrep(monkeypatch, tmp_path, ["p/typescript"], {"paths": {"scanned": []}, "results": [], "errors": []})
+    assert r.estado.value == "pulada"
+    assert "web/src" in r.mensagem and "p/typescript" in r.mensagem
+
+
+def test_semgrep_sem_json_falha_em_vez_de_zero(monkeypatch, tmp_path):
+    monkeypatch.setattr(F, "docker_disponivel", lambda: (True, ""))
+    monkeypatch.setattr(F, "rodar_container", lambda *a, **k: Saida(2, "", "", 1.0))
+    r = F.sast(tmp_path, {"sast": {"caminho": "web/src", "regras": ["p/typescript"]}})
+    assert r.estado.value == "falhou" and r.mensagem.startswith("sem prova de leitura")
