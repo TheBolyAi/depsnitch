@@ -55,7 +55,7 @@ quebrado) também acerta: é a única etapa que se denuncia.
   Quando houver amostra: golden **só de contagens** (`extrair(..., modo="contagens")`), nunca
   `arquivo:linha` de segredo; as contagens de osv e semgrep marcadas como voláteis (dependem da base
   online e do registry).
-- O pre-push (`ganchos/pre-push`): é shell, fora do seam. O critério dele é da Onda 1 (H1-H3 no Git for Windows).
+- O pre-push (`ganchos/pre-push`): é shell, fora do seam. Corrigido e ensaiado à mão em 24/11 (ver o fim deste arquivo); continua sem teste automatizado.
 
 ## Fase 4 dos gates (ADR-0013): diferenças esperadas, escritas ANTES do código
 
@@ -269,3 +269,28 @@ embaixo, com o motivo, antes do commit.
 **Resultado da regravação (24/11):** nenhum golden mudou, nem os do osv e do semgrep. Nas três gravações o
 JSON do gitleaks traz `Secret` e `Match` com o texto `REDACTED`. Isso fecha o `[VERIFICAR]` do SEG-005: o
 `--redact` mascara também o relatório em JSON, não só o log.
+
+## Gancho pre-push e frase do código 4 (Onda 1, 2026-11-24)
+
+Feature AB#10810. Nenhum golden muda: o gancho é shell, fora do seam, e nenhum cenário da fixture sai com código 4.
+
+**Frase do código 4** (`gates.frase`): de "NAO MERGEAR: verificacao incompleta, rode de novo" para
+"NAO MERGEAR: verificacao incompleta, veja o motivo em cada gate". "Rode de novo" estava errado quando a causa
+era configuração.
+
+**Gancho (POR-001 a e b).** Antes, no Git for Windows, o bash reescrevia `/alvo`, o gitleaks nunca rodava e
+todo push era bloqueado como "segredo detectado". Agora: `MSYS_NO_PATHCONV=1`; `--exit-code 42` separa "achei"
+de "não rodei"; a varredura cobre só os commits que estão saindo, lidos do stdin do gancho.
+
+Ensaio de 24/11 no Git for Windows (git 2.52, Docker 27.4, pasta com espaço e acento), com um token falso
+montado na hora:
+
+| caso | esperado | obtido |
+|---|---|---|
+| H2: push limpo, ref nova | libera | "nenhum segredo nos commits que estao saindo", código 0 |
+| H1: commit com segredo | bloqueia | "PUSH BLOQUEADO", código 1 |
+| H4: segredo já no servidor, push novo limpo | libera | "nenhum segredo...", código 0 |
+| H5: imagem inexistente | avisa e libera | "o gitleaks NAO rodou ... (codigo 125). Isto nao e um segredo", código 0 |
+| H3: sem `docker` no PATH | avisa e libera | "Docker fechado ou ausente", código 0 |
+
+Não ensaiado: push de várias refs de uma vez, e `git push --delete`.

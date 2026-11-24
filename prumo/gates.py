@@ -248,7 +248,7 @@ def frase(modo: str, codigo: int) -> str:
     return {
         OK: "PODE MERGEAR",
         REPROVA: "NAO MERGEAR: reprovado",
-        GATE_NAO_EXECUTADO: "NAO MERGEAR: verificacao incompleta, rode de novo",
+        GATE_NAO_EXECUTADO: "NAO MERGEAR: verificacao incompleta, veja o motivo em cada gate",
         AVISO_INCOMPLETO: "PODE MERGEAR; ver os avisos que nao rodaram",
     }[codigo]
 

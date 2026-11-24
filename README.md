@@ -193,7 +193,9 @@ problema que a ferramenta ia achar.
 
 ## Gancho de pre-push
 
-`ganchos/pre-push` roda **só a varredura de segredo** antes de cada push. É a única checagem barata
+`ganchos/pre-push` roda **só a varredura de segredo**, e só nos commits que estão saindo naquele push. Ele
+bloqueia quando o gitleaks acha segredo; quando o gitleaks não consegue rodar (Docker fechado, imagem que
+não sobe), avisa e libera. Funciona no Git for Windows. É a única checagem barata
 o bastante para não virar estorvo, e a que mais se paga: em 04/08/2026, duas credenciais de produção
 foram encontradas vivas no fonte de um projeto — uma delas no bundle servido ao navegador.
 

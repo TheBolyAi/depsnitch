@@ -43,7 +43,15 @@ python -m prumo gancho   --instalar <caminho do repo>
 
 Autenticação do clone: o Git Credential Manager da máquina, ou a variável `PRUMO_GIT_TOKEN` (um PAT com `read_repository`), que vai para o git como cabeçalho `Authorization`, fora da URL. Veja a seção 9.
 
-`gancho --instalar` copia `ganchos/pre-push` para o repositório alvo. **Não use no Git for Windows por enquanto:** foi medido que ele bloqueia todo push, inclusive de repositório limpo, por conversão de caminho. A correção está planejada (Onda 1).
+`gancho --instalar` copia `ganchos/pre-push` para o repositório alvo. Ele varre segredo **só nos commits que estão saindo** naquele push, com o gitleaks em contêiner. Funciona no Git for Windows (ensaiado em 24/11/2026). Tem três resultados:
+
+| o que apareceu | o que aconteceu | o push |
+|---|---|---|
+| `PUSH BLOQUEADO: segredo detectado` | o gitleaks achou segredo num commit que ia sair | bloqueado |
+| `nenhum segredo nos commits que estao saindo` | varreu e não achou | liberado |
+| `o gitleaks NAO rodou` ou `Docker fechado ou ausente` | a varredura não aconteceu | liberado, com o aviso |
+
+Segredo antigo, que já está no servidor, não bloqueia o push: ele aparece no relatório completo (G2). Para pular uma vez: `PRUMO_PULAR=1 git push`.
 
 ## 3. Perfil
 
@@ -150,12 +158,12 @@ Isso existe porque o gitleaks já respondeu "0 achados" com a imagem inexistente
 | 1 | algum gate reprovado | NAO MERGEAR: reprovado |
 | 2 | gates aprovados, alguma etapa de aviso não terminou `ok` | PODE MERGEAR; ver os avisos que nao rodaram |
 | 3 | erro do prumo: perfil inexistente ou inválido, clone que falhou, erro interno | (não há relatório) |
-| 4 | algum gate não executado | NAO MERGEAR: verificacao incompleta, rode de novo |
+| 4 | algum gate não executado | NAO MERGEAR: verificacao incompleta, veja o motivo em cada gate |
 
 - Precedência: **3 > 1 > 4 > 2 > 0**.
 - Sem `politica` (modo relatório), só existem 0, 2 e 3.
 - Script que não conhece um código deve tratá-lo como falha.
-- A frase do código 4 diz "rode de novo" mesmo quando a causa é configuração (bloco de baseline mal formado, perfil incompleto). Nesses casos, corrija a causa que o cartão do gate mostra.
+- No código 4, o cartão de cada gate diz por que ele não rodou. Às vezes basta rodar de novo (Docker fechado, rede); às vezes a causa é configuração (bloco de baseline mal formado, perfil incompleto) e rodar de novo não muda nada.
 
 ## 6. Segredos: `.gitleaksignore`, baseline e rotação
 
@@ -276,6 +284,6 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 - JSON da corrida (envelope SARIF/CycloneDX): Onda 2.
 - Comparação com a corrida anterior ("novo / já existia / corrigido"): Onda 4b.
 - Modo rápido, `.prumo.yml` no próprio repositório, cobertura de testes, IaC: Onda 4.
-- Pre-push no Windows: Onda 1. Já entraram em 24/11: prova de execução em todas as etapas, clone apagado, token fora da URL, ambiente mínimo e gitleaks com `--redact` (o valor do segredo não sai da ferramenta).
+- Já entraram em 24/11 (Onda 1): pre-push no Windows, prova de execução em todas as etapas, clone apagado, token fora da URL, ambiente mínimo e gitleaks com `--redact` (o valor do segredo não sai da ferramenta).
 - Análise de arquitetura (grafo e matriz de dependência, acoplamento, instabilidade, dívida): Ondas 8 a 10.
 - DAST: Onda 7.
