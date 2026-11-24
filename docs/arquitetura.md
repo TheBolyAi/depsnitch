@@ -32,7 +32,14 @@ Na pasta da corrida, `relatorios\<produto>-<data>-<hora>\`:
 | `estrutura.json` | os fatos lidos do binário: tipos, membros e quem usa quem |
 | `arquitetura.json` | as métricas por assembly, namespace e tipo, as dependências entre eles e os ciclos |
 
-No relatório HTML, a aba **Arquitetura** mostra o resumo e um aviso por ciclo entre namespaces. Os diagramas (grafo, matriz, gráfico de abstração por instabilidade) entram na Onda 9; por enquanto os números estão no `arquitetura.json`.
+No relatório HTML, a aba **Arquitetura** mostra, nesta ordem:
+
+1. **Equilíbrio dos pacotes:** um ponto por assembly e por namespace, com a instabilidade na horizontal e a abstração na vertical. Os pontos em vermelho estão na zona da dor. Passe o mouse para ver os números; a tabela logo abaixo traz todos.
+2. **Matriz de dependência entre namespaces:** cada linha usa as colunas marcadas. Num código em camadas tudo fica abaixo da diagonal; célula vermelha com `↺` é dependência para trás, parte de um ciclo.
+3. **Grafo de dependência:** quem usa à esquerda, quem é usado à direita. Entre assemblies sempre; entre namespaces só até 30, porque acima disso vira um novelo e a matriz mostra o mesmo.
+4. **Ciclos** e três listas de **tipos que merecem olhar**: os mais usados, os que mais dependem de outros e os que juntam coisas que não conversam.
+
+Os desenhos são SVG dentro do próprio arquivo: abrem sem internet e acompanham o tema claro ou escuro.
 
 ## Como ler os números
 

@@ -1,0 +1,386 @@
+"""A aba Arquitetura do relatorio: do documento de arquitetura (`prumo.arquitetura.analise`) para HTML.
+
+Tres desenhos, cada um com a mesma informacao em tabela logo abaixo (docs/v1/06-o-que-sai.md):
+
+- abstracao por instabilidade: onde cada pacote esta em relacao ao equilibrio;
+- matriz de dependencia: quem usa quem, com o que foge das camadas em destaque;
+- grafo de dependencia: as camadas, de quem usa (a esquerda) para quem e usado (a direita).
+
+Tudo aqui e funcao pura: recebe o documento, devolve texto. Nada de recurso externo (ADR-0014): os desenhos
+sao SVG embutido e as cores vem das variaveis de tema do relatorio, entao acompanham claro e escuro.
+
+Cor: uma cor so para os dados (`--primaria`), mais clara ou mais forte conforme a quantidade. Vermelho e
+laranja ficam reservados para o que pede atencao, e nunca vao sozinhos: sempre com um rotulo ou um simbolo.
+"""
+from __future__ import annotations
+
+import html
+import math
+
+from .arquitetura import grafo, metricas
+
+LIMITE_DO_GRAFO = 30      # acima disto o grafo de namespaces vira novelo; a matriz e a vista que escala
+ROTULOS_NO_GRAFICO = 6    # no maximo quantos pontos recebem nome escrito ao lado
+
+
+def _e(v) -> str:
+    return html.escape(str(v), quote=True) if v is not None else ""
+
+
+def _n(v, casas: int = 2) -> str:
+    """Numero para tabela: virgula decimal, e travessao para "nao se aplica" (None nunca vira zero)."""
+    if v is None:
+        return "—"
+    return f"{v:.{casas}f}".replace(".", ",") if isinstance(v, float) else str(v)
+
+
+def _curto(nome: str, limite: int = 34) -> str:
+    """Nome longo de namespace cortado pelo comeco: o fim e a parte que distingue um do outro."""
+    return nome if len(nome) <= limite else "…" + nome[-(limite - 1):]
+
+
+_ZONA = {"dor": ("erro", "zona da dor"), "inutilidade": ("aviso", "zona da inutilidade"), "equilibrio": ("", "equilíbrio"), "": ("", "—")}
+
+
+# ------------------------------------------------------------------ abstracao por instabilidade
+def grafico_abstracao_instabilidade(pacotes: list[dict], titulo: str) -> str:
+    """Um ponto por pacote: instabilidade (no produto) na horizontal, abstracao na vertical."""
+    lado, margem = 300, 44
+    def x(i): return margem + i * lado
+    def y(a): return margem + (1 - a) * lado
+
+    pontos = [p for p in pacotes if p["instabilidadeNoProduto"] is not None and p["abstracao"] is not None]
+    fora = len(pacotes) - len(pontos)
+    def raio_de(p): return max(5, min(16, 3 + math.sqrt(p["tipos"])))
+
+    # Nome escrito so para poucos pontos: primeiro os mais longe do equilibrio, depois os maiores. Um nome so
+    # entra se a caixa dele nao bater na de outro ja escrito; o resto fica no passar do mouse e na tabela.
+    caixas: dict[str, tuple[float, float, float, float, bool]] = {}
+    for p in sorted(pontos, key=lambda p: (p["zonaNoProduto"] == "equilibrio", -(p["distanciaNoProduto"] or 0), -p["tipos"])):
+        if len(caixas) >= ROTULOS_NO_GRAFICO:
+            break
+        i, a, raio = p["instabilidadeNoProduto"], p["abstracao"], raio_de(p)
+        a_direita = i < 0.6
+        largura_txt = 6.2 * len(_curto(p["nome"], 28))
+        x0 = x(i) + raio + 4 if a_direita else x(i) - raio - 4 - largura_txt
+        caixa = (x0, y(a) - 8, x0 + largura_txt, y(a) + 6, a_direita)
+        livre_de_rotulo = all(caixa[2] < c[0] or caixa[0] > c[2] or caixa[3] < c[1] or caixa[1] > c[3] for c in caixas.values())
+        # nem por cima de outro ponto: o nome esconderia a marca, ou a marca cortaria o nome
+        livre_de_ponto = all(
+            q is p or caixa[2] < x(q["instabilidadeNoProduto"]) - raio_de(q) or caixa[0] > x(q["instabilidadeNoProduto"]) + raio_de(q)
+            or caixa[3] < y(q["abstracao"]) - raio_de(q) or caixa[1] > y(q["abstracao"]) + raio_de(q) for q in pontos)
+        if livre_de_rotulo and livre_de_ponto:
+            caixas[p["nome"]] = caixa
+    com_nome = set(caixas)
+    marcas = []
+    for p in sorted(pontos, key=lambda p: -p["tipos"]):          # os grandes primeiro, para nao cobrirem os pequenos
+        i, a = p["instabilidadeNoProduto"], p["abstracao"]
+        classe, rotulo_zona = _ZONA[p["zonaNoProduto"]]
+        raio = raio_de(p)
+        dica = (f"{p['nome']}: {p['tipos']} tipos, instabilidade {_n(i)}, abstração {_n(a)}, "
+                f"distância {_n(p['distanciaNoProduto'])} ({rotulo_zona})")
+        marcas.append(f"<circle class='arq-ponto {('arq-' + classe) if classe else ''}' cx='{x(i):.1f}' cy='{y(a):.1f}' r='{raio:.1f}'>"
+                      f"<title>{_e(dica)}</title></circle>")
+        if p["nome"] in com_nome:
+            a_direita = i < 0.6
+            marcas.append(f"<text class='arq-rot' x='{x(i) + (raio + 4 if a_direita else -raio - 4):.1f}' y='{y(a) + 4:.1f}' "
+                          f"text-anchor='{'start' if a_direita else 'end'}'>{_e(_curto(p['nome'], 28))}</text>")
+
+    d = metricas.LIMIAR_DISTANCIA
+    svg = (
+        f"<svg class='arq-svg' viewBox='0 0 {lado + 2 * margem} {lado + 2 * margem}' role='img' "
+        f"aria-label='{_e(titulo)}: abstração por instabilidade. Os mesmos números estão na tabela abaixo.'>"
+        # as duas zonas: triangulos nos cantos, alem do limiar de distancia
+        f"<polygon class='arq-zona arq-erro' points='{x(0)},{y(0)} {x(1 - d)},{y(0)} {x(0)},{y(1 - d)}'/>"
+        f"<polygon class='arq-zona arq-aviso' points='{x(1)},{y(1)} {x(d)},{y(1)} {x(1)},{y(d)}'/>"
+        f"<rect class='arq-quadro' x='{x(0)}' y='{y(1)}' width='{lado}' height='{lado}'/>"
+        f"<line class='arq-principal' x1='{x(0)}' y1='{y(1)}' x2='{x(1)}' y2='{y(0)}'/>"
+        f"<text class='arq-zona-rot' x='{x(0) + 6}' y='{y(1 - d) + 2:.0f}' text-anchor='start' dy='-6'>zona da dor</text>"
+        f"<text class='arq-zona-rot' x='{x(1) - 6}' y='{y(d) + 14:.0f}' text-anchor='end'>zona da inutilidade</text>"
+        + "".join(f"<text class='arq-eixo' x='{x(v):.0f}' y='{y(0) + 16}' text-anchor='middle'>{_n(float(v), 1)}</text>"
+                  f"<text class='arq-eixo' x='{x(0) - 8}' y='{y(v) + 4:.0f}' text-anchor='end'>{_n(float(v), 1)}</text>" for v in (0, 0.5, 1))
+        + f"<text class='arq-eixo-nome' x='{x(0.5)}' y='{y(0) + 34}' text-anchor='middle'>instabilidade no produto →</text>"
+        f"<text class='arq-eixo-nome' transform='translate({x(0) - 30},{y(0.5)}) rotate(-90)' text-anchor='middle'>abstração →</text>"
+        + "".join(marcas) + "</svg>")
+    nota = (f"<p class='arq-nota'>{fora} sem ponto: nada no produto usa nem é usado por ele(s), então não há instabilidade a medir.</p>"
+            if fora else "")
+    return f"<figure class='arq-fig'><figcaption>{_e(titulo)}</figcaption>{svg}{nota}</figure>"
+
+
+def tabela_de_pacotes(pacotes: list[dict], rotulo: str) -> str:
+    linhas = []
+    for p in sorted(pacotes, key=lambda p: (-(p["distanciaNoProduto"] or -1), p["nome"])):
+        classe, zona = _ZONA[p["zonaNoProduto"]]
+        selo = f"<span class='arq-selo arq-{classe}'>{_e(zona)}</span>" if classe else _e(zona)
+        linhas.append(
+            f"<tr><td class='arq-nome' title='{_e(p['nome'])}'>{_e(p['nome'])}</td><td class='num'>{p['tipos']}</td>"
+            f"<td class='num'>{p['ca']}</td><td class='num'>{p['ceNoProduto']}</td>"
+            f"<td class='num'>{_n(p['instabilidadeNoProduto'])}</td><td class='num'>{_n(p['abstracao'])}</td>"
+            f"<td class='num'>{_n(p['distanciaNoProduto'])}</td><td>{selo}</td>"
+            f"<td class='num'>{_n(p.get('nivel'))}</td></tr>")
+    return (f"<details class='arq-det'><summary>Tabela: {len(pacotes)} {_e(rotulo)}</summary><div class='arq-rolagem'><table class='arq-tab'>"
+            "<thead><tr><th>nome</th><th class='num' title='quantos tipos tem'>tipos</th>"
+            "<th class='num' title='tipos de fora que dependem dele'>Ca</th>"
+            "<th class='num' title='tipos do produto, de fora dele, que ele usa'>Ce</th>"
+            "<th class='num' title='Ce / (Ca + Ce): 0 estável, 1 instável'>instab.</th>"
+            "<th class='num' title='interfaces e classes abstratas sobre o total de tipos'>abstr.</th>"
+            "<th class='num' title='distância do equilíbrio; acima de 0,7 merece olhar'>dist.</th><th>zona</th>"
+            "<th class='num' title='camada; vazio quando está num ciclo ou depende de um'>nível</th></tr></thead>"
+            f"<tbody>{''.join(linhas)}</tbody></table></div></details>")
+
+
+# ------------------------------------------------------------------ matriz de dependencia
+def matriz_de_dependencia(pacotes: list[dict], dependencias: list[dict]) -> str:
+    """Linha usa coluna. Na ordem de dependencia, codigo em camadas fica abaixo da diagonal."""
+    nomes = [p["nome"] for p in pacotes]
+    usa = {n: set(p["usa"]) for n, p in zip(nomes, pacotes)}
+    ordem = grafo.ordem_de_dependencia(usa)
+    posicao = {n: i for i, n in enumerate(ordem)}
+    peso = {(d["de"], d["para"]): d["tipos"] for d in dependencias}
+    maior = max(peso.values(), default=1)
+    em_ciclo = {n for c in grafo.ciclos(usa) for n in c}
+
+    cab = "".join(f"<th class='arq-col' title='{_e(n)}' scope='col'>{i + 1}</th>" for i, n in enumerate(ordem))
+    linhas = []
+    for de in ordem:
+        celulas = []
+        for para in ordem:
+            if de == para:
+                celulas.append("<td class='arq-diag'></td>")
+                continue
+            n = peso.get((de, para))
+            if not n:
+                celulas.append("<td></td>")
+                continue
+            para_tras = posicao[para] > posicao[de]          # acima da diagonal: so acontece em ciclo
+            forca = 1 + min(3, int(3 * math.log1p(n) / math.log1p(maior))) if maior > 1 else 2
+            classe = "arq-tras" if para_tras else f"arq-f{forca}"
+            marca = "↺" if para_tras else ""
+            dica = f"{de} usa {n} tipo(s) de {para}" + (" · dependência para trás, parte de um ciclo" if para_tras else "")
+            celulas.append(f"<td class='{classe}' title='{_e(dica)}'>{marca}{n}</td>")
+        ciclo = " <span class='arq-selo arq-erro'>↺ ciclo</span>" if de in em_ciclo else ""
+        linhas.append(f"<tr><th scope='row' class='arq-lin' title='{_e(de)}'><span class='arq-idx'>{posicao[de] + 1}</span> "
+                      f"{_e(_curto(de, 40))}{ciclo}</th>{''.join(celulas)}</tr>")
+    return (
+        "<p class='cartao-sub'>Cada linha <b>usa</b> as colunas marcadas; o número é quantos tipos. A ordem põe quem é usado antes de "
+        "quem usa: num código em camadas, tudo fica <b>abaixo</b> da diagonal. Célula com <b>↺</b>, acima da diagonal, é dependência "
+        "para trás e só existe dentro de um ciclo.</p>"
+        "<p class='arq-legenda'><span class='arq-chave arq-f1'></span>poucos tipos <span class='arq-chave arq-f4'></span>muitos "
+        "<span class='arq-chave arq-tras'></span>↺ para trás (ciclo)</p>"
+        f"<div class='arq-rolagem'><table class='arq-dsm'><thead><tr><th></th>{cab}</tr></thead><tbody>{''.join(linhas)}</tbody></table></div>")
+
+
+# ------------------------------------------------------------------ grafo de dependencia
+def grafo_de_dependencia(pacotes: list[dict], dependencias: list[dict]) -> str:
+    """Camadas da esquerda (quem usa) para a direita (quem e usado). Aresta de ciclo em destaque, com ↺."""
+    nomes = [p["nome"] for p in pacotes]
+    usa = {p["nome"]: set(p["usa"]) for p in pacotes}
+    camada = grafo.camadas(usa)
+    em_ciclo = {n for c in grafo.ciclos(usa) for n in c}
+    ciclo_de = {n: i for i, c in enumerate(grafo.ciclos(usa)) for n in c}
+    maior_camada = max(camada.values(), default=0)
+    colunas: dict[int, list[str]] = {}
+    for n in sorted(nomes):
+        colunas.setdefault(maior_camada - camada[n], []).append(n)     # coluna 0 = quem mais usa
+
+    alt, vao_v, margem = 30, 12, 16
+    larg = {n: 16 + 6.6 * len(_curto(n, 30)) for n in nomes}
+    larg_col = {c: max(larg[n] for n in ns) for c, ns in colunas.items()}
+    vao_h = 90
+    x_col, x = {}, margem
+    for c in sorted(colunas):
+        x_col[c] = x
+        x += larg_col[c] + vao_h
+    largura = x - vao_h + margem
+    altura_max = max(len(ns) for ns in colunas.values()) * (alt + vao_v) - vao_v
+    pos = {}
+    for c, ns in colunas.items():
+        topo = margem + (altura_max - (len(ns) * (alt + vao_v) - vao_v)) / 2
+        for k, n in enumerate(ns):
+            pos[n] = (x_col[c], topo + k * (alt + vao_v))
+    altura = altura_max + 2 * margem
+
+    peso = {(d["de"], d["para"]): d["tipos"] for d in dependencias}
+    maior = max(peso.values(), default=1)
+    arestas = []
+    for (de, para), n in sorted(peso.items()):
+        if de not in pos or para not in pos:
+            continue
+        no_ciclo = de in em_ciclo and para in em_ciclo and ciclo_de[de] == ciclo_de[para]
+        x1, y1 = pos[de][0] + larg[de], pos[de][1] + alt / 2
+        x2, y2 = pos[para][0], pos[para][1] + alt / 2
+        if x2 <= x1:      # mesma coluna (ciclo): sai e volta pela direita, em arco
+            x2 = pos[para][0] + larg[para]
+            fora_ = max(x1, x2) + 34
+            caminho = f"M{x1:.1f},{y1:.1f} C{fora_:.1f},{y1:.1f} {fora_:.1f},{y2:.1f} {x2 + 6:.1f},{y2:.1f}"
+        else:
+            meio = (x1 + x2) / 2
+            caminho = f"M{x1:.1f},{y1:.1f} C{meio:.1f},{y1:.1f} {meio:.1f},{y2:.1f} {x2 - 6:.1f},{y2:.1f}"
+        grossura = 1 + 2.5 * math.log1p(n) / math.log1p(maior) if maior > 1 else 1.5
+        dica = f"{de} usa {n} tipo(s) de {para}" + (" · parte de um ciclo" if no_ciclo else "")
+        arestas.append(f"<path class='arq-aresta{' arq-erro' if no_ciclo else ''}' d='{caminho}' stroke-width='{grossura:.1f}' "
+                       f"marker-end='url(#arq-seta{'-c' if no_ciclo else ''})' data-de='{_e(de)}' data-para='{_e(para)}'>"
+                       f"<title>{_e(dica)}</title></path>")
+    nos = []
+    for n in nomes:
+        nx, ny = pos[n]
+        p = next(q for q in pacotes if q["nome"] == n)
+        dica = f"{n}: {p['tipos']} tipos; usa {len(p['usa'])}, usado por {len(p['usadoPor'])}" + (" · está num ciclo" if n in em_ciclo else "")
+        marca = "↺ " if n in em_ciclo else ""
+        nos.append(f"<g class='arq-no{' arq-erro' if n in em_ciclo else ''}' data-no='{_e(n)}' tabindex='0'>"
+                   f"<rect x='{nx:.1f}' y='{ny:.1f}' width='{larg[n] + (12 if marca else 0):.1f}' height='{alt}' rx='6'/>"
+                   f"<text x='{nx + 8:.1f}' y='{ny + alt / 2 + 4:.1f}'>{marca}{_e(_curto(n, 30))}</text><title>{_e(dica)}</title></g>")
+    seta = ("<marker id='arq-seta{s}' class='arq-seta{c}' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='9' markerHeight='9' "
+            "markerUnits='userSpaceOnUse' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z'/></marker>")
+    return (
+        f"<div class='arq-rolagem'><svg class='arq-grafo' viewBox='0 0 {largura + 40:.0f} {altura:.0f}' "
+        f"width='{largura + 40:.0f}' height='{altura:.0f}' role='img' aria-label='Grafo de dependência. As mesmas ligações estão na matriz.'>"
+        f"<defs>{seta.format(s='', c='')}{seta.format(s='-c', c=' arq-erro')}</defs>{''.join(arestas)}{''.join(nos)}</svg></div>")
+
+
+# ------------------------------------------------------------------ tipos e ciclos
+def _lista_de_tipos(titulo: str, explicacao: str, tipos: list[dict], colunas: list[tuple[str, str]]) -> str:
+    if not tipos:
+        return ""
+    cab = "".join(f"<th class='num'>{_e(rot)}</th>" for rot, _ in colunas)
+    linhas = "".join(
+        f"<tr><td class='arq-nome' title='{_e(t['nome'])}'>{_e(t['nome']).replace('.', '.<wbr>')}"
+        + (f"<div class='det'>{_e(t['arquivo'])}:{t['linha']}</div>" if t.get("arquivo") else "") + "</td>"
+        + "".join(f"<td class='num'>{_n(t[c])}</td>" for _, c in colunas) + "</tr>" for t in tipos)
+    return (f"<div class='cartao'><h3>{_e(titulo)}</h3><p class='cartao-sub'>{_e(explicacao)}</p>"
+            f"<table class='arq-tab'><thead><tr><th>tipo</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div>")
+
+
+def tipos_que_merecem_olhar(tipos: list[dict], quantos: int = 8) -> str:
+    centrais = sorted(tipos, key=lambda t: (-t["ca"], t["nome"]))[:quantos]
+    dependentes = sorted(tipos, key=lambda t: (-t["ceNoProduto"], t["nome"]))[:quantos]
+    divididos = sorted((t for t in tipos if (t["gruposDeCoesao"] or 0) >= 2), key=lambda t: (-t["gruposDeCoesao"], t["nome"]))[:quantos]
+    return "<div class='arq-grade'>" + "".join([
+        _lista_de_tipos("Tipos mais usados", "Muita gente depende deles: um defeito aqui se espalha, e é onde teste e revisão rendem mais.",
+                        [t for t in centrais if t["ca"] > 0], [("usado por", "ca"), ("rank", "rank")]),
+        _lista_de_tipos("Tipos que mais dependem de outros", "Quebram quando os outros mudam. Acima de 50 no total é dependência demais.",
+                        [t for t in dependentes if t["ceNoProduto"] > 0], [("no produto", "ceNoProduto"), ("no total", "ce")]),
+        _lista_de_tipos("Tipos que juntam coisas que não conversam", "Os métodos se dividem em grupos sem campo nem chamada em comum: a classe pode ser dividida nesses grupos.",
+                        divididos, [("grupos", "gruposDeCoesao"), ("métodos", "metodos"), ("campos", "campos")]),
+    ]) + "</div>"
+
+
+def ciclos_html(doc: dict) -> str:
+    ns, tp = doc["ciclos"]["namespaces"], doc["ciclos"]["tipos"]
+    if not ns and not tp:
+        return "<p class='vazio'>Nenhum ciclo de dependência.</p>"
+    partes = []
+    for c in ns:
+        partes.append(f"<li><span class='arq-selo arq-erro'>↺ {len(c)} namespaces</span> {_e(', '.join(c))}</li>")
+    if tp:
+        maiores = sorted(tp, key=len, reverse=True)
+        exemplo = ", ".join(_curto(n, 50) for n in maiores[0][:4]) + ("…" if len(maiores[0]) > 4 else "")
+        partes.append(f"<li>{len(tp)} ciclo(s) entre tipos, o maior com {len(maiores[0])} tipos ({_e(exemplo)}). "
+                      "Ciclo entre tipos do mesmo namespace é comum, por exemplo entidades com navegação nos dois sentidos; "
+                      "o que cobra o preço é o ciclo entre namespaces.</li>")
+    return f"<ul class='arq-ciclos'>{''.join(partes)}</ul>"
+
+
+# ------------------------------------------------------------------ a aba inteira
+def secao(doc: dict | None) -> str:
+    """O conteudo da aba Arquitetura. Sem documento, nada: a etapa nao rodou e o aviso do relatorio ja diz."""
+    if not doc:
+        return ""
+    r = doc["resumo"]
+    asm, ns = doc["assemblies"], doc["namespaces"]
+    numeros = "".join(f"<div class='arq-num'><b>{_e(v)}</b><span>{_e(rot)}</span></div>" for v, rot in [
+        (r["assemblies"], "assemblies"), (r["namespaces"], "namespaces"), (r["tipos"], "tipos"),
+        (r["pontosDeSequencia"], "linhas lógicas"), (r["ciclosDeNamespace"], "ciclos entre namespaces")])
+    grafo_asm = grafo_de_dependencia(asm, doc["dependencias"]["assemblies"]) if len(asm) > 1 else \
+        "<p class='vazio'>Um assembly só: não há dependência entre assemblies a desenhar.</p>"
+    if 1 < len(ns) <= LIMITE_DO_GRAFO:
+        grafo_ns = "<h4>Entre namespaces</h4>" + grafo_de_dependencia(ns, doc["dependencias"]["namespaces"])
+    else:
+        grafo_ns = (f"<p class='arq-nota'>São {len(ns)} namespaces: num grafo virariam um novelo. Para eles, use a matriz acima, "
+                    "que mostra as mesmas ligações.</p>" if len(ns) > LIMITE_DO_GRAFO else "")
+    nao_cobre = "".join(f"<li>{_e(x)}</li>" for x in doc.get("naoCobre", []))
+    fora = (f"<p class='arq-nota'>Fora das métricas, por serem de teste: {_e(', '.join(r['assembliesDeTesteIgnorados']))}.</p>"
+            if r.get("assembliesDeTesteIgnorados") else "")
+    return f"""<div class='arq'>
+<div class='arq-nums'>{numeros}</div>{fora}
+<div class='cartao largo'><h3>Equilíbrio dos pacotes</h3>
+<p class='cartao-sub'>Cada ponto é um pacote, e o tamanho é o número de tipos. Perto da linha tracejada está o equilíbrio. No canto de baixo,
+à esquerda, fica o que é concreto e muito usado: mudar ali atinge o resto. No de cima, à direita, o que é abstrato e ninguém usa.</p>
+<div class='arq-par'>{grafico_abstracao_instabilidade(asm, "Assemblies")}{grafico_abstracao_instabilidade(ns, "Namespaces")}</div>
+{tabela_de_pacotes(asm, "assemblies")}{tabela_de_pacotes(ns, "namespaces")}</div>
+<div class='cartao largo'><h3>Matriz de dependência entre namespaces</h3>{matriz_de_dependencia(ns, doc["dependencias"]["namespaces"])}</div>
+<div class='cartao largo'><h3>Grafo de dependência</h3>
+<p class='cartao-sub'>Quem <b>usa</b> fica à esquerda; quem <b>é usado</b>, à direita. A linha engrossa com o número de tipos envolvidos.
+Em vermelho e com <b>↺</b>, o que está num ciclo. Passe o mouse num bloco para destacar as ligações dele.</p><h4>Entre assemblies</h4>{grafo_asm}{grafo_ns}</div>
+<div class='cartao largo'><h3>Ciclos</h3>{ciclos_html(doc)}</div>
+{tipos_que_merecem_olhar(doc["tipos"])}
+<details class='arq-det'><summary>O que esta análise não vê</summary><ul>{nao_cobre}</ul></details>
+</div>"""
+
+
+CSS = r"""
+.arq h3{margin:0 0 4px;font-size:1rem}.arq h4{margin:14px 0 4px;font-size:.85rem;color:var(--texto-sutil);font-weight:600}
+.arq-nums{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.arq-num{background:var(--superficie);border:1px solid var(--borda);border-radius:var(--r2);padding:10px 16px;min-width:120px}
+.arq-num b{display:block;font-size:1.5rem;font-variant-numeric:tabular-nums}.arq-num span{font-size:.78rem;color:var(--texto-sutil)}
+.arq-par{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.arq-fig{margin:0}.arq-fig figcaption{font-weight:600;font-size:.85rem;margin-bottom:2px}
+.arq-svg{width:100%;max-width:460px;height:auto;display:block;font-family:var(--fonte)}
+.arq-grafo{display:block;font-family:var(--fonte)}
+.arq-quadro{fill:none;stroke:var(--borda)}
+.arq-principal{stroke:var(--texto-sutil);stroke-width:1.5;stroke-dasharray:5 4}
+.arq-zona{opacity:.14}.arq-zona.arq-erro{fill:var(--erro)}.arq-zona.arq-aviso{fill:var(--aviso)}
+.arq-zona-rot,.arq-eixo,.arq-eixo-nome{fill:var(--texto-sutil);font-size:11px}.arq-rot{fill:var(--texto);font-size:11px}
+.arq-ponto{fill:var(--primaria);stroke:var(--superficie);stroke-width:2;opacity:.9}
+.arq-ponto.arq-erro{fill:var(--erro)}.arq-ponto.arq-aviso{fill:var(--aviso)}.arq-ponto:hover{opacity:1;stroke:var(--texto)}
+.arq-nota{font-size:.82rem;color:var(--texto-sutil);margin:6px 0}
+.arq-det{margin-top:10px}.arq-det summary{cursor:pointer;font-size:.85rem;color:var(--primaria)}
+.arq-rolagem{overflow:auto;max-width:100%}
+.arq-tab{width:100%;border-collapse:collapse;font-size:.85rem}.arq-nome{max-width:420px;overflow-wrap:break-word}.arq-tab th.num{white-space:nowrap}
+.arq-selo{display:inline-block;border-radius:999px;padding:1px 8px;font-size:.72rem;font-weight:600;white-space:nowrap}
+.arq-selo.arq-erro{background:var(--chip-perigo-fundo);color:var(--chip-perigo-texto)}
+.arq-selo.arq-aviso{background:var(--chip-aviso-fundo);color:var(--chip-aviso-texto)}
+.arq-legenda{font-size:.78rem;color:var(--texto-sutil);margin:4px 0 8px}
+.arq-chave{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin:0 4px 0 10px}
+.arq-dsm{width:auto;border-collapse:separate;border-spacing:2px;font-size:.72rem;font-variant-numeric:tabular-nums}
+.arq-dsm td{width:26px;min-width:26px;height:24px;padding:0;text-align:center;vertical-align:middle;border:none;border-radius:3px;background:var(--trilho)}
+.arq-dsm th{padding:0 6px;border:none;text-transform:none;letter-spacing:0;font-size:.72rem;white-space:nowrap}
+.arq-dsm .arq-col{text-align:center;color:var(--texto-sutil);font-weight:400}
+.arq-dsm .arq-lin{text-align:left;font-weight:400;color:var(--texto);position:sticky;left:0;background:var(--superficie);z-index:1}
+.arq-idx{display:inline-block;min-width:20px;color:var(--texto-sutil)}
+.arq-dsm td.arq-diag{background:var(--borda)}
+.arq-f1{background:color-mix(in srgb,var(--primaria) 22%,var(--superficie))!important}
+.arq-f2{background:color-mix(in srgb,var(--primaria) 42%,var(--superficie))!important}
+.arq-f3{background:color-mix(in srgb,var(--primaria) 66%,var(--superficie))!important;color:var(--superficie)}
+.arq-f4{background:var(--primaria)!important;color:var(--superficie)}
+.arq-tras{background:var(--erro)!important;color:#fff;font-weight:700}
+.arq-aresta{fill:none;stroke:var(--texto-sutil);opacity:.55}.arq-aresta.arq-erro{stroke:var(--erro);opacity:.9}
+.arq-seta path{fill:var(--texto-sutil)}.arq-seta.arq-erro path{fill:var(--erro)}
+.arq-no rect{fill:var(--superficie);stroke:var(--primaria);stroke-width:1.5}.arq-no.arq-erro rect{stroke:var(--erro);stroke-width:2}
+.arq-no text{fill:var(--texto);font-size:11px}.arq-no{cursor:default}
+.arq-grafo.foco .arq-aresta,.arq-grafo.foco .arq-no{opacity:.12}
+.arq-grafo.foco .arq-aresta.liga{opacity:1;stroke:var(--primaria)}.arq-grafo.foco .arq-aresta.liga.arq-erro{stroke:var(--erro)}
+.arq-grafo.foco .arq-no.liga{opacity:1}
+.arq-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:12px}
+.arq-ciclos{margin:0;padding-left:18px}.arq-ciclos li{margin:4px 0;overflow-wrap:anywhere}
+"""
+
+# Destaque das ligacoes de um bloco do grafo, no mouse e no teclado. Sem script, o grafo continua legivel.
+JS = r"""
+(function(){
+[].forEach.call(document.querySelectorAll('.arq-grafo'),function(svg){
+  function foco(no){
+    var nome=no&&no.getAttribute('data-no');svg.classList.toggle('foco',!!nome);
+    [].forEach.call(svg.querySelectorAll('.liga'),function(e){e.classList.remove('liga')});
+    if(!nome)return;var vizinhos={};vizinhos[nome]=1;
+    [].forEach.call(svg.querySelectorAll('.arq-aresta'),function(a){
+      var de=a.getAttribute('data-de'),para=a.getAttribute('data-para');
+      if(de===nome||para===nome){a.classList.add('liga');vizinhos[de]=1;vizinhos[para]=1}});
+    [].forEach.call(svg.querySelectorAll('.arq-no'),function(n){if(vizinhos[n.getAttribute('data-no')])n.classList.add('liga')});
+  }
+  [].forEach.call(svg.querySelectorAll('.arq-no'),function(n){
+    n.addEventListener('mouseenter',function(){foco(n)});n.addEventListener('focus',function(){foco(n)});
+    n.addEventListener('mouseleave',function(){foco(null)});n.addEventListener('blur',function(){foco(null)});});
+});
+})();
+"""

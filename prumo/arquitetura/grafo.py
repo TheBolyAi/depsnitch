@@ -23,7 +23,15 @@ def componentes_fortes(grafo: Grafo) -> list[list]:
     """Componentes fortemente conexos (Tarjan), cada um ordenado, e a lista ordenada pelo primeiro elemento.
 
     Dois nos estao no mesmo componente quando um alcanca o outro e vice-versa. Componente com mais de um no
-    e um ciclo de dependencia. Versao iterativa: grafo de tipos de um produto real estoura a recursao do Python.
+    e um ciclo de dependencia.
+    """
+    return sorted(_tarjan(grafo), key=lambda c: str(c[0]))
+
+
+def _tarjan(grafo: Grafo) -> list[list]:
+    """Os componentes na ordem em que o Tarjan os fecha: cada um DEPOIS de todos os que ele usa.
+
+    Versao iterativa: grafo de tipos de um produto real estoura a recursao do Python.
     """
     g = completar(grafo)
     indice: dict = {}
@@ -70,7 +78,30 @@ def componentes_fortes(grafo: Grafo) -> list[list]:
                     if topo == no:
                         break
                 componentes.append(sorted(componente, key=str))
-    return sorted(componentes, key=lambda c: str(c[0]))
+    return componentes
+
+
+def ordem_de_dependencia(grafo: Grafo) -> list:
+    """Os nos com quem e usado ANTES de quem usa, e os membros de um ciclo lado a lado.
+
+    E a ordem das linhas da matriz de dependencia: com ela, codigo em camadas fica todo de um lado da
+    diagonal, e o que cai do outro lado e dependencia "para tras", que so existe dentro de ciclo.
+    """
+    return [no for componente in _tarjan(grafo) for no in componente]
+
+
+def camadas(grafo: Grafo) -> dict[Hashable, int]:
+    """Camada de cada no para desenhar o grafo: 0 para quem nao usa ninguem do grafo, e 1 + a maior camada
+    usada para os outros. Os membros de um ciclo ficam na mesma camada (diferente de `niveis`, que os deixa
+    sem numero: aqui todo no precisa de um lugar no desenho)."""
+    g = completar(grafo)
+    camada: dict[Hashable, int] = {}
+    for componente in _tarjan(g):
+        membros = set(componente)
+        fora = [camada[d] for no in componente for d in g[no] if d not in membros]
+        for no in componente:
+            camada[no] = 1 + max(fora) if fora else 0
+    return camada
 
 
 def ciclos(grafo: Grafo) -> list[list]:

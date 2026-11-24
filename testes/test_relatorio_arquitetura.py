@@ -1,0 +1,124 @@
+"""A aba Arquitetura do relatorio: o que os desenhos tem de mostrar, conferido no HTML gerado da fixture."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from prumo import relatorio as R
+from prumo import relatorio_arquitetura as RA
+from prumo.arquitetura import analise, grafo
+
+ESTRUTURA = json.loads((Path(__file__).parent / "fixtures" / "arq" / "estrutura.json").read_text(encoding="utf-8"))
+DOC = analise.analisar(ESTRUTURA)
+HTML = RA.secao(DOC)
+IDA, VOLTA = "Fx.Nucleo.Ciclo.Ida", "Fx.Nucleo.Ciclo.Volta"
+
+
+def test_sem_documento_a_aba_fica_vazia():
+    assert RA.secao(None) == "" and RA.secao({}) == ""
+
+
+# ------------------------------------------------------------------ ordem e camadas (grafo)
+def test_ordem_de_dependencia_poe_quem_e_usado_antes_e_o_ciclo_junto():
+    usa = {n["nome"]: set(n["usa"]) for n in DOC["namespaces"]}
+    ordem = grafo.ordem_de_dependencia(usa)
+    pos = {n: i for i, n in enumerate(ordem)}
+    assert sorted(ordem) == sorted(usa)
+    assert pos["Fx.Nucleo.Dominio"] < pos["Fx.Nucleo.Servicos"] < pos["Fx.App"]
+    assert abs(pos[IDA] - pos[VOLTA]) == 1
+
+
+def test_camadas_dao_lugar_a_todo_no_inclusive_aos_do_ciclo():
+    c = grafo.camadas({n["nome"]: set(n["usa"]) for n in DOC["namespaces"]})
+    assert (c["Fx.Nucleo.Dominio"], c["Fx.Nucleo.Servicos"], c["Fx.App"]) == (0, 1, 2)
+    assert c[IDA] == c[VOLTA] and c["Fx.Nucleo.Coesao"] == 0
+
+
+# ------------------------------------------------------------------ matriz
+def test_matriz_tem_uma_linha_por_namespace_e_marca_o_ciclo():
+    m = RA.matriz_de_dependencia(DOC["namespaces"], DOC["dependencias"]["namespaces"])
+    assert m.count("<tr><th scope='row'") == 6
+    assert m.count("class='arq-tras'") == 1                 # so UMA dependencia para tras: o ciclo Ida/Volta
+    assert "↺1" in m and "parte de um ciclo" in m
+    assert m.count("↺ ciclo</span>") == 2                    # as duas linhas do ciclo ganham o selo
+    assert "Fx.App usa 4 tipo(s) de Fx.Nucleo.Dominio" in m
+
+
+def test_matriz_sem_ciclo_nao_tem_celula_para_tras():
+    sem_ciclo = [n for n in DOC["namespaces"] if n["nome"] not in (IDA, VOLTA)]
+    deps = [d for d in DOC["dependencias"]["namespaces"] if d["de"] not in (IDA, VOLTA)]
+    m = RA.matriz_de_dependencia(sem_ciclo, deps)
+    assert "class='arq-tras'" not in m and "↺ ciclo</span>" not in m
+
+
+# ------------------------------------------------------------------ abstracao por instabilidade
+def test_grafico_tem_um_ponto_por_pacote_com_instabilidade_e_destaca_a_zona_da_dor():
+    g = RA.grafico_abstracao_instabilidade(DOC["assemblies"], "Assemblies")
+    assert g.count("<circle") == 2
+    assert g.count("class='arq-ponto arq-erro'") == 1        # Fx.Nucleo: concreto e so usado
+    assert "Fx.Nucleo: 10 tipos, instabilidade 0,00, abstração 0,20, distância 0,80 (zona da dor)" in g
+    # quem nao usa nem e usado no produto nao tem instabilidade: fica fora do desenho, e isso e dito
+    ns = RA.grafico_abstracao_instabilidade(DOC["namespaces"], "Namespaces")
+    assert ns.count("<circle") == 5 and "1 sem ponto" in ns
+
+
+def test_tabela_traz_os_mesmos_numeros_do_grafico():
+    t = RA.tabela_de_pacotes(DOC["assemblies"], "assemblies")
+    assert "Tabela: 2 assemblies" in t and "zona da dor" in t
+    assert re.search(r"Fx\.Nucleo</td><td class='num'>10</td><td class='num'>2</td><td class='num'>0</td>"
+                     r"<td class='num'>0,00</td><td class='num'>0,20</td><td class='num'>0,80</td>", t)
+    # "nao se aplica" aparece como travessao, nunca como zero
+    assert "—" in RA.tabela_de_pacotes(DOC["namespaces"], "namespaces")
+
+
+# ------------------------------------------------------------------ grafo
+def test_grafo_tem_um_bloco_por_pacote_e_uma_linha_por_dependencia():
+    g = RA.grafo_de_dependencia(DOC["namespaces"], DOC["dependencias"]["namespaces"])
+    assert g.count("<g class='arq-no") == 6 and g.count("<path class='arq-aresta") == 5
+    assert g.count("<path class='arq-aresta arq-erro'") == 2            # ida e volta do ciclo
+    assert g.count("class='arq-no arq-erro'") == 2
+    assert "data-de='Fx.App' data-para='Fx.Nucleo.Servicos'" in g
+
+
+def test_muitos_namespaces_o_grafo_da_lugar_a_um_aviso_que_aponta_a_matriz():
+    muitos = json.loads(json.dumps(DOC))
+    base = muitos["namespaces"][0]
+    muitos["namespaces"] = [{**base, "nome": f"Ns{i:02d}", "usa": [], "usadoPor": []} for i in range(RA.LIMITE_DO_GRAFO + 1)]
+    muitos["dependencias"]["namespaces"] = []
+    h = RA.secao(muitos)
+    assert "virariam um novelo" in h and "<h4>Entre namespaces</h4>" not in h
+
+
+# ------------------------------------------------------------------ tipos, ciclos e a aba inteira
+def test_listas_de_tipos():
+    t = RA.tipos_que_merecem_olhar(DOC["tipos"])
+    assert "Tipos mais usados" in t and "Tipos que juntam coisas que não conversam" in t
+    divididos = t.split("Tipos que juntam coisas")[1]
+    assert "SemCoesao" in divididos and "Coesao.<wbr>Coesa<" not in divididos
+
+
+def test_ciclos_listam_os_namespaces_e_resumem_os_tipos():
+    c = RA.ciclos_html(DOC)
+    assert f"{IDA}, {VOLTA}" in c and "1 ciclo(s) entre tipos" in c
+    sem = {**DOC, "ciclos": {"namespaces": [], "tipos": []}}
+    assert "Nenhum ciclo" in RA.ciclos_html(sem)
+
+
+def test_a_aba_nao_carrega_nada_de_fora_e_escapa_os_nomes():
+    # url(#...) e referencia a seta definida no proprio SVG; qualquer outra url( buscaria algo de fora
+    assert not re.search(r"https?://|<script|<link|@import|url\((?!#)|\bon\w+=", HTML)
+    feio = json.loads(json.dumps(DOC))
+    feio["namespaces"][0]["nome"] = "<img src=x onerror=alert(1)>"
+    assert "<img" not in RA.secao(feio)
+
+
+def test_relatorio_inteiro_so_inclui_os_desenhos_quando_ha_arquitetura(tmp_path):
+    sem = R.gerar("fx", "main", "0" * 40, [], tmp_path / "sem.html", 1.0).read_text(encoding="utf-8")
+    assert "arq-dsm" not in sem and "arq-grafo" not in sem
+    from prumo import etapa_estrutura as E
+    from prumo.nucleo import Estado, Resultado
+    r = Resultado(E.NOME, E.CATEGORIA, Estado.OK, 1.0, "ok", E.achados_da_analise(DOC))
+    com = R.gerar("fx", "main", "0" * 40, [r], tmp_path / "com.html", 1.0, arquitetura=DOC).read_text(encoding="utf-8")
+    assert "Matriz de dependência entre namespaces" in com and com.count("<script>") == 1
+    assert not re.search(r"(src|href)=['\"]https?://", com.split("</style>")[1].split("<script>")[0].replace("gitlab", ""))

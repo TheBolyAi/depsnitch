@@ -25,6 +25,7 @@ from collections import Counter, OrderedDict
 from datetime import datetime
 from pathlib import Path
 
+from . import relatorio_arquitetura
 from .nucleo import Achado, Estado, Resultado, Severidade
 
 SEVS = ("critica", "alta", "media", "baixa", "info")
@@ -280,7 +281,7 @@ def _bloco_proveniencia(itens: list[tuple[str, str]] | None) -> str:
 
 def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], destino: Path,
           duracao_total_s: float, veredito=None, repo: str = "",
-          proveniencia: list[tuple[str, str]] | None = None) -> Path:
+          proveniencia: list[tuple[str, str]] | None = None, arquitetura: dict | None = None) -> Path:
     por_cat: dict[str, list[Resultado]] = OrderedDict()
     for r in resultados:
         por_cat.setdefault(r.categoria, []).append(r)
@@ -296,6 +297,8 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
             falhou = any(r.estado is not Estado.OK for r in rs)
             cont_txt = f"<span class='conta c-{pior}{' c-falhou' if falhou else ''}'>{'!' if falhou and not n else _n(n)}</span>"
             corpo = _FERRAMENTAS_BARRA + "".join(_secao_ferramenta(r, repo, commit) for r in rs)
+            if cid == "arquitetura":
+                corpo = relatorio_arquitetura.secao(arquitetura) + corpo   # os desenhos antes da lista de achados
         nav.append(f"<a class='aba' href='#aba-{_e(cid)}' data-aba='{_e(cid)}'>{_e(rotulo)}{cont_txt}</a>")
         paineis.append(f"<section class='painel' id='aba-{_e(cid)}' data-painel='{_e(cid)}'><h2>{_e(rotulo)}</h2>{corpo}</section>")
 
@@ -311,7 +314,7 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
     commit_html = (f"<a href='{_e(url_commit)}' target='_blank' rel='noopener'>{_e(commit)}</a>" if url_commit else _e(commit))
     corpo = f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>prumo · {_e(perfil_nome)} · {_e(commit[:8])}</title><style>{CSS}</style></head><body>
+<title>prumo · {_e(perfil_nome)} · {_e(commit[:8])}</title><style>{CSS}{relatorio_arquitetura.CSS if arquitetura else ''}</style></head><body>
 <header class="cab"><div class="cab-in">
 <p class="sobre">prumo · verificação do processo</p>
 <h1>{_e(perfil_nome)}</h1>
@@ -330,7 +333,7 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
 <footer>Relatório de diagnóstico: mostra tudo o que existe hoje, não só o que mudou. Só os gates bloqueiam o merge;
 o resto é aviso. Segredo encontrado não se resolve removendo do código: a credencial precisa ser rotacionada.</footer>
 <div id="dica" role="tooltip" hidden></div>
-<script>{JS}</script></body></html>"""
+<script>{JS}{relatorio_arquitetura.JS if arquitetura else ''}</script></body></html>"""
     destino.parent.mkdir(parents=True, exist_ok=True)
     destino.write_text(corpo, encoding="utf-8")
     return destino

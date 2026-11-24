@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from dataclasses import dataclass
 import sys
 import time
@@ -185,7 +186,8 @@ def cmd_executar(args) -> int:
     destino = c.relatorios / f"{c.rotulo}-{carimbo}.html"
     relatorio.gerar(c.rotulo, c.ref, commit, resultados, destino, duracao,
                     veredito=veredito, repo=c.repo,
-                    proveniencia=proveniencia.coletar(RAIZ, alvo, etapas))
+                    proveniencia=proveniencia.coletar(RAIZ, alvo, etapas),
+                    arquitetura=_arquitetura_da_corrida(resultados))
 
     print()
     print(f"[prumo] relatorio: {destino}")
@@ -200,6 +202,15 @@ def cmd_executar(args) -> int:
     else:
         print(f"[prumo] clone mantido em {alvo}")
     return veredito.codigo
+
+
+def _arquitetura_da_corrida(resultados: list[Resultado]) -> dict | None:
+    """O documento que a etapa `estrutura` gravou nesta corrida, para o relatorio desenhar. None se ela nao rodou."""
+    for r in resultados:
+        for arq in r.artefatos:
+            if arq.name == "arquitetura.json" and arq.exists():
+                return json.loads(arq.read_text(encoding="utf-8"))
+    return None
 
 
 def avaliar_corrida(perfil: dict, resultados: list[Resultado], alvo: Path, hoje: date | None = None):

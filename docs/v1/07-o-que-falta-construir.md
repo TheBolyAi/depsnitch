@@ -13,18 +13,18 @@ Estado em 24/11/2026. Esta página muda a cada entrega.
 | Extrator de estrutura e métricas de arquitetura, em JSON | branch, aguardando merge |
 | Versões usadas na corrida, no relatório | branch, aguardando merge |
 | **Item 1:** `.prumo.yml` no repositório do produto (AB#10822) | branch `10822-prumo-yml`, aguardando merge |
+| **Item 2:** diagramas de arquitetura no relatório (AB#10813) | branch `10813-diagramas`, aguardando merge |
 
-Seis branches estão enviadas e sem merge request, nesta ordem: `sast-csharp-adr15`, `10818-prova-dependencias`, `10810-onda1-integridade`, `10812-onda8-estrutura`, `docs-v1`, `10822-prumo-yml`.
+Sete branches estão enviadas e sem merge request, nesta ordem: `sast-csharp-adr15`, `10818-prova-dependencias`, `10810-onda1-integridade`, `10812-onda8-estrutura`, `docs-v1`, `10822-prumo-yml`, `10813-diagramas`.
 
 ## Falta, em ordem
 
-O item 1 foi entregue em 24/11.
+Os itens 1 e 2 foram entregues em 24/11.
 
 Cada item só depende dos que vêm antes dele.
 
 | # | O quê | Tamanho | Depende de fora? | Card |
 |---|---|---|---|---|
-| 2 | **Diagramas de arquitetura no relatório:** grafo, matriz de dependência e abstração × instabilidade | médio | não | AB#10813 |
 | 3 | **JSON da corrida** (`envelope.json`), saída crua em `brutos/` e o HTML gerado a partir do JSON, com "o que não foi olhado" antes dos números | grande | não | AB#10811 |
 | 4 | **`junit.xml`** e o aviso de produto em .NET sem suporte | pequeno | não | AB#10823 |
 | 5 | **Imagem do prumo:** ferramentas como programas dentro dela, SDK 10, runtimes do 6 ao 9, tudo com versão fixa | grande | registro de imagens | AB#10824 |
@@ -36,8 +36,6 @@ Cada item só depende dos que vêm antes dele.
 
 ## Por que nesta ordem
 
-- **1 primeiro:** os dois ambientes leem o mesmo arquivo; sem ele não há como rodar igual nos dois.
-- **2 cedo:** é o que mais se vê, e não depende de nada que ainda falta.
 - **3 antes da imagem:** a esteira guarda o JSON de cada job. Construir a imagem antes seria empacotar um formato que vai mudar.
 - **9 e 10 por último:** dependem de outras áreas. Os itens 1 a 8 andam sem esperar ninguém.
 
