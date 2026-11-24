@@ -18,6 +18,7 @@
  },
  "leituraIncompleta": [
   "F1 gitleaks imagem inexistente :: gitleaks",
+  "F5a roslyn com C# quebrado :: roslyn",
   "F5b testes com C# quebrado :: dotnet-test"
  ],
  "ferramentas": [
@@ -80,9 +81,9 @@
   {
    "ferramenta": "F5a roslyn com C# quebrado :: roslyn",
    "categoria": "sast",
-   "estado": "executou",
+   "estado": "falhou",
    "achados": 0,
-   "obs": "analisadores do .NET SDK (parser do Roslyn), AnalysisMode=All · 0 achados em 0 regras CA distintas. AnalysisMode=All liga TUDO, inclusive estilo e microperformance — ordene pela severidade, nao pelo total."
+   "obs": "build falhou (rc=1): src\\Fx\\Quebrado.cs(2,40): error CS1026: ) expected"
   },
   {
    "ferramenta": "F6a roslyn pt-BR :: roslyn",

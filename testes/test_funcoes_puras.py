@@ -120,11 +120,16 @@ def test_mascarar_sem_token(monkeypatch):
 
 
 # ------------------------------------------------------------------ regex do Roslyn (ferramentas.py:277)
-def _roslyn(monkeypatch, tmp_path, saida: str):
+def _roslyn(monkeypatch, tmp_path, saida: str, codigo: int = 0):
     (tmp_path / "Fx.csproj").write_text("<Project />", encoding="utf-8")
     monkeypatch.setattr(F, "tem_executavel", lambda nome: True)
-    monkeypatch.setattr(F, "rodar", lambda *a, **k: Saida(0, saida, "", 1.0))
+    monkeypatch.setattr(F, "rodar", lambda *a, **k: Saida(codigo, saida, "", 1.0))
     return F.sast_dotnet(tmp_path, {"dotnet": {"solution": "Fx.csproj"}})
+
+
+def _compilou(tmp_path) -> str:
+    # a linha que prova que o projeto compilou (ADR-0015, d3); igual em ingles e em pt-BR
+    return f"  Fx -> {tmp_path}\\bin\\Debug\\net10.0\\Fx.dll"
 
 
 def test_roslyn_ingles(monkeypatch, tmp_path):
@@ -144,7 +149,80 @@ def test_roslyn_pt_br(monkeypatch, tmp_path):
 def test_roslyn_duplicata_por_tfm_e_erro_de_compilacao(monkeypatch, tmp_path):
     w = f"{tmp_path}\\a.cs(1,1): warning CA1848: Use LoggerMessage [{tmp_path}\\Fx.csproj]"
     erro = f"{tmp_path}\\b.cs(2,2): error CS1002: ; expected [{tmp_path}\\Fx.csproj]"
-    r = _roslyn(monkeypatch, tmp_path, "\n".join([w, w, erro]))
-    assert [a.regra for a in r.achados] == ["CA1848"]
-    # CONHECIDO (MOD-001): o erro de compilacao nao muda o estado; so a Onda 1 olha o codigo do build
+    r = _roslyn(monkeypatch, tmp_path, "\n".join([w, w, erro]), codigo=1)
+    assert [a.regra for a in r.achados] == ["CA1848"]  # o CA lido antes da falha fica
+    # ADR-0015, d3 (MOD-001): era CONHECIDO "ok"; build quebrado agora e falhou, com o erro sem o caminho do clone
+    assert r.estado.value == "falhou"
+    assert r.mensagem == "build falhou (rc=1): b.cs(2,2): error CS1002: ; expected"
+
+
+def test_roslyn_com_prova_fica_ok(monkeypatch, tmp_path):
+    w = f"{tmp_path}\\a.cs(1,1): warning CA1848: Use LoggerMessage [{tmp_path}\\Fx.csproj]"
+    r = _roslyn(monkeypatch, tmp_path, "\n".join([w, _compilou(tmp_path)]))
     assert r.estado.value == "ok"
+    assert "1 achados em 1 regras" in r.mensagem
+
+
+def test_roslyn_rc0_sem_projeto_compilado_falha(monkeypatch, tmp_path):
+    # rc=0 sozinho nao prova leitura: sem a linha "X -> X.dll" nenhum projeto foi analisado
+    r = _roslyn(monkeypatch, tmp_path, "Build succeeded.\n    0 Warning(s)")
+    assert r.estado.value == "falhou"
+    assert r.mensagem.startswith("sem prova de leitura")
+
+
+@pytest.mark.parametrize("codigo, out, esperado", [
+    (0, "  Fx -> C:\\x\\Fx.dll", ""),
+    (0, "  Fx -> C:\\x\\Fx.exe", ""),
+    (0, "Compilação com êxito.", "sem prova de leitura"),
+    (1, "", "build falhou (rc=1)"),
+    (1, "  Fx -> C:\\x\\Fx.dll\nC:\\x\\b.cs(2,2): error CS1002: ; expected [C:\\x\\Fx.csproj]",
+     "build falhou (rc=1): C:\\x\\b.cs(2,2): error CS1002: ; expected"),
+])
+def test_prova_roslyn(codigo, out, esperado):
+    assert F.prova_roslyn(codigo, out).startswith(esperado) if esperado else F.prova_roslyn(codigo, out) == ""
+
+
+# ------------------------------------------------------------------ semgrep recusa C# (ADR-0015, d2)
+def _semgrep(monkeypatch, tmp_path, regras, dados: dict):
+    import json
+    chamou = []
+    monkeypatch.setattr(F, "docker_disponivel", lambda: (True, ""))
+
+    def fake(*a, **k):
+        chamou.append(a)
+        return Saida(0, json.dumps(dados), "", 1.0)
+    monkeypatch.setattr(F, "rodar_container", fake)
+    r = F.sast(tmp_path, {"sast": {"caminho": "web/src", "regras": regras}})
+    return r, chamou
+
+
+@pytest.mark.parametrize("regras", [["p/csharp"], ["p/typescript", "p/CSharp"], ["r/csharp.lang.security"]])
+def test_semgrep_recusa_regra_de_csharp_sem_rodar(monkeypatch, tmp_path, regras):
+    r, chamou = _semgrep(monkeypatch, tmp_path, regras, {})
+    assert r.estado.value == "falhou"
+    assert "ADR-0015" in r.mensagem and "sast-dotnet" in r.mensagem
+    assert chamou == []  # nem sobe o conteiner
+
+
+def test_semgrep_parsing_em_cs_falha_e_mantem_achados(monkeypatch, tmp_path):
+    dados = {
+        "paths": {"scanned": ["/alvo/web/src/App.tsx", "/alvo/web/src/A.cs", "/alvo/web/src/B.cs"]},
+        # os dois formatos de `type` medidos em 13/11; o mesmo arquivo duas vezes conta uma
+        "errors": [{"type": "PartialParsing", "path": "/alvo/web/src/A.cs"},
+                   {"type": ["PartialParsing", []], "path": "/alvo/web/src/B.cs"},
+                   {"type": "Syntax error", "path": "/alvo/web/src/B.cs"}],
+        "results": [{"check_id": "x.y.regular-expression-dos", "path": "/alvo/web/src/App.tsx",
+                     "start": {"line": 3}, "extra": {"severity": "WARNING", "message": "ReDoS"}}],
+    }
+    r, _ = _semgrep(monkeypatch, tmp_path, ["p/default"], dados)
+    assert r.estado.value == "falhou"
+    assert r.mensagem.startswith("2 arquivo(s) .cs lido(s) so em parte")
+    assert [a.arquivo for a in r.achados] == ["web/src/App.tsx"]
+
+
+def test_semgrep_parsing_so_no_front_continua_ok(monkeypatch, tmp_path):
+    dados = {"paths": {"scanned": ["/alvo/web/src/App.tsx"]},
+             "errors": [{"type": "PartialParsing", "path": "/alvo/web/src/App.tsx"}], "results": []}
+    r, _ = _semgrep(monkeypatch, tmp_path, ["p/typescript"], dados)
+    assert r.estado.value == "ok"
+    assert r.mensagem == "1 arquivos lidos · ⚠️ 1 com erro de parsing (achado ausente pode ser cegueira, nao limpeza)"

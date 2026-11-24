@@ -226,6 +226,13 @@ Roslyn): **3.353 achados em 55 regras**. Não existe a classe de erro "não cons
 Roslyn não parseasse, o build não compilaria.
 
 Então: **semgrep só no front** (onde funciona — foi lá que achou um XSS real), **C# pelo Roslyn**.
+
+**Remedido em 13/11/2026 (ADR-0015).** Alvo: um produto .NET 10 com 201 arquivos `.cs`. O semgrep 1.97.0
+e o 1.184.0 deram o mesmo resultado: 41 arquivos lidos só em parte (`PartialParsing`), quase todos
+controllers e repositórios. O leitor novo de C# do semgrep é da versão paga ("Pro only") e vai só até o
+C# 13; o .NET 10 usa o C# 14. Desde então o prumo **recusa** C# no semgrep: regra de C# no perfil, ou
+arquivo `.cs` lido em parte, fazem a etapa sair `falhou`. E o Roslyn passou a provar que leu: build
+com código diferente de 0, ou sem nenhum projeto compilado, também sai `falhou`, em vez de "0 achados".
 E o relatório mostra quantos arquivos cada um leu e quantos falharam no parsing, porque sem isso
 "0 achados" é indistinguível de "não enxerguei nada".
 

@@ -15,7 +15,7 @@ As notas citadas estão em `prumo-notas-ci-local/` (fora deste repositório).
 | F3 semgrep, imagem inexistente | `executou`, 0, "0 arquivos lidos" | `falhou` | MOD-001 | 1 |
 | F4b osv sem rede | `executou`, 0 (na rede eram 5) | `falhou` | MOD-001 | 1 |
 | F4c semgrep sem rede | `executou`, 0, "0 arquivos lidos" | `falhou` | MOD-001 | 1 |
-| F5a Roslyn com C# quebrado | `executou`, 0 em 0 regras (o CA5351 some) | `falhou` | MOD-001 | 1 |
+| F5a Roslyn com C# quebrado | `executou`, 0 em 0 regras (o CA5351 some) | `falhou` | MOD-001 | 1 (adiantado pelo ADR-0015, ver o fim deste arquivo) |
 | ~~F6b testes em pt-BR~~ | **corrigido na Fase 4 dos gates**: o detalhe vem do TRX (`1/2 passaram, 1 falharam...`) | — | POR-004 | gates |
 
 O F4a (gitleaks sem rede) **acerta** hoje: o gitleaks não precisa de rede. O F5b (testes com build
@@ -95,3 +95,52 @@ O **conteúdo** congelado não pode mudar; só a forma:
 
 Conferência obrigatória na troca: para cada cenário, o conjunto de ferramentas (estado, achados, obs),
 o conjunto de achados por seção e os gates têm de ser **iguais** aos do golden anterior.
+
+## SAST de C# (ADR-0015, 2026-11-13): diferenças esperadas, escritas ANTES do código
+
+Decisão: `prumo-notas-ci-local/03-adr/ADR-0015-sast-de-csharp-pelo-roslyn-semgrep-so-no-front.md`. A
+decisão foi aceita pelo Daniel em 13/11 ("Pode seguir com o proposto"). São dois itens da Onda 1,
+adiantados:
+
+- **d2:** o semgrep recusa C#;
+- **d3:** o `sast-dotnet` prova que leu.
+
+**Nenhuma gravação é regravada.** As respostas das ferramentas são as mesmas; muda só a interpretação.
+
+### d3: `sast-dotnet` (Roslyn) passa a exigir prova de leitura
+
+A regra nova tem duas condições:
+
+- o `dotnet build` precisa sair com código 0;
+- a saída precisa ter pelo menos uma linha `Projeto -> ....dll`.
+
+Nas gravações, essa linha aparece em inglês e em pt-BR (`Fx -> <ALVO>\src\Fx\bin\Debug\net10.0\Fx.dll`) e
+some no build quebrado. Sem as duas condições, a etapa sai `falhou` com o motivo. Os achados CA lidos
+antes da falha continuam no relatório.
+
+| onde | antes | depois | por quê |
+|---|---|---|---|
+| fx-falhas F5a (Roslyn com C# quebrado) | `executou`, 0, "0 achados em 0 regras" | `falhou`, motivo "build falhou (rc=1)" e a 1ª linha `error CS…` | MOD-001: build quebrado não é "nada encontrado" |
+| fx-falhas, aviso "Leitura incompleta" | cita F1 e F5b | cita também F5a | consequência da linha acima |
+| fx-quebrado-cs, `roslyn` | `executou`, 0 | `falhou`, mesmo motivo | mesma causa |
+| fx-quebrado-cs, aviso "Leitura incompleta" | cita `dotnet-test` | cita também `roslyn` | consequência da linha acima |
+| `test_funcoes_puras.py::test_roslyn_duplicata_por_tfm_e_erro_de_compilacao` | `CONHECIDO`: estado `ok` | estado `falhou` (com `rc=1` na saída simulada); o CA1848 continua como achado | o `CONHECIDO` da MOD-001 deixa de existir |
+
+**Continuam iguais, de propósito:**
+
+- o código de saída dos dois cenários, que segue 1 porque o G1 já reprova pelo build quebrado;
+- os gates, porque a etapa `sast` não é de gate;
+- F6a, `roslyn` do fx-main e o fx-env-vaza.
+
+### d2: semgrep não lê C#
+
+| onde | antes | depois | por quê |
+|---|---|---|---|
+| perfil com regra cujo nome contém `csharp` (ex.: `p/csharp`) no `sast` | roda e responde com o que conseguiu ler | `falhou` sem rodar o contêiner, motivo citando o ADR-0015 e a etapa `sast-dotnet` | o leitor de C# da versão gratuita não lê C# 12 ou mais novo (41 de 201 arquivos em 13/11) |
+| saída do semgrep com erro de parsing em arquivo `.cs` | nota "⚠️ N com erro de parsing" e `executou` | `falhou`, motivo com a quantidade de `.cs` lidos em parte; os achados ficam | o mesmo, quando a regra de C# vem por um pacote amplo (`p/default`) |
+| erro de parsing só em `.ts`/`.tsx` | nota "⚠️ N com erro de parsing" e `executou` | **igual** | o front é o uso aceito; a prova de leitura do semgrep (F3, F4c) segue na Onda 1 |
+
+Nenhum golden muda pela d2: a fixture usa `p/typescript` e `p/react` em `web/src`. Ela é coberta por
+testes de função nova em `test_funcoes_puras.py`, com uma saída JSON do semgrep simulada.
+
+**Fica fora desta mudança** (continua `executou, 0` e na tabela da Onda 1 acima): F2, F3, F4b e F4c.

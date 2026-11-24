@@ -193,6 +193,9 @@ Procure o texto que apareceu no cartão do gate ou no terminal.
 | `clone falhou por autenticacao` | o git não tem login do GitLab | faça o passo 2 |
 | `clone falhou: ... Could not resolve host` | sem rede ou sem VPN | confira a conexão |
 | `perfil '...' nao existe. Disponiveis: ...` | nome do perfil errado | use um dos nomes listados na mensagem |
+| aviso "não rodou": `semgrep` com `regra de C# recusada` | o perfil pede `p/csharp`. O semgrep não lê C# moderno (ADR-0015) | peça à Arquitetura para tirar a regra; o C# já é analisado pelo `roslyn` |
+| aviso "não rodou": `semgrep` com `arquivo(s) .cs lido(s) so em parte` | o `sast.caminho` do perfil inclui código C# | peça à Arquitetura para apontar o `sast.caminho` só para a pasta do front |
+| aviso "não rodou": `roslyn` com `build falhou (rc=...)` | o código não compila (o G1 também vai reprovar) ou faltou o SDK do framework | se o G1 reprovou, o autor corrige; senão, confira o SDK e a rede e rode de novo |
 
 ## O G2 reprovou por segredo. E agora?
 

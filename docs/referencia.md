@@ -67,9 +67,9 @@ dotnet:
   test_projects:                    # pastas (ou .csproj) dos projetos de teste
     - TPTextAnalyzer.Tests
 
-sast:                         # só para a etapa "sast" (semgrep)
-  caminho: src                # padrão "."
-  regras: [p/typescript, p/react]   # padrão [p/typescript]
+sast:                         # só para a etapa "sast" (semgrep), só front (ADR-0015)
+  caminho: src                # padrão "."; aponte para a pasta do front
+  regras: [p/typescript, p/react]   # padrão [p/typescript]; regra de C# é recusada
 
 politica:                     # sem o bloco = modo relatório (sem gates)
   modo: portao                # "relatorio" ou "portao"
@@ -87,6 +87,7 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 
 **Erros comuns de perfil:**
 - pôr `sast` (semgrep) num repositório sem TypeScript: ele lê 0 arquivos e aparece "executou, 0";
+- pôr regra de C# (`p/csharp` ou qualquer nome com `csharp`) em `sast.regras`: a etapa sai **falhou** sem rodar. O semgrep gratuito não lê C# 12 ou mais novo (ADR-0015); o C# é da etapa `sast-dotnet`;
 - esquecer um projeto de teste em `test_projects`: o G1 fica NÃO EXECUTADO ("Projeto de teste fora do perfil");
 - apontar `solution` para um `.csproj` só: build, Roslyn e SBOM cobrem só aquele projeto.
 
@@ -97,15 +98,16 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 | `segredos` | gitleaks `v8.21.2` (imagem pinada) | `detect` sobre o clone, somente leitura | o histórico inteiro, qualquer linguagem | sempre `critica` |
 | `dependencias` | osv-scanner `v1.9.1` (imagem pinada) | `--recursive` sobre o clone | os lockfiles que ele reconhece (`package-lock.json` etc.) | a do advisory; sem rótulo vira `media` |
 | `dependencias-dotnet` | `dotnet list package --vulnerable --include-transitive` | nativo, depois de `dotnet restore` | o grafo restaurado da `solution` | sempre `alta` |
-| `sast` | semgrep `1.97.0` (imagem pinada) | `scan` em `sast.caminho` com `sast.regras` | TypeScript/React | `ERROR` alta, `WARNING` média, `INFO` baixa |
-| `sast-dotnet` | analisadores do .NET SDK (Roslyn) | `dotnet build` com `AnalysisMode=All` | C# da `solution` | `CA5xxx` e regras de injeção/cripto alta; correção média; estilo baixa |
+| `sast` | semgrep `1.97.0` (imagem pinada) | `scan` em `sast.caminho` com `sast.regras` | TypeScript/React. **Não C#:** regra de C# ou `.cs` lido em parte = `falhou` | `ERROR` alta, `WARNING` média, `INFO` baixa |
+| `sast-dotnet` | analisadores do .NET SDK (Roslyn) | `dotnet build` com `AnalysisMode=All` | C# da `solution`. Prova de leitura: build com código 0 e ao menos uma linha `Projeto -> ….dll` | `CA5xxx` e regras de injeção/cripto alta; correção média; estilo baixa |
 | `testes` | `dotnet build --no-incremental` e `dotnet test --logger trx` | nativo | a `solution` e cada projeto de `test_projects` | ver G1 |
 | `sbom` | `dotnet CycloneDX` (tool global) | nativo | componentes NuGet e licenças | copyleft alta; licença não identificada baixa |
 
 **Limites conhecidos** (lista completa em `testes/golden/CONHECIDOS.md`):
 - **osv não lê NuGet sem `packages.lock.json`.** Num repositório .NET sem lockfile ele dá "executou, 0", e isso é cegueira, não limpeza. Quem cobre é o `dotnet list`.
-- **semgrep e osv sem rede** aparecem como "executou, 0". A prova de execução hoje cobre só as duas etapas de gate.
-- **Roslyn com erro de compilação** aparece como "executou, 0 regras".
+- **semgrep e osv sem rede** aparecem como "executou, 0". A prova de execução hoje cobre as duas etapas de gate e o Roslyn.
+- **Roslyn com erro de compilação** aparece como **falhou**, com a primeira linha `error CS…` (ADR-0015). Os achados CA lidos antes da falha continuam no relatório.
+- **O fluxo de dado do Roslyn (CA3001 a CA3012) não atravessa assembly.** Uma entrada que chega na API e vira SQL num projeto de repositório separado não é seguida (ADR-0015).
 - **Não existem:** `npm audit`, SBOM npm, testes de front, DAST.
 - **Versões não pinadas:** o .NET SDK e o `dotnet-CycloneDX` são os da máquina.
 
@@ -265,5 +267,5 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 - JSON da corrida (envelope SARIF/CycloneDX): Onda 2.
 - Comparação com a corrida anterior ("novo / já existia / corrigido"): Onda 4b.
 - Modo rápido, `.prumo.yml` no próprio repositório, cobertura de testes, IaC: Onda 4.
-- Prova de execução para osv, semgrep e Roslyn; limpeza do clone; token fora da URL; pre-push no Windows: Onda 1.
+- Prova de execução para osv e semgrep (a do Roslyn entrou com o ADR-0015); limpeza do clone; token fora da URL; pre-push no Windows: Onda 1.
 - DAST: Onda 7.

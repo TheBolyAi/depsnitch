@@ -8,6 +8,8 @@
 # - Framework fora de suporte (net7.0 etc.) nao e acusado.
 # - Front no mesmo repositorio: junte o bloco sast do _modelo-react.yml e aponte sast.caminho.
 # - Sem 'sast' (semgrep) de proposito: sem TypeScript, ele le 0 arquivos e diz "executou, 0".
+#   E NUNCA ponha p/csharp: o semgrep gratuito nao le C# 12+ e a etapa sai "falhou" (ADR-0015).
+#   O C# e coberto pelo sast-dotnet (Roslyn), cujo fluxo de dado nao atravessa assembly.
 nome: <Produto>
 
 repo:

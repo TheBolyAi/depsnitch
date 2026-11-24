@@ -212,14 +212,25 @@ def sast(alvo: Path, perfil: dict) -> Resultado:
 
     No TypeScript funciona: 146 arquivos, 1 erro, e o achado foi um XSS real (AB#9058).
     Para C#, quem faz esse trabalho e `sast_dotnet`, com o parser do proprio compilador.
-    """
-    ok, motivo = docker_disponivel()
-    if not ok:
-        return _sem_docker("semgrep", "sast", motivo)
 
+    ADR-0015 (13/11/2026): REMEDIDO no AgentFlowRefatorado (.NET 10, 201 .cs). O semgrep 1.97.0 e o
+    1.184.0 dao o mesmo resultado: 41 arquivos com PartialParsing. O parser novo de C# e "Pro only" e vai
+    so ate o C# 13. Por isso a etapa RECUSA C#: regra de C# no perfil ou erro de parsing em `.cs` vira
+    FALHOU, nunca "executou, 0".
+    """
     cfg = perfil.get("sast", {})
     regras = cfg.get("regras", ["p/typescript"])
     caminho = cfg.get("caminho", ".")
+
+    de_csharp = [r for r in regras if "csharp" in str(r).lower()]
+    if de_csharp:
+        return Resultado("semgrep", "sast", Estado.FALHOU, mensagem=(
+            f"regra de C# recusada ({', '.join(de_csharp)}): o semgrep gratuito nao le C# 12 ou mais novo "
+            "(ADR-0015). Tire a regra do perfil; o C# e coberto pela etapa sast-dotnet."))
+
+    ok, motivo = docker_disponivel()
+    if not ok:
+        return _sem_docker("semgrep", "sast", motivo)
 
     args = ["semgrep", "scan", "--json", "--quiet", "--metrics=off"]
     for r in regras:
@@ -242,6 +253,7 @@ def sast(alvo: Path, perfil: dict) -> Resultado:
     nota = f"{len(caminhos.get('scanned') or [])} arquivos lidos"
     if erros_parse:
         nota += f" · ⚠️ {erros_parse} com erro de parsing (achado ausente pode ser cegueira, nao limpeza)"
+    cs_cegos = _cs_com_erro_de_parsing(dados)
 
     achados = [
         Achado(
@@ -257,7 +269,27 @@ def sast(alvo: Path, perfil: dict) -> Resultado:
         )
         for r in (dados.get("results") or [])
     ]
+    if cs_cegos:
+        # ADR-0015, d2: os achados lidos ficam, mas a etapa nao pode parecer aprovacao.
+        return Resultado("semgrep", "sast", Estado.FALHOU, s.duracao_s, (
+            f"{cs_cegos} arquivo(s) .cs lido(s) so em parte: o semgrep gratuito nao le C# 12 ou mais novo "
+            f"(ADR-0015). Restrinja sast.caminho/regras ao front; o C# e da etapa sast-dotnet. {nota}"), achados)
     return Resultado("semgrep", "sast", Estado.OK, s.duracao_s, nota, achados)
+
+
+def _cs_com_erro_de_parsing(dados: dict) -> int:
+    """Arquivos `.cs` distintos com erro de parsing na saida do semgrep (ADR-0015).
+
+    O `type` vem como texto ("PartialParsing", "Syntax error") ou lista (["PartialParsing", [...]]),
+    conforme a versao; os dois formatos foram vistos em 13/11 (1.97.0 e 1.184.0).
+    """
+    cegos = {
+        str(e.get("path", ""))
+        for e in (dados.get("errors") or [])
+        if str(e.get("path", "")).lower().endswith(".cs")
+        and any(t in str(e.get("type", "")) for t in ("Parsing", "Syntax"))
+    }
+    return len(cegos)
 
 
 # Familias de regra CA por peso. Sem isto o Roslyn devolve 3 mil achados todos na mesma
@@ -335,6 +367,10 @@ def sast_dotnet(alvo: Path, perfil: dict) -> Resultado:
             )
         )
     distintas = len({a.regra for a in achados})
+    falta = prova_roslyn(s.codigo, s.out, alvo)
+    if falta:
+        # ADR-0015, d3 (MOD-001): build que nao compila nao e "0 achados". Os CA lidos antes ficam.
+        return Resultado("roslyn", "sast", Estado.FALHOU, s.duracao_s, falta, achados)
     nota = (
         f"analisadores do .NET SDK (parser do Roslyn), AnalysisMode=All · "
         f"{len(achados)} achados em {distintas} regras CA distintas. "
@@ -342,6 +378,27 @@ def sast_dotnet(alvo: Path, perfil: dict) -> Resultado:
         "nao pelo total."
     )
     return Resultado("roslyn", "sast", Estado.OK, s.duracao_s, nota, achados)
+
+
+_SAIDA_DE_PROJETO = re.compile(r"^\s*\S.* -> .+\.(dll|exe)\s*$", re.IGNORECASE)
+
+
+def prova_roslyn(codigo: int, out: str, alvo: Path | None = None) -> str:
+    """Motivo da FALTA de prova de leitura do `sast-dotnet`, ou "" se o build provou que compilou.
+
+    Duas coisas (ADR-0015, d3): codigo 0 e ao menos uma linha `Projeto -> ...\\Projeto.dll`. A seta sai
+    igual em ingles e em pt-BR (gravacoes fx-main e F6a) e some no build quebrado (F5a).
+    """
+    linhas = (out or "").splitlines()
+    if codigo != 0:
+        erro = next((l.strip() for l in linhas if re.search(r": error [A-Z]+\d+", l)), "")
+        erro = re.sub(r"\s+\[[^\]]+\]$", "", erro)  # o "[caminho do .csproj]" do fim
+        if alvo is not None:  # caminho do clone fora: muda a cada corrida e nao diz nada ao revisor
+            erro = erro.replace(str(alvo) + "\\", "").replace(str(alvo) + "/", "")
+        return f"build falhou (rc={codigo}): {erro}"[:300] if erro else f"build falhou (rc={codigo})"
+    if not any(_SAIDA_DE_PROJETO.match(l) for l in linhas):
+        return "sem prova de leitura: build com rc=0, mas nenhum projeto compilado na saida ('X -> X.dll')"
+    return ""
 
 
 # --------------------------------------------------------------------------- SBOM
