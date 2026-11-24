@@ -1,12 +1,15 @@
 """CLI do prumo.
 
+    python -m prumo executar                      # de dentro do repositorio do produto, que tem um .prumo.yml
+    python -m prumo executar  --repo <pasta> [--so segredos]
+    python -m prumo executar  --perfil agentflow  # forma antiga: perfil em perfis/ do prumo
     python -m prumo plano     --perfil agentflow
-    python -m prumo executar  --perfil agentflow [--so segredos]
     python -m prumo gancho    --instalar "E:/caminho/do/repo"
 """
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 import sys
 import time
 from datetime import date, datetime
@@ -14,8 +17,9 @@ from pathlib import Path
 
 import yaml
 
-from . import etapa_estrutura, ferramentas, gates, proveniencia, relatorio
-from .nucleo import Estado, Resultado, apagar_arvore, clonar_limpo, docker_disponivel, permitir_no_ambiente
+from . import configuracao, etapa_estrutura, ferramentas, gates, proveniencia, relatorio
+from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel,
+                     permitir_no_ambiente, repositorio_local)
 
 # Codigo 3 = erro do proprio prumo (D6 / ADR-0013). sys.exit("texto") sairia com 1, que agora
 # significa "gate reprovado": um perfil inexistente nunca pode parecer reprovacao.
@@ -73,21 +77,70 @@ def cmd_plano(args) -> int:
     return 0
 
 
-def cmd_executar(args) -> int:
+@dataclass
+class Corrida:
+    """O que muda entre as duas formas de chamar o prumo; daqui para a frente a corrida e uma so."""
+    rotulo: str               # nome no relatorio e na pasta da corrida
+    perfil: dict
+    alvo: Path                # a copia limpa que sera analisada
+    commit: str
+    ref: str
+    repo: str                 # URL para os links do relatorio, sem credencial
+    relatorios: Path          # onde a pasta da corrida e o HTML sao gravados
+
+
+def _corrida_por_perfil(args) -> Corrida:
+    """Forma antiga: `--perfil <nome>`, com o perfil em `perfis/` do prumo e o clone pela URL do perfil."""
     p = carregar_perfil(args.perfil)
     if args.repo:
         p["repo"]["url"] = args.repo
     if args.ref:
         p["repo"]["ref"] = args.ref
-    etapas = [args.so] if args.so else p.get("etapas", [])
-    permitir_no_ambiente((p.get("ambiente") or {}).get("permitir"))
-
-    inicio = time.monotonic()  # o clone conta: e parte do tempo que o dev espera (DES-001 c)
-    print(f"[prumo] clonando {p['repo']['url']} ({p['repo'].get('ref', 'main')})...")
+    ref = p["repo"].get("ref", "main")
+    print(f"[prumo] clonando {p['repo']['url']} ({ref})...")
     try:
-        alvo, commit = clonar_limpo(p["repo"]["url"], p["repo"].get("ref", "main"))
+        alvo, commit = clonar_limpo(p["repo"]["url"], ref)
     except RuntimeError as exc:
         _erro(f"[prumo] {exc}")
+    return Corrida(args.perfil, p, alvo, commit, ref, gates.url_sem_credencial(p["repo"]["url"]),
+                   Path(args.saida) if args.saida else RAIZ / "relatorios")
+
+
+def _corrida_do_repositorio(args) -> Corrida:
+    """Forma da V1: sem `--perfil`. Analisa o repositorio da pasta atual (ou de `--repo`), no que esta
+    commitado, com a configuracao lida do `.prumo.yml` desse mesmo commit (docs/v1, pagina 4)."""
+    if args.ref:
+        _erro("[prumo] --ref so vale com --perfil. Sem perfil, o prumo analisa o commit em que o repositorio esta.")
+    try:
+        local = repositorio_local(Path(args.repo or ".").resolve())
+        if local.nao_commitados:
+            print(f"[prumo] AVISO: {local.nao_commitados} arquivo(s) com alteracao nao commitada. "
+                  "Eles NAO entram na analise: o prumo olha o que esta commitado.", file=sys.stderr)
+        print(f"[prumo] copiando {local.raiz.name} no commit {local.commit[:12]}"
+              f"{' (' + local.branch + ')' if local.branch else ''}...")
+        alvo = clonar_commit(local.raiz, local.commit)
+    except RuntimeError as exc:
+        _erro(f"[prumo] {exc}")
+
+    arquivo = alvo / configuracao.ARQUIVO
+    try:
+        texto = arquivo.read_text(encoding="utf-8") if arquivo.exists() else None
+        perfil = configuracao.ler(texto, frozenset(ferramentas.CATALOGO) | frozenset(COM_ARTEFATO))
+    except (configuracao.ErroDeConfiguracao, UnicodeDecodeError) as exc:
+        apagar_arvore(alvo.parent)
+        _erro(f"[prumo] {exc}")
+    rotulo = str(perfil.get("nome") or local.raiz.name)
+    return Corrida(rotulo, perfil, alvo, local.commit, local.branch or "(sem branch)",
+                   gates.url_sem_credencial(local.origem),
+                   Path(args.saida) if args.saida else Path.home() / "prumo" / "relatorios")
+
+
+def cmd_executar(args) -> int:
+    inicio = time.monotonic()  # a copia do repositorio conta: e parte do tempo que o dev espera (DES-001 c)
+    c = _corrida_por_perfil(args) if args.perfil else _corrida_do_repositorio(args)
+    p, alvo, commit = c.perfil, c.alvo, c.commit
+    etapas = [args.so] if args.so else p.get("etapas", [])
+    permitir_no_ambiente((p.get("ambiente") or {}).get("permitir"))
     print(f"[prumo] clone em {alvo} · commit {commit}")
 
     # UM carimbo, com SEGUNDOS, calculado no inicio e reusado no HTML la embaixo.
@@ -97,7 +150,7 @@ def cmd_executar(args) -> int:
     # HTML dava a ele um nome diferente do da pasta de artefatos sempre que a corrida cruzava o
     # minuto, que e o caso normal: por isso nenhuma pasta batia com o seu relatorio.
     carimbo = f"{datetime.now():%Y%m%d-%H%M%S}"
-    saida_artefatos = RAIZ / "relatorios" / f"{args.perfil}-{carimbo}"
+    saida_artefatos = c.relatorios / f"{c.rotulo}-{carimbo}"
     resultados: list[Resultado] = []
 
     for etapa in etapas:
@@ -129,9 +182,9 @@ def cmd_executar(args) -> int:
     veredito = avaliar_corrida(p, resultados, alvo)
 
     duracao = time.monotonic() - inicio
-    destino = RAIZ / "relatorios" / f"{args.perfil}-{carimbo}.html"
-    relatorio.gerar(args.perfil, p["repo"].get("ref", "main"), commit, resultados, destino, duracao,
-                    veredito=veredito, repo=gates.url_sem_credencial(p["repo"]["url"]),
+    destino = c.relatorios / f"{c.rotulo}-{carimbo}.html"
+    relatorio.gerar(c.rotulo, c.ref, commit, resultados, destino, duracao,
+                    veredito=veredito, repo=c.repo,
                     proveniencia=proveniencia.coletar(RAIZ, alvo, etapas))
 
     print()
@@ -188,11 +241,12 @@ def main() -> int:
     a.add_argument("--perfil", required=True)
     a.set_defaults(fn=cmd_plano)
 
-    b = sub.add_parser("executar", help="clona e roda as etapas do perfil")
-    b.add_argument("--perfil", required=True)
+    b = sub.add_parser("executar", help="analisa o repositorio da pasta atual (.prumo.yml), ou o de um perfil")
+    b.add_argument("--perfil", help="forma antiga: usa perfis/<nome>.yml do prumo e clona pela URL do perfil")
     b.add_argument("--so", help="roda so uma etapa")
-    b.add_argument("--repo", help="sobrescreve repo.url do perfil (aceita caminho local)")
-    b.add_argument("--ref", help="sobrescreve repo.ref do perfil")
+    b.add_argument("--repo", help="sem --perfil: pasta do repositorio (padrao: a atual). Com --perfil: sobrescreve repo.url")
+    b.add_argument("--ref", help="com --perfil: sobrescreve repo.ref")
+    b.add_argument("--saida", help="pasta onde gravar o relatorio (padrao: prumo/relatorios na pasta do usuario)")
     b.add_argument("--manter-clone", action="store_true", help="nao apaga o clone ao final")
     b.set_defaults(fn=cmd_executar)
 

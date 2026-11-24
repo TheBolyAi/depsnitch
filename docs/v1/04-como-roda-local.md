@@ -1,6 +1,8 @@
 # 4. Como roda local
 
-Definido em 24/11/2026. Descreve a V1; ainda não é assim que o prumo roda hoje.
+Definido em 24/11/2026. Descreve a V1.
+
+**O que já funciona hoje:** o `.prumo.yml`, a análise do que está commitado e os projetos de teste achados sozinhos, com `python -m prumo executar` de dentro do repositório. **O que ainda não:** a imagem, o lançador, `prumo atualizar` e `prumo doutor`. Até lá a máquina ainda precisa de Python, SDK e Docker.
 
 ## Em uma frase
 

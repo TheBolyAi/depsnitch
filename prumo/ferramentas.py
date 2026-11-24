@@ -698,8 +698,11 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
                ))
     )
 
-    projetos = cfg.get("test_projects") or []
+    # Sem a chave `test_projects`, roda todo projeto de teste que existe no clone (docs/v1, pagina 4): um
+    # projeto novo entra sozinho. Com a chave, vale a lista, e o que ficou fora dela e acusado abaixo.
     no_clone = projetos_de_teste(alvo)
+    declarados = cfg.get("test_projects")
+    projetos = list(no_clone) if declarados is None else declarados
     fora = sorted(p for p in no_clone if not any(_mesmo_projeto(p, q) for q in projetos))
     for p in fora:
         achados.append(Achado("dotnet-test", "testes", Severidade.MEDIA,

@@ -26,10 +26,28 @@ Estados de uma etapa: `ok`, `falhou`, `indisponivel`, `timeout`, `pulada`. Sever
 ## 2. Linha de comando
 
 ```
-python -m prumo plano    --perfil <nome>
+python -m prumo executar [--repo <pasta>] [--so <etapa>] [--saida <pasta>] [--manter-clone]
 python -m prumo executar --perfil <nome> [--ref <branch|tag>] [--repo <url|caminho>] [--so <etapa>] [--manter-clone]
+python -m prumo plano    --perfil <nome>
 python -m prumo gancho   --instalar <caminho do repo>
 ```
+
+**Duas formas de rodar.**
+
+- **Sem `--perfil` (a da V1):** o prumo analisa o repositório da pasta atual, ou o de `--repo`. A configuração vem do arquivo `.prumo.yml` na raiz desse repositório. Ele olha **o que está commitado** no commit atual; alteração não commitada fica de fora, com aviso no terminal. O relatório vai para `prumo\relatorios` na pasta do usuário, ou para `--saida`.
+- **Com `--perfil` (a antiga):** a configuração vem de `perfis/<nome>.yml`, no repositório do prumo, e o clone é feito pela URL do perfil. O relatório vai para `relatorios\` do prumo.
+
+O `.prumo.yml` mínimo:
+
+```yaml
+dotnet:
+  solution: Produto.sln
+politica:
+  modo: portao        # ou "relatorio": mostra tudo e não barra
+  regras: [G1, G2]
+```
+
+Sem `etapas`, rodam todas as de .NET: `segredos`, `dependencias`, `dependencias-dotnet`, `sast-dotnet`, `testes`, `sbom` e `estrutura`. Sem `dotnet.test_projects`, roda todo projeto de teste do repositório. Etapa com nome errado, arquivo ausente ou inválido: o prumo para com código 3 e diz o que corrigir.
 
 | opção | efeito |
 |---|---|

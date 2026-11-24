@@ -1,0 +1,142 @@
+"""`.prumo.yml` no repositorio do produto (V1 #1): leitura, validacao e a copia do commit analisado."""
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from prumo import configuracao as C
+from prumo import ferramentas as F
+from prumo import nucleo as N
+from prumo.nucleo import Saida
+
+ETAPAS = frozenset({"segredos", "testes", "sbom", "estrutura"})
+MINIMO = "dotnet:\n  solution: Produto.sln\n"
+
+
+def test_minimo_recebe_as_etapas_padrao_e_fica_em_modo_relatorio():
+    perfil = C.ler(MINIMO, frozenset(C.ETAPAS_PADRAO))
+    assert perfil["etapas"] == list(C.ETAPAS_PADRAO)
+    assert perfil["dotnet"] == {"solution": "Produto.sln"}          # sem test_projects: o prumo acha sozinho
+    assert "politica" not in perfil                                  # sem politica, nenhum gate barra
+
+
+def test_exemplo_da_documentacao_e_valido():
+    perfil = C.ler(C.EXEMPLO, frozenset(C.ETAPAS_PADRAO))
+    assert perfil["politica"] == {"modo": "portao", "regras": ["G1", "G2"]}
+
+
+def test_etapas_e_politica_do_arquivo_valem():
+    perfil = C.ler(MINIMO + "etapas: [segredos, testes]\npolitica:\n  modo: portao\n  regras: [G2]\n", ETAPAS)
+    assert perfil["etapas"] == ["segredos", "testes"] and perfil["politica"]["regras"] == ["G2"]
+
+
+@pytest.mark.parametrize("texto, trecho", [
+    (None, "nao tem .prumo.yml na raiz"),
+    ("", "esta vazio"),
+    ("- so\n- uma lista\n", "nao e um mapa"),
+    ("dotnet: [", "nao e YAML valido"),
+    ("nome: Produto\n", "falta dotnet.solution"),
+    ("dotnet:\n  solution: ''\n", "falta dotnet.solution"),
+    (MINIMO + "etapas: []\n", "ao menos uma etapa"),
+    # etapa com nome errado nao pode ser ignorada em silencio: seria verificacao que nao rodou
+    (MINIMO + "etapas: [segredos, testess]\n", "etapas desconhecidas: testess"),
+    (MINIMO + "politica:\n  modo: portao\n", "portao sem nenhuma regra"),
+    (MINIMO + "politica:\n  modo: portao\n  regras: [G9]\n", "regras desconhecidas"),
+    (MINIMO + "politica: portao\n", "politica tem de ser um mapa"),
+    ("dotnet:\n  solution: P.sln\n  test_projects: tests\n", "tem de ser uma lista"),
+])
+def test_arquivo_invalido_diz_o_que_esta_errado(texto, trecho):
+    with pytest.raises(C.ErroDeConfiguracao, match=trecho.replace(".", r"\.")):
+        C.ler(texto, ETAPAS)
+
+
+def test_arquivo_ausente_mostra_o_exemplo_a_copiar():
+    with pytest.raises(C.ErroDeConfiguracao) as erro:
+        C.ler(None, ETAPAS)
+    assert "solution: <arquivo>.sln" in str(erro.value)
+
+
+# ------------------------------------------------------------------ projetos de teste achados sozinhos
+def _build_ok(monkeypatch, tmp_path, perfil_dotnet):
+    (tmp_path / "App.sln").write_text("", encoding="utf-8")
+    teste = tmp_path / "tests" / "App.Tests"
+    teste.mkdir(parents=True)
+    (teste / "App.Tests.csproj").write_text('<Project><PackageReference Include="Microsoft.NET.Test.Sdk" /></Project>', encoding="utf-8")
+    chamadas = []
+
+    def fake(cmd, cwd=None, timeout=0):
+        chamadas.append(cmd)
+        return Saida(0, "  App -> x\\App.dll", "", 1.0)
+    monkeypatch.setattr(F, "tem_executavel", lambda nome: True)
+    monkeypatch.setattr(F, "rodar", fake)
+    r = F.build_e_testes(tmp_path, {"dotnet": perfil_dotnet})
+    return r, [c for c in chamadas if c[:2] == ["dotnet", "test"]]
+
+
+def test_sem_a_chave_test_projects_todo_projeto_de_teste_do_clone_roda(monkeypatch, tmp_path):
+    r, testes = _build_ok(monkeypatch, tmp_path, {"solution": "App.sln"})
+    assert len(testes) == 1 and testes[0][2].endswith("App.Tests")
+    assert "teste-fora-do-perfil" not in {a.regra for a in r.achados}
+
+
+def test_com_a_chave_vazia_vale_a_lista_e_o_projeto_fora_dela_e_acusado(monkeypatch, tmp_path):
+    r, testes = _build_ok(monkeypatch, tmp_path, {"solution": "App.sln", "test_projects": []})
+    assert testes == []
+    assert "teste-fora-do-perfil" in {a.regra for a in r.achados}
+
+
+# ------------------------------------------------------------------ repositorio local e copia do commit (git de verdade)
+def _git(pasta: Path, *args: str) -> str:
+    base = ["git", "-c", "user.name=fx", "-c", "user.email=fx@example.invalid", "-c", "core.autocrlf=false"]
+    return subprocess.run(base + list(args), cwd=pasta, capture_output=True, text=True, check=True).stdout.strip()
+
+
+@pytest.fixture
+def repo(tmp_path):
+    raiz = tmp_path / "meu produto"                      # espaco no nome, de proposito
+    raiz.mkdir()
+    _git(raiz, "init", "-q", "-b", "main")
+    (raiz / ".prumo.yml").write_text(MINIMO, encoding="utf-8")
+    (raiz / "a.txt").write_text("commitado\n", encoding="utf-8")
+    _git(raiz, "add", "-A")
+    _git(raiz, "commit", "-q", "-m", "c1")
+    yield raiz
+    N.apagar_arvore(tmp_path)
+
+
+def test_repositorio_local_le_commit_branch_e_alteracao_pendente(repo):
+    local = N.repositorio_local(repo)
+    assert local.raiz.name == "meu produto" and local.branch == "main" and len(local.commit) == 40
+    assert (local.origem, local.nao_commitados) == ("", 0)
+    (repo / "a.txt").write_text("mexido\n", encoding="utf-8")
+    (repo / "novo.txt").write_text("x\n", encoding="utf-8")
+    assert N.repositorio_local(repo / ".").nao_commitados == 2
+
+
+def test_fora_de_repositorio_o_erro_diz_o_que_fazer(tmp_path):
+    with pytest.raises(RuntimeError, match="nao esta dentro de um repositorio git"):
+        N.repositorio_local(tmp_path)
+
+
+def test_a_copia_tem_so_o_que_esta_commitado_e_nao_mexe_na_origem(repo, tmp_path):
+    commit = N.repositorio_local(repo).commit
+    (repo / "a.txt").write_text("mexido e nao commitado\n", encoding="utf-8")
+    (repo / "novo.txt").write_text("x\n", encoding="utf-8")
+    alvo = N.clonar_commit(repo, commit, tmp_path / "copia")
+    assert (alvo / "a.txt").read_text(encoding="utf-8") == "commitado\n"
+    assert not (alvo / "novo.txt").exists() and (alvo / ".prumo.yml").exists()
+    assert _git(alvo, "rev-parse", "HEAD") == commit
+    assert (repo / "a.txt").read_text(encoding="utf-8") == "mexido e nao commitado\n"   # a origem fica como estava
+
+
+def test_a_copia_funciona_com_head_solto(repo, tmp_path):
+    primeiro = N.repositorio_local(repo).commit
+    (repo / "a.txt").write_text("segundo\n", encoding="utf-8")
+    _git(repo, "commit", "-q", "-am", "c2")
+    _git(repo, "checkout", "-q", "--detach", primeiro)
+    local = N.repositorio_local(repo)
+    assert local.branch == "" and local.commit == primeiro
+    alvo = N.clonar_commit(repo, local.commit, tmp_path / "copia")
+    assert (alvo / "a.txt").read_text(encoding="utf-8") == "commitado\n"

@@ -77,7 +77,10 @@ serve para comparar nada.
 # lista o que o perfil vai rodar, sem executar
 python -m prumo plano --perfil agentflow
 
-# roda tudo
+# de dentro do repositório do produto, que tem um .prumo.yml na raiz
+python -m prumo executar
+
+# forma antiga, com o perfil guardado no repositório do prumo: roda tudo
 python -m prumo executar --perfil agentflow
 
 # só uma categoria, para iterar rápido

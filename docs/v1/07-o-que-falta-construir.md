@@ -12,16 +12,18 @@ Estado em 24/11/2026. Esta página muda a cada entrega.
 | Toda etapa prova que leu | branches, aguardando merge |
 | Extrator de estrutura e métricas de arquitetura, em JSON | branch, aguardando merge |
 | Versões usadas na corrida, no relatório | branch, aguardando merge |
+| **Item 1:** `.prumo.yml` no repositório do produto (AB#10822) | branch `10822-prumo-yml`, aguardando merge |
 
-Cinco branches estão enviadas e sem merge request, nesta ordem: `sast-csharp-adr15`, `10818-prova-dependencias`, `10810-onda1-integridade`, `10812-onda8-estrutura`, `docs-v1`.
+Seis branches estão enviadas e sem merge request, nesta ordem: `sast-csharp-adr15`, `10818-prova-dependencias`, `10810-onda1-integridade`, `10812-onda8-estrutura`, `docs-v1`, `10822-prumo-yml`.
 
 ## Falta, em ordem
+
+O item 1 foi entregue em 24/11.
 
 Cada item só depende dos que vêm antes dele.
 
 | # | O quê | Tamanho | Depende de fora? | Card |
 |---|---|---|---|---|
-| 1 | **`.prumo.yml` no repositório do produto.** Ler a configuração de lá, achar os projetos de teste sozinho e analisar a pasta atual no que está commitado | médio | não | AB#10822 |
 | 2 | **Diagramas de arquitetura no relatório:** grafo, matriz de dependência e abstração × instabilidade | médio | não | AB#10813 |
 | 3 | **JSON da corrida** (`envelope.json`), saída crua em `brutos/` e o HTML gerado a partir do JSON, com "o que não foi olhado" antes dos números | grande | não | AB#10811 |
 | 4 | **`junit.xml`** e o aviso de produto em .NET sem suporte | pequeno | não | AB#10823 |

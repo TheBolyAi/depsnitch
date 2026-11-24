@@ -297,6 +297,57 @@ def clonar_limpo(url: str, ref: str, destino_pai: Path | None = None) -> tuple[P
     return alvo, h.out.strip()
 
 
+@dataclass
+class RepositorioLocal:
+    """O repositorio da pasta em que o dev chamou o prumo, no estado em que esta."""
+    raiz: Path
+    commit: str               # hash completo do HEAD
+    branch: str               # "" quando o HEAD esta solto (detached)
+    origem: str               # URL do remoto `origin`, sem credencial; "" se nao houver
+    nao_commitados: int       # arquivos com alteracao que NAO entra na analise
+
+
+def repositorio_local(pasta: Path) -> RepositorioLocal:
+    """Le o repositorio git que contem `pasta`. Levanta RuntimeError se nao houver, ou se nao houver commit."""
+    topo = rodar(["git", "rev-parse", "--show-toplevel"], cwd=pasta, timeout=30)
+    if topo.codigo != 0 or not topo.out.strip():
+        raise RuntimeError(f"{pasta} nao esta dentro de um repositorio git. Entre na pasta do repositorio, ou passe --repo.")
+    raiz = Path(topo.out.strip())
+    commit = rodar(["git", "rev-parse", "HEAD"], cwd=raiz, timeout=30)
+    if commit.codigo != 0 or not commit.out.strip():
+        raise RuntimeError(f"o repositorio em {raiz} ainda nao tem nenhum commit; o prumo analisa o que esta commitado.")
+    branch = rodar(["git", "symbolic-ref", "--short", "-q", "HEAD"], cwd=raiz, timeout=30)
+    remoto = rodar(["git", "remote", "get-url", "origin"], cwd=raiz, timeout=30)
+    sujo = rodar(["git", "status", "--porcelain"], cwd=raiz, timeout=120)
+    return RepositorioLocal(
+        raiz=raiz,
+        commit=commit.out.strip(),
+        branch=branch.out.strip() if branch.codigo == 0 else "",
+        origem=remoto.out.strip() if remoto.codigo == 0 else "",
+        nao_commitados=len([l for l in sujo.out.splitlines() if l.strip()]) if sujo.codigo == 0 else 0,
+    )
+
+
+def clonar_commit(origem: Path, commit: str, destino_pai: Path | None = None) -> Path:
+    """Copia limpa de um commit de um repositorio LOCAL, num diretorio temporario. Devolve o caminho.
+
+    E o que o prumo analisa quando roda de dentro do repositorio do produto: so o que esta commitado, com o
+    historico completo (o gitleaks precisa dele). Alteracao nao commitada e arquivo ignorado nao vem junto,
+    entao o resultado e o mesmo que o revisor e a esteira vao ver.
+    """
+    base = Path(destino_pai or tempfile.mkdtemp(prefix="prumo-"))
+    alvo = base / "alvo"
+    if not apagar_arvore(alvo):
+        raise RuntimeError(f"nao consegui limpar a pasta do clone anterior: {alvo}")
+    c = rodar(["git", "clone", "--no-hardlinks", "--no-checkout", str(origem), str(alvo)], timeout=1800)
+    if c.codigo != 0:
+        raise RuntimeError(f"clone local falhou: {c.err.strip()[:400]}")
+    s = rodar(["git", "checkout", "--detach", commit], cwd=alvo, timeout=600)
+    if s.codigo != 0:
+        raise RuntimeError(f"nao consegui posicionar a copia no commit {commit}: {s.err.strip()[:300]}")
+    return alvo
+
+
 def ler_json(texto: str) -> dict | list | None:
     try:
         return json.loads(texto)

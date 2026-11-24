@@ -294,3 +294,18 @@ montado na hora:
 | H3: sem `docker` no PATH | avisa e libera | "Docker fechado ou ausente", código 0 |
 
 Não ensaiado: push de várias refs de uma vez, e `git push --delete`.
+
+## Configuração no repositório do produto (V1 #1, 2026-11-24): escrito ANTES do código
+
+Feature AB#10822, `docs/v1/04-como-roda-local.md`. O prumo passa a rodar sem `--perfil`: lê o `.prumo.yml` do
+repositório analisado, no commit analisado. A forma com `--perfil` continua igual.
+
+Diferença de golden esperada: **nenhuma**. Os cenários da fixture chamam as etapas direto, com o perfil em
+memória, que lista `test_projects`.
+
+Uma mudança de comportamento, fora dos golden:
+
+| situação | antes | depois |
+|---|---|---|
+| perfil **sem** a chave `dotnet.test_projects`, com projeto de teste no repositório | `teste-fora-do-perfil`: o projeto não rodava e o G1 saía "não executado" | o projeto roda. Projeto de teste novo entra sozinho |
+| perfil com a chave, mesmo vazia (`test_projects: []`) | vale a lista | igual: vale a lista |
