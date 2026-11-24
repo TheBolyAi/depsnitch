@@ -19,18 +19,18 @@ Cinco branches estão enviadas e sem merge request, nesta ordem: `sast-csharp-ad
 
 Cada item só depende dos que vêm antes dele.
 
-| # | O quê | Tamanho | Depende de fora? |
-|---|---|---|---|
-| 1 | **`.prumo.yml` no repositório do produto.** Ler a configuração de lá, achar os projetos de teste sozinho e analisar a pasta atual no que está commitado | médio | não |
-| 2 | **Diagramas de arquitetura no relatório:** grafo, matriz de dependência e abstração × instabilidade | médio | não |
-| 3 | **JSON da corrida** (`envelope.json`), saída crua em `brutos/` e o HTML gerado a partir do JSON, com "o que não foi olhado" antes dos números | grande | não |
-| 4 | **`junit.xml`** e o aviso de produto em .NET sem suporte | pequeno | não |
-| 5 | **Imagem do prumo:** ferramentas como programas dentro dela, SDK 10, runtimes do 6 ao 9, tudo com versão fixa | grande | registro de imagens |
-| 6 | **Base de vulnerabilidades local:** `prumo atualizar` e o volume `prumo-bases` | médio | não |
-| 7 | **Lançador e `prumo doutor`** para a máquina do dev | pequeno | não |
-| 8 | **Piloto local em contêiner:** um produto, com o resultado comparado ao de hoje | pequeno | um dev com Docker Engine no WSL2 ou Podman |
-| 9 | **Esteira:** modelo de pipeline, instalação do runner, namespace, volume e CronJob | médio | cluster, rede e token do runner |
-| 10 | **Piloto na esteira:** um produto, primeiro só mostrando, depois barrando | pequeno | as respostas da página 5 |
+| # | O quê | Tamanho | Depende de fora? | Card |
+|---|---|---|---|---|
+| 1 | **`.prumo.yml` no repositório do produto.** Ler a configuração de lá, achar os projetos de teste sozinho e analisar a pasta atual no que está commitado | médio | não | AB#10822 |
+| 2 | **Diagramas de arquitetura no relatório:** grafo, matriz de dependência e abstração × instabilidade | médio | não | AB#10813 |
+| 3 | **JSON da corrida** (`envelope.json`), saída crua em `brutos/` e o HTML gerado a partir do JSON, com "o que não foi olhado" antes dos números | grande | não | AB#10811 |
+| 4 | **`junit.xml`** e o aviso de produto em .NET sem suporte | pequeno | não | AB#10823 |
+| 5 | **Imagem do prumo:** ferramentas como programas dentro dela, SDK 10, runtimes do 6 ao 9, tudo com versão fixa | grande | registro de imagens | AB#10824 |
+| 6 | **Base de vulnerabilidades local:** `prumo atualizar` e o volume `prumo-bases` | médio | não | AB#10825 |
+| 7 | **Lançador e `prumo doutor`** para a máquina do dev | pequeno | não | AB#10826 |
+| 8 | **Piloto local em contêiner:** um produto, com o resultado comparado ao de hoje | pequeno | um dev com Docker Engine no WSL2 ou Podman | AB#10827 |
+| 9 | **Esteira:** modelo de pipeline, instalação do runner, namespace, volume e CronJob | médio | cluster, rede e token do runner | AB#10828 |
+| 10 | **Piloto na esteira:** um produto, primeiro só mostrando, depois barrando | pequeno | as respostas da página 5 | AB#10829 |
 
 ## Por que nesta ordem
 
