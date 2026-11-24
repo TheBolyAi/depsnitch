@@ -7,6 +7,7 @@ Definido em 24/11/2026. Tudo é software livre, sem licença a pagar.
 | Peça | Para quê | Versão | Licença |
 |---|---|---|---|
 | SDK do .NET | build, testes e analisadores do compilador | **10** (LTS, suporte até 14/11/2028) | MIT |
+| Runtimes do .NET 6, 7, 8 e 9 | rodar os testes de produtos que ainda estão nessas versões | a última de cada uma | MIT |
 | Python | o orquestrador do prumo | 3.13 | PSF |
 | gitleaks | segredos no histórico do git | 8.21.2 | MIT |
 | osv-scanner | dependências vulneráveis, com base local | 1.9.1 | Apache-2.0 |
@@ -37,6 +38,12 @@ O .NET 11 saiu em 10/11/2026, com suporte até a mesma data do 10. A V1 fica no 
 
 **Como o 11 entra depois:** a versão do SDK é um parâmetro único da imagem. Quando o primeiro produto migrar, sobe-se o SDK, mede-se a diferença nos números e registra-se.
 
+## Produtos em .NET fora de suporte
+
+O 6, o 7, o 8 e o 9 já saíram de suporte (o 8 e o 9 em 10/11/2026). O SDK 10 compila esses projetos, mas rodar os testes exige o runtime da versão.
+
+Decisão de 24/11: **a imagem leva esses runtimes.** Sem eles, o G1 de um produto antigo nunca passaria. O relatório avisa quando o produto está numa versão sem suporte.
+
 ## Regras para a stack
 
 - Só entra na imagem ferramenta com licença permissiva (MIT, Apache-2.0, BSD, MPL-2.0).
@@ -54,5 +61,4 @@ O .NET 11 saiu em 10/11/2026, com suporte até a mesma data do 10. A V1 fica no 
 
 ## Em aberto
 
-- **Produtos em .NET fora de suporte.** O 6, o 7, o 8 e o 9 já saíram de suporte (o 8 e o 9 em 10/11/2026). O SDK 10 compila esses projetos, mas rodar os testes deles exige o runtime da versão. Decidir se a imagem leva esses runtimes.
 - **Versões do gitleaks e do osv-scanner.** As atuais são de 2024. O gitleaks entrou em modo de manutenção; há versões mais novas do osv-scanner. Subir é decisão separada, com medição.
