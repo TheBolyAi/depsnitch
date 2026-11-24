@@ -30,14 +30,14 @@
    "categoria": "dependencias",
    "estado": "executou",
    "achados": 5,
-   "obs": ""
+   "obs": "1 arquivo(s) de dependencia lido(s): web/package-lock.json"
   },
   {
    "ferramenta": "dotnet-vulnerable",
    "categoria": "dependencias",
    "estado": "executou",
    "achados": 1,
-   "obs": ""
+   "obs": "1 projeto(s) conferido(s): Fx"
   },
   {
    "ferramenta": "semgrep",

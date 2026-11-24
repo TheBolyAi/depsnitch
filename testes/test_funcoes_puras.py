@@ -226,3 +226,137 @@ def test_semgrep_parsing_so_no_front_continua_ok(monkeypatch, tmp_path):
     r, _ = _semgrep(monkeypatch, tmp_path, ["p/typescript"], dados)
     assert r.estado.value == "ok"
     assert r.mensagem == "1 arquivos lidos · ⚠️ 1 com erro de parsing (achado ausente pode ser cegueira, nao limpeza)"
+
+
+# ------------------------------------------------------------------ prova de leitura do osv-scanner (Onda 1, MOD-001)
+# Saidas medidas em 24/11/2026 na imagem pinada (v1.9.1); a tabela esta em golden/CONHECIDOS.md.
+_OSV_LEU_1 = "Scanning dir /alvo\nScanned /alvo/web/package-lock.json file and found 1 package\n"
+_OSV_COM_VULN = {"results": [{"source": {"path": "/alvo/web/package-lock.json"}, "packages": [
+    {"package": {"name": "lodash", "version": "4.17.15"}, "vulnerabilities": [{"id": "GHSA-x"}, {"id": "GHSA-y"}]}]}]}
+
+
+@pytest.mark.parametrize("codigo, err, dados, esperado", [
+    (0, _OSV_LEU_1, {"results": []}, ""),
+    (1, _OSV_LEU_1, _OSV_COM_VULN, ""),
+    # SBOM tambem e fonte, e o caminho pode ter espaco
+    (0, "Scanned /alvo/meu app/bom.json as CycloneDX SBOM and found 3 packages\n", {"results": []}, ""),
+    # F2: imagem que nao sobe. stdout vazio, o json nao existe
+    (125, "docker: Error response from daemon: not found.", None, "sem prova de leitura: a saida do osv-scanner nao e JSON (rc=125)"),
+    # F4b: sem rede. Ele le o lockfile e morre na consulta, sem JSON
+    (129, _OSV_LEU_1 + "API query failed: osv.dev query failed", None, "sem prova de leitura: a saida do osv-scanner nao e JSON (rc=129). API query failed"),
+    # JSON valido sem nenhuma linha "Scanned": nao ha prova de que algum arquivo foi lido
+    (0, "Scanning dir /alvo\n", {"results": []}, "sem prova de leitura: nenhum 'Scanned"),
+    # codigo e JSON precisam contar a mesma historia
+    (0, _OSV_LEU_1, _OSV_COM_VULN, "saida incoerente do osv-scanner: rc=0 com 2 vulnerabilidade(s)"),
+    (1, _OSV_LEU_1, {"results": []}, "saida incoerente do osv-scanner: rc=1 com 0 vulnerabilidade(s)"),
+    (0, _OSV_LEU_1, {"outra": "coisa"}, "sem prova de leitura: a saida do osv-scanner nao e JSON"),
+])
+def test_prova_osv(codigo, err, dados, esperado):
+    obtido = F.prova_osv(codigo, err, dados)
+    assert obtido.startswith(esperado) if esperado else obtido == ""
+
+
+_OSV_GIT_SEM_LOCKFILE = "Scanning dir /alvo\nScanning /alvo/ at commit 5168309db8c06855c468e3bd78c3c969a7660096\n"
+
+
+def test_osv_sem_fontes_pasta_sem_git():
+    assert F.osv_sem_fontes(128, "Scanning dir /alvo\nNo package sources found, --help for usage information.")
+    assert not F.osv_sem_fontes(128, "outro erro qualquer")
+    assert not F.osv_sem_fontes(0, "No package sources found")
+
+
+def test_osv_sem_fontes_repositorio_git():
+    # medido em 24/11 (e visto no piloto): rc 0 e JSON vazio, sem nenhuma linha "Scanned"
+    assert F.osv_sem_fontes(0, _OSV_GIT_SEM_LOCKFILE, {"results": []})
+    assert not F.osv_sem_fontes(0, _OSV_LEU_1, {"results": []})          # leu um lockfile limpo: e "ok"
+    assert not F.osv_sem_fontes(0, _OSV_GIT_SEM_LOCKFILE, None)          # sem JSON e falha, nao "pulada"
+    assert not F.osv_sem_fontes(0, "", {"results": []})                  # sem sinal de que rodou
+    assert not F.osv_sem_fontes(1, _OSV_GIT_SEM_LOCKFILE, {"results": []})
+
+
+def _osv(monkeypatch, tmp_path, codigo: int, out: str, err: str):
+    monkeypatch.setattr(F, "docker_disponivel", lambda: (True, "27"))
+    monkeypatch.setattr(F, "rodar_container", lambda *a, **k: Saida(codigo, out, err, 1.0))
+    return F.dependencias_osv(tmp_path, {})
+
+
+def test_osv_sem_lockfile_e_pulada_nunca_ok(monkeypatch, tmp_path):
+    # repositorio so .NET sem packages.lock.json: o osv nao leu nada, e "ok, 0" pareceria aprovacao
+    r = _osv(monkeypatch, tmp_path, 128, "", "Scanning dir /alvo\nNo package sources found, --help for usage information.\n")
+    assert r.estado.value == "pulada"
+    assert "dependencias-dotnet" in r.mensagem and not r.achados
+
+
+def test_osv_em_repositorio_dotnet_sem_lockfile_e_pulada(monkeypatch, tmp_path):
+    r = _osv(monkeypatch, tmp_path, 0, '{"results": []}', _OSV_GIT_SEM_LOCKFILE)
+    assert r.estado.value == "pulada" and "packages.lock.json" in r.mensagem
+
+
+def test_osv_que_leu_diz_o_que_leu(monkeypatch, tmp_path):
+    import json
+    r = _osv(monkeypatch, tmp_path, 1, json.dumps(_OSV_COM_VULN), _OSV_LEU_1)
+    assert r.estado.value == "ok"
+    assert r.mensagem == "1 arquivo(s) de dependencia lido(s): web/package-lock.json"
+    assert len(r.achados) == 2
+
+
+def test_osv_sem_rede_falha_em_vez_de_zero(monkeypatch, tmp_path):
+    r = _osv(monkeypatch, tmp_path, 129, "", _OSV_LEU_1 + "API query failed: osv.dev query failed\n")
+    assert r.estado.value == "falhou" and r.mensagem.startswith("sem prova de leitura")
+
+
+# ------------------------------------------------------------------ prova de leitura do dotnet list (Onda 1, MOD-001)
+_LIST_EN = ("Project `Fx` has the following vulnerable packages\n   [net10.0]: \n"
+            "   Top-level Package      Requested   Resolved   Severity   Advisory URL\n"
+            "   > Newtonsoft.Json      12.0.1      12.0.1     High       https://github.com/advisories/GHSA-5crp-9r3c-p9vr\n")
+_LIST_PT = "O projeto `Fx` tem os pacotes vulneráveis a seguir\n"
+_LIST_LIMPO = "The given project `Fx` has no vulnerable packages given the current sources.\n"
+
+
+@pytest.mark.parametrize("codigo, out, err, esperado", [
+    (0, _LIST_EN, "", ""),
+    (0, _LIST_PT, "", ""),
+    (0, _LIST_LIMPO, "", ""),
+    (0, "The following sources were used:\n   https://api.nuget.org/v3/index.json\n", "", "sem prova de leitura"),
+    (1, "", "error: Unable to read a package reference from the project", "dotnet list falhou (rc=1): error: Unable to read"),
+    (1, "MSBUILD : error MSB1009: Project file does not exist.", "", "dotnet list falhou (rc=1): MSBUILD : error MSB1009"),
+    (1, "", "", "dotnet list falhou (rc=1)"),
+])
+def test_prova_dotnet_list(codigo, out, err, esperado):
+    obtido = F.prova_dotnet_list(codigo, out, err)
+    assert obtido.startswith(esperado) if esperado else obtido == ""
+
+
+@pytest.mark.parametrize("linha, esperado", [
+    ("   > Newtonsoft.Json      12.0.1      12.0.1     High       https://github.com/advisories/GHSA-x", Severidade.ALTA),
+    ("   > Pacote.Critico       1.0.0       1.0.0      Critical   https://github.com/advisories/GHSA-x", Severidade.CRITICA),
+    ("   > Pacote.Moderado      1.0.0       1.0.0      Moderate   https://github.com/advisories/GHSA-x", Severidade.MEDIA),
+    # transitivo: sem a coluna "Requested"
+    ("   > Pacote.Transitivo    1.0.0       Low        https://github.com/advisories/GHSA-x", Severidade.BAIXA),
+    # palavra desconhecida ou linha sem URL: fica ALTA, porque subestimar e pior
+    ("   > Pacote.Novo          1.0.0       1.0.0      Severa     https://github.com/advisories/GHSA-x", Severidade.ALTA),
+    ("   > Pacote.SemUrl        1.0.0       1.0.0", Severidade.ALTA),
+])
+def test_sev_dotnet_list(linha, esperado):
+    assert F._sev_dotnet_list(linha) is esperado
+
+
+def _dotnet_list(monkeypatch, tmp_path, codigo: int, out: str, err: str = ""):
+    (tmp_path / "Fx.sln").write_text("", encoding="utf-8")
+    monkeypatch.setattr(F, "tem_executavel", lambda nome: True)
+    respostas = iter([Saida(0, "", "", 1.0), Saida(codigo, out, err, 1.0)])  # restore, depois list
+    monkeypatch.setattr(F, "rodar", lambda *a, **k: next(respostas))
+    return F.dependencias_dotnet(tmp_path, {"dotnet": {"solution": "Fx.sln"}})
+
+
+def test_dotnet_list_que_falha_nao_sai_ok(monkeypatch, tmp_path):
+    # antes o codigo era ignorado: comando que falhava saia "executou, 0 achados"
+    r = _dotnet_list(monkeypatch, tmp_path, 1, "", "error: Unable to read a package reference")
+    assert r.estado.value == "falhou" and not r.achados
+
+
+def test_dotnet_list_com_prova_diz_os_projetos(monkeypatch, tmp_path):
+    r = _dotnet_list(monkeypatch, tmp_path, 0, _LIST_EN + _LIST_LIMPO.replace("Fx", "Fx.Testes"))
+    assert r.estado.value == "ok"
+    assert r.mensagem == "2 projeto(s) conferido(s): Fx, Fx.Testes"
+    assert [a.severidade for a in r.achados] == [Severidade.ALTA]

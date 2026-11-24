@@ -18,6 +18,8 @@
  },
  "leituraIncompleta": [
   "F1 gitleaks imagem inexistente :: gitleaks",
+  "F2 osv imagem inexistente :: osv-scanner",
+  "F4b osv sem rede :: osv-scanner",
   "F5a roslyn com C# quebrado :: roslyn",
   "F5b testes com C# quebrado :: dotnet-test"
  ],
@@ -39,30 +41,30 @@
   {
    "ferramenta": "F2 osv imagem inexistente :: osv-scanner",
    "categoria": "dependencias",
-   "estado": "executou",
+   "estado": "falhou",
    "achados": 0,
-   "obs": ""
+   "obs": "sem prova de leitura: a saida do osv-scanner nao e JSON (rc=125). docker: Error response from daemon: failed to resolve reference \"ghcr.io/google/osv-scanner:0.0.0-nao-existe\": ghcr.io/google/osv-scanner:0.0.0-nao-existe: not found."
   },
   {
    "ferramenta": "F4b osv sem rede :: osv-scanner",
    "categoria": "dependencias",
-   "estado": "executou",
+   "estado": "falhou",
    "achados": 0,
-   "obs": ""
+   "obs": "sem prova de leitura: a saida do osv-scanner nao e JSON (rc=129). API query failed: osv.dev query failed: Post \"https://api.osv.dev/v1/querybatch\": dial tcp: lookup api.osv.dev on 192.168.65.7:53: dial udp 192.168.65.7:53: connect: network is unreachable"
   },
   {
    "ferramenta": "F5c dotnet-vulnerable com C# quebrado :: dotnet-vulnerable",
    "categoria": "dependencias",
    "estado": "executou",
    "achados": 1,
-   "obs": ""
+   "obs": "1 projeto(s) conferido(s): Fx"
   },
   {
    "ferramenta": "F6c dotnet-vulnerable pt-BR :: dotnet-vulnerable",
    "categoria": "dependencias",
    "estado": "executou",
    "achados": 1,
-   "obs": ""
+   "obs": "1 projeto(s) conferido(s): Fx"
   },
   {
    "ferramenta": "F3 semgrep imagem inexistente :: semgrep",

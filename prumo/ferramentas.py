@@ -126,7 +126,18 @@ def dependencias_osv(alvo: Path, perfil: dict) -> Resultado:
     if s.expirou:
         return Resultado("osv-scanner", "dependencias", Estado.TIMEOUT, s.duracao_s, s.err)
 
-    dados = ler_json(s.out) or {}
+    dados = ler_json(s.out)
+    if osv_sem_fontes(s.codigo, s.err, dados):
+        # Nao e "ok": num repositorio so .NET sem packages.lock.json o osv nao leu nada (MOD-002).
+        return Resultado("osv-scanner", "dependencias", Estado.PULADA, s.duracao_s, (
+            "o osv-scanner nao achou arquivo de dependencia que ele leia (lockfile). NuGet sem "
+            "packages.lock.json nao e lido por ele; quem cobre e a etapa dependencias-dotnet."))
+
+    falta = prova_osv(s.codigo, s.err, dados)
+    if falta:
+        # MOD-001: imagem que nao sobe (rc 125) e falta de rede (rc 129) saiam "executou, 0".
+        return Resultado("osv-scanner", "dependencias", Estado.FALHOU, s.duracao_s, falta)
+
     achados: list[Achado] = []
     for res in (dados.get("results") or []):
         origem = (res.get("source") or {}).get("path", "")
@@ -144,7 +155,58 @@ def dependencias_osv(alvo: Path, perfil: dict) -> Resultado:
                         detalhe=(v.get("summary") or "")[:400],
                     )
                 )
-    return Resultado("osv-scanner", "dependencias", Estado.OK, s.duracao_s, achados=achados)
+    lidos = [a.replace("/alvo/", "") for a in _osv_arquivos_lidos(s.err)]
+    nota = f"{len(lidos)} arquivo(s) de dependencia lido(s): {', '.join(lidos)}"
+    return Resultado("osv-scanner", "dependencias", Estado.OK, s.duracao_s, nota, achados)
+
+
+# "Scanned <arq> file and found N packages" (lockfile) e "Scanned <arq> as <formato> SBOM and found ...".
+# O caminho pode ter espaco, por isso nao e \S+.
+_OSV_LEU = re.compile(r"^Scanned (?P<arq>.+?) (?:file|as\b.*?) and found \d+ packages?\b", re.MULTILINE)
+
+
+def _osv_arquivos_lidos(err: str) -> list[str]:
+    """Arquivos que o osv-scanner disse ter lido, na ordem do stderr e sem repeticao."""
+    return list(dict.fromkeys(m["arq"] for m in _OSV_LEU.finditer(_ANSI.sub("", err or ""))))
+
+
+def osv_sem_fontes(codigo: int, err: str, dados=None) -> bool:
+    """O osv-scanner rodou e nao achou nenhum arquivo de dependencia que ele leia.
+
+    Dois formatos, medidos em 24/11/2026 na v1.9.1 com uma pasta so de `.cs` e `.csproj`:
+
+    - pasta sem `.git`: codigo 128, stdout vazio e "No package sources found" no stderr;
+    - repositorio git (o caso de todo clone do prumo): codigo 0, `results` vazio e NENHUMA linha
+      "Scanned ...". O commit conta como fonte para ele, entao nao ha erro. Era o "executou, 0" do
+      piloto, com um Newtonsoft.Json vulneravel no `.csproj`.
+    """
+    limpo = _ANSI.sub("", err or "")
+    if codigo == 128 and "No package sources found" in limpo:
+        return True
+    return (codigo == 0 and isinstance(dados, dict) and dados.get("results") == []
+            and "Scanning dir" in limpo and not _osv_arquivos_lidos(limpo))
+
+
+def prova_osv(codigo: int, err: str, dados) -> str:
+    """Devolve o motivo da FALTA de prova de leitura, ou "" se o osv-scanner provou que leu.
+
+    Tres coisas precisam bater (MOD-001; medido em 24/11/2026 na v1.9.1, ver CONHECIDOS.md): stdout em
+    JSON com a lista `results`, ao menos uma linha "Scanned <arquivo> ... and found N package(s)" no
+    stderr e codigo coerente com o JSON (0 sem vulnerabilidade, 1 com).
+    """
+    limpo = _ANSI.sub("", err or "")
+    linhas = [l.strip() for l in limpo.splitlines() if l.strip()]
+    # a linha que diz o que deu errado; sem ela, a ultima ("See 'docker run --help'" nao explica nada)
+    ultima = next((l for l in linhas if re.search(r"error|failed", l, re.IGNORECASE)), linhas[-1] if linhas else "")
+    if not isinstance(dados, dict) or not isinstance(dados.get("results"), list):
+        return f"sem prova de leitura: a saida do osv-scanner nao e JSON (rc={codigo}). {ultima}"[:300]
+    if not _osv_arquivos_lidos(limpo):
+        return f"sem prova de leitura: nenhum 'Scanned ... and found N packages' (rc={codigo}). {ultima}"[:300]
+    vulneraveis = sum(len(p.get("vulnerabilities") or [])
+                      for r in dados["results"] for p in (r.get("packages") or []))
+    if (codigo == 0 and vulneraveis == 0) or (codigo == 1 and vulneraveis > 0):
+        return ""
+    return f"saida incoerente do osv-scanner: rc={codigo} com {vulneraveis} vulnerabilidade(s) no JSON"
 
 
 def _sev_osv(v: dict) -> Severidade:
@@ -190,12 +252,64 @@ def dependencias_dotnet(alvo: Path, perfil: dict) -> Resultado:
         cwd=alvo,
         timeout=900,
     )
+    if s.expirou:
+        return Resultado("dotnet-vulnerable", "dependencias", Estado.TIMEOUT, s.duracao_s, s.err)
+    falta = prova_dotnet_list(s.codigo, s.out, s.err)
+    if falta:
+        return Resultado("dotnet-vulnerable", "dependencias", Estado.FALHOU, s.duracao_s, falta)
+
     achados = [
-        Achado("dotnet-vulnerable", "dependencias", Severidade.ALTA, linha_txt.strip(), arquivo=sln)
+        Achado("dotnet-vulnerable", "dependencias", _sev_dotnet_list(linha_txt), linha_txt.strip(), arquivo=sln)
         for linha_txt in s.out.splitlines()
         if linha_txt.strip().startswith(">")
     ]
-    return Resultado("dotnet-vulnerable", "dependencias", Estado.OK, s.duracao_s, achados=achados)
+    projetos = _projetos_do_dotnet_list(s.out)
+    nota = f"{len(projetos)} projeto(s) conferido(s): {', '.join(projetos)}"
+    return Resultado("dotnet-vulnerable", "dependencias", Estado.OK, s.duracao_s, nota, achados)
+
+
+def _projetos_do_dotnet_list(out: str) -> list[str]:
+    """Projetos que o `dotnet list package` citou, na ordem da saida e sem repeticao.
+
+    O nome vem entre crases em ingles e em pt-BR ("Project `Fx` has...", "O projeto `Fx` tem..."),
+    conferido nas gravacoes fx-main e F6c.
+    """
+    return list(dict.fromkeys(re.findall(r"`([^`\r\n]+)`", out or "")))
+
+
+def prova_dotnet_list(codigo: int, out: str, err: str = "") -> str:
+    """Motivo da FALTA de prova de leitura do `dotnet list package --vulnerable`, ou "" se ele provou.
+
+    Duas coisas (MOD-001): codigo 0 e ao menos um projeto citado na saida. Antes o codigo era ignorado, e
+    um comando que falhava saia "executou, 0 achados".
+    """
+    if codigo != 0:
+        linhas = [l.strip() for l in ((err or "") + "\n" + (out or "")).splitlines() if l.strip()]
+        erro = next((l for l in linhas if "error" in l.lower()), linhas[-1] if linhas else "")
+        return f"dotnet list falhou (rc={codigo}): {erro}"[:300] if erro else f"dotnet list falhou (rc={codigo})"
+    if not _projetos_do_dotnet_list(out):
+        return "sem prova de leitura: dotnet list com rc=0, mas nenhum projeto citado na saida"
+    return ""
+
+
+_SEV_DOTNET_LIST = {
+    "critical": Severidade.CRITICA,
+    "high": Severidade.ALTA,
+    "moderate": Severidade.MEDIA,
+    "low": Severidade.BAIXA,
+}
+
+
+def _sev_dotnet_list(linha: str) -> Severidade:
+    """Severidade da linha "> Pacote ... Severidade URL" do `dotnet list package --vulnerable`.
+
+    A palavra fica em ingles tambem no SDK em pt-BR (gravacao F6c). Palavra desconhecida ou ausente vira
+    ALTA: subestimar e pior que superestimar num relatorio de diagnostico.
+    """
+    campos = linha.split()
+    if len(campos) >= 2 and campos[-1].lower().startswith("http"):
+        return _SEV_DOTNET_LIST.get(campos[-2].lower(), Severidade.ALTA)
+    return Severidade.ALTA
 
 
 # --------------------------------------------------------------------------- SAST

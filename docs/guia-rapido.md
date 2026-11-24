@@ -196,6 +196,9 @@ Procure o texto que apareceu no cartão do gate ou no terminal.
 | aviso "não rodou": `semgrep` com `regra de C# recusada` | o perfil pede `p/csharp`. O semgrep não lê C# moderno (ADR-0015) | peça à Arquitetura para tirar a regra; o C# já é analisado pelo `roslyn` |
 | aviso "não rodou": `semgrep` com `arquivo(s) .cs lido(s) so em parte` | o `sast.caminho` do perfil inclui código C# | peça à Arquitetura para apontar o `sast.caminho` só para a pasta do front |
 | aviso "não rodou": `roslyn` com `build falhou (rc=...)` | o código não compila (o G1 também vai reprovar) ou faltou o SDK do framework | se o G1 reprovou, o autor corrige; senão, confira o SDK e a rede e rode de novo |
+| aviso "não rodou": `osv-scanner` com `nao achou arquivo de dependencia que ele leia` | o repositório não tem lockfile (`package-lock.json`, `packages.lock.json`). É o normal em produto só .NET | nada a fazer: os pacotes NuGet são conferidos pelo `dotnet-vulnerable`. Confira que ele está "executou" |
+| aviso "não rodou": `osv-scanner` com `sem prova de leitura` | a imagem não subiu ou a consulta à base de vulnerabilidades falhou (rede, VPN, proxy) | confira a rede e o Docker e rode de novo |
+| aviso "não rodou": `dotnet-vulnerable` com `dotnet list falhou (rc=...)` | o `dotnet list` não conseguiu ler a `solution` ou falar com o NuGet | leia o erro que vem depois dos dois-pontos; em geral é rede. Rode de novo |
 
 ## O G2 reprovou por segredo. E agora?
 

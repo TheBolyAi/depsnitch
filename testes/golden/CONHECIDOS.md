@@ -11,9 +11,9 @@ As notas citadas estão em `prumo-notas-ci-local/` (fora deste repositório).
 | caso | hoje | o certo | achado | onda |
 |---|---|---|---|---|
 | ~~F1 gitleaks, imagem inexistente~~ | **corrigido na Fase 4 dos gates** (prova de leitura): agora `falhou`, "sem prova de leitura" | — | MOD-001 | gates |
-| F2 osv, imagem inexistente | `executou`, 0 | `falhou` | MOD-001 | 1 |
+| ~~F2 osv, imagem inexistente~~ | **corrigido em 24/11** (prova de leitura do osv, ver o fim deste arquivo): agora `falhou` | — | MOD-001 | 1 |
 | F3 semgrep, imagem inexistente | `executou`, 0, "0 arquivos lidos" | `falhou` | MOD-001 | 1 |
-| F4b osv sem rede | `executou`, 0 (na rede eram 5) | `falhou` | MOD-001 | 1 |
+| ~~F4b osv sem rede~~ | **corrigido em 24/11**: agora `falhou` | — | MOD-001 | 1 |
 | F4c semgrep sem rede | `executou`, 0, "0 arquivos lidos" | `falhou` | MOD-001 | 1 |
 | F5a Roslyn com C# quebrado | `executou`, 0 em 0 regras (o CA5351 some) | `falhou` | MOD-001 | 1 (adiantado pelo ADR-0015, ver o fim deste arquivo) |
 | ~~F6b testes em pt-BR~~ | **corrigido na Fase 4 dos gates**: o detalhe vem do TRX (`1/2 passaram, 1 falharam...`) | — | POR-004 | gates |
@@ -144,3 +144,57 @@ Nenhum golden muda pela d2: a fixture usa `p/typescript` e `p/react` em `web/src
 testes de função nova em `test_funcoes_puras.py`, com uma saída JSON do semgrep simulada.
 
 **Fica fora desta mudança** (continua `executou, 0` e na tabela da Onda 1 acima): F2, F3, F4b e F4c.
+
+## Prova de execução nas dependências (Onda 1, 2026-11-24): diferenças esperadas, escritas ANTES do código
+
+Item da Onda 1 (`04-plano.md`, MOD-001), card AB#10818. Pedido do Daniel em 24/11: "não me sinto
+confiante como ele roda". As duas etapas de dependências eram as últimas que saíam `executou, 0` sem
+ter lido nada.
+
+**Nenhuma gravação é regravada.** Os comandos e as respostas das ferramentas são os mesmos; muda só a
+interpretação.
+
+### `dependencias` (osv-scanner) passa a exigir prova de leitura
+
+Medido em 24/11 com a imagem pinada (`v1.9.1`):
+
+| situação | código | stdout | stderr |
+|---|---|---|---|
+| leu e não achou vulnerabilidade | 0 | JSON com `results: []` | `Scanned <arquivo> file and found N package(s)` |
+| leu e achou | 1 | JSON com `results` | idem |
+| nenhum arquivo de dependência que ele leia, pasta sem `.git` | 128 | vazio | `No package sources found` |
+| nenhum arquivo de dependência que ele leia, repositório git | 0 | JSON com `results: []` | só `Scanning dir` e `Scanning ... at commit`; **nenhuma** linha `Scanned` |
+| sem rede (F4b) | 129 | vazio | `API query failed` |
+| imagem que não sobe (F2) | 125 | vazio | erro do Docker |
+
+A regra nova:
+
+- `ok` só com as três coisas: stdout em JSON com a lista `results`, ao menos uma linha `Scanned ... and found N package(s)` no stderr e código coerente (0 sem vulnerabilidade, 1 com);
+- "nenhum arquivo lido", nos dois formatos da tabela, vira `pulada`, com o motivo. Não é `ok`: num repositório só .NET sem `packages.lock.json`, o osv não leu nada (MOD-002, Onda 4). O formato do repositório git apareceu na corrida real do piloto em 24/11, depois de esta seção ser escrita: código 0 e JSON vazio, com um pacote vulnerável no `.csproj`. A fixture não tem esse caso (ela tem `package-lock.json`), então nenhum golden muda por ele;
+- qualquer outra combinação vira `falhou`, com o motivo.
+
+### `dependencias-dotnet` (`dotnet list package --vulnerable`) passa a exigir prova de leitura
+
+- código diferente de 0 vira `falhou`. Antes o código era ignorado;
+- `ok` só com ao menos um projeto citado na saída. O nome do projeto vem entre crases em inglês e em pt-BR (`Project \`Fx\` has...`, `O projeto \`Fx\` tem...`);
+- a severidade do achado passa a ser a que o comando informa (`Critical`, `High`, `Moderate`, `Low`; a palavra fica em inglês também no SDK em pt-BR, conferido na gravação F6c). Antes era sempre `alta`. Palavra desconhecida continua `alta`.
+
+O `--format json` continua na Onda 2: troca o comando e pede regravação.
+
+### As únicas diferenças de golden aceitas
+
+| onde | antes | depois | por quê |
+|---|---|---|---|
+| fx-falhas F2 (osv, imagem inexistente) | `executou`, 0 | `falhou`, "sem prova de leitura" | prova de leitura do osv |
+| fx-falhas F4b (osv sem rede) | `executou`, 0 | `falhou`, "sem prova de leitura" | idem |
+| fx-falhas, aviso "Leitura incompleta" | F1, F5a, F5b | F1, F2, F4b, F5a, F5b | consequência das duas linhas acima |
+| fx-main, fx-quebrado-cs: `obs` do osv-scanner | vazia | "1 arquivo(s) de dependencia lido(s): web/package-lock.json" | a prova vira nota: mostra o que foi lido e deixa visível que o NuGet não foi |
+| todos: `obs` do dotnet-vulnerable | vazia | "1 projeto(s) conferido(s): Fx" | idem |
+
+Continuam iguais, de propósito:
+
+- contagem e severidade dos achados do osv e do `dotnet-vulnerable` (o `High` da fixture já saía `alta`);
+- F5c (`dotnet-vulnerable` com C# quebrado): continua `executou`, 1. O `dotnet list` não compila; lê o grafo restaurado;
+- F3 e F4c (semgrep): continuam `executou, 0`. São o próximo item da Onda 1.
+
+Com isto saem da primeira tabela deste arquivo as linhas F2 e F4b.

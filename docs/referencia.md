@@ -96,16 +96,17 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 | etapa | ferramenta e versão | como roda | o que cobre | severidade |
 |---|---|---|---|---|
 | `segredos` | gitleaks `v8.21.2` (imagem pinada) | `detect` sobre o clone, somente leitura | o histórico inteiro, qualquer linguagem | sempre `critica` |
-| `dependencias` | osv-scanner `v1.9.1` (imagem pinada) | `--recursive` sobre o clone | os lockfiles que ele reconhece (`package-lock.json` etc.) | a do advisory; sem rótulo vira `media` |
-| `dependencias-dotnet` | `dotnet list package --vulnerable --include-transitive` | nativo, depois de `dotnet restore` | o grafo restaurado da `solution` | sempre `alta` |
+| `dependencias` | osv-scanner `v1.9.1` (imagem pinada) | `--recursive` sobre o clone | os lockfiles que ele reconhece (`package-lock.json` etc.). Prova de leitura: saída em JSON, ao menos um arquivo lido e código coerente; a observação lista os arquivos lidos | a do advisory; sem rótulo vira `media` |
+| `dependencias-dotnet` | `dotnet list package --vulnerable --include-transitive` | nativo, depois de `dotnet restore` | o grafo restaurado da `solution`. Prova de leitura: código 0 e ao menos um projeto citado; a observação lista os projetos | a que o comando informa (`Critical`, `High`, `Moderate`, `Low`); palavra desconhecida vira `alta` |
 | `sast` | semgrep `1.97.0` (imagem pinada) | `scan` em `sast.caminho` com `sast.regras` | TypeScript/React. **Não C#:** regra de C# ou `.cs` lido em parte = `falhou` | `ERROR` alta, `WARNING` média, `INFO` baixa |
 | `sast-dotnet` | analisadores do .NET SDK (Roslyn) | `dotnet build` com `AnalysisMode=All` | C# da `solution`. Prova de leitura: build com código 0 e ao menos uma linha `Projeto -> ….dll` | `CA5xxx` e regras de injeção/cripto alta; correção média; estilo baixa |
 | `testes` | `dotnet build --no-incremental` e `dotnet test --logger trx` | nativo | a `solution` e cada projeto de `test_projects` | ver G1 |
 | `sbom` | `dotnet CycloneDX` (tool global) | nativo | componentes NuGet e licenças | copyleft alta; licença não identificada baixa |
 
 **Limites conhecidos** (lista completa em `testes/golden/CONHECIDOS.md`):
-- **osv não lê NuGet sem `packages.lock.json`.** Num repositório .NET sem lockfile ele dá "executou, 0", e isso é cegueira, não limpeza. Quem cobre é o `dotnet list`.
-- **semgrep e osv sem rede** aparecem como "executou, 0". A prova de execução hoje cobre as duas etapas de gate e o Roslyn.
+- **osv não lê NuGet sem `packages.lock.json`.** Num repositório .NET sem lockfile a etapa sai **pulada**, com o motivo, e entra no aviso "Leitura incompleta". Quem cobre o NuGet é o `dotnet list`. Gerar o lockfile no clone é da Onda 4.
+- **osv sem rede ou com imagem que não sobe** sai **falhou**, com o motivo.
+- **semgrep sem rede** ainda aparece como "executou, 0". É o item que falta na prova de execução (Onda 1).
 - **Roslyn com erro de compilação** aparece como **falhou**, com a primeira linha `error CS…` (ADR-0015). Os achados CA lidos antes da falha continuam no relatório.
 - **O fluxo de dado do Roslyn (CA3001 a CA3012) não atravessa assembly.** Uma entrada que chega na API e vira SQL num projeto de repositório separado não é seguida (ADR-0015).
 - **Não existem:** `npm audit`, SBOM npm, testes de front, DAST.
@@ -267,5 +268,6 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 - JSON da corrida (envelope SARIF/CycloneDX): Onda 2.
 - Comparação com a corrida anterior ("novo / já existia / corrigido"): Onda 4b.
 - Modo rápido, `.prumo.yml` no próprio repositório, cobertura de testes, IaC: Onda 4.
-- Prova de execução para osv e semgrep (a do Roslyn entrou com o ADR-0015); limpeza do clone; token fora da URL; pre-push no Windows: Onda 1.
+- Prova de execução para o semgrep (a do Roslyn entrou com o ADR-0015; a do osv e do `dotnet list`, em 24/11); limpeza do clone; token fora da URL; pre-push no Windows: Onda 1.
+- Análise de arquitetura (grafo e matriz de dependência, acoplamento, instabilidade, dívida): Ondas 8 a 10.
 - DAST: Onda 7.
