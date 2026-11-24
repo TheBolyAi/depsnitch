@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-from . import ferramentas, gates, relatorio
+from . import ferramentas, gates, proveniencia, relatorio
 from .nucleo import Estado, Resultado, apagar_arvore, clonar_limpo, docker_disponivel, permitir_no_ambiente
 
 # Codigo 3 = erro do proprio prumo (D6 / ADR-0013). sys.exit("texto") sairia com 1, que agora
@@ -124,7 +124,8 @@ def cmd_executar(args) -> int:
     duracao = time.monotonic() - inicio
     destino = RAIZ / "relatorios" / f"{args.perfil}-{carimbo}.html"
     relatorio.gerar(args.perfil, p["repo"].get("ref", "main"), commit, resultados, destino, duracao,
-                    veredito=veredito, repo=gates.url_sem_credencial(p["repo"]["url"]))
+                    veredito=veredito, repo=gates.url_sem_credencial(p["repo"]["url"]),
+                    proveniencia=proveniencia.coletar(RAIZ, alvo, etapas))
 
     print()
     print(f"[prumo] relatorio: {destino}")

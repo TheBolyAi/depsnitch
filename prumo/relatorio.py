@@ -267,8 +267,20 @@ def _visao_geral(resultados: list[Resultado], repo: str, commit: str) -> str:
     )
 
 
+def _bloco_proveniencia(itens: list[tuple[str, str]] | None) -> str:
+    """Com o que a corrida rodou (REL-001). Sem itens, nao aparece: a ausencia nao pode parecer "tudo certo"."""
+    if not itens:
+        return ""
+    linhas = "".join(f"<tr><th scope='row'>{_e(nome)}</th><td><code>{_e(valor)}</code></td></tr>" for nome, valor in itens)
+    return ("<section class='proveniencia' id='proveniencia'><h2>Com o que esta corrida rodou</h2>"
+            "<p class='nota'>Duas corridas do mesmo commit só são comparáveis se estas versões forem as mesmas. "
+            "Nas imagens, a tag é o que foi pedido e o <code>sha256</code> é o que rodou.</p>"
+            f"<table class='prov'><tbody>{linhas}</tbody></table></section>")
+
+
 def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], destino: Path,
-          duracao_total_s: float, veredito=None, repo: str = "") -> Path:
+          duracao_total_s: float, veredito=None, repo: str = "",
+          proveniencia: list[tuple[str, str]] | None = None) -> Path:
     por_cat: dict[str, list[Resultado]] = OrderedDict()
     for r in resultados:
         por_cat.setdefault(r.categoria, []).append(r)
@@ -313,6 +325,7 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
 {_bloco_veredito(veredito, repo, ref, commit)}
 {aviso}
 {''.join(paineis)}
+{_bloco_proveniencia(proveniencia)}
 </main>
 <footer>Relatório de diagnóstico: mostra tudo o que existe hoje, não só o que mudou. Só os gates bloqueiam o merge;
 o resto é aviso. Segredo encontrado não se resolve removendo do código: a credencial precisa ser rotacionada.</footer>
@@ -460,6 +473,12 @@ border-radius:20px;padding:4px 10px;cursor:pointer}
 .fsev.sev-info{background:var(--chip-neutro-fundo);color:var(--chip-neutro-texto)}
 .acao{background:var(--superficie);color:var(--texto);border-color:var(--borda);text-transform:none;letter-spacing:0;font-weight:600}
 .ferr-cont{font-size:.8rem;color:var(--texto-sutil);margin-left:auto}
+.proveniencia{margin-top:32px;padding-top:16px;border-top:1px solid var(--borda)}
+.proveniencia h2{font-size:1rem;margin:0 0 4px}
+.proveniencia .nota{color:var(--texto-sutil);font-size:.85rem;margin:0 0 10px}
+.prov{border-collapse:collapse;font-size:.85rem}
+.prov th{text-align:left;font-weight:600;padding:3px 16px 3px 0;vertical-align:top;white-space:nowrap}
+.prov td{padding:3px 0;overflow-wrap:anywhere}
 footer{max-width:1240px;margin:0 auto;padding:16px 24px 40px;color:var(--texto-sutil);font-size:.8rem;border-top:1px solid var(--borda)}
 #dica{position:fixed;z-index:20;pointer-events:none;background:#161616;color:#fff;font-size:.78rem;padding:4px 8px;border-radius:var(--r1);max-width:320px}
 .js .painel{display:none}.js .painel.ativa{display:block}.js .painel>h2{display:none}
