@@ -10,6 +10,7 @@ Definição da primeira versão do prumo. Cada página trata de um assunto e cab
 | 4 | [Como roda local](04-como-roda-local.md) | definido em 24/11/2026 |
 | 5 | [Como roda no Kubernetes](05-como-roda-no-kubernetes.md) | definido em 24/11/2026, com perguntas em aberto |
 | 6 | [O que sai](06-o-que-sai.md): relatório, arquivos e códigos de saída | definido em 24/11/2026 |
+| 7 | [O que falta construir](07-o-que-falta-construir.md), em ordem | atualizado a cada entrega |
 
 Uma página só entra aqui depois de decidida. O que ainda é dúvida fica escrito na própria página, em "Em aberto".
 
