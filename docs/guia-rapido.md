@@ -162,7 +162,8 @@ Avisos não bloqueiam o merge. Eles servem para o revisor comentar e para o time
 ### Passo 11. Guarde o relatório e limpe a máquina
 
 1. Anexe o arquivo HTML ao card do ADO.
-2. Apague a cópia do repositório que o prumo deixa no `%TEMP%` (ele ainda não apaga sozinho):
+2. O prumo apaga sozinho a cópia do repositório que fez no `%TEMP%`. Só se o terminal mostrar
+   `AVISO: nao consegui apagar o clone`, apague à mão:
 
 ```powershell
 Get-ChildItem $env:TEMP -Directory -Filter 'prumo-*' | ForEach-Object {

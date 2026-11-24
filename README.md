@@ -60,10 +60,11 @@ As ferramentas de segurança vivem em container com **tag pinada**. O resto é n
 Testes do próprio prumo: `testes/LEIAME.md` (`pip install -r requirements-dev.txt` e `python -m pytest`,
 sem Docker).
 
-⚠️ **O clone fica no `%TEMP%`** (`prumo-*\alvo\.git`, com o histórico inteiro e os segredos dele) e,
-com `PRUMO_GIT_TOKEN`, o token fica no `.git/config` desse clone **e** no Gerenciador de Credenciais do
-Windows (medido em 12/11/2026). Correção na Onda 1. Até lá, apague `%TEMP%\prumo-*` depois de rodar e
-prefira o Git Credential Manager ao token.
+**O clone é apagado ao fim da corrida**, inclusive os arquivos somente-leitura do `.git`. Se a remoção
+falhar, o prumo avisa no terminal com o caminho. Com `PRUMO_GIT_TOKEN`, o token vai para o git como
+cabeçalho, por variável de ambiente: não entra na URL, não é gravado no `.git/config` e o Gerenciador de
+Credenciais do Windows não é consultado. O build e os testes do repositório analisado recebem só uma
+lista fixa de variáveis de ambiente, sem o token (detalhes na seção 9 de `docs/referencia.md`).
 
 ⚠️ **Tag pinada, nunca `latest`.** Scan que muda de resultado sozinho entre duas execuções não
 serve para comparar nada.

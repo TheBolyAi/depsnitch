@@ -396,3 +396,69 @@ def test_semgrep_sem_json_falha_em_vez_de_zero(monkeypatch, tmp_path):
     monkeypatch.setattr(F, "rodar_container", lambda *a, **k: Saida(2, "", "", 1.0))
     r = F.sast(tmp_path, {"sast": {"caminho": "web/src", "regras": ["p/typescript"]}})
     assert r.estado.value == "falhou" and r.mensagem.startswith("sem prova de leitura")
+
+
+# ------------------------------------------------------------------ ambiente dos processos filhos (Onda 1, SEG-002)
+def test_ambiente_dos_filhos_so_passa_o_que_esta_na_lista():
+    base = {"Path": "x", "USERPROFILE": "u", "DOTNET_ROOT": "d", "NUGET_PACKAGES": "n",
+            "ProgramFiles(x86)": "p", "PRUMO_GIT_TOKEN": "FAKE-token-0001", "AZURE_CLIENT_SECRET": "FAKE",
+            "AWS_SECRET_ACCESS_KEY": "FAKE", "GITLAB_TOKEN": "FAKE"}
+    assert sorted(N.ambiente_dos_filhos(base)) == ["DOTNET_ROOT", "NUGET_PACKAGES", "Path", "ProgramFiles(x86)", "USERPROFILE"]
+
+
+def test_perfil_pode_permitir_variavel_mas_nunca_prumo(monkeypatch):
+    monkeypatch.setattr(N, "_ambiente_extra", set())
+    N.permitir_no_ambiente(["minha_variavel", "PRUMO_GIT_TOKEN"])
+    base = {"MINHA_VARIAVEL": "1", "PRUMO_GIT_TOKEN": "FAKE-token-0001", "OUTRA": "2"}
+    assert N.ambiente_dos_filhos(base) == {"MINHA_VARIAVEL": "1"}
+
+
+def test_rodar_nao_entrega_o_token_ao_processo_filho(monkeypatch):
+    import sys
+    monkeypatch.setenv("PRUMO_GIT_TOKEN", "FAKE-token-0001")
+    s = N.rodar([sys.executable, "-c", "import os; print(len(os.environ.get('PRUMO_GIT_TOKEN', '')))"])
+    assert s.out.strip() == "0"
+
+
+# ------------------------------------------------------------------ token fora da URL (Onda 1, SEG-001 d)
+def test_clone_sem_token_nao_configura_credencial(monkeypatch):
+    monkeypatch.delenv("PRUMO_GIT_TOKEN", raising=False)
+    env = N._ambiente_do_clone("https://git.exemplo.invalid/grupo/repo.git")
+    assert env["GIT_TERMINAL_PROMPT"] == "0" and "GIT_CONFIG_COUNT" not in env
+
+
+def test_clone_com_token_manda_cabecalho_so_para_o_servidor_do_repositorio(monkeypatch):
+    monkeypatch.setenv("PRUMO_GIT_TOKEN", "FAKE-token-0001")
+    env = N._ambiente_do_clone("https://git.exemplo.invalid:8443/grupo/repo.git")
+    assert env["GIT_CONFIG_KEY_0"] == "http.https://git.exemplo.invalid:8443/.extraHeader"
+    assert env["GIT_CONFIG_VALUE_0"] == "Authorization: Basic " + N._basic("FAKE-token-0001")
+    assert (env["GIT_CONFIG_KEY_1"], env["GIT_CONFIG_VALUE_1"]) == ("credential.helper", "")
+    assert "PRUMO_GIT_TOKEN" not in env  # o git recebe o cabecalho, nao a variavel
+
+
+@pytest.mark.parametrize("url", ["D:/repos/produto", "/srv/repos/produto", "http://git.exemplo.invalid/x.git"])
+def test_clone_local_ou_sem_tls_nunca_recebe_o_token(monkeypatch, url):
+    monkeypatch.setenv("PRUMO_GIT_TOKEN", "FAKE-token-0001")
+    assert "GIT_CONFIG_COUNT" not in N._ambiente_do_clone(url)
+
+
+def test_mascarar_tambem_a_forma_do_cabecalho(monkeypatch):
+    monkeypatch.setenv("PRUMO_GIT_TOKEN", "FAKE-token-0001")
+    assert N._mascarar("header: Basic " + N._basic("FAKE-token-0001")) == "header: Basic ***"
+
+
+# ------------------------------------------------------------------ apagar o clone de verdade (Onda 1, SEG-001 a)
+def test_apagar_arvore_remove_arquivo_somente_leitura(tmp_path):
+    import os
+    import stat
+    pasta = tmp_path / "clone" / ".git" / "objects"
+    pasta.mkdir(parents=True)
+    objeto = pasta / "pack.idx"
+    objeto.write_bytes(b"x")
+    os.chmod(objeto, stat.S_IREAD)  # como os objetos do git no Windows
+    assert N.apagar_arvore(tmp_path / "clone") is True
+    assert not (tmp_path / "clone").exists()
+
+
+def test_apagar_arvore_de_pasta_que_nao_existe_e_sucesso(tmp_path):
+    assert N.apagar_arvore(tmp_path / "nao-existe") is True

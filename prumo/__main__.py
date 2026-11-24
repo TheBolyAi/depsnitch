@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import argparse
-import shutil
 import sys
 import time
 from datetime import date, datetime
@@ -16,7 +15,7 @@ from pathlib import Path
 import yaml
 
 from . import ferramentas, gates, relatorio
-from .nucleo import Estado, Resultado, clonar_limpo, docker_disponivel
+from .nucleo import Estado, Resultado, apagar_arvore, clonar_limpo, docker_disponivel, permitir_no_ambiente
 
 # Codigo 3 = erro do proprio prumo (D6 / ADR-0013). sys.exit("texto") sairia com 1, que agora
 # significa "gate reprovado": um perfil inexistente nunca pode parecer reprovacao.
@@ -77,7 +76,9 @@ def cmd_executar(args) -> int:
     if args.ref:
         p["repo"]["ref"] = args.ref
     etapas = [args.so] if args.so else p.get("etapas", [])
+    permitir_no_ambiente((p.get("ambiente") or {}).get("permitir"))
 
+    inicio = time.monotonic()  # o clone conta: e parte do tempo que o dev espera (DES-001 c)
     print(f"[prumo] clonando {p['repo']['url']} ({p['repo'].get('ref', 'main')})...")
     try:
         alvo, commit = clonar_limpo(p["repo"]["url"], p["repo"].get("ref", "main"))
@@ -94,7 +95,6 @@ def cmd_executar(args) -> int:
     carimbo = f"{datetime.now():%Y%m%d-%H%M%S}"
     saida_artefatos = RAIZ / "relatorios" / f"{args.perfil}-{carimbo}"
     resultados: list[Resultado] = []
-    inicio = time.monotonic()
 
     for etapa in etapas:
         if etapa == "sbom":
@@ -132,7 +132,10 @@ def cmd_executar(args) -> int:
         print(f"[prumo] {g.nome}: {g.estado} - {g.motivo}")
     print(f"[prumo] veredito: {veredito.frase} (codigo {veredito.codigo})")
     if not args.manter_clone:
-        shutil.rmtree(alvo.parent, ignore_errors=True)
+        if not apagar_arvore(alvo.parent):
+            # SEG-001: o clone tem o historico inteiro, com os segredos dele. Sobra tem de ser dita.
+            print(f"[prumo] AVISO: nao consegui apagar o clone em {alvo.parent}. Apague a pasta a mao: "
+                  "ela tem o historico do repositorio.", file=sys.stderr)
     else:
         print(f"[prumo] clone mantido em {alvo}")
     return veredito.codigo
@@ -190,6 +193,9 @@ def main() -> int:
     c.set_defaults(fn=cmd_gancho)
 
     args = ap.parse_args()
+    for fluxo in (sys.stdout, sys.stderr):  # console do Windows em cp1252 troca acento por "?" (POR-004)
+        if hasattr(fluxo, "reconfigure"):
+            fluxo.reconfigure(encoding="utf-8", errors="replace")
     try:
         return args.fn(args)
     except SystemExit:

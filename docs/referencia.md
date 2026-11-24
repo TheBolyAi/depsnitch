@@ -7,7 +7,7 @@ Tudo aqui foi conferido contra o código da `main` em 2026-11-12 (`1a6866f`). As
 ## 1. Como uma corrida funciona
 
 1. **Perfil.** `perfis/<nome>.yml` é lido e a política é validada. Perfil inexistente ou inválido encerra com código 3.
-2. **Clone limpo.** `git clone --branch <ref>` num diretório temporário (`%TEMP%\prumo-*\alvo`). O clone é **completo**, porque o gitleaks precisa do histórico. O hash completo do HEAD é guardado.
+2. **Clone limpo.** `git clone --no-hardlinks --branch <ref>` num diretório temporário (`%TEMP%\prumo-*\alvo`), apagado ao fim da corrida. O clone é **completo**, porque o gitleaks precisa do histórico. O hash completo do HEAD é guardado.
 3. **Etapas.** Cada etapa do perfil roda em sequência. Uma etapa nunca derruba a corrida: ferramenta indisponível, timeout ou exceção vira um resultado com estado e motivo.
 4. **Veredito.** As funções de `prumo/gates.py` avaliam os gates a partir dos resultados, do inventário do clone e do `.gitleaksignore`.
 5. **Relatório.** `prumo/relatorio.py` grava `relatorios/<perfil>-<AAAAMMDD-HHMMSS>.html`. O SBOM fica em `relatorios/<perfil>-<carimbo>/sbom-dotnet.json`.
@@ -41,7 +41,7 @@ python -m prumo gancho   --instalar <caminho do repo>
 
 `plano` só mostra o que rodaria e se o Docker responde.
 
-Autenticação do clone: o Git Credential Manager da máquina, ou a variável `PRUMO_GIT_TOKEN` (um PAT com `read_repository`), que é injetada na URL. Veja a seção 9 antes de usar o token.
+Autenticação do clone: o Git Credential Manager da máquina, ou a variável `PRUMO_GIT_TOKEN` (um PAT com `read_repository`), que vai para o git como cabeçalho `Authorization`, fora da URL. Veja a seção 9.
 
 `gancho --instalar` copia `ganchos/pre-push` para o repositório alvo. **Não use no Git for Windows por enquanto:** foi medido que ele bloqueia todo push, inclusive de repositório limpo, por conversão de caminho. A correção está planejada (Onda 1).
 
@@ -226,7 +226,7 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 4. Se o cartão do G2 mostrar **"ALTERADO NESTA BRANCH"**, confira cada linha no diff do MR: tem card? o segredo foi mesmo rotacionado ou está na baseline com prazo?
 5. Leia os avisos da visão geral (críticas e altas primeiro).
 6. Anexe o HTML ao card do ADO.
-7. Apague `%TEMP%\prumo-*` (comando no guia rápido).
+7. Se o terminal mostrou `AVISO: nao consegui apagar o clone`, apague a pasta indicada (comando no guia rápido).
 
 ### Primeira verificação de um repositório com segredo antigo
 
@@ -245,9 +245,17 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 
 ## 9. Segurança ao rodar
 
-- **O clone fica no `%TEMP%`.** O prumo tenta apagar, mas os arquivos somente-leitura do `.git` sobram (`prumo-*\alvo\.git`), com o histórico inteiro e os segredos dele. Apague depois de cada corrida. Correção planejada (Onda 1).
-- **`PRUMO_GIT_TOKEN` fica no disco em dois lugares** (medido em 12/11/2026): no `.git/config` do clone que sobra e no Gerenciador de Credenciais do Windows, como `git:https://oauth2@<host>`. Prefira o Git Credential Manager. Se usar o token, que seja só `read_repository`, com validade curta.
-- **O build e os testes do repositório analisado rodam com o ambiente de quem chamou o prumo**, inclusive o `PRUMO_GIT_TOKEN`. Rode o prumo só contra repositórios em que você confia para executar código.
+- **O clone é apagado ao fim da corrida.** O prumo tira o atributo somente-leitura dos arquivos do `.git` antes de remover e confere que a pasta sumiu. Se não sumir, sai o aviso `nao consegui apagar o clone em <pasta>`: apague à mão, porque ela tem o histórico inteiro e os segredos dele. Com `--manter-clone` a pasta fica de propósito.
+- **`PRUMO_GIT_TOKEN` não vai para a URL nem para o disco.** O git recebe o token como cabeçalho `Authorization`, só para o servidor do repositório, por configuração passada em variável de ambiente (`GIT_CONFIG_COUNT`). Nada é gravado no `.git/config`, e o Gerenciador de Credenciais do Windows fica desligado nesse clone. Conferido em 24/11/2026 com um token falso: o cabeçalho é enviado, o servidor responde 401 e o clone falha sem cair no gerenciador. **Ainda não conferido com um token válido.** Use só `read_repository`, com validade curta.
+- **O build e os testes do repositório analisado executam código desse repositório**, com o seu usuário. Eles recebem só uma lista fixa de variáveis de ambiente (as que git, dotnet, MSBuild, NuGet e Docker precisam; a lista está em `prumo/nucleo.py`). `PRUMO_GIT_TOKEN`, credenciais de nuvem e tokens de outras ferramentas não passam. Medido em 24/11/2026: o espião da fixture passou de `token_visivel=24` para `token_visivel=0`. Isso reduz o que o código vê no ambiente; não impede que ele leia arquivos do seu usuário. Rode o prumo só contra repositórios em que você confia para executar código.
+- **Se o build do produto precisar de uma variável que não está na lista**, declare no perfil:
+
+  ```yaml
+  ambiente:
+    permitir: [NOME_DA_VARIAVEL]
+  ```
+
+  Nomes que começam com `PRUMO_` nunca passam, nem declarados.
 - Os contêineres montam o clone como somente leitura.
 
 ## 10. Testes do próprio prumo
@@ -268,6 +276,6 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 - JSON da corrida (envelope SARIF/CycloneDX): Onda 2.
 - Comparação com a corrida anterior ("novo / já existia / corrigido"): Onda 4b.
 - Modo rápido, `.prumo.yml` no próprio repositório, cobertura de testes, IaC: Onda 4.
-- Limpeza do clone; token fora da URL; pre-push no Windows: Onda 1. A prova de execução já cobre todas as etapas (24/11).
+- Segredo redigido na saída do gitleaks e pre-push no Windows: Onda 1. Já entraram em 24/11: prova de execução em todas as etapas, clone apagado, token fora da URL e ambiente mínimo.
 - Análise de arquitetura (grafo e matriz de dependência, acoplamento, instabilidade, dívida): Ondas 8 a 10.
 - DAST: Onda 7.

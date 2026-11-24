@@ -5,15 +5,18 @@ que toda ferramenta precisa: rodar um comando sem travar a execucao inteira quan
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import shutil
+import stat
 import subprocess
 import tempfile
 import time
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
+from urllib.parse import urlsplit
 
 TIMEOUT_PADRAO = 1800  # 30 min por ferramenta; a corrida inteira pode levar horas
 
@@ -98,6 +101,43 @@ class Saida:
     expirou: bool = False
 
 
+# Variaveis que um processo filho pode herdar (SEG-002). Tudo que roda build, teste ou analisador do
+# repositorio analisado executa codigo desse repositorio: o que estiver no ambiente, ele le. A lista e o
+# que git, dotnet, MSBuild, NuGet e docker precisam para funcionar; o resto (PRUMO_GIT_TOKEN, credenciais
+# de nuvem, tokens de outras ferramentas) nao passa. Comparacao sem diferenciar maiusculas, como no Windows.
+_AMBIENTE_NOMES = frozenset({
+    "PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "OS",
+    "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "USERNAME", "USER", "LOGNAME",
+    "USERDOMAIN", "COMPUTERNAME", "HOSTNAME", "SHELL",
+    "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "ALLUSERSPROFILE", "PUBLIC",
+    "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432",
+    "COMMONPROGRAMFILES", "COMMONPROGRAMFILES(X86)", "COMMONPROGRAMW6432",
+    "NUMBER_OF_PROCESSORS", "LANG", "LANGUAGE", "TZ", "PSMODULEPATH",
+    "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY",
+    "SSL_CERT_FILE", "SSL_CERT_DIR", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+})
+_AMBIENTE_PREFIXOS = ("PROCESSOR_", "LC_", "DOTNET_", "NUGET_", "MSBUILD", "DOCKER_", "VS", "VCTOOLS")
+_ambiente_extra: set[str] = set()
+
+
+def permitir_no_ambiente(nomes) -> None:
+    """Acrescenta variaveis a lista permitida (bloco `ambiente.permitir` do perfil).
+
+    `PRUMO_*` nunca entra, nem a pedido: e onde vive o token do prumo.
+    """
+    _ambiente_extra.update(str(n).upper() for n in (nomes or []) if not str(n).upper().startswith("PRUMO_"))
+
+
+def ambiente_dos_filhos(base: dict | None = None) -> dict[str, str]:
+    """O ambiente que todo processo filho recebe: so o que esta na lista permitida (SEG-002)."""
+    origem = os.environ if base is None else base
+    return {
+        k: v for k, v in origem.items()
+        if not k.upper().startswith("PRUMO_")
+        and (k.upper() in _AMBIENTE_NOMES or k.upper() in _ambiente_extra or k.upper().startswith(_AMBIENTE_PREFIXOS))
+    }
+
+
 def rodar(cmd: list[str], cwd: Path | None = None, timeout: int = TIMEOUT_PADRAO) -> Saida:
     """Roda um comando capturando bytes. NUNCA levanta por codigo de saida.
 
@@ -111,6 +151,7 @@ def rodar(cmd: list[str], cwd: Path | None = None, timeout: int = TIMEOUT_PADRAO
             cwd=str(cwd) if cwd else None,
             capture_output=True,
             timeout=timeout,
+            env=ambiente_dos_filhos(),
         )
         return Saida(p.returncode, decodificar(p.stdout), decodificar(p.stderr), time.monotonic() - inicio)
     except subprocess.TimeoutExpired:
@@ -157,23 +198,62 @@ def rodar_container(
     return rodar(cmd, timeout=timeout)
 
 
-def _url_com_token(url: str) -> tuple[str, bool]:
-    """Injeta PRUMO_GIT_TOKEN na URL, se houver. Devolve (url, tem_token).
+def _ambiente_do_clone(url: str) -> dict[str, str]:
+    """Ambiente do `git clone`: o minimo, sem prompt e, se houver PRUMO_GIT_TOKEN, com a credencial.
 
-    O token NUNCA e logado nem gravado em arquivo: vive so na variavel de ambiente e no argv
-    deste processo. Mesmo padrao usado nos deploys — e a mesma divida: token que passa por linha
-    de comando precisa ser revogado depois.
+    O token NAO vai na URL (SEG-001 d). Na URL ele aparecia na linha de comando do git e era gravado em
+    `.git/config` (`remote.origin.url`) do clone. Aqui ele vai como configuracao passada por variavel de
+    ambiente (`GIT_CONFIG_COUNT`/`KEY`/`VALUE`), que o git le e nao grava em lugar nenhum:
+
+    - `http.<origem>.extraHeader`: cabecalho `Authorization: Basic` so para o servidor do repositorio;
+    - `credential.helper` vazio: o gerenciador de credenciais nao e consultado nem guarda o token.
     """
+    env = ambiente_dos_filhos()
+    env["GIT_TERMINAL_PROMPT"] = "0"
     token = os.environ.get("PRUMO_GIT_TOKEN", "").strip()
-    if not token or not url.startswith("https://"):
-        return url, False
-    return url.replace("https://", f"https://oauth2:{token}@", 1), True
+    partes = urlsplit(url)
+    if not token or partes.scheme != "https" or not partes.hostname:
+        return env
+    origem = f"https://{partes.hostname}" + (f":{partes.port}" if partes.port else "") + "/"
+    env.update({
+        "GIT_CONFIG_COUNT": "2",
+        "GIT_CONFIG_KEY_0": f"http.{origem}.extraHeader",
+        "GIT_CONFIG_VALUE_0": "Authorization: Basic " + _basic(token),
+        "GIT_CONFIG_KEY_1": "credential.helper",
+        "GIT_CONFIG_VALUE_1": "",
+    })
+    return env
+
+
+def _basic(token: str) -> str:
+    return base64.b64encode(f"oauth2:{token}".encode()).decode()
 
 
 def _mascarar(texto: str) -> str:
-    """Tira o token de qualquer mensagem antes de ela chegar em log ou excecao."""
+    """Tira o token (puro e na forma do cabecalho) de qualquer mensagem antes de ela chegar em log ou excecao."""
     token = os.environ.get("PRUMO_GIT_TOKEN", "").strip()
-    return texto.replace(token, "***") if token else texto
+    if not token:
+        return texto
+    return texto.replace(token, "***").replace(_basic(token), "***")
+
+
+def apagar_arvore(caminho: Path) -> bool:
+    """Apaga a pasta de verdade e devolve se ela sumiu (SEG-001 a).
+
+    No Windows os objetos do git sao somente-leitura: o `rmtree` falha neles, e com `ignore_errors=True` o
+    historico do clone (com os segredos dele) ficava no %TEMP% sem ninguem saber. Aqui o atributo e tirado e
+    a remocao e tentada de novo; quem chama confere o retorno e avisa.
+    """
+    def _tirar_somente_leitura(funcao, alvo, _exc):
+        os.chmod(alvo, stat.S_IWRITE)
+        funcao(alvo)
+
+    if caminho.exists():
+        try:
+            shutil.rmtree(caminho, onexc=_tirar_somente_leitura)
+        except OSError:
+            pass
+    return not caminho.exists()
 
 
 def clonar_limpo(url: str, ref: str, destino_pai: Path | None = None) -> tuple[Path, str]:
@@ -184,19 +264,20 @@ def clonar_limpo(url: str, ref: str, destino_pai: Path | None = None) -> tuple[P
     Clone COMPLETO, nao raso: o gitleaks precisa do historico para achar segredo que foi
     'removido' num commit posterior e continua vivo no objeto anterior — e continua valido,
     porque remover do codigo nao revoga a credencial.
+
+    `--no-hardlinks`: num clone de caminho local no mesmo disco, os objetos seriam o MESMO arquivo do
+    repositorio de origem, e apagar o clone mexeria no atributo somente-leitura da origem.
     """
     base = Path(destino_pai or tempfile.mkdtemp(prefix="prumo-"))
     alvo = base / "alvo"
-    if alvo.exists():
-        shutil.rmtree(alvo, ignore_errors=True)
+    if not apagar_arvore(alvo):
+        raise RuntimeError(f"nao consegui limpar a pasta do clone anterior: {alvo}")
 
-    origem, _ = _url_com_token(url)
-    ambiente_sem_prompt = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     inicio = time.monotonic()
     try:
         p = subprocess.run(
-            ["git", "clone", "--branch", ref, origem, str(alvo)],
-            capture_output=True, timeout=1800, env=ambiente_sem_prompt,
+            ["git", "clone", "--no-hardlinks", "--branch", ref, url, str(alvo)],
+            capture_output=True, timeout=1800, env=_ambiente_do_clone(url),
         )
         s = Saida(p.returncode, decodificar(p.stdout), decodificar(p.stderr), time.monotonic() - inicio)
     except subprocess.TimeoutExpired:

@@ -36,7 +36,7 @@ quebrado) também acerta: é a única etapa que se denuncia.
 
 | o quê | hoje | achado | onda |
 |---|---|---|---|
-| o build do repositório analisado lê o `PRUMO_GIT_TOKEN` de quem chamou | a gravação registra `token_visivel=24` | SEG-002 a | 1 (critério: `token_visivel=0`, medido em corrida real, não na reprodução) |
+| ~~o build do repositório analisado lê o `PRUMO_GIT_TOKEN` de quem chamou~~ | **corrigido em 24/11** (ambiente mínimo, ver o fim deste arquivo): a gravação registra `token_visivel=0` | SEG-002 a | 1 |
 
 ## Testes de funções puras (`test_funcoes_puras.py`, marcados `CONHECIDO`)
 
@@ -227,3 +227,26 @@ A regra nova:
 
 fx-main e fx-quebrado-cs: sem diferença. Com isto saem da primeira tabela deste arquivo as linhas F3 e F4c,
 e a prova de execução da Onda 1 cobre todas as etapas.
+
+## Clone, token e ambiente (Onda 1, 2026-11-24)
+
+Feature AB#10810. Três mudanças fora da interpretação das ferramentas, sem diferença em nenhum golden:
+
+| o quê | antes | depois | achado |
+|---|---|---|---|
+| ambiente dos processos filhos | herdavam tudo de quem chamou | só a lista permitida de `prumo/nucleo.py`, mais `ambiente.permitir` do perfil; `PRUMO_*` nunca | SEG-002 a |
+| token do clone | dentro da URL (linha de comando do git e `.git/config`) | cabeçalho passado por variável de ambiente, só para o servidor do repositório; gerenciador de credenciais desligado | SEG-001 d |
+| limpeza do clone | `rmtree(ignore_errors=True)`: os objetos somente-leitura do `.git` sobravam | tira o atributo, remove, confere e avisa se sobrar; `git clone --no-hardlinks` | SEG-001 a |
+
+**Gravação refeita: só `fx-env-vaza`** (`python -m testes.gravar fx-env-vaza`, em 24/11, com o SDK real). Era
+o critério da Onda 1 para o SEG-002: o valor precisa ser medido numa corrida real, não na reprodução. A
+observação `espiao` passou de `token_visivel=24` para `token_visivel=0`. O golden do cenário ficou igual; na
+gravação mudaram só duração, identificadores do TRX e horários.
+
+Conferido fora dos testes, em 24/11:
+
+- piloto TextAnalyzer, `--so testes`, com o ambiente mínimo: G1 `PASSOU`, igual à corrida de antes da mudança;
+- a corrida não deixou pasta `prumo-*` no `%TEMP%`. As quatro corridas do mesmo dia, anteriores à correção, tinham deixado 7 arquivos cada;
+- clone com token falso contra o servidor real: cabeçalho `Authorization` enviado, resposta 401, falha sem cair no gerenciador de credenciais, token ausente da saída.
+
+Não conferido: clone com um token **válido**.

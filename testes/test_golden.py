@@ -35,10 +35,10 @@ def test_golden(cenario, trabalho):
 
 
 def test_env_vaza_observado_na_gravacao(trabalho):
-    """SEG-002 congelado: o build do repositorio analisado leu o PRUMO_GIT_TOKEN de quem chamou.
-    A Onda 1 muda isto de proposito para token_visivel=0, medido numa corrida real (nao na reproducao)."""
+    """SEG-002 corrigido na Onda 1: o build do repositorio analisado NAO ve o PRUMO_GIT_TOKEN de quem chamou.
+    Era token_visivel=24. O valor vem da gravacao, refeita em 24/11/2026 numa corrida real do build."""
     _, g = executar("fx-env-vaza", trabalho, "reproduzir")
-    assert g.observacoes["espiao"] == "token_visivel=24"
+    assert g.observacoes["espiao"] == "token_visivel=0"
 
 
 @pytest.mark.parametrize("cenario", CENARIOS)
