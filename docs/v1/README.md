@@ -6,7 +6,7 @@ Definição da primeira versão do prumo. Cada página trata de um assunto e cab
 |---|---|---|
 | 1 | [Escopo](01-escopo.md): o que a V1 entrega e o que fica de fora | definido em 24/11/2026 |
 | 2 | [Arquitetura](02-arquitetura.md): as peças e como conversam | definido em 24/11/2026 |
-| 3 | Stack: ferramentas, versões e licenças | a definir |
+| 3 | [Stack](03-stack.md): ferramentas, versões e licenças | definido em 24/11/2026 |
 | 4 | Como roda local | a definir |
 | 5 | Como roda no Kubernetes | a definir |
 | 6 | O que sai: relatório, arquivos e códigos de saída | a definir |
