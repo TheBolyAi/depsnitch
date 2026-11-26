@@ -30,6 +30,7 @@ public sealed record Montagem(
 /// <param name="Especie">classe, interface, struct, enum ou delegate.</param>
 /// <param name="Abstrato">Interface ou classe abstrata (classe estatica nao conta).</param>
 /// <param name="Gerado">Uma ferramenta escreveu o tipo (atributo GeneratedCode, ou declarado dentro de tipo gerado). Fica no modelo, com a marca.</param>
+/// <param name="ProfundidadeDeHeranca">Numero de classes base, contando System.Object (classe que so herda de object vale 1). Null: interface, enum, delegate, ou classe base que nao foi achada em disco.</param>
 /// <param name="Dependencias">Outros tipos que este usa, de qualquer assembly, com a origem do uso.</param>
 public sealed record Tipo(
     string Nome,
@@ -40,6 +41,7 @@ public sealed record Tipo(
     bool Gerado,
     string Visibilidade,
     string? Base,
+    int? ProfundidadeDeHeranca,
     IReadOnlyList<string> Interfaces,
     string? Arquivo,
     int? Linha,

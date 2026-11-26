@@ -433,3 +433,19 @@ acima de 5.
 
 A fixture `arq` ganha `Fx.Exe/Complexidade.cs`, com um método por item da lista e o valor esperado no nome do
 método. Total: 18 tipos. Os números de `Fx.Nucleo` e `Fx.App` não mudam.
+
+### Profundidade de herança (2026-11-26, AB#10874)
+
+Definição do NDepend: "The Depth of Inheritance Tree for a class or a structure is its number of base classes
+(including the System.Object class thus DIT >= 1)". Limiar: 6 ou mais.
+
+| o quê | antes | depois |
+|---|---|---|
+| `estrutura.json` e `arquitetura.json`, cada tipo | sem o campo | `profundidadeDeHeranca`: classe que só herda de `object` vale 1 |
+| interface, enum e delegate | — | `null`: não se aplica |
+| classe base que o extrator não acha em disco | — | `null` (não registrada), com a contagem num aviso |
+
+A cadeia passa por tipos de fora do produto (`Exception`, `ControllerBase`). O extrator procura essas classes na
+pasta do build e nas pastas do runtime do .NET em que ele mesmo está rodando.
+
+A fixture `arq` ganha `Fx.Exe/Heranca.cs`. Total: 20 tipos. Os números de `Fx.Nucleo` e `Fx.App` não mudam.

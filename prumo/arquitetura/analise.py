@@ -186,6 +186,7 @@ def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fo
         "lcom": _r(metricas.lcom(len(metodos_lcom), acessos)),
         "lcomHs": _r(metricas.lcom_hs(len(metodos_lcom), acessos)),
         "gruposDeCoesao": grupos,
+        "profundidadeDeHeranca": t.get("profundidadeDeHeranca"),
         "nivel": nivel,
         "rank": _r(rank),
     }

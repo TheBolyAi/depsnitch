@@ -132,6 +132,11 @@ USA_NO_PRODUTO = {
     "Fx.Exe.ClienteGerado": {"Fx.Exe.ClienteGerado+Resposta"},
     "Fx.Exe.ClienteGerado+Resposta": set(),
     "Fx.Exe.Complexidade": set(),
+    "Fx.Exe.Raiz1": set(),
+    "Fx.Exe.Filha2": {"Fx.Exe.Raiz1"},
+    "Fx.Exe.Neta3": {"Fx.Exe.Filha2"},
+    "Fx.Exe.ErroDeNegocio4": set(),
+    "Fx.Exe.Ponto2": set(),
 }
 
 
@@ -215,7 +220,7 @@ def test_namespaces_e_ciclo_da_fixture():
         ("Fx.App", "Fx.Nucleo.Dominio"): 4, ("Fx.App", "Fx.Nucleo.Servicos"): 1,
         (C + "Ida", C + "Volta"): 1, (C + "Volta", C + "Ida"): 1, ("Fx.Nucleo.Servicos", "Fx.Nucleo.Dominio"): 3,
         ("", "Fx.Exe"): 2}
-    assert DOC["resumo"]["ciclosDeNamespace"] == 1 and DOC["resumo"]["tipos"] == 18
+    assert DOC["resumo"]["ciclosDeNamespace"] == 1 and DOC["resumo"]["tipos"] == 23
 
 
 def test_assembly_de_teste_fica_fora_das_metricas():
@@ -342,7 +347,7 @@ def test_lambda_do_program_conta_no_metodo_principal():
 
 def test_pacote_do_executavel():
     exe = ASM["Fx.Exe"]
-    assert (exe["tipos"], exe["tiposAbstratos"], exe["ca"], exe["ceNoProduto"]) == (6, 1, 0, 0)
+    assert (exe["tipos"], exe["tiposAbstratos"], exe["ca"], exe["ceNoProduto"]) == (11, 1, 0, 0)
     assert (exe["usa"], exe["usadoPor"]) == ([], [])                # nao referencia os outros dois projetos
     assert NS[""]["usa"] == ["Fx.Exe"] and NS["Fx.Exe"]["usadoPor"] == [""]
 
@@ -380,7 +385,7 @@ def test_tipo_gerado_por_ferramenta_fica_no_modelo_com_a_marca():
 def test_contagem_de_gerados_no_resumo_e_nos_pacotes():
     assert DOC["resumo"]["tiposGerados"] == 2
     assert (ASM["Fx.Exe"]["tiposGerados"], ASM["Fx.Nucleo"]["tiposGerados"], ASM["Fx.App"]["tiposGerados"]) == (2, 0, 0)
-    assert NS["Fx.Exe"]["tiposGerados"] == 2 and NS["Fx.Exe"]["tipos"] == 5   # os gerados contam no pacote
+    assert NS["Fx.Exe"]["tiposGerados"] == 2 and NS["Fx.Exe"]["tipos"] == 10   # os gerados contam no pacote
 
 
 def test_estrutura_antiga_sem_o_campo_gerado_e_lida_como_nao_gerado():
@@ -475,3 +480,19 @@ def test_metodos_acima_do_limiar_no_documento():
     ]
     assert doc["metodos"][0]["complexidadeIl"] == 61 and doc["metodos"][1]["gerado"] is True
     assert doc["resumo"]["metodosAcimaDoLimiar"] == 2                 # o de tipo gerado nao conta
+
+
+# ------------------------------------------------------------------ profundidade de heranca (AB#10874)
+@pytest.mark.parametrize("tipo", ["Fx.Exe.Raiz1", "Fx.Exe.Filha2", "Fx.Exe.Neta3", "Fx.Exe.ErroDeNegocio4", "Fx.Exe.Ponto2"])
+def test_profundidade_de_heranca_conta_as_classes_base_ate_object(tipo):
+    """Fx.Exe/Heranca.cs: o numero no fim do nome e o esperado, contando System.Object. ErroDeNegocio4 tem quatro
+    classes base (InvalidOperationException, SystemException, Exception, Object), tres delas do .NET; Ponto2 e struct (ValueType, Object)."""
+    assert TIPO[tipo]["profundidadeDeHeranca"] == int(tipo[-1])
+
+
+def test_profundidade_de_heranca_do_que_ja_estava_na_fixture():
+    assert (TIPO[D + "Entidade"]["profundidadeDeHeranca"], TIPO[D + "Pedido"]["profundidadeDeHeranca"]) == (1, 2)
+    assert TIPO["Fx.App.Aplicacao"]["profundidadeDeHeranca"] == 1      # classe estatica herda de object
+    assert TIPO[D + "IRepositorio`1"]["profundidadeDeHeranca"] is None  # interface: nao se aplica
+    assert TIPO[D + "Estado"]["profundidadeDeHeranca"] is None          # enum: nao se aplica
+    assert not ESTRUTURA["avisos"]                                      # toda classe base foi achada

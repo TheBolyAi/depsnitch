@@ -79,6 +79,7 @@ Há também `instabilidade`, `distancia` e `zona` sem o sufixo. São os mesmos c
 | `maiorComplexidadeIl` | a complexidade do método mais complicado, medida no binário | acima de 20 é difícil de manter; acima de 40, dividir. Sobe com `?.` e com `foreach`, que o fonte conta de outro jeito |
 | `pontosDeSequencia` | linhas lógicas de código do tipo: as instruções que o depurador enxerga. Chave (`{`, `}`), declaração e comentário não contam, como no NDepend | um `{ return x; }` vale 1 |
 | `nivel` | camada | vazio: o tipo está num ciclo ou depende de um |
+| `profundidadeDeHeranca` | quantas classes base o tipo tem, contando `object` | 1 é quem só herda de `object`; 6 ou mais é herança funda demais. Vazio em interface, enum e delegate, e quando a classe base não foi achada em disco |
 | `rank` | importância pelo grafo: sobe quando muitos dependem dele, ou quando tipos importantes dependem | média 1; os maiores são onde um defeito se espalha mais |
 
 ### Por método

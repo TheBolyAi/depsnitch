@@ -24,6 +24,7 @@ LIMIAR_COMPLEXIDADE_DE_FONTE = 15   # "CC > 15 are hard to understand and mainta
 LIMIAR_COMPLEXIDADE_IL = 20         # "ILCC > 20" (grave acima de 40)
 LIMIAR_LINHAS_LOGICAS = 20          # "NbLinesOfCode > 20" (grave acima de 40)
 LIMIAR_PARAMETROS = 5               # "NbParameters > 5" (grave acima de 8)
+LIMIAR_PROFUNDIDADE_DE_HERANCA = 6  # "DIT >= 6": a partir de 6 ja avisa (aqui o limiar entra na conta)
 
 
 def instabilidade(ca: int, ce: int) -> float | None:

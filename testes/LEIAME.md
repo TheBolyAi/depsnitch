@@ -47,3 +47,15 @@ Toda regravação muda `gravacoes/` e `golden/`. A diferença precisa ser explic
   redigidos antes de salvar.
 - Golden de repositório real: só contagens, nunca o local de um segredo.
 - Fora do seam: o `ganchos/pre-push` (shell). O critério dele é da Onda 1.
+
+## Conferir no Linux (só quando o extrator em C# mudar)
+
+O prumo roda numa imagem Linux. Depois de mexer em `estrutura/`, confira que o resultado é o mesmo lá:
+
+```powershell
+.venv\Scripts\python -m testes.gravar_estrutura
+$env:PRUMO_TESTE_LINUX = "1"; .venv\Scripts\python -m pytest testes/test_linux.py
+```
+
+Precisa de Docker ligado e de rede. O teste compila a fixture e o extrator num contêiner do SDK do .NET e exige
+um `estrutura.json` idêntico, byte a byte, ao gravado no repositório.

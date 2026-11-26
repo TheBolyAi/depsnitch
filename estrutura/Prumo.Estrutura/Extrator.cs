@@ -35,6 +35,8 @@ public sealed class Extrator
         get
         {
             var todos = new SortedSet<string>(_avisos, StringComparer.Ordinal);
+            if (_herancaSemResolver > 0)
+                todos.Add($"{_herancaSemResolver} tipo(s) com classe base em assembly que nao foi achado em disco; saem sem profundidade de heranca");
             if (_fonte.SemCasar > 0)
                 todos.Add($"{_fonte.SemCasar} metodo(s) com arquivo e linha no PDB nao foram achados no fonte; saem sem complexidade de fonte");
             foreach (var arquivo in _fonte.ComErroDeSintaxe)
@@ -85,6 +87,8 @@ public sealed class Extrator
             var resolvedor = new DefaultAssemblyResolver();
             foreach (var pasta in _pastasDeBusca)
                 resolvedor.AddSearchDirectory(pasta);
+            foreach (var pasta in PastasDoRuntime)      // para seguir a heranca ate System.Object
+                resolvedor.AddSearchDirectory(pasta);
             return new ReaderParameters { ReadSymbols = simbolos, InMemory = true, AssemblyResolver = resolvedor };
         }
 
@@ -100,6 +104,68 @@ public sealed class Extrator
             }
         }
         return (AssemblyDefinition.ReadAssembly(caminho, Parametros(false)), false);
+    }
+
+    /// <summary>As pastas do runtime do .NET em que o extrator esta rodando: a biblioteca base e os frameworks vizinhos (ASP.NET).</summary>
+    /// <remarks>
+    /// So servem para seguir a cadeia de heranca por tipos de fora do produto. E o runtime do extrator, nao o do
+    /// produto: se o produto e de uma versao mais antiga, a cadeia lida e a da versao instalada.
+    /// </remarks>
+    private static readonly IReadOnlyList<string> PastasDoRuntime = AcharPastasDoRuntime();
+
+    private static List<string> AcharPastasDoRuntime()
+    {
+        var pastas = new List<string>();
+        var nucleo = Path.GetDirectoryName(typeof(object).Assembly.Location);
+        if (string.IsNullOrEmpty(nucleo) || !Directory.Exists(nucleo))
+            return pastas;
+        pastas.Add(nucleo);
+        var versao = Path.GetFileName(nucleo);
+        var compartilhado = Path.GetDirectoryName(Path.GetDirectoryName(nucleo));
+        if (compartilhado is null || !Directory.Exists(compartilhado))
+            return pastas;
+        foreach (var framework in Directory.GetDirectories(compartilhado).OrderBy(p => p, StringComparer.Ordinal))
+        {
+            // A mesma versao do nucleo, se houver; senao a mais nova instalada desse framework.
+            var mesma = Path.Combine(framework, versao);
+            var escolhida = Directory.Exists(mesma) ? mesma
+                : Directory.GetDirectories(framework).OrderBy(p => p, StringComparer.Ordinal).LastOrDefault();
+            if (escolhida is not null && !pastas.Contains(escolhida))
+                pastas.Add(escolhida);
+        }
+        return pastas;
+    }
+
+    private int _herancaSemResolver;
+
+    /// <summary>Numero de classes base, contando System.Object (definicao de DIT do NDepend). Null se nao se aplica ou nao deu para seguir.</summary>
+    private int? ProfundidadeDeHeranca(TypeDefinition tipo)
+    {
+        if (tipo.IsInterface || tipo.IsEnum || tipo.BaseType is null || tipo.BaseType.FullName == "System.MulticastDelegate")
+            return null;
+        var profundidade = 0;
+        for (var atual = tipo.BaseType; atual is not null;)
+        {
+            profundidade++;
+            if (atual.FullName == "System.Object")
+                return profundidade;
+            TypeDefinition? definicao;
+            try
+            {
+                definicao = atual.Resolve();
+            }
+            catch (AssemblyResolutionException)
+            {
+                definicao = null;
+            }
+            if (definicao is null)
+            {
+                _herancaSemResolver++;      // a classe base mora num assembly que nao esta em disco
+                return null;
+            }
+            atual = definicao.BaseType;
+        }
+        return profundidade;
     }
 
     private static IEnumerable<TypeDefinition> ComAninhados(TypeDefinition tipo) =>
@@ -163,6 +229,7 @@ public sealed class Extrator
             Nomes.GeradoPorFerramenta(tipo),
             Visibilidade(tipo),
             tipo.BaseType is null ? null : Nomes.Completo(SemArgumentos(tipo.BaseType)),
+            ProfundidadeDeHeranca(tipo),
             tipo.Interfaces.Select(i => Nomes.Completo(SemArgumentos(i.InterfaceType))).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList(),
             temPdb ? primeiro?.Arquivo : null,
             temPdb ? primeiro?.Linha : null,

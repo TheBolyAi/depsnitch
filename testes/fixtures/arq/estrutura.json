@@ -25,6 +25,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
+          "profundidadeDeHeranca": 1,
           "interfaces": [],
           "arquivo": "Fx.App/Aplicacao.cs",
           "linha": 10,
@@ -175,6 +176,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
+          "profundidadeDeHeranca": 1,
           "interfaces": [
             "Fx.Nucleo.Dominio.IRepositorio`1"
           ],
@@ -334,6 +336,7 @@
           "gerado": true,
           "visibilidade": "public",
           "base": "System.Object",
+          "profundidadeDeHeranca": 1,
           "interfaces": [],
           "arquivo": "Fx.Exe/ClienteGerado.cs",
           "linha": 11,
@@ -423,6 +426,7 @@
           "gerado": true,
           "visibilidade": "public",
           "base": "System.Object",
+          "profundidadeDeHeranca": 1,
           "interfaces": [],
           "arquivo": "Fx.Exe/ClienteGerado.cs",
           "linha": 15,
@@ -497,6 +501,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
+          "profundidadeDeHeranca": 1,
           "interfaces": [],
           "arquivo": "Fx.Exe/Complexidade.cs",
           "linha": 8,
@@ -1193,6 +1198,108 @@
           ]
         },
         {
+          "nome": "Fx.Exe.ErroDeNegocio4",
+          "namespace": "Fx.Exe",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "gerado": false,
+          "visibilidade": "public",
+          "base": "System.InvalidOperationException",
+          "profundidadeDeHeranca": 4,
+          "interfaces": [],
+          "arquivo": null,
+          "linha": null,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "complexidadeDeFonte": null,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "System.InvalidOperationException",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Exe.Filha2",
+          "namespace": "Fx.Exe",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "gerado": false,
+          "visibilidade": "public",
+          "base": "Fx.Exe.Raiz1",
+          "profundidadeDeHeranca": 2,
+          "interfaces": [],
+          "arquivo": null,
+          "linha": null,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "complexidadeDeFonte": null,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "Fx.Exe.Raiz1",
+              "assembly": "Fx.Exe",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            }
+          ]
+        },
+        {
           "nome": "Fx.Exe.ISaudacao",
           "namespace": "Fx.Exe",
           "especie": "interface",
@@ -1201,6 +1308,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": null,
+          "profundidadeDeHeranca": null,
           "interfaces": [],
           "arquivo": null,
           "linha": null,
@@ -1242,6 +1350,147 @@
           ]
         },
         {
+          "nome": "Fx.Exe.Neta3",
+          "namespace": "Fx.Exe",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "gerado": false,
+          "visibilidade": "public",
+          "base": "Fx.Exe.Filha2",
+          "profundidadeDeHeranca": 3,
+          "interfaces": [],
+          "arquivo": null,
+          "linha": null,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "complexidadeDeFonte": null,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "Fx.Exe.Filha2",
+              "assembly": "Fx.Exe",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Exe.Ponto2",
+          "namespace": "Fx.Exe",
+          "especie": "struct",
+          "abstrato": false,
+          "estatico": false,
+          "gerado": false,
+          "visibilidade": "public",
+          "base": "System.ValueType",
+          "profundidadeDeHeranca": 2,
+          "interfaces": [],
+          "arquivo": null,
+          "linha": null,
+          "campos": [
+            {
+              "nome": "X",
+              "tipo": "System.Int32",
+              "estatico": false,
+              "autoPropriedade": false
+            }
+          ],
+          "metodos": [],
+          "dependencias": [
+            {
+              "tipo": "System.Int32",
+              "assembly": "System.Runtime",
+              "origens": {
+                "campo": 1
+              }
+            },
+            {
+              "tipo": "System.ValueType",
+              "assembly": "System.Runtime",
+              "origens": {
+                "heranca": 1
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Exe.Raiz1",
+          "namespace": "Fx.Exe",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "gerado": false,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "profundidadeDeHeranca": 1,
+          "interfaces": [],
+          "arquivo": null,
+          "linha": null,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "complexidadeDeFonte": null,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            }
+          ]
+        },
+        {
           "nome": "Fx.Exe.Saudacao",
           "namespace": "Fx.Exe",
           "especie": "classe",
@@ -1250,6 +1499,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
+          "profundidadeDeHeranca": 1,
           "interfaces": [
             "Fx.Exe.ISaudacao"
           ],
@@ -1341,6 +1591,7 @@
           "gerado": false,
           "visibilidade": "internal",
           "base": "System.Object",
+          "profundidadeDeHeranca": 1,
           "interfaces": [],
           "arquivo": "Fx.Exe/Program.cs",
           "linha": 5,
@@ -1486,6 +1737,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
+          "profundidadeDeHeranca": 1,
           "interfaces": [],
           "arquivo": "Fx.Nucleo/Ciclo/Ping.cs",
           "linha": 8,
@@ -1568,6 +1820,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
+          "profundidadeDeHeranca": 1,
           "interfaces": [],
           "arquivo": "Fx.Nucleo/Ciclo/Pong.cs",
           "linha": 7,
@@ -1650,6 +1903,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
+          "profundidadeDeHeranca": 1,
           "interfaces": [],
           "arquivo": "Fx.Nucleo/Coesao/Coesa.cs",
           "linha": 9,
@@ -1762,6 +2016,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
+          "profundidadeDeHeranca": 1,
           "interfaces": [],
           "arquivo": "Fx.Nucleo/Coesao/SemCoesao.cs",
           "linha": 9,
@@ -1872,6 +2127,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
+          "profundidadeDeHeranca": 1,
           "interfaces": [],
           "arquivo": "Fx.Nucleo/Dominio/Entidade.cs",
           "linha": 6,
@@ -1973,6 +2229,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": "System.Enum",
+          "profundidadeDeHeranca": null,
           "interfaces": [],
           "arquivo": null,
           "linha": null,
@@ -2017,6 +2274,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": null,
+          "profundidadeDeHeranca": null,
           "interfaces": [],
           "arquivo": null,
           "linha": null,
@@ -2097,6 +2355,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
+          "profundidadeDeHeranca": 1,
           "interfaces": [
             "System.IEquatable`1"
           ],
@@ -2555,6 +2814,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": "Fx.Nucleo.Dominio.Entidade",
+          "profundidadeDeHeranca": 2,
           "interfaces": [],
           "arquivo": "Fx.Nucleo/Dominio/Pedido.cs",
           "linha": 6,
@@ -2762,6 +3022,7 @@
           "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
+          "profundidadeDeHeranca": 1,
           "interfaces": [],
           "arquivo": "Fx.Nucleo/Servicos/ServicoDePedidos.cs",
           "linha": 12,
