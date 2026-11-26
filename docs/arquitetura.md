@@ -94,6 +94,7 @@ Está escrito também no `naoCobre` de cada `arquitetura.json`.
 - **Tipo declarado com `file`** (C# 11): o nome que o compilador dá faz ele ser tratado como código gerado.
 - **Lambda, `async`, iterador ou função local em método com sobrecarga:** o código gerado é somado a todas as sobrecargas de mesmo nome.
 - **Complexidade de método `async` ou iterador:** no binário, os desvios ficam na máquina de estados, e o número sai baixo.
+- **Código de `Program.cs` sem classe declarada:** entra. O compilador cria a classe `Program`, que aparece no namespace global (nome vazio no JSON, "(namespace global)" no relatório). É por ela que um serviço registrado só na inicialização aparece como usado.
 - **Projeto de teste:** fica fora das métricas de propósito. Um projeto de teste depende do produto inteiro, e faria todo assembly parecer mais estável do que é.
 
 ## Deu problema

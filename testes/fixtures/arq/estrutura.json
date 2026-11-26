@@ -308,6 +308,283 @@
       ]
     },
     {
+      "nome": "Fx.Exe",
+      "versao": "1.0.0.0",
+      "arquivo": "Fx.Exe/bin/Debug/net8.0/Fx.Exe.dll",
+      "temPdb": true,
+      "referencias": [
+        "System.Collections",
+        "System.Console",
+        "System.Runtime"
+      ],
+      "tipos": [
+        {
+          "nome": "Fx.Exe.ISaudacao",
+          "namespace": "Fx.Exe",
+          "especie": "interface",
+          "abstrato": true,
+          "estatico": false,
+          "visibilidade": "public",
+          "base": null,
+          "interfaces": [],
+          "arquivo": null,
+          "linha": null,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": "Dizer(System.String)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": true,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 0,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.String",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 2
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Exe.Saudacao",
+          "namespace": "Fx.Exe",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "interfaces": [
+            "Fx.Exe.ISaudacao"
+          ],
+          "arquivo": "Fx.Exe/Saudacao.cs",
+          "linha": 11,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Dizer(System.String)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/Saudacao.cs",
+              "linha": 11,
+              "camposAcessados": [],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "Fx.Exe.ISaudacao",
+              "assembly": "Fx.Exe",
+              "origens": {
+                "interface": 1
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.String",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 2,
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Program",
+          "namespace": "",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "visibilidade": "internal",
+          "base": "System.Object",
+          "interfaces": [],
+          "arquivo": "Fx.Exe/Program.cs",
+          "linha": 5,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "<Main>$(System.String[])",
+              "especie": "metodo",
+              "estatico": true,
+              "abstrato": false,
+              "visibilidade": "private",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 39,
+              "desviosIl": 1,
+              "pontosDeSequencia": 4,
+              "arquivo": "Fx.Exe/Program.cs",
+              "linha": 5,
+              "camposAcessados": [],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "Fx.Exe.ISaudacao",
+              "assembly": "Fx.Exe",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "Fx.Exe.Saudacao",
+              "assembly": "Fx.Exe",
+              "origens": {
+                "corpo": 3
+              }
+            },
+            {
+              "tipo": "System.Collections.Generic.Dictionary`2",
+              "assembly": "System.Collections",
+              "origens": {
+                "corpo": 5
+              }
+            },
+            {
+              "tipo": "System.Console",
+              "assembly": "System.Console",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Func`2",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 6
+              }
+            },
+            {
+              "tipo": "System.Int32",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 2
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 2,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.CompilerGeneratedAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.String",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 15
+              }
+            },
+            {
+              "tipo": "System.Type",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 13
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 2,
+                "corpo": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "nome": "Fx.Nucleo",
       "versao": "1.0.0.0",
       "arquivo": "Fx.Nucleo/bin/Debug/net8.0/Fx.Nucleo.dll",

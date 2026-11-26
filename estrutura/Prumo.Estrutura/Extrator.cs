@@ -338,11 +338,18 @@ public sealed class Extrator
         if (orfaos > 0)
             _avisos.Add($"{Nomes.Completo(tipo)}: {orfaos} corpo(s) gerado(s) pelo compilador sem metodo de origem identificado; contam nas dependencias do tipo, nao em metodo");
 
+        // O codigo gerado guarda o nome do metodo de origem sem os sinais: o lambda de "<Main>$" se chama
+        // "<<Main>$>b__0_0", e o dono lido dali e "Main". Por isso a segunda busca, pelo nome sem os sinais.
+        List<MethodDefinition> GeradosDe(MethodDefinition m) =>
+            geradosPorDono.GetValueOrDefault(m.Name)
+            ?? (Nomes.DonoPeloNome(m.Name) is { } semSinais ? geradosPorDono.GetValueOrDefault(semSinais) : null)
+            ?? [];
+
         var camposDeInstancia = tipo.Fields.Where(c => !c.IsStatic)
             .ToDictionary(c => c.Name, c => Nomes.PropriedadeDoCampo(c.Name) ?? c.Name, StringComparer.Ordinal);
 
         return tipo.Methods.Where(m => !Nomes.MetodoGerado(m))
-            .Select(m => LerMetodo(tipo, m, geradosPorDono.GetValueOrDefault(m.Name) ?? [], camposDeInstancia))
+            .Select(m => LerMetodo(tipo, m, GeradosDe(m), camposDeInstancia))
             .OrderBy(m => m.Nome, StringComparer.Ordinal)
             .ToList();
     }

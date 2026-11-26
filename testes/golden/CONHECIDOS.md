@@ -350,3 +350,36 @@ em 26/11; a alternativa era abrir o arquivo-fonte, o que faria o extrator depend
 O que muda: `pontosDeSequencia` de cada método e de cada tipo, e o total no resumo, sempre para menos.
 O arquivo e a linha de cada método **não mudam**: continuam vindo do primeiro ponto visível, chave ou não.
 A fixture `arq` é regravada (`testes/fixtures/arq/estrutura.json`).
+
+### 3. O `Program` de instruções de nível superior
+
+Num `Program.cs` sem classe declarada, o compilador cria a classe `Program` e o método `<Main>$`, e marca a
+classe como gerada pelo compilador. O extrator descartava todo tipo com essa marca, junto com closures e
+máquinas de estado.
+
+| o quê | antes | depois |
+|---|---|---|
+| a classe `Program` do executável | fora do modelo | tipo do produto, no namespace global (nome vazio) |
+| tipo usado só no `Program.cs` (registro de injeção de dependência, por exemplo) | Ca = 0: "ninguém depende dele" | Ca conta o `Program` |
+| lambda e `await` escritos no `Program.cs` | perdidos | somados ao método `<Main>$`, como em qualquer outro método |
+
+**Como o extrator reconhece.** Tipo cujo nome não começa com `<` e que tem um método chamado `<Main>$`. Os
+outros tipos marcados como gerados (atributos embutidos do compilador, closures) continuam fora.
+
+O que muda no `arquitetura.json`: um tipo a mais por executável com instruções de nível superior; Ca maior nos
+tipos que ele usa; um namespace de nome vazio, o global, quando o `Program` é o único tipo sem namespace;
+instabilidade e nível dos pacotes que o executável liga.
+
+A fixture `arq` ganha o projeto `Fx.Exe`, que não referencia os outros dois: os números de `Fx.Nucleo` e
+`Fx.App` **não mudam**. Mudam as contagens do conjunto: 15 tipos (eram 12), 3 assemblies, 8 namespaces.
+
+**Achado ao conferir a correção 3 no piloto: nome de tipo repetido.** A análise identificava o tipo só pelo nome
+completo. Com dois executáveis, cada um com o seu `Program`, um sobrescrevia o outro: entrava 1 tipo, e as
+dependências do outro se perdiam. O mesmo valia para qualquer tipo declarado com o mesmo nome em dois assemblies.
+
+| o quê | antes | depois |
+|---|---|---|
+| dois tipos com o mesmo nome completo, em assemblies diferentes | ficava só o último lido | ficam os dois; o nome de cada um ganha o assembly entre parênteses: `Program (AnalyzerAPI)` |
+| tipo de nome único | `Espaco.Tipo` | igual |
+
+A dependência já trazia o assembly do tipo usado; a análise passa a usá-lo para achar o tipo certo.

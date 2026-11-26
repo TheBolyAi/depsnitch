@@ -19,7 +19,7 @@ from prumo import etapa_estrutura, nucleo
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "arq"
 ESPERADA = FIXTURE / "estrutura.json"
-PROJETOS = ("Fx.Nucleo", "Fx.App")
+PROJETOS = ("Fx.Nucleo", "Fx.App", "Fx.Exe")
 
 
 def extrair(trabalho: Path) -> bytes:

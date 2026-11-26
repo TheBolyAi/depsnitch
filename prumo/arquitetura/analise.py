@@ -9,7 +9,7 @@ entrasse na conta, todo assembly pareceria mais estavel do que e.
 """
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from . import grafo, metricas
 
@@ -40,15 +40,25 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
     tipo_info: dict[str, dict] = {}
     usa_dentro: dict[str, set[str]] = {}
     usa_fora: dict[str, set[tuple[str, str]]] = {}
+    # O nome completo nao e unico no produto: dois executaveis tem cada um o seu `Program`, e nada impede duas
+    # bibliotecas de declararem um tipo com o mesmo nome. Quando o nome se repete, a identidade leva o assembly.
+    # Sem isso um tipo sobrescrevia o outro, e as dependencias do que sumia se perdiam sem aviso.
+    repeticoes = Counter(t["nome"] for a in produto for t in a["tipos"])
+
+    def identidade(nome: str, assembly: str) -> str:
+        return nome if repeticoes[nome] <= 1 else f"{nome} ({assembly})"
+
     for a in produto:
         for t in a["tipos"]:
-            tipo_info[t["nome"]] = {**t, "assembly": a["nome"]}
+            ident = identidade(t["nome"], a["nome"])
+            tipo_info[ident] = {**t, "nome": ident, "assembly": a["nome"]}
     for nome, t in tipo_info.items():
         dentro, fora = set(), set()
         for d in t["dependencias"]:
-            if d["assembly"] in nomes_do_produto and d["tipo"] in tipo_info:
-                if d["tipo"] != nome:
-                    dentro.add(d["tipo"])
+            alvo = identidade(d["tipo"], d["assembly"]) if d["assembly"] in nomes_do_produto else None
+            if alvo in tipo_info:
+                if alvo != nome:
+                    dentro.add(alvo)
             else:
                 fora.add((d["tipo"], d["assembly"]))
         usa_dentro[nome], usa_fora[nome] = dentro, fora

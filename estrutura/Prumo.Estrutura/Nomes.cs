@@ -23,9 +23,19 @@ public static partial class Nomes
             a.AttributeType.FullName == "System.Runtime.CompilerServices.CompilerGeneratedAttribute");
 
     /// <summary>Tipo criado pelo compilador: closure, maquina de estados, tipo anonimo, atributo embutido.</summary>
+    /// <remarks>O Program de instrucoes de nivel superior tem a marca de gerado, mas e codigo que alguem escreveu.</remarks>
     public static bool TipoGerado(TypeDefinition tipo) =>
-        tipo.Name.StartsWith('<') || tipo.Name.Contains("<>") || TemAtributoDeGerado(tipo)
-        || tipo.Name == "<Module>";
+        !ProgramaDeNivelSuperior(tipo)
+        && (tipo.Name.StartsWith('<') || tipo.Name.Contains("<>") || TemAtributoDeGerado(tipo)
+            || tipo.Name == "<Module>");
+
+    /// <summary>A classe que o compilador cria para um Program.cs sem classe declarada.</summary>
+    /// <remarks>
+    /// As instrucoes viram o corpo do metodo "&lt;Main&gt;$". E a raiz de composicao do executavel: se ficar
+    /// de fora, tudo o que so e usado ali aparece como se ninguem dependesse dele.
+    /// </remarks>
+    public static bool ProgramaDeNivelSuperior(TypeDefinition tipo) =>
+        !tipo.Name.StartsWith('<') && tipo.HasMethods && tipo.Methods.Any(m => m.Name == "<Main>$");
 
     /// <summary>Metodo criado pelo compilador DENTRO de um tipo escrito por alguem: lambda sem captura e funcao local.</summary>
     /// <remarks>Acessor de propriedade automatica tem o atributo, mas e membro declarado: nao conta como gerado.</remarks>

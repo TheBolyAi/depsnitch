@@ -124,6 +124,10 @@ USA_NO_PRODUTO = {
     K + "SemCoesao": set(),
     "Fx.App.RepositorioEmMemoria": {D + "IRepositorio`1", D + "Pedido"},
     "Fx.App.Aplicacao": {S + "ServicoDePedidos", "Fx.App.RepositorioEmMemoria", D + "Item", D + "Pedido"},
+    # Fx.Exe: Program.cs com instrucoes de nivel superior. O compilador cria a classe Program, sem namespace.
+    "Fx.Exe.ISaudacao": set(),
+    "Fx.Exe.Saudacao": {"Fx.Exe.ISaudacao"},
+    "Program": {"Fx.Exe.ISaudacao", "Fx.Exe.Saudacao"},                 # os dois typeof e o new dentro do lambda
 }
 
 
@@ -131,6 +135,7 @@ def test_nenhum_tipo_gerado_pelo_compilador_no_modelo():
     nomes = [t["nome"] for a in ESTRUTURA["assemblies"] for t in a["tipos"]]
     assert sorted(nomes) == sorted(USA_NO_PRODUTO)                    # nem closure, nem maquina de estados, nem <Module>
     assert not [n for n in nomes if "<" in n]
+    assert "Microsoft.CodeAnalysis.EmbeddedAttribute" not in nomes       # atributo embutido continua fora
 
 
 @pytest.mark.parametrize("tipo", sorted(USA_NO_PRODUTO))
@@ -195,7 +200,8 @@ def test_pacotes_da_fixture():
 
 
 def test_namespaces_e_ciclo_da_fixture():
-    assert sorted(NS) == ["Fx.App", C + "Ida", C + "Volta", "Fx.Nucleo.Coesao", "Fx.Nucleo.Dominio", "Fx.Nucleo.Servicos"]
+    # "" e o namespace global, onde mora o Program das instrucoes de nivel superior
+    assert sorted(NS) == ["", "Fx.App", "Fx.Exe", C + "Ida", C + "Volta", "Fx.Nucleo.Coesao", "Fx.Nucleo.Dominio", "Fx.Nucleo.Servicos"]
     assert DOC["ciclos"]["namespaces"] == [[C + "Ida", C + "Volta"]]
     assert DOC["ciclos"]["tipos"] == [[C + "Ida.Ping", C + "Volta.Pong"]]
     assert NS[C + "Ida"]["nivel"] is None and NS["Fx.Nucleo.Dominio"]["nivel"] == 1
@@ -203,14 +209,15 @@ def test_namespaces_e_ciclo_da_fixture():
     assert NS["Fx.Nucleo.Dominio"]["usadoPor"] == ["Fx.App", "Fx.Nucleo.Servicos"]
     assert {(d["de"], d["para"]): d["tipos"] for d in DOC["dependencias"]["namespaces"]} == {
         ("Fx.App", "Fx.Nucleo.Dominio"): 4, ("Fx.App", "Fx.Nucleo.Servicos"): 1,
-        (C + "Ida", C + "Volta"): 1, (C + "Volta", C + "Ida"): 1, ("Fx.Nucleo.Servicos", "Fx.Nucleo.Dominio"): 3}
-    assert DOC["resumo"]["ciclosDeNamespace"] == 1 and DOC["resumo"]["tipos"] == 12
+        (C + "Ida", C + "Volta"): 1, (C + "Volta", C + "Ida"): 1, ("Fx.Nucleo.Servicos", "Fx.Nucleo.Dominio"): 3,
+        ("", "Fx.Exe"): 2}
+    assert DOC["resumo"]["ciclosDeNamespace"] == 1 and DOC["resumo"]["tipos"] == 15
 
 
 def test_assembly_de_teste_fica_fora_das_metricas():
     doc = analise.analisar(ESTRUTURA, frozenset({"Fx.App"}))
-    assert [a["nome"] for a in doc["assemblies"]] == ["Fx.Nucleo"]
-    assert doc["assemblies"][0]["ca"] == 0                              # quem dependia era so o "teste"
+    assert [a["nome"] for a in doc["assemblies"]] == ["Fx.Exe", "Fx.Nucleo"]
+    assert doc["assemblies"][1]["ca"] == 0                              # quem dependia era so o "teste"
     assert doc["resumo"]["assembliesDeTesteIgnorados"] == ["Fx.App"]
 
 
@@ -307,3 +314,50 @@ def test_membro_de_expressao_vale_uma_linha_logica():
     coesa = next(t for a in ESTRUTURA["assemblies"] for t in a["tipos"] if t["nome"] == K + "Coesa")
     soma = next(m for m in coesa["metodos"] if m["nome"] == "Soma()")
     assert soma["pontosDeSequencia"] == 1
+
+
+# ------------------------------------------------------------------ Program de nivel superior (AB#10872)
+def test_program_de_nivel_superior_entra_no_modelo():
+    """Fx.Exe/Program.cs nao declara classe. Lido no fonte: dois `typeof` (ISaudacao, Saudacao) e um `new Saudacao()`
+    dentro de um lambda. Sem o Program no modelo, Saudacao saia com Ca = 0, como se ninguem a usasse."""
+    programa = TIPO["Program"]
+    assert (programa["namespace"], programa["assembly"], programa["especie"]) == ("", "Fx.Exe", "classe")
+    assert programa["ceNoProduto"] == 2 and programa["ca"] == 0
+    assert TIPO["Fx.Exe.Saudacao"]["ca"] == 1                       # so o Program
+    assert TIPO["Fx.Exe.ISaudacao"]["ca"] == 2                      # o Program e a classe que a implementa
+
+
+def test_lambda_do_program_conta_no_metodo_principal():
+    """As tres instrucoes do Program.cs e o corpo do lambda: 4 linhas logicas, todas no metodo `<Main>$`."""
+    bruto = next(t for a in ESTRUTURA["assemblies"] for t in a["tipos"] if t["nome"] == "Program")
+    principal = next(m for m in bruto["metodos"] if m["nome"].startswith("<Main>$("))
+    assert principal["pontosDeSequencia"] == 4
+    assert principal["arquivo"] == "Fx.Exe/Program.cs"
+    assert not ESTRUTURA["avisos"]                                   # nenhum corpo gerado ficou sem metodo de origem
+
+
+def test_pacote_do_executavel():
+    exe = ASM["Fx.Exe"]
+    assert (exe["tipos"], exe["tiposAbstratos"], exe["ca"], exe["ceNoProduto"]) == (3, 1, 0, 0)
+    assert (exe["usa"], exe["usadoPor"]) == ([], [])                # nao referencia os outros dois projetos
+    assert NS[""]["usa"] == ["Fx.Exe"] and NS["Fx.Exe"]["usadoPor"] == [""]
+
+
+def test_tipos_de_mesmo_nome_em_assemblies_diferentes_nao_se_sobrescrevem():
+    """Dois executaveis, cada um com o seu `Program` no namespace global. `Program` de A usa `A.Servico`;
+    `Program` de B usa `B.Servico` e o `Program` de A nao tem nada a ver com ele. Antes ficava so um `Program`."""
+    def tipo(nome, usa=()):
+        return {"nome": nome, "namespace": nome.rsplit(".", 1)[0] if "." in nome else "", "especie": "classe", "abstrato": False,
+                "visibilidade": "public", "arquivo": None, "linha": None, "campos": [], "metodos": [],
+                "dependencias": [{"tipo": t, "assembly": a, "origens": {"corpo": 1}} for t, a in usa]}
+
+    doc = analise.analisar({"esquema": analise.ESQUEMA_DA_ESTRUTURA, "assemblies": [
+        {"nome": "A", "temPdb": True, "tipos": [tipo("Program", [("A.Servico", "A")]), tipo("A.Servico")]},
+        {"nome": "B", "temPdb": True, "tipos": [tipo("Program", [("B.Servico", "B")]), tipo("B.Servico")]},
+    ]})
+    por_nome = {t["nome"]: t for t in doc["tipos"]}
+    assert sorted(por_nome) == ["A.Servico", "B.Servico", "Program (A)", "Program (B)"]
+    assert (por_nome["Program (A)"]["assembly"], por_nome["Program (B)"]["assembly"]) == ("A", "B")
+    assert (por_nome["A.Servico"]["ca"], por_nome["B.Servico"]["ca"]) == (1, 1)      # cada servico tem o seu Program
+    assert por_nome["Program (A)"]["ceNoProduto"] == 1 and doc["resumo"]["tipos"] == 4
+    assert {(d["de"], d["para"]) for d in doc["dependencias"]["namespaces"]} == {("", "A"), ("", "B")}

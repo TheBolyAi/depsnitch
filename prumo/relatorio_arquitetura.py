@@ -282,10 +282,36 @@ def ciclos_html(doc: dict) -> str:
 
 
 # ------------------------------------------------------------------ a aba inteira
+NAMESPACE_GLOBAL = "(namespace global)"
+
+
+def com_namespace_global_nomeado(doc: dict) -> dict:
+    """Copia do documento em que o namespace de nome vazio aparece como "(namespace global)".
+
+    No `arquitetura.json` o nome e vazio, que e o que o binario diz: e onde mora o `Program` de um Program.cs
+    sem classe declarada. Num desenho, um bloco sem nome parece defeito. So o que o relatorio mostra muda.
+    """
+    def nome(n: str) -> str:
+        return n or NAMESPACE_GLOBAL
+
+    if not any(n["nome"] == "" for n in doc["namespaces"]):
+        return doc
+    return {
+        **doc,
+        "namespaces": [{**n, "nome": nome(n["nome"]), "usa": [nome(x) for x in n["usa"]],
+                        "usadoPor": [nome(x) for x in n["usadoPor"]]} for n in doc["namespaces"]],
+        "tipos": [{**t, "namespace": nome(t["namespace"])} for t in doc["tipos"]],
+        "dependencias": {**doc["dependencias"], "namespaces": [
+            {**d, "de": nome(d["de"]), "para": nome(d["para"])} for d in doc["dependencias"]["namespaces"]]},
+        "ciclos": {**doc["ciclos"], "namespaces": [[nome(x) for x in c] for c in doc["ciclos"]["namespaces"]]},
+    }
+
+
 def secao(doc: dict | None) -> str:
     """O conteudo da aba Arquitetura. Sem documento, nada: a etapa nao rodou e o aviso do relatorio ja diz."""
     if not doc:
         return ""
+    doc = com_namespace_global_nomeado(doc)
     r = doc["resumo"]
     asm, ns = doc["assemblies"], doc["namespaces"]
     numeros = "".join(f"<div class='arq-num'><b>{_e(v)}</b><span>{_e(rot)}</span></div>" for v, rot in [

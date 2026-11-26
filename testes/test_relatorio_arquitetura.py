@@ -38,7 +38,7 @@ def test_camadas_dao_lugar_a_todo_no_inclusive_aos_do_ciclo():
 # ------------------------------------------------------------------ matriz
 def test_matriz_tem_uma_linha_por_namespace_e_marca_o_ciclo():
     m = RA.matriz_de_dependencia(DOC["namespaces"], DOC["dependencias"]["namespaces"])
-    assert m.count("<tr><th scope='row'") == 6
+    assert m.count("<tr><th scope='row'") == 8
     assert m.count("class='arq-tras'") == 1                 # so UMA dependencia para tras: o ciclo Ida/Volta
     assert "↺1" in m and "parte de um ciclo" in m
     assert m.count("↺ ciclo</span>") == 2                    # as duas linhas do ciclo ganham o selo
@@ -55,17 +55,17 @@ def test_matriz_sem_ciclo_nao_tem_celula_para_tras():
 # ------------------------------------------------------------------ abstracao por instabilidade
 def test_grafico_tem_um_ponto_por_pacote_com_instabilidade_e_destaca_a_zona_da_dor():
     g = RA.grafico_abstracao_instabilidade(DOC["assemblies"], "Assemblies")
-    assert g.count("<circle") == 2
+    assert g.count("<circle") == 2                          # Fx.Exe nao usa nem e usado: fica sem ponto
     assert g.count("class='arq-ponto arq-erro'") == 1        # Fx.Nucleo: concreto e so usado
     assert "Fx.Nucleo: 10 tipos, instabilidade 0,00, abstração 0,20, distância 0,80 (zona da dor)" in g
     # quem nao usa nem e usado no produto nao tem instabilidade: fica fora do desenho, e isso e dito
     ns = RA.grafico_abstracao_instabilidade(DOC["namespaces"], "Namespaces")
-    assert ns.count("<circle") == 5 and "1 sem ponto" in ns
+    assert ns.count("<circle") == 7 and "1 sem ponto" in ns   # entram o namespace global e o Fx.Exe
 
 
 def test_tabela_traz_os_mesmos_numeros_do_grafico():
     t = RA.tabela_de_pacotes(DOC["assemblies"], "assemblies")
-    assert "Tabela: 2 assemblies" in t and "zona da dor" in t
+    assert "Tabela: 3 assemblies" in t and "zona da dor" in t
     assert re.search(r"Fx\.Nucleo</td><td class='num'>10</td><td class='num'>2</td><td class='num'>0</td>"
                      r"<td class='num'>0,00</td><td class='num'>0,20</td><td class='num'>0,80</td>", t)
     # "nao se aplica" aparece como travessao, nunca como zero
@@ -75,7 +75,7 @@ def test_tabela_traz_os_mesmos_numeros_do_grafico():
 # ------------------------------------------------------------------ grafo
 def test_grafo_tem_um_bloco_por_pacote_e_uma_linha_por_dependencia():
     g = RA.grafo_de_dependencia(DOC["namespaces"], DOC["dependencias"]["namespaces"])
-    assert g.count("<g class='arq-no") == 6 and g.count("<path class='arq-aresta") == 5
+    assert g.count("<g class='arq-no") == 8 and g.count("<path class='arq-aresta") == 6
     assert g.count("<path class='arq-aresta arq-erro'") == 2            # ida e volta do ciclo
     assert g.count("class='arq-no arq-erro'") == 2
     assert "data-de='Fx.App' data-para='Fx.Nucleo.Servicos'" in g
@@ -122,3 +122,14 @@ def test_relatorio_inteiro_so_inclui_os_desenhos_quando_ha_arquitetura(tmp_path)
     com = R.gerar("fx", "main", "0" * 40, [r], tmp_path / "com.html", 1.0, arquitetura=DOC).read_text(encoding="utf-8")
     assert "Matriz de dependência entre namespaces" in com and com.count("<script>") == 1
     assert not re.search(r"(src|href)=['\"]https?://", com.split("</style>")[1].split("<script>")[0].replace("gitlab", ""))
+
+
+def test_namespace_global_aparece_com_nome_no_relatorio_e_vazio_no_documento():
+    """O Program de um Program.cs sem classe mora no namespace de nome vazio. No desenho ele precisa de nome."""
+    assert any(n["nome"] == "" for n in DOC["namespaces"])
+    nomeado = RA.com_namespace_global_nomeado(DOC)
+    assert sorted(n["nome"] for n in nomeado["namespaces"])[0] == RA.NAMESPACE_GLOBAL
+    assert {"de": RA.NAMESPACE_GLOBAL, "para": "Fx.Exe", "tipos": 2} in nomeado["dependencias"]["namespaces"]
+    assert any(n["nome"] == "" for n in DOC["namespaces"])           # o documento original nao foi alterado
+    html = RA.secao(DOC)
+    assert "(namespace global)" in html and "data-de=''" not in html
