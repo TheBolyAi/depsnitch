@@ -38,6 +38,7 @@ No relatório HTML, a aba **Arquitetura** mostra, nesta ordem:
 2. **Matriz de dependência entre namespaces:** cada linha usa as colunas marcadas. Num código em camadas tudo fica abaixo da diagonal; célula vermelha com `↺` é dependência para trás, parte de um ciclo.
 3. **Grafo de dependência:** quem usa à esquerda, quem é usado à direita. Entre assemblies sempre; entre namespaces só até 30, porque acima disso vira um novelo e a matriz mostra o mesmo.
 4. **Ciclos** e três listas de **tipos que merecem olhar**: os mais usados, os que mais dependem de outros e os que juntam coisas que não conversam.
+5. **Métodos que merecem olhar:** os que passam de algum limiar de complexidade, tamanho ou número de parâmetros, com o número que passou em destaque.
 
 Os desenhos são SVG dentro do próprio arquivo: abrem sem internet e acompanham o tema claro ou escuro.
 
@@ -74,10 +75,32 @@ Há também `instabilidade`, `distancia` e `zona` sem o sufixo. São os mesmos c
 | `gruposDeCoesao` | em quantos grupos os métodos se dividem, sem campo nem chamada em comum entre os grupos | 1 é o normal; 2 ou mais: a classe junta coisas que não conversam e pode ser dividida nesses grupos |
 | `lcom`, `lcomHs` | falta de coesão, nas duas fórmulas clássicas | `lcom` acima de 0,8 em classe com mais de 10 campos e 10 métodos. Vazio (`null`): a classe não tem campo declarado, e a conta não se aplica |
 | `metodosNaCoesao`, `camposNaCoesao` | os métodos e os campos que entram no `lcom` | não contam `get`/`set` de propriedade nem o campo de propriedade automática, como no NDepend. Uma classe só de propriedades fica com 0 campos aqui |
-| `maiorComplexidadeIl` | a complexidade do método mais complicado, medida no binário | acima de 20 é difícil de manter; acima de 40, dividir |
+| `maiorComplexidadeDeFonte` | a complexidade do método mais complicado, contada no fonte | acima de 15 é difícil de entender; acima de 30, dividir. É o número para decidir onde mexer |
+| `maiorComplexidadeIl` | a complexidade do método mais complicado, medida no binário | acima de 20 é difícil de manter; acima de 40, dividir. Sobe com `?.` e com `foreach`, que o fonte conta de outro jeito |
 | `pontosDeSequencia` | linhas lógicas de código do tipo: as instruções que o depurador enxerga. Chave (`{`, `}`), declaração e comentário não contam, como no NDepend | um `{ return x; }` vale 1 |
 | `nivel` | camada | vazio: o tipo está num ciclo ou depende de um |
 | `rank` | importância pelo grafo: sobe quando muitos dependem dele, ou quando tipos importantes dependem | média 1; os maiores são onde um defeito se espalha mais |
+
+### Por método
+
+O campo `metodos` do `arquitetura.json` lista só os métodos que passam de algum limiar. Os números de todos os métodos estão no `estrutura.json`.
+
+| campo | o que é | limiar |
+|---|---|---|
+| `complexidadeDeFonte` | 1 + o número de desvios escritos no método | acima de 15 |
+| `complexidadeIl` | 1 + os destinos de desvio no binário | acima de 20 |
+| `linhasLogicas` | instruções que o depurador enxerga, sem chaves | acima de 20 |
+| `parametros` | parâmetros do método | acima de 5 |
+| `acima` | em quais dos quatro o método passou | |
+| `gerado` | o método é de um tipo gerado por ferramenta | esses não aparecem no relatório |
+
+**O que conta na complexidade de fonte.** É a lista do NDepend: `if`, `while`, `for`, `foreach`, `case`, `default`, `continue`, `goto`, `&&`, `||`, `catch`, `?:`, `??` e os padrões `and` e `or`. Cada um soma 1.
+
+**O que não conta**, mesmo sendo desvio: `else`, `do`, `switch`, `try`, `finally`, o operador `?.` e os braços de uma expressão `switch`. Seguir a lista é o que torna o número comparável com o do NDepend.
+
+Lambda e função local contam no método que os contém.
+
+**Vazio (`null`)** quer dizer "não registrada", nunca zero: construtor que a classe não declara, método sem corpo, membro que o compilador escreveu, código que não é C#, ou build sem PDB.
 
 ### Ciclos
 
@@ -112,7 +135,8 @@ Está escrito também no `naoCobre` de cada `arquitetura.json`.
 
 | peça | onde | o que faz |
 |---|---|---|
-| extrator | `estrutura/Prumo.Estrutura` (C#, Mono.Cecil) | lê o binário e grava **fatos**. Não calcula métrica |
+| extrator | `estrutura/Prumo.Estrutura` (C#, Mono.Cecil) | lê o binário e grava **fatos**. Não calcula métrica derivada |
+| contador de fonte | `estrutura/Prumo.Estrutura/Fonte.cs` (Roslyn, só sintaxe) | conta a complexidade de fonte do método que o PDB aponta. Não carrega projeto nem solution |
 | métricas | `prumo/arquitetura` (Python, funções puras) | calcula tudo o que é derivado. Cada fórmula tem a fonte no docstring e um teste com valor feito à mão |
 | etapa | `prumo/etapa_estrutura.py` | build, descoberta das DLLs, chamada do extrator e prova de leitura |
 | fixture | `testes/fixtures/arq` | solution mínima com o grafo esperado escrito à mão em `testes/test_arquitetura.py` |

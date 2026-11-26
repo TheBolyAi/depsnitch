@@ -284,6 +284,34 @@ def tipos_que_merecem_olhar(tipos: list[dict], quantos: int = 8) -> str:
     ]) + "</div>"
 
 
+def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15) -> str:
+    """Os metodos que passam de algum limiar do NDepend, sem os de tipo gerado por ferramenta."""
+    escritos = [m for m in metodos if not m.get("gerado")]
+    if not escritos:
+        return ("<div class='cartao largo'><h3>Métodos que merecem olhar</h3>"
+                "<p class='vazio'>Nenhum método passa dos limiares de complexidade, tamanho ou número de parâmetros.</p></div>")
+    colunas = [("complexidade de fonte", "complexidadeDeFonte"), ("complexidade no binário", "complexidadeIl"),
+               ("linhas lógicas", "linhasLogicas"), ("parâmetros", "parametros")]
+
+    def celula(m: dict, campo: str) -> str:
+        valor = "—" if m[campo] is None else _n(m[campo])
+        return f"<td class='num'><b class='arq-acima'>{valor}</b></td>" if campo in m["acima"] else f"<td class='num'>{valor}</td>"
+
+    linhas = "".join(
+        f"<tr><td class='arq-nome' title='{_e(m['tipo'])}.{_e(m['nome'])}'>{_e(_curto(m['tipo'], 60)).replace('.', '.<wbr>')}"
+        f"<div><b>{_e(_curto(m['nome'], 70))}</b></div>"
+        + (f"<div class='det'>{_e(m['arquivo'])}:{m['linha']}</div>" if m.get("arquivo") else "") + "</td>"
+        + "".join(celula(m, c) for _, c in colunas) + "</tr>" for m in escritos[:quantos])
+    cab = "".join(f"<th class='num'>{_e(rot)}</th>" for rot, _ in colunas)
+    resto = (f" Aparecem os {quantos} primeiros; a lista inteira está em <code>arquitetura.json</code>, campo <code>metodos</code>."
+             if len(escritos) > quantos else "")
+    return (f"<div class='cartao largo'><h3>Métodos que merecem olhar</h3>"
+            f"<p class='cartao-sub'><b>{_n(len(escritos))} método(s)</b> passam de algum limiar: complexidade de fonte acima de 15, "
+            f"complexidade no binário acima de 20, mais de 20 linhas lógicas ou mais de 5 parâmetros. O número que passou está em "
+            f"destaque. São os limiares do NDepend: servem para escolher onde olhar primeiro, não como sentença.{resto}</p>"
+            f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>método</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div></div>")
+
+
 def ciclos_html(doc: dict) -> str:
     ns, tp = doc["ciclos"]["namespaces"], doc["ciclos"]["tipos"]
     if not ns and not tp:
@@ -359,12 +387,14 @@ def secao(doc: dict | None) -> str:
 Em vermelho e com <b>↺</b>, o que está num ciclo. Passe o mouse num bloco para destacar as ligações dele.</p><h4>Entre assemblies</h4>{grafo_asm}{grafo_ns}</div>
 <div class='cartao largo'><h3>Ciclos</h3>{ciclos_html(doc)}</div>
 {tipos_que_merecem_olhar(doc["tipos"])}
+{metodos_que_merecem_olhar(doc.get("metodos", []))}
 <details class='arq-det'><summary>O que esta análise não vê</summary><ul>{nao_cobre}</ul></details>
 </div>"""
 
 
 CSS = r"""
 .arq h3{margin:0 0 4px;font-size:1rem}.arq h4{margin:14px 0 4px;font-size:.85rem;color:var(--texto-sutil);font-weight:600}
+.arq-acima{color:var(--erro,#b3261e)}
 .arq-nums{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .arq-num{background:var(--superficie);border:1px solid var(--borda);border-radius:var(--r2);padding:10px 16px;min-width:120px}
 .arq-num b{display:block;font-size:1.5rem;font-variant-numeric:tabular-nums}.arq-num span{font-size:.78rem;color:var(--texto-sutil)}

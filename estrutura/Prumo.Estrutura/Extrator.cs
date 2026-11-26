@@ -27,7 +27,21 @@ public sealed class Extrator
         _pastasDeBusca = pastasDeBusca.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    public IReadOnlyCollection<string> Avisos => _avisos;
+    private readonly Fonte _fonte = new();
+
+    /// <summary>Os avisos da leitura. Os do fonte entram no fim, ja somados: um por arquivo seria ruido.</summary>
+    public IReadOnlyCollection<string> Avisos
+    {
+        get
+        {
+            var todos = new SortedSet<string>(_avisos, StringComparer.Ordinal);
+            if (_fonte.SemCasar > 0)
+                todos.Add($"{_fonte.SemCasar} metodo(s) com arquivo e linha no PDB nao foram achados no fonte; saem sem complexidade de fonte");
+            foreach (var arquivo in _fonte.ComErroDeSintaxe)
+                todos.Add($"{Relativo(arquivo) ?? Path.GetFileName(arquivo)}: o fonte nao pode ser lido como C#; os metodos dele saem sem complexidade de fonte");
+            return todos;
+        }
+    }
 
     /// <summary>Le um arquivo. Devolve null, com aviso, se ele nao for um assembly .NET legivel.</summary>
     public Montagem? Ler(string caminho)
@@ -392,6 +406,7 @@ public sealed class Extrator
         // O primeiro ponto do corpo proprio da a linha da declaracao; metodo async ou iterador so tem pontos no gerado.
         var proprio = metodo.HasBody ? metodo.DebugInformation.SequencePoints.FirstOrDefault(p => !p.IsHidden) : null;
         var local = proprio ?? inicio;
+        var complexidadeDeFonte = ComplexidadeDeFonte(metodo, local, pontos);
 
         return new Metodo(
             propria,
@@ -403,6 +418,7 @@ public sealed class Extrator
             metodo.Parameters.Count,
             corpos.Sum(c => c.Body.Instructions.Count),
             metodo.HasBody ? DesviosDistintos(metodo.Body) : 0,
+            complexidadeDeFonte,
             linhasLogicas,
             local is null ? null : Relativo(local.Document.Url),
             local?.StartLine,
@@ -410,14 +426,46 @@ public sealed class Extrator
             chamados.ToList());
     }
 
+    /// <summary>Complexidade de fonte do metodo, achando a declaracao dele pelo arquivo e pela linha do PDB (ADR-0017).</summary>
+    private int? ComplexidadeDeFonte(MethodDefinition metodo, SequencePoint? local, List<SequencePoint> pontos)
+    {
+        if (local is null || NoDisco(local.Document.Url) is not { } caminho)
+            return null;
+        var especie = metodo.Name == "<Main>$" ? EspecieNoFonte.Principal
+            : metodo.IsConstructor ? EspecieNoFonte.Construtor
+            : EspecieNoFonte.Comum;
+        // A linha do proprio metodo na frente; depois as outras do mesmo arquivo, em ordem (o construtor precisa).
+        var linhas = new[] { local.StartLine }
+            .Concat(pontos.Where(p => p.Document.Url == local.Document.Url).Select(p => p.StartLine).OrderBy(l => l))
+            .Distinct().ToList();
+        return _fonte.Complexidade(caminho, linhas, especie, contarFalha: !Nomes.TemAtributoDeGerado(metodo));
+    }
+
+    /// <summary>Onde o arquivo-fonte esta agora. O build deterministico grava "/_/" no lugar da raiz.</summary>
+    private string? NoDisco(string url)
+    {
+        if (string.IsNullOrEmpty(url))
+            return null;
+        var caminho = url.StartsWith("/_/", StringComparison.Ordinal) ? Path.Combine(_raiz, url[3..]) : url;
+        return File.Exists(caminho) ? caminho : null;
+    }
+
     /// <summary>O ponto de sequencia de uma chave, "{" ou "}". Nao e linha de codigo.</summary>
     /// <remarks>
     /// Definicao de linha logica do NDepend: "sequence points which correspond to C# braces open and close
-    /// '{' and '}' are not taken account". O PDB nao diz o que cada ponto e; a chave e o unico ponto que
-    /// comeca e termina na mesma linha com um caractere de largura. Nenhuma instrucao cabe em um caractere.
+    /// '{' and '}' are not taken account". O PDB nao diz o que cada ponto e. A chave e um ponto que comeca e
+    /// termina na mesma linha com um caractere de largura, mas nao e o unico: o corpo de "int Um() => 1;"
+    /// tambem tem um caractere. Por isso o caractere e conferido no arquivo-fonte. Sem o arquivo no disco, vale
+    /// so a largura, e um membro de expressao de um caractere fica com uma linha a menos.
     /// </remarks>
-    private static bool PontoDeChave(SequencePoint ponto) =>
-        ponto.StartLine == ponto.EndLine && ponto.EndColumn - ponto.StartColumn == 1;
+    private bool PontoDeChave(SequencePoint ponto)
+    {
+        if (ponto.StartLine != ponto.EndLine || ponto.EndColumn - ponto.StartColumn != 1)
+            return false;
+        if (NoDisco(ponto.Document.Url) is not { } caminho || _fonte.Caractere(caminho, ponto.StartLine, ponto.StartColumn) is not { } c)
+            return true;
+        return c is '{' or '}';
+    }
 
     private static bool DoTipo(TypeReference referencia, TypeDefinition tipo) =>
         ReferenceEquals(SemArgumentos(referencia), tipo) || SemArgumentos(referencia).FullName == tipo.FullName;

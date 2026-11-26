@@ -6,6 +6,8 @@
 
     net8.0 com RollForward=Major: roda em qualquer runtime do .NET 8 em diante, sem exigir um SDK especifico.
     Regra de dependencia (ADR-0016, decisao 7): so pacote de licenca permissiva. Mono.Cecil e MIT.
+    Microsoft.CodeAnalysis.CSharp (o Roslyn, MIT) le a SINTAXE dos arquivos-fonte para a complexidade de fonte
+    (ADR-0017). So sintaxe: nada de carregar projeto ou solution.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -24,6 +26,7 @@
 
   <ItemGroup>
     <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
   </ItemGroup>
 
 </Project>

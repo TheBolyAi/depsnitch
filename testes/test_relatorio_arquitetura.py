@@ -154,3 +154,26 @@ def test_tipo_gerado_por_ferramenta_fica_fora_das_listas_e_e_contado():
 def test_sem_tipo_gerado_nao_ha_nota():
     assert RA.nota_dos_gerados([_tipo_de_lista("Dominio.Pedido", 7)]) == ""
     assert "gerado(s) por ferramenta" in RA.secao(DOC)               # a fixture tem dois
+
+
+def _metodo_de_lista(tipo, nome, acima, gerado=False, fonte=31):
+    return {"tipo": tipo, "nome": nome, "assembly": "A", "arquivo": "src/A.cs", "linha": 7, "gerado": gerado,
+            "complexidadeDeFonte": fonte, "complexidadeIl": 61, "linhasLogicas": 80, "parametros": 2, "acima": acima}
+
+
+def test_metodos_que_merecem_olhar_destaca_o_numero_que_passou_e_omite_os_gerados():
+    html = RA.metodos_que_merecem_olhar([
+        _metodo_de_lista("N.Grande", "Enrolado(System.Int32)", ["complexidadeDeFonte", "linhasLogicas"]),
+        _metodo_de_lista("N.Cliente", "Chamar()", ["complexidadeIl"], gerado=True),
+        _metodo_de_lista("N.Outro", "SemFonte()", ["complexidadeIl"], fonte=None),
+    ])
+    assert "<b>2 método(s)</b>" in html and "Chamar()" not in html
+    assert "<b class='arq-acima'>31</b>" in html and "<b class='arq-acima'>80</b>" in html
+    assert "<td class='num'>2</td>" in html                          # parametros nao passou: sem destaque
+    assert "<td class='num'>—</td>" in html                          # complexidade de fonte nao registrada: travessao
+    assert "src/A.cs:7" in html
+
+
+def test_sem_metodo_acima_do_limiar_o_relatorio_diz_isso():
+    assert "Nenhum método passa dos limiares" in RA.metodos_que_merecem_olhar([])
+    assert "Métodos que merecem olhar" in RA.secao(DOC)

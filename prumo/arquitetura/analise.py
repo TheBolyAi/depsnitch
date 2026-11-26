@@ -93,6 +93,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
 
     ciclos_ns = grafo.ciclos(grafo_ns)
     ciclos_tipo = grafo.ciclos(usa_dentro)
+    metodos = _metodos_acima_do_limiar(tipo_info)
 
     return {
         "esquema": ESQUEMA,
@@ -102,6 +103,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
             "tipos": len(tipos),
             "tiposGerados": sum(1 for t in tipos if t["gerado"]),
             "metodos": sum(t["metodos"] for t in tipos),
+            "metodosAcimaDoLimiar": sum(1 for m in metodos if not m["gerado"]),
             "pontosDeSequencia": sum(t["pontosDeSequencia"] for t in tipos),
             "ciclosDeNamespace": len(ciclos_ns),
             "namespacesEmCiclo": sum(len(c) for c in ciclos_ns),
@@ -113,6 +115,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
         "assemblies": assemblies,
         "namespaces": namespaces,
         "tipos": tipos,
+        "metodos": metodos,
         "dependencias": {"assemblies": dep_assemblies, "namespaces": dep_namespaces},
         "ciclos": {"namespaces": ciclos_ns, "tipos": ciclos_tipo},
         "naoCobre": list(estrutura.get("naoCobre", [])),
@@ -176,6 +179,8 @@ def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fo
         "pontosDeSequencia": sum(m["pontosDeSequencia"] for m in metodos),
         "instrucoes": sum(m["instrucoes"] for m in metodos),
         "maiorComplexidadeIl": max((metricas.complexidade_il(m["desviosIl"]) for m in metodos), default=None),
+        "maiorComplexidadeDeFonte": max((m["complexidadeDeFonte"] for m in metodos
+                                         if m.get("complexidadeDeFonte") is not None), default=None),
         "metodosNaCoesao": len(metodos_lcom),
         "camposNaCoesao": len(campos_lcom),
         "lcom": _r(metricas.lcom(len(metodos_lcom), acessos)),
@@ -184,6 +189,41 @@ def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fo
         "nivel": nivel,
         "rank": _r(rank),
     }
+
+
+def _metodos_acima_do_limiar(tipo_info: dict[str, dict]) -> list[dict]:
+    """Os metodos que passam de algum limiar do NDepend, com os quatro numeros de cada um.
+
+    So esses entram no `arquitetura.json`: os numeros de TODOS os metodos ja estao no `estrutura.json`, e um
+    produto medio tem dezenas de milhares. Membro que o compilador escreveu fica de fora. Metodo de tipo gerado
+    por ferramenta entra, com a marca, para quem quiser ver; o relatorio e a contagem do resumo o deixam de fora.
+
+    Ordem: quem passa de mais limiares primeiro; depois a maior complexidade de fonte.
+    """
+    linhas = []
+    for nome_do_tipo, t in tipo_info.items():
+        for m in t["metodos"]:
+            if m["sintetizado"]:
+                continue
+            fonte = m.get("complexidadeDeFonte")
+            il = metricas.complexidade_il(m["desviosIl"])
+            acima = metricas.acima_do_limiar(fonte, il, m["pontosDeSequencia"], m["parametros"])
+            if acima:
+                linhas.append({
+                    "tipo": nome_do_tipo,
+                    "nome": m["nome"],
+                    "assembly": t["assembly"],
+                    "arquivo": m["arquivo"],
+                    "linha": m["linha"],
+                    "gerado": bool(t.get("gerado", False)),
+                    "complexidadeDeFonte": fonte,
+                    "complexidadeIl": il,
+                    "linhasLogicas": m["pontosDeSequencia"],
+                    "parametros": m["parametros"],
+                    "acima": acima,
+                })
+    linhas.sort(key=lambda l: (-len(l["acima"]), -(l["complexidadeDeFonte"] or 0), -l["linhasLogicas"], l["tipo"], l["nome"]))
+    return linhas
 
 
 def _pacotes(tipo_info, usa_dentro, usa_fora, usado_por, grupo_de: dict[str, str], terceiro):

@@ -19,6 +19,12 @@ LIMIAR_LCOM_CAMPOS = 10
 LIMIAR_LCOM_METODOS = 10
 COESAO_RELACIONAL_BOA = (1.5, 4.0)
 
+# Por metodo. O NDepend da dois degraus para cada um; aqui fica o primeiro, que e onde ele comeca a avisar.
+LIMIAR_COMPLEXIDADE_DE_FONTE = 15   # "CC > 15 are hard to understand and maintain" (grave acima de 30)
+LIMIAR_COMPLEXIDADE_IL = 20         # "ILCC > 20" (grave acima de 40)
+LIMIAR_LINHAS_LOGICAS = 20          # "NbLinesOfCode > 20" (grave acima de 40)
+LIMIAR_PARAMETROS = 5               # "NbParameters > 5" (grave acima de 8)
+
 
 def instabilidade(ca: int, ce: int) -> float | None:
     """I = Ce / (Ce + Ca). De 0 (estavel: muitos dependem dele, ele depende de poucos) a 1 (instavel).
@@ -126,3 +132,16 @@ def complexidade_il(desvios: int) -> int:
     esta na maquina de estados, e o numero do corpo proprio fica baixo: para esses, vale a de fonte.
     """
     return 1 + desvios
+
+
+def acima_do_limiar(complexidade_de_fonte: int | None, complexidade_il: int, linhas_logicas: int, parametros: int) -> list[str]:
+    """Em quais dos quatro limiares por metodo o metodo passa. Lista vazia: nada a olhar.
+
+    `None` na complexidade de fonte quer dizer "nao registrada", e nao passa de limiar nenhum.
+    """
+    return [nome for nome, valor, limiar in (
+        ("complexidadeDeFonte", complexidade_de_fonte, LIMIAR_COMPLEXIDADE_DE_FONTE),
+        ("complexidadeIl", complexidade_il, LIMIAR_COMPLEXIDADE_IL),
+        ("linhasLogicas", linhas_logicas, LIMIAR_LINHAS_LOGICAS),
+        ("parametros", parametros, LIMIAR_PARAMETROS),
+    ) if valor is not None and valor > limiar]

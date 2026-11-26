@@ -40,6 +40,7 @@
               "parametros": 0,
               "instrucoes": 135,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 3,
               "arquivo": "Fx.App/Aplicacao.cs",
               "linha": 10,
@@ -198,6 +199,7 @@
               "parametros": 0,
               "instrucoes": 7,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.App/RepositorioEmMemoria.cs",
               "linha": 8,
@@ -216,6 +218,7 @@
               "parametros": 1,
               "instrucoes": 6,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.App/RepositorioEmMemoria.cs",
               "linha": 10,
@@ -234,6 +237,7 @@
               "parametros": 0,
               "instrucoes": 3,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.App/RepositorioEmMemoria.cs",
               "linha": 12,
@@ -317,6 +321,7 @@
       "referencias": [
         "System.Collections",
         "System.Console",
+        "System.Linq",
         "System.Runtime"
       ],
       "tipos": [
@@ -344,6 +349,7 @@
               "parametros": 0,
               "instrucoes": 4,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -360,6 +366,7 @@
               "parametros": 0,
               "instrucoes": 2,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Exe/ClienteGerado.cs",
               "linha": 11,
@@ -431,6 +438,7 @@
               "parametros": 0,
               "instrucoes": 4,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -447,6 +455,7 @@
               "parametros": 0,
               "instrucoes": 2,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Exe/ClienteGerado.cs",
               "linha": 15,
@@ -480,6 +489,710 @@
           ]
         },
         {
+          "nome": "Fx.Exe.Complexidade",
+          "namespace": "Fx.Exe",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "gerado": false,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "interfaces": [],
+          "arquivo": "Fx.Exe/Complexidade.cs",
+          "linha": 8,
+          "campos": [
+            {
+              "nome": "Automatica",
+              "tipo": "System.Int32",
+              "estatico": false,
+              "autoPropriedade": true
+            },
+            {
+              "nome": "_itens",
+              "tipo": "System.Collections.Generic.List`1<System.Int32>",
+              "estatico": false,
+              "autoPropriedade": false
+            },
+            {
+              "nome": "_nome",
+              "tipo": "System.String",
+              "estatico": false,
+              "autoPropriedade": false
+            }
+          ],
+          "metodos": [
+            {
+              "nome": ".ctor(System.Int32)",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 19,
+              "desviosIl": 1,
+              "complexidadeDeFonte": 2,
+              "pontosDeSequencia": 4,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 8,
+              "camposAcessados": [
+                "_itens"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Assincrono3(System.Int32,System.Int32)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 2,
+              "instrucoes": 115,
+              "desviosIl": 0,
+              "complexidadeDeFonte": 3,
+              "pontosDeSequencia": 4,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 67,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Catch3(System.String)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 25,
+              "desviosIl": 1,
+              "complexidadeDeFonte": 3,
+              "pontosDeSequencia": 6,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 40,
+              "camposAcessados": [
+                "_itens"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Coalesce2(System.String)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 6,
+              "desviosIl": 1,
+              "complexidadeDeFonte": 2,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 44,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Continue4(System.Int32[])",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 41,
+              "desviosIl": 5,
+              "complexidadeDeFonte": 4,
+              "pontosDeSequencia": 9,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 32,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "DoNaoConta1(System.Int32)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 18,
+              "desviosIl": 2,
+              "complexidadeDeFonte": 1,
+              "pontosDeSequencia": 3,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 24,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "E2(System.Int32,System.Int32)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 2,
+              "instrucoes": 9,
+              "desviosIl": 2,
+              "complexidadeDeFonte": 2,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 36,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "ExpressaoSwitchNaoConta1(System.Int32)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 25,
+              "desviosIl": 7,
+              "complexidadeDeFonte": 1,
+              "pontosDeSequencia": 6,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 50,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "For2(System.Int32)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 27,
+              "desviosIl": 3,
+              "complexidadeDeFonte": 2,
+              "pontosDeSequencia": 6,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 26,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "ForEach2(System.Int32[])",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 33,
+              "desviosIl": 3,
+              "complexidadeDeFonte": 2,
+              "pontosDeSequencia": 7,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 28,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Goto3(System.Int32)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 19,
+              "desviosIl": 3,
+              "complexidadeDeFonte": 3,
+              "pontosDeSequencia": 5,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 34,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "If2(System.Int32)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 16,
+              "desviosIl": 2,
+              "complexidadeDeFonte": 2,
+              "pontosDeSequencia": 3,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 18,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "IfElseIf3(System.Int32)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 27,
+              "desviosIl": 3,
+              "complexidadeDeFonte": 3,
+              "pontosDeSequencia": 5,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 20,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "LambdaEFuncaoLocal3(System.Int32[])",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 46,
+              "desviosIl": 2,
+              "complexidadeDeFonte": 3,
+              "pontosDeSequencia": 5,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 54,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "NuloCondicionalNaoConta1(System.String)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 10,
+              "desviosIl": 2,
+              "complexidadeDeFonte": 1,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 46,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Ou3(System.Int32,System.Int32,System.Int32)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 3,
+              "instrucoes": 12,
+              "desviosIl": 2,
+              "complexidadeDeFonte": 3,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 38,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Padroes3(System.Int32)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 17,
+              "desviosIl": 3,
+              "complexidadeDeFonte": 3,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 48,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Reto1()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 2,
+              "desviosIl": 0,
+              "complexidadeDeFonte": 1,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 16,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Sobrecarga1(System.Int32)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 2,
+              "desviosIl": 0,
+              "complexidadeDeFonte": 1,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 75,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Sobrecarga2(System.String)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 8,
+              "desviosIl": 2,
+              "complexidadeDeFonte": 2,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 77,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Switch4(System.Int32)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 24,
+              "desviosIl": 5,
+              "complexidadeDeFonte": 4,
+              "pontosDeSequencia": 4,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 30,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Ternario2(System.Int32)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 7,
+              "desviosIl": 2,
+              "complexidadeDeFonte": 2,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 42,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "While2(System.Int32)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 19,
+              "desviosIl": 3,
+              "complexidadeDeFonte": 2,
+              "pontosDeSequencia": 3,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 22,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "get_Automatica()",
+              "especie": "acessor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 0,
+              "instrucoes": 3,
+              "desviosIl": 0,
+              "complexidadeDeFonte": 1,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 90,
+              "camposAcessados": [
+                "Automatica"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "get_Nome()",
+              "especie": "acessor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 7,
+              "desviosIl": 1,
+              "complexidadeDeFonte": 2,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 84,
+              "camposAcessados": [
+                "_nome"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "get_Total()",
+              "especie": "acessor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 11,
+              "desviosIl": 2,
+              "complexidadeDeFonte": 2,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 88,
+              "camposAcessados": [
+                "_itens"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "set_Automatica(System.Int32)",
+              "especie": "acessor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": true,
+              "parametros": 1,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "complexidadeDeFonte": 1,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 90,
+              "camposAcessados": [
+                "Automatica"
+              ],
+              "metodosChamados": []
+            },
+            {
+              "nome": "set_Nome(System.String)",
+              "especie": "acessor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 14,
+              "desviosIl": 1,
+              "complexidadeDeFonte": 2,
+              "pontosDeSequencia": 2,
+              "arquivo": "Fx.Exe/Complexidade.cs",
+              "linha": 85,
+              "camposAcessados": [
+                "_nome"
+              ],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "System.Boolean",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 3,
+                "corpo": 13
+              }
+            },
+            {
+              "tipo": "System.Collections.Generic.List`1",
+              "assembly": "System.Collections",
+              "origens": {
+                "campo": 1,
+                "corpo": 9
+              }
+            },
+            {
+              "tipo": "System.Diagnostics.DebuggerBrowsableAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Diagnostics.DebuggerStepThroughAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Exception",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 2
+              }
+            },
+            {
+              "tipo": "System.FormatException",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Func`2",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 4
+              }
+            },
+            {
+              "tipo": "System.Int32",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 42,
+                "campo": 2,
+                "corpo": 81
+              }
+            },
+            {
+              "tipo": "System.Linq.Enumerable",
+              "assembly": "System.Linq",
+              "origens": {
+                "corpo": 3
+              }
+            },
+            {
+              "tipo": "System.Nullable`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 3
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 3,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.OverflowException",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.AsyncStateMachineAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 13
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.CompilerGeneratedAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 3
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.IAsyncStateMachine",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 2
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 2
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.YieldAwaitable",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 2
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.YieldAwaitable+YieldAwaiter",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 9
+              }
+            },
+            {
+              "tipo": "System.String",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 8,
+                "campo": 1,
+                "corpo": 6
+              }
+            },
+            {
+              "tipo": "System.Threading.Tasks.Task",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Threading.Tasks.Task`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 3,
+                "corpo": 5
+              }
+            }
+          ]
+        },
+        {
           "nome": "Fx.Exe.ISaudacao",
           "namespace": "Fx.Exe",
           "especie": "interface",
@@ -503,6 +1216,7 @@
               "parametros": 1,
               "instrucoes": 0,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -553,6 +1267,7 @@
               "parametros": 0,
               "instrucoes": 4,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -569,6 +1284,7 @@
               "parametros": 1,
               "instrucoes": 4,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Exe/Saudacao.cs",
               "linha": 11,
@@ -640,6 +1356,7 @@
               "parametros": 0,
               "instrucoes": 4,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -656,6 +1373,7 @@
               "parametros": 1,
               "instrucoes": 39,
               "desviosIl": 1,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 4,
               "arquivo": "Fx.Exe/Program.cs",
               "linha": 5,
@@ -783,6 +1501,7 @@
               "parametros": 0,
               "instrucoes": 4,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -799,6 +1518,7 @@
               "parametros": 0,
               "instrucoes": 2,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Ciclo/Ping.cs",
               "linha": 8,
@@ -863,6 +1583,7 @@
               "parametros": 0,
               "instrucoes": 4,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -879,6 +1600,7 @@
               "parametros": 0,
               "instrucoes": 2,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Ciclo/Pong.cs",
               "linha": 7,
@@ -956,6 +1678,7 @@
               "parametros": 0,
               "instrucoes": 4,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -972,6 +1695,7 @@
               "parametros": 0,
               "instrucoes": 6,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Coesao/Coesa.cs",
               "linha": 9,
@@ -991,6 +1715,7 @@
               "parametros": 0,
               "instrucoes": 13,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Coesao/Coesa.cs",
               "linha": 11,
@@ -1065,6 +1790,7 @@
               "parametros": 0,
               "instrucoes": 4,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -1081,6 +1807,7 @@
               "parametros": 0,
               "instrucoes": 10,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Coesao/SemCoesao.cs",
               "linha": 9,
@@ -1099,6 +1826,7 @@
               "parametros": 0,
               "instrucoes": 10,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Coesao/SemCoesao.cs",
               "linha": 11,
@@ -1166,6 +1894,7 @@
               "parametros": 0,
               "instrucoes": 7,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Dominio/Entidade.cs",
               "linha": 6,
@@ -1184,6 +1913,7 @@
               "parametros": 0,
               "instrucoes": 3,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Dominio/Entidade.cs",
               "linha": 6,
@@ -1302,6 +2032,7 @@
               "parametros": 1,
               "instrucoes": 0,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -1318,6 +2049,7 @@
               "parametros": 0,
               "instrucoes": 0,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -1395,6 +2127,7 @@
               "parametros": 1,
               "instrucoes": 13,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Dominio/Item.cs",
               "linha": 4,
@@ -1414,6 +2147,7 @@
               "parametros": 2,
               "instrucoes": 10,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Dominio/Item.cs",
               "linha": 4,
@@ -1433,6 +2167,7 @@
               "parametros": 0,
               "instrucoes": 3,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -1451,6 +2186,7 @@
               "parametros": 2,
               "instrucoes": 9,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -1470,6 +2206,7 @@
               "parametros": 1,
               "instrucoes": 29,
               "desviosIl": 4,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -1491,6 +2228,7 @@
               "parametros": 1,
               "instrucoes": 5,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -1509,6 +2247,7 @@
               "parametros": 0,
               "instrucoes": 19,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -1530,6 +2269,7 @@
               "parametros": 1,
               "instrucoes": 25,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -1549,6 +2289,7 @@
               "parametros": 0,
               "instrucoes": 25,
               "desviosIl": 1,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -1567,6 +2308,7 @@
               "parametros": 0,
               "instrucoes": 3,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -1583,6 +2325,7 @@
               "parametros": 0,
               "instrucoes": 3,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Dominio/Item.cs",
               "linha": 4,
@@ -1601,6 +2344,7 @@
               "parametros": 0,
               "instrucoes": 3,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Dominio/Item.cs",
               "linha": 4,
@@ -1619,6 +2363,7 @@
               "parametros": 2,
               "instrucoes": 13,
               "desviosIl": 4,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -1637,6 +2382,7 @@
               "parametros": 2,
               "instrucoes": 6,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 0,
               "arquivo": null,
               "linha": null,
@@ -1655,6 +2401,7 @@
               "parametros": 1,
               "instrucoes": 4,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Dominio/Item.cs",
               "linha": 4,
@@ -1673,6 +2420,7 @@
               "parametros": 1,
               "instrucoes": 4,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Dominio/Item.cs",
               "linha": 4,
@@ -1835,6 +2583,7 @@
               "parametros": 0,
               "instrucoes": 10,
               "desviosIl": 0,
+              "complexidadeDeFonte": null,
               "pontosDeSequencia": 2,
               "arquivo": "Fx.Nucleo/Dominio/Pedido.cs",
               "linha": 6,
@@ -1854,6 +2603,7 @@
               "parametros": 1,
               "instrucoes": 17,
               "desviosIl": 1,
+              "complexidadeDeFonte": 2,
               "pontosDeSequencia": 3,
               "arquivo": "Fx.Nucleo/Dominio/Pedido.cs",
               "linha": 10,
@@ -1873,6 +2623,7 @@
               "parametros": 0,
               "instrucoes": 4,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Dominio/Pedido.cs",
               "linha": 18,
@@ -1891,6 +2642,7 @@
               "parametros": 0,
               "instrucoes": 16,
               "desviosIl": 1,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 2,
               "arquivo": "Fx.Nucleo/Dominio/Pedido.cs",
               "linha": 16,
@@ -2038,6 +2790,7 @@
               "parametros": 1,
               "instrucoes": 7,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 2,
               "arquivo": "Fx.Nucleo/Servicos/ServicoDePedidos.cs",
               "linha": 12,
@@ -2056,6 +2809,7 @@
               "parametros": 1,
               "instrucoes": 175,
               "desviosIl": 0,
+              "complexidadeDeFonte": 3,
               "pontosDeSequencia": 6,
               "arquivo": "Fx.Nucleo/Servicos/ServicoDePedidos.cs",
               "linha": 31,
@@ -2074,6 +2828,7 @@
               "parametros": 0,
               "instrucoes": 3,
               "desviosIl": 0,
+              "complexidadeDeFonte": 1,
               "pontosDeSequencia": 1,
               "arquivo": "Fx.Nucleo/Servicos/ServicoDePedidos.cs",
               "linha": 37,
@@ -2092,6 +2847,7 @@
               "parametros": 2,
               "instrucoes": 213,
               "desviosIl": 0,
+              "complexidadeDeFonte": 2,
               "pontosDeSequencia": 12,
               "arquivo": "Fx.Nucleo/Servicos/ServicoDePedidos.cs",
               "linha": 15,
@@ -2319,7 +3075,8 @@
     "uso de nameof(X) e de constante de outro tipo: o compilador troca pelo valor e nao sobra referencia no IL",
     "tipo declarado com 'file' (C# 11): o nome gerado pelo compilador faz ele ser tratado como codigo gerado",
     "lambda, async, iterador ou funcao local em metodo com sobrecarga: o codigo gerado e somado a todas as sobrecargas de mesmo nome",
-    "chamada por reflexao, dynamic ou injecao de dependencia configurada por texto"
+    "chamada por reflexao, dynamic ou injecao de dependencia configurada por texto",
+    "complexidade de fonte de codigo que nao e C#, de construtor sem declaracao (implicito ou primario) e de membro que o compilador escreveu"
   ],
   "avisos": []
 }

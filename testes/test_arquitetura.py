@@ -131,6 +131,7 @@ USA_NO_PRODUTO = {
     # gerados por ferramenta: ficam no modelo, com a marca
     "Fx.Exe.ClienteGerado": {"Fx.Exe.ClienteGerado+Resposta"},
     "Fx.Exe.ClienteGerado+Resposta": set(),
+    "Fx.Exe.Complexidade": set(),
 }
 
 
@@ -214,7 +215,7 @@ def test_namespaces_e_ciclo_da_fixture():
         ("Fx.App", "Fx.Nucleo.Dominio"): 4, ("Fx.App", "Fx.Nucleo.Servicos"): 1,
         (C + "Ida", C + "Volta"): 1, (C + "Volta", C + "Ida"): 1, ("Fx.Nucleo.Servicos", "Fx.Nucleo.Dominio"): 3,
         ("", "Fx.Exe"): 2}
-    assert DOC["resumo"]["ciclosDeNamespace"] == 1 and DOC["resumo"]["tipos"] == 17
+    assert DOC["resumo"]["ciclosDeNamespace"] == 1 and DOC["resumo"]["tipos"] == 18
 
 
 def test_assembly_de_teste_fica_fora_das_metricas():
@@ -341,7 +342,7 @@ def test_lambda_do_program_conta_no_metodo_principal():
 
 def test_pacote_do_executavel():
     exe = ASM["Fx.Exe"]
-    assert (exe["tipos"], exe["tiposAbstratos"], exe["ca"], exe["ceNoProduto"]) == (5, 1, 0, 0)
+    assert (exe["tipos"], exe["tiposAbstratos"], exe["ca"], exe["ceNoProduto"]) == (6, 1, 0, 0)
     assert (exe["usa"], exe["usadoPor"]) == ([], [])                # nao referencia os outros dois projetos
     assert NS[""]["usa"] == ["Fx.Exe"] and NS["Fx.Exe"]["usadoPor"] == [""]
 
@@ -379,10 +380,98 @@ def test_tipo_gerado_por_ferramenta_fica_no_modelo_com_a_marca():
 def test_contagem_de_gerados_no_resumo_e_nos_pacotes():
     assert DOC["resumo"]["tiposGerados"] == 2
     assert (ASM["Fx.Exe"]["tiposGerados"], ASM["Fx.Nucleo"]["tiposGerados"], ASM["Fx.App"]["tiposGerados"]) == (2, 0, 0)
-    assert NS["Fx.Exe"]["tiposGerados"] == 2 and NS["Fx.Exe"]["tipos"] == 4   # os gerados contam no pacote
+    assert NS["Fx.Exe"]["tiposGerados"] == 2 and NS["Fx.Exe"]["tipos"] == 5   # os gerados contam no pacote
 
 
 def test_estrutura_antiga_sem_o_campo_gerado_e_lida_como_nao_gerado():
     antiga = {**ESTRUTURA, "assemblies": [{**a, "tipos": [{k: v for k, v in t.items() if k != "gerado"} for t in a["tipos"]]}
                                           for a in ESTRUTURA["assemblies"]]}
     assert analise.analisar(antiga)["resumo"]["tiposGerados"] == 0
+
+
+# ------------------------------------------------------------------ complexidade de fonte (AB#10874, ADR-0017)
+import re as _re
+
+_COMPLEXIDADE = next(t for a in ESTRUTURA["assemblies"] for t in a["tipos"] if t["nome"] == "Fx.Exe.Complexidade")
+_POR_NOME = {m["nome"].split("(")[0]: m for m in _COMPLEXIDADE["metodos"]}
+_COM_NUMERO = sorted(n for n in _POR_NOME if _re.search(r"\d+$", n))
+
+
+@pytest.mark.parametrize("metodo", _COM_NUMERO)
+def test_complexidade_de_fonte_pela_lista_do_ndepend(metodo):
+    """Fx.Exe/Complexidade.cs tem um metodo por item da lista do NDepend. O numero no fim do nome e o esperado,
+    contado a mao no fonte: 1 + as expressoes da lista. Os que tem "NaoConta" exercitam o que fica de fora."""
+    assert _POR_NOME[metodo]["complexidadeDeFonte"] == int(_re.search(r"\d+$", metodo)[0])
+
+
+def test_a_lista_do_ndepend_esta_toda_coberta_pela_fixture():
+    assert len(_COM_NUMERO) >= 22
+    for item in ("If2", "While2", "For2", "ForEach2", "Switch4", "Continue4", "Goto3", "E2", "Ou3", "Catch3", "Ternario2",
+                 "Coalesce2", "Padroes3", "DoNaoConta1", "NuloCondicionalNaoConta1", "ExpressaoSwitchNaoConta1"):
+        assert item in _POR_NOME, item
+
+
+def test_complexidade_de_construtor_propriedade_e_program():
+    assert _POR_NOME[".ctor"]["complexidadeDeFonte"] == 2            # construtor declarado: 1 + if
+    assert (_POR_NOME["get_Nome"]["complexidadeDeFonte"], _POR_NOME["set_Nome"]["complexidadeDeFonte"]) == (2, 2)
+    assert _POR_NOME["get_Total"]["complexidadeDeFonte"] == 2        # propriedade de expressao: 1 + ?:
+    assert _POR_NOME["get_Automatica"]["complexidadeDeFonte"] == 1
+    programa = next(t for a in ESTRUTURA["assemblies"] for t in a["tipos"] if t["nome"] == "Program")
+    principal = next(m for m in programa["metodos"] if m["nome"].startswith("<Main>$("))
+    assert principal["complexidadeDeFonte"] == 1                     # tres instrucoes soltas e um lambda, sem desvio
+
+
+def test_sem_declaracao_no_fonte_a_complexidade_nao_e_registrada_e_nao_vira_aviso():
+    """Construtor que o compilador cria, metodo de interface e membro de record: `null`, nunca zero nem um."""
+    def de(tipo, prefixo):
+        t = next(t for a in ESTRUTURA["assemblies"] for t in a["tipos"] if t["nome"] == tipo)
+        return next(m for m in t["metodos"] if m["nome"].startswith(prefixo))["complexidadeDeFonte"]
+
+    assert de("Fx.Exe.Saudacao", ".ctor(") is None                   # construtor implicito
+    assert de("Fx.Exe.ISaudacao", "Dizer(") is None                  # sem corpo
+    assert de(D + "Item", "ToString(") is None                       # o compilador escreveu
+    assert de("Fx.Exe.Saudacao", "Dizer(") == 1
+    assert not ESTRUTURA["avisos"]
+
+
+def test_membro_de_expressao_de_um_caractere_vale_uma_linha_logica():
+    """`int Reto1() => 1;`: o corpo tem um caractere, como uma chave. O extrator confere o caractere no fonte."""
+    assert _POR_NOME["Reto1"]["pontosDeSequencia"] == 1 and _POR_NOME["Sobrecarga1"]["pontosDeSequencia"] == 1
+
+
+def test_maior_complexidade_de_fonte_por_tipo():
+    assert TIPO["Fx.Exe.Complexidade"]["maiorComplexidadeDeFonte"] == 4          # Switch4 e Continue4
+    assert TIPO["Fx.Exe.ISaudacao"]["maiorComplexidadeDeFonte"] is None          # so metodo sem corpo
+
+
+def test_limiares_por_metodo():
+    assert metricas.acima_do_limiar(15, 20, 20, 5) == []                          # no limiar nao passa
+    assert metricas.acima_do_limiar(16, 21, 21, 6) == ["complexidadeDeFonte", "complexidadeIl", "linhasLogicas", "parametros"]
+    assert metricas.acima_do_limiar(None, 40, 3, 0) == ["complexidadeIl"]         # nao registrada nao passa de nada
+
+
+def test_metodos_acima_do_limiar_no_documento():
+    """A fixture nao tem metodo grande: a lista sai vazia, e o resumo diz zero."""
+    assert DOC["metodos"] == [] and DOC["resumo"]["metodosAcimaDoLimiar"] == 0
+
+    def metodo(nome, fonte, desvios, linhas, parametros, sintetizado=False):
+        return {"nome": nome, "especie": "metodo", "estatico": False, "abstrato": False, "sintetizado": sintetizado,
+                "camposAcessados": [], "metodosChamados": [], "pontosDeSequencia": linhas, "instrucoes": 9, "desviosIl": desvios,
+                "complexidadeDeFonte": fonte, "parametros": parametros, "arquivo": "src/A.cs", "linha": 7}
+
+    def tipo(nome, metodos, gerado=False):
+        return {"nome": nome, "namespace": "N", "especie": "classe", "abstrato": False, "visibilidade": "public", "gerado": gerado,
+                "arquivo": "src/A.cs", "linha": 1, "campos": [], "metodos": metodos, "dependencias": []}
+
+    doc = analise.analisar({"esquema": analise.ESQUEMA_DA_ESTRUTURA, "assemblies": [{"nome": "A", "temPdb": True, "tipos": [
+        tipo("N.Grande", [metodo("Simples()", 2, 1, 3, 0), metodo("Longo()", 5, 4, 45, 1),
+                          metodo("Enrolado(System.Int32)", 31, 60, 80, 7), metodo("Gerado()", 99, 99, 99, 9, sintetizado=True)]),
+        tipo("N.Cliente", [metodo("Chamar()", 40, 50, 90, 2)], gerado=True),
+    ]}]})
+    assert [(m["tipo"], m["nome"], m["acima"]) for m in doc["metodos"]] == [
+        ("N.Grande", "Enrolado(System.Int32)", ["complexidadeDeFonte", "complexidadeIl", "linhasLogicas", "parametros"]),
+        ("N.Cliente", "Chamar()", ["complexidadeDeFonte", "complexidadeIl", "linhasLogicas"]),
+        ("N.Grande", "Longo()", ["linhasLogicas"]),
+    ]
+    assert doc["metodos"][0]["complexidadeIl"] == 61 and doc["metodos"][1]["gerado"] is True
+    assert doc["resumo"]["metodosAcimaDoLimiar"] == 2                 # o de tipo gerado nao conta

@@ -344,8 +344,11 @@ and close '{' and '}' are not taken account". O prumo contava todos os pontos vi
 | membro de expressão (`=> _a + _b`) | 1 | 1, igual: não tem chave |
 
 **Como o extrator reconhece a chave.** O PDB não diz o que cada ponto é. A regra: ponto que começa e termina
-na mesma linha e tem um caractere de largura. Nenhuma instrução cabe em um caractere. (Decidido com o Daniel
-em 26/11; a alternativa era abrir o arquivo-fonte, o que faria o extrator depender do fonte estar no disco.)
+na mesma linha e tem um caractere de largura, **e cujo caractere no arquivo-fonte é `{` ou `}`**.
+
+*Corrigido no mesmo dia (AB#10874).* A primeira versão olhava só a largura, com o argumento de que nenhuma
+instrução cabe em um caractere. Era falso: o corpo de `int Um() => 1;` tem um caractere, e o método saía com 0
+linha lógica. A fixture de complexidade mostrou o furo. Sem o arquivo no disco, vale só a largura.
 
 O que muda: `pontosDeSequencia` de cada método e de cada tipo, e o total no resumo, sempre para menos.
 O arquivo e a linha de cada método **não mudam**: continuam vindo do primeiro ponto visível, chave ou não.
@@ -409,3 +412,24 @@ Código gerado sem nenhuma marca (entidades de scaffold do EF Core, por exemplo)
 Na fixture `arq`, o projeto `Fx.Exe` ganha `ClienteGerado` (com o atributo) e `ClienteGerado+Resposta`
 (sem atributo, declarado dentro dele): 17 tipos no total, 2 gerados. Os números de `Fx.Nucleo` e `Fx.App`
 não mudam.
+
+## Complexidade de fonte e métricas por método (2026-11-26): escrito ANTES do código do lado Python
+
+Task AB#10874, ADR-0017. O extrator passa a contar a complexidade ciclomática no fonte, pela lista do NDepend, e
+o `arquitetura.json` ganha a visão por método.
+
+Diferença de golden esperada: **nenhuma** nos quatro cenários (`fx-*`), que não rodam a etapa `estrutura`.
+
+| o quê | antes | depois |
+|---|---|---|
+| `estrutura.json`, cada método | sem complexidade de fonte | `complexidadeDeFonte`: 1 + as expressões da lista do NDepend; `null` quando não há declaração no fonte |
+| `arquitetura.json`, cada tipo | só `maiorComplexidadeIl` | também `maiorComplexidadeDeFonte` |
+| `arquitetura.json` | sem lista de métodos | `metodos`: os que passam de algum limiar do NDepend, com os quatro números |
+| relatório, aba Arquitetura | três listas de tipos | mais a lista "métodos que merecem olhar", sem os de tipo gerado |
+| linha lógica de membro de expressão de um caractere (`=> 1`) | 0 (furo da regra das chaves) | 1 |
+
+Limiares do NDepend: complexidade de fonte acima de 15, de IL acima de 20, linhas lógicas acima de 20, parâmetros
+acima de 5.
+
+A fixture `arq` ganha `Fx.Exe/Complexidade.cs`, com um método por item da lista e o valor esperado no nome do
+método. Total: 18 tipos. Os números de `Fx.Nucleo` e `Fx.App` não mudam.

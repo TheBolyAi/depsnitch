@@ -68,6 +68,7 @@ var documento = new Documento(
         "tipo declarado com 'file' (C# 11): o nome gerado pelo compilador faz ele ser tratado como codigo gerado",
         "lambda, async, iterador ou funcao local em metodo com sobrecarga: o codigo gerado e somado a todas as sobrecargas de mesmo nome",
         "chamada por reflexao, dynamic ou injecao de dependencia configurada por texto",
+        "complexidade de fonte de codigo que nao e C#, de construtor sem declaracao (implicito ou primario) e de membro que o compilador escreveu",
     ],
     extrator.Avisos.ToList());
 
