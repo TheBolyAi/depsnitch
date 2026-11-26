@@ -1,6 +1,6 @@
 # 6. O que sai de uma corrida
 
-Definido em 24/11/2026. Descreve a V1; hoje a corrida grava o relatório HTML, o `envelope.json` (desde 26/11, ver [como ler](../envelope.md)), o SBOM e os dois arquivos de arquitetura. Ainda faltam `junit.xml`, `brutos/` e o HTML gerado a partir do JSON.
+Definido em 24/11/2026. Descreve a V1; hoje a corrida grava o relatório HTML, o `envelope.json` e a pasta `brutos/` (desde 26/11, ver [como ler](../envelope.md)), o SBOM e os dois arquivos de arquitetura. Ainda faltam `junit.xml` e o HTML gerado a partir do JSON.
 
 ## Em uma frase
 
@@ -15,7 +15,7 @@ Toda corrida deixa uma pasta com um relatório para gente ler e um arquivo JSON 
 | `sbom.json` | segurança e jurídico | os componentes do produto e as licenças, em CycloneDX |
 | `arquitetura.json` | Arquitetura | métricas por assembly, namespace e tipo, dependências e ciclos |
 | `junit.xml` | GitLab | os testes, para aparecerem no merge request |
-| `brutos/` | quem investiga uma dúvida | a resposta original de cada ferramenta, sem interpretação |
+| `brutos/` | quem investiga uma dúvida | a resposta de cada ferramenta, sem interpretação e já sem dado pessoal |
 
 ## O relatório
 

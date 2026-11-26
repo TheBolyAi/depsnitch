@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import configuracao, envelope, etapa_estrutura, ferramentas, gates, proveniencia, relatorio
+from . import brutos, configuracao, envelope, etapa_estrutura, ferramentas, gates, proveniencia, relatorio
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel,
                      permitir_no_ambiente, repositorio_local)
 
@@ -156,6 +156,8 @@ def cmd_executar(args) -> int:
     saida_artefatos = c.relatorios / f"{c.rotulo}-{carimbo}"
     resultados: list[Resultado] = []
     feitas: list[str] = []    # a etapa de cada Resultado, na mesma ordem: o envelope liga os dois pelo nome
+    respostas: list[tuple[str, list[brutos.Bruto]]] = []    # o que cada ferramenta respondeu, por etapa
+    brutos.recolher()         # nada de uma corrida anterior no mesmo processo
 
     for etapa in etapas:
         if etapa in COM_ARTEFATO:
@@ -171,6 +173,7 @@ def cmd_executar(args) -> int:
             r = Resultado(etapa, etapa, Estado.FALHOU, mensagem=f"excecao nao tratada: {exc}")
         resultados.append(r)
         feitas.append(etapa)
+        respostas.append((etapa, brutos.recolher()))
         print(f" {r.estado.value}, {len(r.achados)} achados, {r.duracao_s:.0f}s")
 
     # So `etapas`: quando nao ha --so ele ja E a lista do perfil. Olhar tambem para o perfil aqui
@@ -183,9 +186,11 @@ def cmd_executar(args) -> int:
             r = Resultado(etapa, etapa, Estado.FALHOU, mensagem=f"excecao nao tratada: {exc}")
         resultados.append(r)
         feitas.append(etapa)
+        respostas.append((etapa, brutos.recolher()))
         print(f" {r.estado.value}, {len(r.achados)} achados, {r.duracao_s:.0f}s")
 
     veredito = avaliar_corrida(p, resultados, alvo)
+    pasta_dos_brutos = brutos.gravar(saida_artefatos, respostas, envelope.Limpador(alvo))
 
     duracao = time.monotonic() - inicio
     destino = c.relatorios / f"{c.rotulo}-{carimbo}.html"
@@ -212,6 +217,8 @@ def cmd_executar(args) -> int:
     print(f"[prumo] relatorio: {destino}")
     if json_da_corrida:
         print(f"[prumo] json     : {json_da_corrida}")
+    if pasta_dos_brutos:
+        print(f"[prumo] brutos   : {pasta_dos_brutos}")
     for g in veredito.gates:
         print(f"[prumo] {g.nome}: {g.estado} - {g.motivo}")
     print(f"[prumo] veredito: {veredito.frase} (codigo {veredito.codigo})")

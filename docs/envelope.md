@@ -11,6 +11,7 @@ Ao terminar, o prumo mostra o caminho:
 ```text
 [prumo] relatorio: ...\relatorios\meu-produto-20261126-141012.html
 [prumo] json     : ...\relatorios\meu-produto-20261126-141012\envelope.json
+[prumo] brutos   : ...\relatorios\meu-produto-20261126-141012\brutos
 ```
 
 ## Como conferir uma corrida pelo JSON
@@ -65,9 +66,33 @@ Para validar um arquivo à mão:
 .venv\Scripts\python -c "import json,sys; from prumo import envelope; print(envelope.validar(json.load(open(sys.argv[1], encoding='utf-8'))) or 'valido')" caminho\envelope.json
 ```
 
+## A pasta `brutos/`
+
+Ao lado do `envelope.json` fica a pasta `brutos/`, com o que cada ferramenta respondeu antes de o prumo interpretar. Use quando o número do relatório parecer estranho e você quiser ver o que a ferramenta disse.
+
+| Arquivo | O que é |
+|---|---|
+| `segredos.gitleaks.json` | a resposta do gitleaks |
+| `dependencias.osv-scanner.json` | a resposta do osv-scanner |
+| `dependencias-dotnet.dotnet-list.txt` | a saída do `dotnet list package --vulnerable` |
+| `sast.semgrep.json` | a resposta do semgrep |
+| `sast-dotnet.build-analisadores.log` | o log do build com os analisadores ligados |
+| `testes.build.log` | o log do build |
+| `testes.testes-0.trx`, `testes.testes-1.trx`... | o resultado de cada projeto de teste, na ordem da configuração |
+| `indice.json` | a lista dos arquivos, com a etapa e o código de saída de cada ferramenta |
+
+O nome é sempre `<etapa>.<arquivo>`. As etapas `sbom` e `estrutura` não têm arquivo aqui: a resposta delas já fica na pasta da corrida (`sbom-dotnet.json`, `estrutura.json`).
+
+Três coisas a saber:
+
+1. **A resposta é limpa antes de ser gravada.** Sai sem autor, e-mail, mensagem e data de commit, sem nome de máquina e sem caminho de pasta local. Arquivo do repositório aparece com caminho relativo. Por isso o arquivo não é, byte a byte, o que a ferramenta escreveu.
+2. **Caminho de fora do repositório é cortado até o fim da linha** e vira `<caminho local>`. Em log de build, a linha que aponta para o SDK ou para o cache do NuGet perde o final.
+3. **A resposta fica guardada mesmo quando a etapa falha.** É quando ela mais ajuda.
+
+Só entra a resposta principal de cada etapa. Comando auxiliar (`dotnet restore`, `docker`, `git`) não entra.
+
 ## O que ainda não está no arquivo
 
-- A saída original de cada ferramenta, na pasta `brutos/`.
 - O número de arquivos, projetos ou commits que cada etapa leu (`alcance.elegiveis` e `alcance.analisados`).
 - O bloco `testes`, com os totais por projeto. Hoje sai `null`; os testes aparecem como achados da etapa `testes`.
 - A comparação com a branch principal (`corrida.linhaDeBase`).

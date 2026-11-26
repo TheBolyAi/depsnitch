@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from . import brutos
 from .nucleo import (
     Achado,
     Estado,
@@ -48,6 +49,8 @@ def segredos(alvo: Path, perfil: dict) -> Resultado:
         alvo,
         timeout=perfil.get("timeouts", {}).get("segredos", 1800),
     )
+    brutos.guardar("gitleaks.json", s.out, s.codigo,
+                   pessoais=("Author", "Email", "Message", "Date"), sigilosas=("Secret", "Match"))
     if s.expirou:
         return Resultado("gitleaks", "segredos", Estado.TIMEOUT, s.duracao_s, s.err)
 
@@ -124,6 +127,7 @@ def dependencias_osv(alvo: Path, perfil: dict) -> Resultado:
         alvo,
         timeout=perfil.get("timeouts", {}).get("dependencias", 1800),
     )
+    brutos.guardar("osv-scanner.json", s.out, s.codigo)
     if s.expirou:
         return Resultado("osv-scanner", "dependencias", Estado.TIMEOUT, s.duracao_s, s.err)
 
@@ -253,6 +257,7 @@ def dependencias_dotnet(alvo: Path, perfil: dict) -> Resultado:
         cwd=alvo,
         timeout=900,
     )
+    brutos.guardar("dotnet-list.txt", s.out, s.codigo)
     if s.expirou:
         return Resultado("dotnet-vulnerable", "dependencias", Estado.TIMEOUT, s.duracao_s, s.err)
     falta = prova_dotnet_list(s.codigo, s.out, s.err)
@@ -357,6 +362,7 @@ def sast(alvo: Path, perfil: dict) -> Resultado:
         timeout=perfil.get("timeouts", {}).get("sast", 5400),
         entrypoint="",
     )
+    brutos.guardar("semgrep.json", s.out, s.codigo)
     if s.expirou:
         return Resultado("semgrep", "sast", Estado.TIMEOUT, s.duracao_s, s.err)
 
@@ -482,6 +488,7 @@ def sast_dotnet(alvo: Path, perfil: dict) -> Resultado:
         cwd=alvo,
         timeout=perfil.get("timeouts", {}).get("sast", 5400),
     )
+    brutos.guardar("build-analisadores.log", s.out, s.codigo)
     if s.expirou:
         return Resultado("roslyn", "sast", Estado.TIMEOUT, s.duracao_s, s.err)
 
@@ -666,6 +673,7 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
         return Resultado("dotnet-test", "testes", Estado.PULADA, mensagem="perfil sem dotnet.solution valido")
 
     b = rodar(["dotnet", "build", str(alvo / sln), "--nologo", "--no-incremental"], cwd=alvo, timeout=2700)
+    brutos.guardar("build.log", b.out, b.codigo)
     # Distintos: o mesmo arquivo compila uma vez por TFM/projeto e o warning sai repetido.
     warnings = len({l.strip() for l in b.out.splitlines() if ": warning " in l})
     gasto = b.duracao_s
@@ -725,6 +733,7 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
         t = rodar(["dotnet", "test", str(caminho), "--nologo", "--logger", f"trx;LogFileName={nome_trx}",
                    "--results-directory", str(trx_dir)], cwd=alvo, timeout=3600)
         gasto += t.duracao_s
+        brutos.guardar_arquivo(f"testes-{i}.trx", trx_dir / nome_trx, t.codigo)
         achados.append(_achado_teste(proj, t, trx_dir / nome_trx))
 
     estado = Estado.OK

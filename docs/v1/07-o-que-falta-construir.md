@@ -14,13 +14,13 @@ Estado em 26/11/2026. Esta página muda a cada entrega.
 | Versões usadas na corrida, no relatório | branch, aguardando merge |
 | **Item 1:** `.prumo.yml` no repositório do produto (AB#10822) | branch `10822-prumo-yml`, aguardando merge |
 | **Item 2:** diagramas de arquitetura no relatório (AB#10813) | branch `10813-diagramas`, aguardando merge |
-| **Item 3, primeira parte:** `envelope.json` em toda corrida, validado contra o schema (AB#10811) | branch `10811-envelope`, aguardando merge |
+| **Item 3, duas partes:** `envelope.json` em toda corrida, validado contra o schema, e a pasta `brutos/` (AB#10811) | branch `10811-envelope`, aguardando merge |
 
 Oito branches estão enviadas e sem merge request, nesta ordem: `sast-csharp-adr15`, `10818-prova-dependencias`, `10810-onda1-integridade`, `10812-onda8-estrutura`, `docs-v1`, `10822-prumo-yml`, `10813-diagramas`, `10811-envelope`.
 
 ## Falta, em ordem
 
-Os itens 1 e 2 foram entregues em 24/11. O item 3 está pela metade: o `envelope.json` sai desde 26/11; faltam a pasta `brutos/`, os números de alcance de cada etapa e o HTML gerado a partir do JSON.
+Os itens 1 e 2 foram entregues em 24/11. O item 3 está pela metade: o `envelope.json` sai desde 26/11; a pasta `brutos/` também. Faltam os números de alcance de cada etapa e o HTML gerado a partir do JSON.
 
 Cada item só depende dos que vêm antes dele.
 
