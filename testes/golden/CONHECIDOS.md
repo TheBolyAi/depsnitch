@@ -331,3 +331,22 @@ declarado e nenhum acessor. Mudam os tipos com propriedade automática.
 
 Campos novos por tipo: `metodosNaCoesao` e `camposNaCoesao`, o M e o F usados na conta. `metodos` e `campos`
 continuam sendo o total. `gruposDeCoesao` não muda: já ignorava acessor.
+
+### 2. Linhas lógicas (`pontosDeSequencia`)
+
+O NDepend conta os pontos de sequência do PDB e avisa: "sequence points which correspond to C# braces open
+and close '{' and '}' are not taken account". O prumo contava todos os pontos visíveis.
+
+| o quê | antes | depois (NDepend) |
+|---|---|---|
+| `int Id() { return _id; }` | 3 (`{`, `return`, `}`) | 1 |
+| método de corpo vazio (`{ }`) | 2 | 0 |
+| membro de expressão (`=> _a + _b`) | 1 | 1, igual: não tem chave |
+
+**Como o extrator reconhece a chave.** O PDB não diz o que cada ponto é. A regra: ponto que começa e termina
+na mesma linha e tem um caractere de largura. Nenhuma instrução cabe em um caractere. (Decidido com o Daniel
+em 26/11; a alternativa era abrir o arquivo-fonte, o que faria o extrator depender do fonte estar no disco.)
+
+O que muda: `pontosDeSequencia` de cada método e de cada tipo, e o total no resumo, sempre para menos.
+O arquivo e a linha de cada método **não mudam**: continuam vindo do primeiro ponto visível, chave ou não.
+A fixture `arq` é regravada (`testes/fixtures/arq/estrutura.json`).

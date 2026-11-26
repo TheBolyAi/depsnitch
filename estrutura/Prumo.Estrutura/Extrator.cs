@@ -380,6 +380,7 @@ public sealed class Extrator
 
         var pontos = corpos.SelectMany(c => c.DebugInformation.SequencePoints).Where(p => !p.IsHidden).ToList();
         var inicio = pontos.OrderBy(p => p.StartLine).FirstOrDefault();
+        var linhasLogicas = pontos.Count(p => !PontoDeChave(p));
         // O primeiro ponto do corpo proprio da a linha da declaracao; metodo async ou iterador so tem pontos no gerado.
         var proprio = metodo.HasBody ? metodo.DebugInformation.SequencePoints.FirstOrDefault(p => !p.IsHidden) : null;
         var local = proprio ?? inicio;
@@ -394,12 +395,21 @@ public sealed class Extrator
             metodo.Parameters.Count,
             corpos.Sum(c => c.Body.Instructions.Count),
             metodo.HasBody ? DesviosDistintos(metodo.Body) : 0,
-            pontos.Count,
+            linhasLogicas,
             local is null ? null : Relativo(local.Document.Url),
             local?.StartLine,
             campos.ToList(),
             chamados.ToList());
     }
+
+    /// <summary>O ponto de sequencia de uma chave, "{" ou "}". Nao e linha de codigo.</summary>
+    /// <remarks>
+    /// Definicao de linha logica do NDepend: "sequence points which correspond to C# braces open and close
+    /// '{' and '}' are not taken account". O PDB nao diz o que cada ponto e; a chave e o unico ponto que
+    /// comeca e termina na mesma linha com um caractere de largura. Nenhuma instrucao cabe em um caractere.
+    /// </remarks>
+    private static bool PontoDeChave(SequencePoint ponto) =>
+        ponto.StartLine == ponto.EndLine && ponto.EndColumn - ponto.StartColumn == 1;
 
     private static bool DoTipo(TypeReference referencia, TypeDefinition tipo) =>
         ReferenceEquals(SemArgumentos(referencia), tipo) || SemArgumentos(referencia).FullName == tipo.FullName;

@@ -282,3 +282,28 @@ def test_tipos_da_fixture_com_propriedade_automatica_ficam_sem_lcom():
         assert t["metodosNaCoesao"] <= t["metodos"] and t["camposNaCoesao"] <= t["campos"]
         if t["camposNaCoesao"] == 0:
             assert t["lcom"] is None and t["lcomHs"] is None, t["nome"]
+
+
+# ------------------------------------------------------------------ linhas logicas sem as chaves (AB#10872)
+def test_linhas_logicas_nao_contam_as_chaves():
+    """`ServicoDePedidos.CriarAsync`, contado a mao no fonte da fixture (Fx.Nucleo/Servicos/ServicoDePedidos.cs):
+
+    - `await Task.Yield();` e `var pedido = new Pedido();`                         2
+    - o `foreach`, que o compilador divide em quatro pontos (foreach, colecao, in, variavel)   4
+    - o corpo do lambda `i.Preco >= minimo`                                        1
+    - `pedido.Adicionar(item);`, `Registrar(pedido);` e `return pedido;`           3
+    - na funcao local: `_repositorio.Salvar(novo);` e `_criados++;`                2
+
+    Total 12. As quatro chaves (as do metodo e as da funcao local) ficam de fora: com elas dava 16.
+    """
+    servico = next(t for a in ESTRUTURA["assemblies"] for t in a["tipos"] if t["nome"] == S + "ServicoDePedidos")
+    criar = next(m for m in servico["metodos"] if m["nome"].startswith("CriarAsync("))
+    assert criar["pontosDeSequencia"] == 12
+    assert criar["linha"] is not None      # a posicao continua vindo do primeiro ponto visivel
+
+
+def test_membro_de_expressao_vale_uma_linha_logica():
+    """`public int Soma() => _a + _b;` nao tem chave: e 1 antes e depois."""
+    coesa = next(t for a in ESTRUTURA["assemblies"] for t in a["tipos"] if t["nome"] == K + "Coesa")
+    soma = next(m for m in coesa["metodos"] if m["nome"] == "Soma()")
+    assert soma["pontosDeSequencia"] == 1

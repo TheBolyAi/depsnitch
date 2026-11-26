@@ -39,7 +39,7 @@
               "parametros": 0,
               "instrucoes": 135,
               "desviosIl": 0,
-              "pontosDeSequencia": 5,
+              "pontosDeSequencia": 3,
               "arquivo": "Fx.App/Aplicacao.cs",
               "linha": 10,
               "camposAcessados": [],
@@ -1404,7 +1404,7 @@
               "parametros": 1,
               "instrucoes": 17,
               "desviosIl": 1,
-              "pontosDeSequencia": 5,
+              "pontosDeSequencia": 3,
               "arquivo": "Fx.Nucleo/Dominio/Pedido.cs",
               "linha": 10,
               "camposAcessados": [
@@ -1605,7 +1605,7 @@
               "parametros": 1,
               "instrucoes": 175,
               "desviosIl": 0,
-              "pontosDeSequencia": 8,
+              "pontosDeSequencia": 6,
               "arquivo": "Fx.Nucleo/Servicos/ServicoDePedidos.cs",
               "linha": 31,
               "camposAcessados": [
@@ -1641,7 +1641,7 @@
               "parametros": 2,
               "instrucoes": 213,
               "desviosIl": 0,
-              "pontosDeSequencia": 16,
+              "pontosDeSequencia": 12,
               "arquivo": "Fx.Nucleo/Servicos/ServicoDePedidos.cs",
               "linha": 15,
               "camposAcessados": [

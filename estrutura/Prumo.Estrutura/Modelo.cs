@@ -54,7 +54,7 @@ public sealed record Campo(string Nome, string Tipo, bool Estatico, bool AutoPro
 /// <param name="Sintetizado">O compilador escreveu o metodo inteiro: acessor de propriedade automatica e os membros de record (Equals, ToString, copia...).</param>
 /// <param name="Instrucoes">Instrucoes IL, do corpo e do codigo gerado para ele.</param>
 /// <param name="DesviosIl">Destinos distintos de desvio no IL, so do corpo proprio. A complexidade de IL e 1 + este numero.</param>
-/// <param name="PontosDeSequencia">Pontos de sequencia visiveis do PDB (linhas logicas), do corpo e do codigo gerado.</param>
+/// <param name="PontosDeSequencia">Linhas logicas: pontos de sequencia visiveis do PDB, do corpo e do codigo gerado, sem os das chaves.</param>
 /// <param name="CamposAcessados">Campos de instancia do proprio tipo que o metodo le ou grava.</param>
 /// <param name="MetodosChamados">Metodos do proprio tipo que o metodo chama.</param>
 public sealed record Metodo(
