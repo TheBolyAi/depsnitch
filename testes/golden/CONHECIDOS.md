@@ -309,3 +309,25 @@ Uma mudança de comportamento, fora dos golden:
 |---|---|---|
 | perfil **sem** a chave `dotnet.test_projects`, com projeto de teste no repositório | `teste-fora-do-perfil`: o projeto não rodava e o G1 saía "não executado" | o projeto roda. Projeto de teste novo entra sozinho |
 | perfil com a chave, mesmo vazia (`test_projects: []`) | vale a lista | igual: vale a lista |
+
+## Métricas de arquitetura pela definição do NDepend (2026-11-26): escrito ANTES do código
+
+Task AB#10872. A conferência manual dos números no piloto achou quatro pontos em que o prumo se afasta da
+definição do NDepend (`ndepend.com/docs/code-metrics`, relida em 26/11). Cada correção entra separada.
+
+Diferença de golden esperada: **nenhuma** nos quatro cenários (`fx-*`), que não rodam a etapa `estrutura`.
+O que muda é o `arquitetura.json` e a aba Arquitetura do relatório.
+
+### 1. LCOM e LCOM HS
+
+| o quê | antes | depois (NDepend) |
+|---|---|---|
+| M, os métodos | todos, inclusive `get`/`set` de propriedade e `add`/`remove` de evento | sem os acessores. Construtor e método estático continuam contando |
+| F, os campos de instância | todos, inclusive o campo que o compilador cria para propriedade automática | só os campos declarados |
+| classe só com propriedades automáticas | LCOM perto de 1 (no piloto, uma entidade com 124 propriedades dava 0,9887) | `null`: sem campo declarado, a conta não se aplica |
+
+Na fixture `arq`: `Coesa` (0,3333 e 0,5) e `SemCoesao` (0,6667 e 1,0) **não mudam**, porque só têm campo
+declarado e nenhum acessor. Mudam os tipos com propriedade automática.
+
+Campos novos por tipo: `metodosNaCoesao` e `camposNaCoesao`, o M e o F usados na conta. `metodos` e `campos`
+continuam sendo o total. `gruposDeCoesao` não muda: já ignorava acessor.

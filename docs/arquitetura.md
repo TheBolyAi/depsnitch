@@ -72,7 +72,8 @@ Há também `instabilidade`, `distancia` e `zona` sem o sufixo. São os mesmos c
 | `ca` | quantos tipos do produto usam este | alto: é um tipo central; teste e revisão rendem mais aqui |
 | `ce` | quantos tipos este usa | acima de 50: depende de coisas demais |
 | `gruposDeCoesao` | em quantos grupos os métodos se dividem, sem campo nem chamada em comum entre os grupos | 1 é o normal; 2 ou mais: a classe junta coisas que não conversam e pode ser dividida nesses grupos |
-| `lcom`, `lcomHs` | falta de coesão, nas duas fórmulas clássicas | `lcom` acima de 0,8 em classe com mais de 10 campos e 10 métodos |
+| `lcom`, `lcomHs` | falta de coesão, nas duas fórmulas clássicas | `lcom` acima de 0,8 em classe com mais de 10 campos e 10 métodos. Vazio (`null`): a classe não tem campo declarado, e a conta não se aplica |
+| `metodosNaCoesao`, `camposNaCoesao` | os métodos e os campos que entram no `lcom` | não contam `get`/`set` de propriedade nem o campo de propriedade automática, como no NDepend. Uma classe só de propriedades fica com 0 campos aqui |
 | `maiorComplexidadeIl` | a complexidade do método mais complicado, medida no binário | acima de 20 é difícil de manter; acima de 40, dividir |
 | `pontosDeSequencia` | linhas lógicas de código do tipo | |
 | `nivel` | camada | vazio: o tipo está num ciclo ou depende de um |

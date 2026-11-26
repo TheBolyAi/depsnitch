@@ -225,3 +225,60 @@ def test_nenhum_caminho_absoluto_nem_nome_de_maquina_na_estrutura():
     assert ":\\\\" not in texto and str(Path.home().name) not in texto
     arquivos = {t["arquivo"] for a in ESTRUTURA["assemblies"] for t in a["tipos"] if t["arquivo"]}
     assert all(not a.startswith("/") and "\\" not in a for a in arquivos)
+
+
+# ------------------------------------------------------------------ LCOM pela definicao do NDepend (AB#10872)
+def _metodo(nome, especie="metodo", campos=(), chama=(), sintetizado=False, estatico=False):
+    return {"nome": nome, "especie": especie, "estatico": estatico, "abstrato": False, "sintetizado": sintetizado,
+            "camposAcessados": list(campos), "metodosChamados": list(chama), "pontosDeSequencia": 1, "instrucoes": 1, "desviosIl": 0}
+
+
+def _tipo(campos, metodos):
+    return {"nome": "X.T", "namespace": "X", "assembly": "X", "especie": "classe", "abstrato": False, "visibilidade": "public",
+            "arquivo": None, "linha": None, "metodos": metodos,
+            "campos": [{"nome": n, "tipo": "System.Int32", "estatico": False, "autoPropriedade": auto} for n, auto in campos]}
+
+
+def _medir(tipo):
+    return analise._metricas_do_tipo(tipo, set(), set(), set(), 0, 1.0)
+
+
+def test_classe_so_de_propriedades_automaticas_nao_tem_lcom():
+    """Duas propriedades automaticas e dois metodos que as leem. Pelo NDepend: M = 3 (construtor e os dois
+    metodos), F = 0. Sem campo declarado, LCOM nao se aplica. Antes saia 0,875 numa classe igual do piloto."""
+    t = _medir(_tipo(
+        [("Total", True), ("Parte", True)],
+        [_metodo(".ctor()", "construtor"),
+         _metodo("CalcularTotal()", chama=["get_Total()", "set_Total(System.Int32)"]),
+         _metodo("CalcularParte()", chama=["get_Parte()", "set_Parte(System.Int32)"]),
+         _metodo("get_Total()", "acessor", ["Total"], sintetizado=True), _metodo("set_Total(System.Int32)", "acessor", ["Total"], sintetizado=True),
+         _metodo("get_Parte()", "acessor", ["Parte"], sintetizado=True), _metodo("set_Parte(System.Int32)", "acessor", ["Parte"], sintetizado=True)]))
+    assert (t["metodos"], t["campos"]) == (7, 2)                      # o total continua sendo o total
+    assert (t["metodosNaCoesao"], t["camposNaCoesao"]) == (3, 0)
+    assert t["lcom"] is None and t["lcomHs"] is None
+    assert t["gruposDeCoesao"] == 2                                   # os dois calculos nao conversam: isso nao mudou
+
+
+def test_lcom_com_campo_declarado_e_propriedade_escrita_a_mao():
+    """Campos _x e _y; propriedade X escrita a mao (le _x); propriedade automatica Nome.
+    M = construtor, Dobrar, Zerar, Fabrica (estatico) = 4. F = _x, _y = 2 (Nome e de propriedade automatica).
+    MF(_x) = construtor, Dobrar = 2 (o get_X le _x, mas acessor nao esta em M). MF(_y) = construtor, Zerar = 2.
+    LCOM = 1 - 4/(4*2) = 0,5.  LCOM HS = (4 - 4/2)/(4 - 1) = 0,6667."""
+    t = _medir(_tipo(
+        [("_x", False), ("_y", False), ("Nome", True)],
+        [_metodo(".ctor()", "construtor", ["_x", "_y", "Nome"]),
+         _metodo("Dobrar()", campos=["_x"]), _metodo("Zerar()", campos=["_y"]),
+         _metodo("Fabrica()", estatico=True),
+         _metodo("get_X()", "acessor", ["_x"]),
+         _metodo("get_Nome()", "acessor", ["Nome"], sintetizado=True), _metodo("set_Nome(System.String)", "acessor", ["Nome"], sintetizado=True)]))
+    assert (t["metodosNaCoesao"], t["camposNaCoesao"]) == (4, 2)
+    assert (t["lcom"], t["lcomHs"]) == (0.5, 0.6667)
+
+
+def test_tipos_da_fixture_com_propriedade_automatica_ficam_sem_lcom():
+    com_auto = [t for t in DOC["tipos"] if t["campos"] > t["camposNaCoesao"]]
+    assert com_auto, "a fixture deveria ter ao menos um tipo com propriedade automatica"
+    for t in DOC["tipos"]:
+        assert t["metodosNaCoesao"] <= t["metodos"] and t["camposNaCoesao"] <= t["campos"]
+        if t["camposNaCoesao"] == 0:
+            assert t["lcom"] is None and t["lcomHs"] is None, t["nome"]

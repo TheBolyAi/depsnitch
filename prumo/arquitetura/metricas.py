@@ -68,7 +68,9 @@ def coesao_relacional(relacoes_internas: int, tipos: int) -> float | None:
 def lcom(metodos: int, acessos_por_campo: Sequence[int]) -> float | None:
     """LCOM = 1 - soma(MF) / (M x F). De 0 (todo metodo usa todo campo) a 1 (nenhum metodo usa campo).
 
-    M = metodos do tipo, F = campos de instancia, MF = quantos metodos acessam cada campo.
+    M = metodos do tipo, sem get/set de propriedade nem add/remove de evento; F = campos de instancia, sem o
+    campo de propriedade automatica; MF = quantos metodos de M acessam cada campo. Quem aplica as exclusoes e
+    quem chama (`analise._metricas_do_tipo`).
     """
     f = len(acessos_por_campo)
     return None if metodos == 0 or f == 0 else 1.0 - sum(acessos_por_campo) / (metodos * f)

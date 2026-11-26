@@ -112,13 +112,23 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
 def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fora: set, nivel, rank: float) -> dict:
     """Metricas de um tipo.
 
-    Para a coesao, M segue o NDepend (todo metodo: estatico, construtor, acessor), com uma excecao: os
-    metodos que o compilador escreve para um `record` (Equals, ToString, copia...) ficam de fora. Ninguem os
-    escreveu, e um record de dois campos sairia com coesao pessima sem ter defeito nenhum.
+    LCOM e LCOM HS seguem o NDepend ("Code Metrics Definitions", relida em 26/11/2026):
+
+    - M conta metodo estatico, de instancia e construtor, "but not properties get/set and events add/remove
+      methods";
+    - F sao os campos de instancia, e "properties and events backing fields are not counted";
+    - MF e quantos metodos de M acessam o campo direto. Ler a propriedade nao conta como acessar o campo.
+
+    Sem essas duas exclusoes, toda classe de dados sai com LCOM perto de 1 sem ter defeito nenhum.
+
+    Uma excecao que e do prumo: os metodos que o compilador escreve para um `record` (Equals, ToString,
+    copia...) ficam de fora de tudo. Ninguem os escreveu.
     """
     metodos = [m for m in t["metodos"] if not (m["sintetizado"] and m["especie"] != "acessor")]
     campos = sorted(c["nome"] for c in t["campos"] if not c["estatico"])
-    acessos = [sum(1 for m in metodos if c in m["camposAcessados"]) for c in campos]
+    metodos_lcom = [m for m in metodos if m["especie"] != "acessor"]
+    campos_lcom = sorted(c["nome"] for c in t["campos"] if not c["estatico"] and not c["autoPropriedade"])
+    acessos = [sum(1 for m in metodos_lcom if c in m["camposAcessados"]) for c in campos_lcom]
 
     # Grupos de coesao (LCOM4): so metodo que alguem escreveu e que opera sobre a instancia.
     # - construtor fica de fora: inicializa tudo e juntaria todos os grupos num so;
@@ -152,8 +162,10 @@ def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fo
         "pontosDeSequencia": sum(m["pontosDeSequencia"] for m in metodos),
         "instrucoes": sum(m["instrucoes"] for m in metodos),
         "maiorComplexidadeIl": max((metricas.complexidade_il(m["desviosIl"]) for m in metodos), default=None),
-        "lcom": _r(metricas.lcom(len(metodos), acessos)),
-        "lcomHs": _r(metricas.lcom_hs(len(metodos), acessos)),
+        "metodosNaCoesao": len(metodos_lcom),
+        "camposNaCoesao": len(campos_lcom),
+        "lcom": _r(metricas.lcom(len(metodos_lcom), acessos)),
+        "lcomHs": _r(metricas.lcom_hs(len(metodos_lcom), acessos)),
         "gruposDeCoesao": grupos,
         "nivel": nivel,
         "rank": _r(rank),
