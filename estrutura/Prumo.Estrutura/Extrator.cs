@@ -146,6 +146,7 @@ public sealed class Extrator
             Especie(tipo),
             tipo.IsInterface || (tipo.IsAbstract && !tipo.IsSealed),
             tipo.IsAbstract && tipo.IsSealed,
+            Nomes.GeradoPorFerramenta(tipo),
             Visibilidade(tipo),
             tipo.BaseType is null ? null : Nomes.Completo(SemArgumentos(tipo.BaseType)),
             tipo.Interfaces.Select(i => Nomes.Completo(SemArgumentos(i.InterfaceType))).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList(),

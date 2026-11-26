@@ -100,6 +100,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
             "assemblies": len(assemblies),
             "namespaces": len(namespaces),
             "tipos": len(tipos),
+            "tiposGerados": sum(1 for t in tipos if t["gerado"]),
             "metodos": sum(t["metodos"] for t in tipos),
             "pontosDeSequencia": sum(t["pontosDeSequencia"] for t in tipos),
             "ciclosDeNamespace": len(ciclos_ns),
@@ -161,6 +162,9 @@ def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fo
         "assembly": t["assembly"],
         "especie": t["especie"],
         "abstrato": t["abstrato"],
+        # Uma ferramenta escreveu o tipo. Ele fica no grafo e nas metricas (outros dependem dele); a marca
+        # serve para ele nao entrar em lista nem em regra, como o "not my code" do NDepend.
+        "gerado": bool(t.get("gerado", False)),
         "visibilidade": t["visibilidade"],
         "arquivo": t["arquivo"],
         "linha": t["linha"],
@@ -233,6 +237,7 @@ def _pacotes(tipo_info, usa_dentro, usa_fora, usado_por, grupo_de: dict[str, str
             "nome": g,
             "tipos": len(dentro),
             "tiposAbstratos": abstratos,
+            "tiposGerados": sum(1 for t in dentro if tipo_info[t].get("gerado")),
             "ca": ca,
             "ce": ce,
             "ceNoProduto": len(saem_produto),

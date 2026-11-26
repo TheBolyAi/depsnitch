@@ -20,7 +20,7 @@ from prumo.nucleo import Estado, Saida
 
 FIXTURE = Path(__file__).parent / "fixtures" / "arq"
 ESTRUTURA = json.loads((FIXTURE / "estrutura.json").read_text(encoding="utf-8"))
-RESUMO_CERTO = "prumo-estrutura: 3 assemblies, 15 tipos, 123 dependencias, 0 avisos\n"
+RESUMO_CERTO = "prumo-estrutura: 3 assemblies, 17 tipos, 131 dependencias, 0 avisos\n"
 
 
 def test_projetos_da_solution_independe_do_idioma():
@@ -59,7 +59,7 @@ def test_prova_do_extrator(codigo, out, estrutura, esperado):
 def test_achados_trazem_o_resumo_e_um_por_ciclo_de_namespace():
     achados = E.achados_da_analise(analise.analisar(ESTRUTURA))
     assert [a.regra for a in achados] == ["estrutura-lida", "ciclo-de-namespace"]
-    assert achados[0].titulo == "3 assembly(ies), 8 namespace(s), 15 tipo(s), 37 metodo(s)"
+    assert achados[0].titulo == "3 assembly(ies), 8 namespace(s), 17 tipo(s), 41 metodo(s)"
     assert "Fx.Nucleo.Ciclo.Ida, Fx.Nucleo.Ciclo.Volta" in achados[1].detalhe
     assert achados[1].severidade.value == "media"
 

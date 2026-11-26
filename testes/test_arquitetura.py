@@ -128,6 +128,9 @@ USA_NO_PRODUTO = {
     "Fx.Exe.ISaudacao": set(),
     "Fx.Exe.Saudacao": {"Fx.Exe.ISaudacao"},
     "Program": {"Fx.Exe.ISaudacao", "Fx.Exe.Saudacao"},                 # os dois typeof e o new dentro do lambda
+    # gerados por ferramenta: ficam no modelo, com a marca
+    "Fx.Exe.ClienteGerado": {"Fx.Exe.ClienteGerado+Resposta"},
+    "Fx.Exe.ClienteGerado+Resposta": set(),
 }
 
 
@@ -211,7 +214,7 @@ def test_namespaces_e_ciclo_da_fixture():
         ("Fx.App", "Fx.Nucleo.Dominio"): 4, ("Fx.App", "Fx.Nucleo.Servicos"): 1,
         (C + "Ida", C + "Volta"): 1, (C + "Volta", C + "Ida"): 1, ("Fx.Nucleo.Servicos", "Fx.Nucleo.Dominio"): 3,
         ("", "Fx.Exe"): 2}
-    assert DOC["resumo"]["ciclosDeNamespace"] == 1 and DOC["resumo"]["tipos"] == 15
+    assert DOC["resumo"]["ciclosDeNamespace"] == 1 and DOC["resumo"]["tipos"] == 17
 
 
 def test_assembly_de_teste_fica_fora_das_metricas():
@@ -338,7 +341,7 @@ def test_lambda_do_program_conta_no_metodo_principal():
 
 def test_pacote_do_executavel():
     exe = ASM["Fx.Exe"]
-    assert (exe["tipos"], exe["tiposAbstratos"], exe["ca"], exe["ceNoProduto"]) == (3, 1, 0, 0)
+    assert (exe["tipos"], exe["tiposAbstratos"], exe["ca"], exe["ceNoProduto"]) == (5, 1, 0, 0)
     assert (exe["usa"], exe["usadoPor"]) == ([], [])                # nao referencia os outros dois projetos
     assert NS[""]["usa"] == ["Fx.Exe"] and NS["Fx.Exe"]["usadoPor"] == [""]
 
@@ -361,3 +364,25 @@ def test_tipos_de_mesmo_nome_em_assemblies_diferentes_nao_se_sobrescrevem():
     assert (por_nome["A.Servico"]["ca"], por_nome["B.Servico"]["ca"]) == (1, 1)      # cada servico tem o seu Program
     assert por_nome["Program (A)"]["ceNoProduto"] == 1 and doc["resumo"]["tipos"] == 4
     assert {(d["de"], d["para"]) for d in doc["dependencias"]["namespaces"]} == {("", "A"), ("", "B")}
+
+
+# ------------------------------------------------------------------ tipo gerado por ferramenta (AB#10872)
+def test_tipo_gerado_por_ferramenta_fica_no_modelo_com_a_marca():
+    """Fx.Exe/ClienteGerado.cs: a classe tem [GeneratedCode]; a classe de dentro nao tem, mas esta dentro dela."""
+    gerados = sorted(t["nome"] for t in DOC["tipos"] if t["gerado"])
+    assert gerados == ["Fx.Exe.ClienteGerado", "Fx.Exe.ClienteGerado+Resposta"]
+    assert TIPO["Program"]["gerado"] is False                         # o Program e codigo escrito, apesar da marca do compilador
+    # continua no grafo: a dependencia entre os dois gerados aparece como qualquer outra
+    assert TIPO["Fx.Exe.ClienteGerado"]["ceNoProduto"] == 1 and TIPO["Fx.Exe.ClienteGerado+Resposta"]["ca"] == 1
+
+
+def test_contagem_de_gerados_no_resumo_e_nos_pacotes():
+    assert DOC["resumo"]["tiposGerados"] == 2
+    assert (ASM["Fx.Exe"]["tiposGerados"], ASM["Fx.Nucleo"]["tiposGerados"], ASM["Fx.App"]["tiposGerados"]) == (2, 0, 0)
+    assert NS["Fx.Exe"]["tiposGerados"] == 2 and NS["Fx.Exe"]["tipos"] == 4   # os gerados contam no pacote
+
+
+def test_estrutura_antiga_sem_o_campo_gerado_e_lida_como_nao_gerado():
+    antiga = {**ESTRUTURA, "assemblies": [{**a, "tipos": [{k: v for k, v in t.items() if k != "gerado"} for t in a["tipos"]]}
+                                          for a in ESTRUTURA["assemblies"]]}
+    assert analise.analisar(antiga)["resumo"]["tiposGerados"] == 0

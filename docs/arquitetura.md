@@ -95,6 +95,7 @@ Está escrito também no `naoCobre` de cada `arquitetura.json`.
 - **Lambda, `async`, iterador ou função local em método com sobrecarga:** o código gerado é somado a todas as sobrecargas de mesmo nome.
 - **Complexidade de método `async` ou iterador:** no binário, os desvios ficam na máquina de estados, e o número sai baixo.
 - **Código de `Program.cs` sem classe declarada:** entra. O compilador cria a classe `Program`, que aparece no namespace global (nome vazio no JSON, "(namespace global)" no relatório). É por ela que um serviço registrado só na inicialização aparece como usado.
+- **Código gerado por ferramenta** (cliente de serviço gerado, saída de `[GeneratedRegex]`): entra no grafo e nas métricas dos pacotes, porque outros tipos dependem dele, mas sai das listas de "tipos que merecem olhar". No JSON cada tipo traz `gerado`, e os pacotes e o resumo trazem `tiposGerados`. O prumo reconhece pelo atributo `[GeneratedCode]`, no tipo ou em quem o contém; código gerado sem marca nenhuma, como entidades de scaffold do EF Core, conta como escrito à mão.
 - **Projeto de teste:** fica fora das métricas de propósito. Um projeto de teste depende do produto inteiro, e faria todo assembly parecer mais estável do que é.
 
 ## Deu problema

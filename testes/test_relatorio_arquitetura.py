@@ -133,3 +133,24 @@ def test_namespace_global_aparece_com_nome_no_relatorio_e_vazio_no_documento():
     assert any(n["nome"] == "" for n in DOC["namespaces"])           # o documento original nao foi alterado
     html = RA.secao(DOC)
     assert "(namespace global)" in html and "data-de=''" not in html
+
+
+def _tipo_de_lista(nome, ca, gerado=False, arquivo="src/A.cs"):
+    return {"nome": nome, "ca": ca, "ce": 1, "ceNoProduto": 1, "rank": 1.0, "gruposDeCoesao": 3, "metodos": 4, "campos": 2,
+            "arquivo": arquivo, "linha": 1, "gerado": gerado}
+
+
+def test_tipo_gerado_por_ferramenta_fica_fora_das_listas_e_e_contado():
+    """O tipo mais usado e gerado (como um cliente SOAP commitado): nao entra em nenhuma das tres listas."""
+    tipos = [_tipo_de_lista("Cliente.Resposta", 138, gerado=True, arquivo="src/Reference.cs"),
+             _tipo_de_lista("Cliente.Canal", 9, gerado=True, arquivo=None),
+             _tipo_de_lista("Dominio.Pedido", 7)]
+    html = RA.tipos_que_merecem_olhar(tipos)
+    assert "Dominio.<wbr>Pedido" in html and "Cliente.<wbr>Resposta" not in html and "Cliente.<wbr>Canal" not in html
+    assert "<b>2 tipo(s) gerado(s) por ferramenta</b>" in html
+    assert "1 de src/Reference.cs" in html and "1 sem arquivo no repositório (gerados durante o build)" in html
+
+
+def test_sem_tipo_gerado_nao_ha_nota():
+    assert RA.nota_dos_gerados([_tipo_de_lista("Dominio.Pedido", 7)]) == ""
+    assert "gerado(s) por ferramenta" in RA.secao(DOC)               # a fixture tem dois

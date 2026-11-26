@@ -383,3 +383,29 @@ dependências do outro se perdiam. O mesmo valia para qualquer tipo declarado co
 | tipo de nome único | `Espaco.Tipo` | igual |
 
 A dependência já trazia o assembly do tipo usado; a análise passa a usá-lo para achar o tipo certo.
+
+### 4. Tipo gerado por ferramenta
+
+Medido no piloto em 26/11: 205 de 1.046 tipos têm o atributo `[GeneratedCode]`, 202 deles de um cliente SOAP
+gerado e commitado, incluindo o tipo mais usado do produto. Tirar esses tipos do modelo faria o acoplamento
+com o cliente parecer acoplamento com biblioteca de terceiros.
+
+Decisão do Daniel em 26/11, igual à do NDepend ("não é meu código"): **o tipo fica no grafo e nas métricas,
+com uma marca**, e sai das listas que pedem ação.
+
+| o quê | antes | depois |
+|---|---|---|
+| tipo com `[GeneratedCode]`, ou declarado dentro de um | tipo comum | igual nas métricas, com `gerado: true` |
+| tipo declarado dentro de um tipo que o compilador criou (saída de `[GeneratedRegex]`) | tipo comum | igual nas métricas, com `gerado: true` |
+| listas "tipos que merecem olhar" do relatório | incluíam tipo gerado | só tipo escrito por alguém; o relatório diz quantos gerados ficaram de fora e de que arquivos vêm |
+| Ca, Ce, instabilidade, abstração dos pacotes | contam o tipo gerado | iguais: continuam contando |
+
+Campos novos: `gerado` por tipo; `tiposGerados` por assembly, por namespace e no resumo.
+
+**Como o extrator reconhece.** O tipo, ou algum tipo que o contém, tem o atributo
+`System.CodeDom.Compiler.GeneratedCodeAttribute`; ou algum tipo que o contém foi criado pelo compilador.
+Código gerado sem nenhuma marca (entidades de scaffold do EF Core, por exemplo) não é reconhecido.
+
+Na fixture `arq`, o projeto `Fx.Exe` ganha `ClienteGerado` (com o atributo) e `ClienteGerado+Resposta`
+(sem atributo, declarado dentro dele): 17 tipos no total, 2 gerados. Os números de `Fx.Nucleo` e `Fx.App`
+não mudam.

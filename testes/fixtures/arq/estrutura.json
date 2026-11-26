@@ -22,6 +22,7 @@
           "especie": "classe",
           "abstrato": false,
           "estatico": true,
+          "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
           "interfaces": [],
@@ -170,6 +171,7 @@
           "especie": "classe",
           "abstrato": false,
           "estatico": false,
+          "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
           "interfaces": [
@@ -319,11 +321,171 @@
       ],
       "tipos": [
         {
+          "nome": "Fx.Exe.ClienteGerado",
+          "namespace": "Fx.Exe",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "gerado": true,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "interfaces": [],
+          "arquivo": "Fx.Exe/ClienteGerado.cs",
+          "linha": 11,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Chamar()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 2,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/ClienteGerado.cs",
+              "linha": 11,
+              "camposAcessados": [],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "Fx.Exe.ClienteGerado+Resposta",
+              "assembly": "Fx.Exe",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.CodeDom.Compiler.GeneratedCodeAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Exe.ClienteGerado+Resposta",
+          "namespace": "Fx.Exe",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "gerado": true,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "interfaces": [],
+          "arquivo": "Fx.Exe/ClienteGerado.cs",
+          "linha": 15,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": []
+            },
+            {
+              "nome": "Codigo()",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 2,
+              "desviosIl": 0,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Exe/ClienteGerado.cs",
+              "linha": 15,
+              "camposAcessados": [],
+              "metodosChamados": []
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "System.Int32",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            }
+          ]
+        },
+        {
           "nome": "Fx.Exe.ISaudacao",
           "namespace": "Fx.Exe",
           "especie": "interface",
           "abstrato": true,
           "estatico": false,
+          "gerado": false,
           "visibilidade": "public",
           "base": null,
           "interfaces": [],
@@ -371,6 +533,7 @@
           "especie": "classe",
           "abstrato": false,
           "estatico": false,
+          "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
           "interfaces": [
@@ -459,6 +622,7 @@
           "especie": "classe",
           "abstrato": false,
           "estatico": false,
+          "gerado": false,
           "visibilidade": "internal",
           "base": "System.Object",
           "interfaces": [],
@@ -601,6 +765,7 @@
           "especie": "classe",
           "abstrato": false,
           "estatico": false,
+          "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
           "interfaces": [],
@@ -680,6 +845,7 @@
           "especie": "classe",
           "abstrato": false,
           "estatico": false,
+          "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
           "interfaces": [],
@@ -759,6 +925,7 @@
           "especie": "classe",
           "abstrato": false,
           "estatico": false,
+          "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
           "interfaces": [],
@@ -867,6 +1034,7 @@
           "especie": "classe",
           "abstrato": false,
           "estatico": false,
+          "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
           "interfaces": [],
@@ -973,6 +1141,7 @@
           "especie": "classe",
           "abstrato": true,
           "estatico": false,
+          "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
           "interfaces": [],
@@ -1071,6 +1240,7 @@
           "especie": "enum",
           "abstrato": false,
           "estatico": false,
+          "gerado": false,
           "visibilidade": "public",
           "base": "System.Enum",
           "interfaces": [],
@@ -1114,6 +1284,7 @@
           "especie": "interface",
           "abstrato": true,
           "estatico": false,
+          "gerado": false,
           "visibilidade": "public",
           "base": null,
           "interfaces": [],
@@ -1191,6 +1362,7 @@
           "especie": "classe",
           "abstrato": false,
           "estatico": false,
+          "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
           "interfaces": [
@@ -1632,6 +1804,7 @@
           "especie": "classe",
           "abstrato": false,
           "estatico": false,
+          "gerado": false,
           "visibilidade": "public",
           "base": "Fx.Nucleo.Dominio.Entidade",
           "interfaces": [],
@@ -1834,6 +2007,7 @@
           "especie": "classe",
           "abstrato": false,
           "estatico": false,
+          "gerado": false,
           "visibilidade": "public",
           "base": "System.Object",
           "interfaces": [],

@@ -251,11 +251,30 @@ def _lista_de_tipos(titulo: str, explicacao: str, tipos: list[dict], colunas: li
             f"<table class='arq-tab'><thead><tr><th>tipo</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div>")
 
 
+def nota_dos_gerados(tipos: list[dict]) -> str:
+    """Quantos tipos uma ferramenta escreveu e de onde vem. Vazio se nao ha nenhum."""
+    gerados = [t for t in tipos if t.get("gerado")]
+    if not gerados:
+        return ""
+    por_arquivo: dict[str, int] = {}
+    for t in gerados:
+        origem = t.get("arquivo") or ""
+        por_arquivo[origem] = por_arquivo.get(origem, 0) + 1
+    maiores = sorted(por_arquivo.items(), key=lambda p: (-p[1], p[0]))
+    de_onde = "; ".join(f"{_n(n)} de {_e(arq)}" if arq else f"{_n(n)} sem arquivo no repositório (gerados durante o build)"
+                        for arq, n in maiores[:3]) + ("; e outros" if len(maiores) > 3 else "")
+    return (f"<p class='arq-nota'><b>{_n(len(gerados))} tipo(s) gerado(s) por ferramenta</b> ficam fora das listas abaixo: "
+            f"ninguém os escreveu, então não há o que revisar neles. Continuam no grafo e nas métricas dos pacotes, "
+            f"porque outros tipos dependem deles. De onde vêm: {de_onde}.</p>")
+
+
 def tipos_que_merecem_olhar(tipos: list[dict], quantos: int = 8) -> str:
+    nota = nota_dos_gerados(tipos)
+    tipos = [t for t in tipos if not t.get("gerado")]
     centrais = sorted(tipos, key=lambda t: (-t["ca"], t["nome"]))[:quantos]
     dependentes = sorted(tipos, key=lambda t: (-t["ceNoProduto"], t["nome"]))[:quantos]
     divididos = sorted((t for t in tipos if (t["gruposDeCoesao"] or 0) >= 2), key=lambda t: (-t["gruposDeCoesao"], t["nome"]))[:quantos]
-    return "<div class='arq-grade'>" + "".join([
+    return nota + "<div class='arq-grade'>" + "".join([
         _lista_de_tipos("Tipos mais usados", "Muita gente depende deles: um defeito aqui se espalha, e é onde teste e revisão rendem mais.",
                         [t for t in centrais if t["ca"] > 0], [("usado por", "ca"), ("rank", "rank")]),
         _lista_de_tipos("Tipos que mais dependem de outros", "Quebram quando os outros mudam. Acima de 50 no total é dependência demais.",

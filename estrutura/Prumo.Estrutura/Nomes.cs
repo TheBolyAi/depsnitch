@@ -22,6 +22,25 @@ public static partial class Nomes
         membro.HasCustomAttributes && membro.CustomAttributes.Any(a =>
             a.AttributeType.FullName == "System.Runtime.CompilerServices.CompilerGeneratedAttribute");
 
+    /// <summary>Tipo que uma ferramenta escreveu, e nao uma pessoa: cliente de servico gerado, saida de gerador de fonte.</summary>
+    /// <remarks>
+    /// Vale para o tipo com o atributo GeneratedCode, para o que esta declarado dentro dele, e para o que esta
+    /// declarado dentro de um tipo criado pelo compilador (a saida do GeneratedRegex fica assim).
+    /// O tipo continua no modelo: outros dependem dele. A marca serve para ele nao entrar em lista nem em regra.
+    /// </remarks>
+    public static bool GeradoPorFerramenta(TypeDefinition tipo)
+    {
+        for (var atual = tipo; atual is not null; atual = atual.DeclaringType)
+        {
+            if (atual.HasCustomAttributes && atual.CustomAttributes.Any(a =>
+                    a.AttributeType.FullName == "System.CodeDom.Compiler.GeneratedCodeAttribute"))
+                return true;
+            if (!ReferenceEquals(atual, tipo) && TipoGerado(atual))
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>Tipo criado pelo compilador: closure, maquina de estados, tipo anonimo, atributo embutido.</summary>
     /// <remarks>O Program de instrucoes de nivel superior tem a marca de gerado, mas e codigo que alguem escreveu.</remarks>
     public static bool TipoGerado(TypeDefinition tipo) =>

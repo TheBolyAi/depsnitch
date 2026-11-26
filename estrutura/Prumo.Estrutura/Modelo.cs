@@ -29,6 +29,7 @@ public sealed record Montagem(
 /// <param name="Nome">Nome completo; tipo aninhado usa <c>+</c>, generico usa <c>`N</c>.</param>
 /// <param name="Especie">classe, interface, struct, enum ou delegate.</param>
 /// <param name="Abstrato">Interface ou classe abstrata (classe estatica nao conta).</param>
+/// <param name="Gerado">Uma ferramenta escreveu o tipo (atributo GeneratedCode, ou declarado dentro de tipo gerado). Fica no modelo, com a marca.</param>
 /// <param name="Dependencias">Outros tipos que este usa, de qualquer assembly, com a origem do uso.</param>
 public sealed record Tipo(
     string Nome,
@@ -36,6 +37,7 @@ public sealed record Tipo(
     string Especie,
     bool Abstrato,
     bool Estatico,
+    bool Gerado,
     string Visibilidade,
     string? Base,
     IReadOnlyList<string> Interfaces,
