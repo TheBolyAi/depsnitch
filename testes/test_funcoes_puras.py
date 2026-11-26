@@ -462,3 +462,24 @@ def test_apagar_arvore_remove_arquivo_somente_leitura(tmp_path):
 
 def test_apagar_arvore_de_pasta_que_nao_existe_e_sucesso(tmp_path):
     assert N.apagar_arvore(tmp_path / "nao-existe") is True
+
+
+# --------------------------------------------------------------------------- docker_disponivel
+@pytest.mark.parametrize("codigo, out, esperado", [
+    (0, "27.4.0\n", (True, "27.4.0")),
+    # CLI 27.4.0 com o daemon parado: codigo 0, saida vazia, erro no stderr
+    (0, "\n", (False, "daemon do Docker nao respondeu (Docker Desktop fechado?)")),
+    (0, "", (False, "daemon do Docker nao respondeu (Docker Desktop fechado?)")),
+    (1, "", (False, "daemon do Docker nao respondeu (Docker Desktop fechado?)")),
+])
+def test_docker_so_esta_disponivel_se_o_daemon_disser_a_versao(monkeypatch, codigo, out, esperado):
+    from prumo import nucleo
+    monkeypatch.setattr(nucleo, "tem_executavel", lambda nome: True)
+    monkeypatch.setattr(nucleo, "rodar", lambda cmd, **k: nucleo.Saida(codigo, out, "error during connect", 0.1))
+    assert nucleo.docker_disponivel() == esperado
+
+
+def test_docker_fora_do_path_nao_esta_disponivel(monkeypatch):
+    from prumo import nucleo
+    monkeypatch.setattr(nucleo, "tem_executavel", lambda nome: False)
+    assert nucleo.docker_disponivel() == (False, "docker nao esta no PATH")

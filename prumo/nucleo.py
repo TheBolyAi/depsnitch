@@ -169,11 +169,15 @@ def docker_disponivel() -> tuple[bool, str]:
 
     O Docker Desktop fechado deixa o CLI funcionando e o daemon morto, e o erro que sai dai
     ('cannot find the file specified' no named pipe) nao parece com 'o Docker esta fechado'.
+
+    O codigo de saida sozinho nao serve: com o daemon parado, o `docker info --format` do CLI 27.4.0 sai
+    com codigo 0, saida vazia e o erro no stderr (medido em 26/11/2026). Sem a versao do servidor na
+    saida, o daemon nao respondeu.
     """
     if not tem_executavel("docker"):
         return False, "docker nao esta no PATH"
     s = rodar(["docker", "info", "--format", "{{.ServerVersion}}"], timeout=30)
-    if s.codigo != 0:
+    if s.codigo != 0 or not s.out.strip():
         return False, "daemon do Docker nao respondeu (Docker Desktop fechado?)"
     return True, s.out.strip()
 
