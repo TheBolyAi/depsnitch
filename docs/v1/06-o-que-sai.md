@@ -1,6 +1,6 @@
 # 6. O que sai de uma corrida
 
-Definido em 24/11/2026. Descreve a V1; hoje a corrida grava o relatório HTML, o SBOM e os dois arquivos de arquitetura.
+Definido em 24/11/2026. Descreve a V1; hoje a corrida grava o relatório HTML, o `envelope.json` (desde 26/11, ver [como ler](../envelope.md)), o SBOM e os dois arquivos de arquitetura. Ainda faltam `junit.xml`, `brutos/` e o HTML gerado a partir do JSON.
 
 ## Em uma frase
 

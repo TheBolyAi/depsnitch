@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import configuracao, etapa_estrutura, ferramentas, gates, proveniencia, relatorio
+from . import configuracao, envelope, etapa_estrutura, ferramentas, gates, proveniencia, relatorio
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel,
                      permitir_no_ambiente, repositorio_local)
 
@@ -138,7 +138,9 @@ def _corrida_do_repositorio(args) -> Corrida:
 
 def cmd_executar(args) -> int:
     inicio = time.monotonic()  # a copia do repositorio conta: e parte do tempo que o dev espera (DES-001 c)
+    comecou_em = datetime.now().astimezone()
     c = _corrida_por_perfil(args) if args.perfil else _corrida_do_repositorio(args)
+    clone_s = time.monotonic() - inicio
     p, alvo, commit = c.perfil, c.alvo, c.commit
     etapas = [args.so] if args.so else p.get("etapas", [])
     permitir_no_ambiente((p.get("ambiente") or {}).get("permitir"))
@@ -153,6 +155,7 @@ def cmd_executar(args) -> int:
     carimbo = f"{datetime.now():%Y%m%d-%H%M%S}"
     saida_artefatos = c.relatorios / f"{c.rotulo}-{carimbo}"
     resultados: list[Resultado] = []
+    feitas: list[str] = []    # a etapa de cada Resultado, na mesma ordem: o envelope liga os dois pelo nome
 
     for etapa in etapas:
         if etapa in COM_ARTEFATO:
@@ -167,6 +170,7 @@ def cmd_executar(args) -> int:
         except Exception as exc:  # noqa: BLE001 — nenhuma ferramenta pode derrubar a corrida
             r = Resultado(etapa, etapa, Estado.FALHOU, mensagem=f"excecao nao tratada: {exc}")
         resultados.append(r)
+        feitas.append(etapa)
         print(f" {r.estado.value}, {len(r.achados)} achados, {r.duracao_s:.0f}s")
 
     # So `etapas`: quando nao ha --so ele ja E a lista do perfil. Olhar tambem para o perfil aqui
@@ -178,22 +182,41 @@ def cmd_executar(args) -> int:
         except Exception as exc:  # noqa: BLE001 — nenhuma ferramenta pode derrubar a corrida
             r = Resultado(etapa, etapa, Estado.FALHOU, mensagem=f"excecao nao tratada: {exc}")
         resultados.append(r)
+        feitas.append(etapa)
         print(f" {r.estado.value}, {len(r.achados)} achados, {r.duracao_s:.0f}s")
 
     veredito = avaliar_corrida(p, resultados, alvo)
 
     duracao = time.monotonic() - inicio
     destino = c.relatorios / f"{c.rotulo}-{carimbo}.html"
+    versoes = proveniencia.coletar(RAIZ, alvo, etapas)
     relatorio.gerar(c.rotulo, c.ref, commit, resultados, destino, duracao,
                     veredito=veredito, repo=c.repo,
-                    proveniencia=proveniencia.coletar(RAIZ, alvo, etapas),
+                    proveniencia=versoes,
                     arquitetura=_arquitetura_da_corrida(resultados))
+    codigo = veredito.codigo
+    json_da_corrida = None
+    try:
+        json_da_corrida = envelope.gravar(envelope.montar(
+            envelope.Corrida(saida_artefatos.name, c.rotulo, c.repo, c.ref, commit, comecou_em,
+                             datetime.now().astimezone(), duracao, clone_s, alvo),
+            list(zip(feitas, resultados)), veredito, versoes), saida_artefatos)
+    except envelope.EnvelopeInvalido as exc:
+        # O JSON e a saida que a esteira guarda: corrida sem ele e erro do prumo, nunca "aprovado".
+        codigo = ERRO_PRUMO
+        print(f"[prumo] ERRO: o {envelope.ARQUIVO} desta corrida nao passou no schema e NAO foi gravado:", file=sys.stderr)
+        for problema in exc.problemas[:20]:
+            print(f"[prumo]   {problema}", file=sys.stderr)
 
     print()
     print(f"[prumo] relatorio: {destino}")
+    if json_da_corrida:
+        print(f"[prumo] json     : {json_da_corrida}")
     for g in veredito.gates:
         print(f"[prumo] {g.nome}: {g.estado} - {g.motivo}")
     print(f"[prumo] veredito: {veredito.frase} (codigo {veredito.codigo})")
+    if codigo != veredito.codigo:
+        print(f"[prumo] codigo de saida: {codigo} (erro do prumo)", file=sys.stderr)
     if not args.manter_clone:
         if not apagar_arvore(alvo.parent):
             # SEG-001: o clone tem o historico inteiro, com os segredos dele. Sobra tem de ser dita.
@@ -201,7 +224,7 @@ def cmd_executar(args) -> int:
                   "ela tem o historico do repositorio.", file=sys.stderr)
     else:
         print(f"[prumo] clone mantido em {alvo}")
-    return veredito.codigo
+    return codigo
 
 
 def _arquitetura_da_corrida(resultados: list[Resultado]) -> dict | None:

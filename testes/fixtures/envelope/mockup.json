@@ -1,0 +1,1302 @@
+{
+  "$comentario": "FIXTURE ESCRITA A MAO. Todos os dados sao fictícios (repositório, commits, pacotes, IDs de vulnerabilidade, caminhos). Nenhum dado de produto real. Cobre: todos os componentes; novos, existentes e corrigidos; uma etapa incompleta (dast); lacunas de alcance (osv sem NuGet, semgrep com falha de parse); um titulo com <script>; um segredo existente que não pode ser recolhido; um teste instavel.",
+  "schemaVersion": "1.1.0",
+  "corrida": {
+    "id": "20261110-153012-pedidos-api",
+    "perfil": ".prumo.yml",
+    "modo": "completo",
+    "inicio": "2026-11-10T15:30:12-03:00",
+    "fim": "2026-11-10T15:41:57-03:00",
+    "duracaoTotalS": 705,
+    "maquina": {
+      "so": "Linux 6.6 (WSL2)",
+      "runtimeConteiner": "Docker Engine 27.4.0"
+    },
+    "prumo": {
+      "versao": "0.5.0",
+      "commit": "9f8e7d6",
+      "imagem": "registry.exemplo/prumo@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    "alvo": {
+      "repositorio": "exemplo/pedidos-api",
+      "ref": "feature/desconto-progressivo",
+      "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "clone": {
+        "tipo": "completo",
+        "commits": 842,
+        "duracaoS": 31
+      }
+    },
+    "linhaDeBase": {
+      "origem": "cacheLocal",
+      "ref": "main",
+      "commit": "0f1e2d3c4b5a69788796a5b4c3d2e1f001122334",
+      "estado": "comparada",
+      "geradaEm": "2026-11-09T18:02:40-03:00",
+      "reaproveitada": true,
+      "duracaoS": 0,
+      "commitsNaBranch": 7
+    }
+  },
+  "etapas": [
+    {
+      "id": "segredos",
+      "categoria": "segredos",
+      "estado": "ok",
+      "codigoSaida": 0,
+      "codigosAceitos": [
+        0,
+        42
+      ],
+      "duracaoS": 161,
+      "ferramenta": {
+        "nome": "gitleaks",
+        "versao": "8.30.1",
+        "imagem": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+      },
+      "alcance": {
+        "unidade": "commits",
+        "elegiveis": 842,
+        "analisados": 842,
+        "falhasParse": 0,
+        "naoCobre": [
+          "segredo fora do git (variável de máquina, cofre)",
+          "segredo de baixa entropia sem palavra-chave conhecida"
+        ]
+      }
+    },
+    {
+      "id": "dependencias",
+      "categoria": "dependencias",
+      "estado": "ok",
+      "codigoSaida": 1,
+      "codigosAceitos": [
+        0,
+        1
+      ],
+      "duracaoS": 12,
+      "ferramenta": {
+        "nome": "osv-scanner",
+        "versao": "2.7.1",
+        "imagem": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+      },
+      "base": {
+        "nome": "osv.dev (npm)",
+        "data": "2026-11-08",
+        "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+      },
+      "alcance": {
+        "unidade": "manifestos",
+        "elegiveis": 14,
+        "analisados": 14,
+        "falhasParse": 0,
+        "ecossistemas": [
+          "npm"
+        ],
+        "lacunas": [
+          "NuGet: 12 arquivos .csproj lidos, 0 pacotes encontrados (gestão central de versões sem packages.lock.json). As dependências .NET vem da etapa dependencias-dotnet."
+        ],
+        "naoCobre": [
+          "vulnerabilidade sem registro público",
+          "dependencia copiada para dentro do repositório sem manifesto"
+        ]
+      }
+    },
+    {
+      "id": "dependencias-dotnet",
+      "categoria": "dependencias",
+      "estado": "ok",
+      "codigoSaida": 0,
+      "codigosAceitos": [
+        0
+      ],
+      "duracaoS": 15,
+      "ferramenta": {
+        "nome": "dotnet list --vulnerable",
+        "versao": "SDK 10.0.302",
+        "imagem": null
+      },
+      "alcance": {
+        "unidade": "projetos",
+        "elegiveis": 9,
+        "analisados": 9,
+        "falhasParse": 0,
+        "ecossistemas": [
+          "nuget"
+        ],
+        "naoCobre": [
+          "pacote que nenhum projeto da solução referencia"
+        ]
+      }
+    },
+    {
+      "id": "sast-front",
+      "categoria": "sast",
+      "estado": "ok",
+      "codigoSaida": 0,
+      "codigosAceitos": [
+        0,
+        1
+      ],
+      "duracaoS": 41,
+      "ferramenta": {
+        "nome": "semgrep",
+        "versao": "1.97.0",
+        "imagem": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+      },
+      "base": {
+        "nome": "regras p/typescript + p/react (exportadas)",
+        "data": "2026-11-08",
+        "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+      },
+      "alcance": {
+        "unidade": "arquivos",
+        "elegiveis": 318,
+        "analisados": 316,
+        "falhasParse": 2,
+        "lacunas": [
+          "2 arquivos não foram lidos por erro de parse: web/src/legado/graficos.tsx, web/src/legado/mapa.tsx"
+        ],
+        "naoCobre": [
+          "C# (coberto por sast-dotnet)",
+          "lógica de negócio e autorização"
+        ]
+      }
+    },
+    {
+      "id": "sast-dotnet",
+      "categoria": "sast",
+      "estado": "ok",
+      "codigoSaida": 0,
+      "codigosAceitos": [
+        0
+      ],
+      "duracaoS": 118,
+      "ferramenta": {
+        "nome": "Roslyn AnalysisMode=All",
+        "versao": "SDK 10.0.302",
+        "imagem": null
+      },
+      "alcance": {
+        "unidade": "projetos",
+        "elegiveis": 9,
+        "analisados": 9,
+        "falhasParse": 0,
+        "naoCobre": [
+          "regras desligadas no .editorconfig",
+          "projetos fora da solução"
+        ]
+      }
+    },
+    {
+      "id": "iac",
+      "categoria": "configuracao",
+      "estado": "ok",
+      "codigoSaida": 0,
+      "codigosAceitos": [
+        0
+      ],
+      "duracaoS": 3,
+      "ferramenta": {
+        "nome": "KICS",
+        "versao": "2.2.1",
+        "imagem": "sha256:7777777777777777777777777777777777777777777777777777777777777777"
+      },
+      "alcance": {
+        "unidade": "arquivos",
+        "elegiveis": 4,
+        "analisados": 4,
+        "falhasParse": 0,
+        "naoCobre": [
+          "Kubernetes, Helm e Terraform",
+          "configuração aplicada em produção"
+        ]
+      }
+    },
+    {
+      "id": "testes",
+      "categoria": "testes",
+      "estado": "ok",
+      "codigoSaida": 1,
+      "codigosAceitos": [
+        0,
+        1
+      ],
+      "duracaoS": 96,
+      "ferramenta": {
+        "nome": "dotnet test + Coverlet",
+        "versao": "SDK 10.0.302 / coverlet.collector 10.0.1",
+        "imagem": null
+      },
+      "alcance": {
+        "unidade": "projetos de teste",
+        "elegiveis": 3,
+        "analisados": 3,
+        "falhasParse": 0,
+        "lacunas": [
+          "cobertura: Pedidos.Integracao.Tests não referencia coverlet.collector; testes rodaram, cobertura não medida nesse projeto"
+        ],
+        "naoCobre": [
+          "testes do front (web/)",
+          "código gerado em obj/ (excluído da cobertura)"
+        ]
+      }
+    },
+    {
+      "id": "licencas",
+      "categoria": "licencas",
+      "estado": "ok",
+      "codigoSaida": 0,
+      "codigosAceitos": [
+        0
+      ],
+      "duracaoS": 0.2,
+      "ferramenta": {
+        "nome": "politica do prumo sobre CycloneDX",
+        "versao": "0.5.0",
+        "imagem": null
+      },
+      "alcance": {
+        "unidade": "componentes",
+        "elegiveis": 214,
+        "analisados": 214,
+        "falhasParse": 0,
+        "naoCobre": [
+          "licenca em arquivo dentro do pacote, que o CycloneDX não le",
+          "parecer jurídico"
+        ]
+      }
+    },
+    {
+      "id": "sbom",
+      "categoria": "sbom",
+      "estado": "ok",
+      "codigoSaida": 0,
+      "codigosAceitos": [
+        0
+      ],
+      "duracaoS": 9,
+      "ferramenta": {
+        "nome": "CycloneDX .NET + cyclonedx-npm",
+        "versao": "5.5.0 / 1.19.3",
+        "imagem": null
+      },
+      "alcance": {
+        "unidade": "componentes",
+        "elegiveis": null,
+        "analisados": 214,
+        "falhasParse": 0,
+        "naoCobre": [
+          "binário copiado sem manifesto"
+        ]
+      }
+    },
+    {
+      "id": "imagem",
+      "categoria": "imagem",
+      "estado": "ok",
+      "codigoSaida": 0,
+      "codigosAceitos": [
+        0
+      ],
+      "duracaoS": 21,
+      "ferramenta": {
+        "nome": "Trivy",
+        "versao": "0.76.2",
+        "imagem": "sha256:8888888888888888888888888888888888888888888888888888888888888888"
+      },
+      "base": {
+        "nome": "trivy-db",
+        "data": "2026-11-09",
+        "sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "alvo": {
+        "referencia": "pedidos-api:local",
+        "id": "sha256:abababababababababababababababababababababababababababababababab",
+        "criadaEm": "2026-11-10T14:58:03-03:00",
+        "revisao": null,
+        "comprovada": false
+      },
+      "alcance": {
+        "unidade": "pacotes",
+        "elegiveis": 431,
+        "analisados": 431,
+        "falhasParse": 0,
+        "lacunas": [
+          "a imagem não traz o rótulo org.opencontainers.image.revision: não há como provar que ela e deste commit"
+        ],
+        "naoCobre": [
+          "CVE sem correção publicada (só contagem)",
+          "imagem que voce não construiu"
+        ]
+      }
+    },
+    {
+      "id": "dast",
+      "categoria": "dast",
+      "estado": "naoExecutada",
+      "motivo": "a aplicação não respondeu em http://localhost:5080/health em 60 s. Suba com: docker compose -f deploy/docker-compose.local.yml up -d",
+      "codigoSaida": null,
+      "codigosAceitos": [
+        0
+      ],
+      "duracaoS": 60,
+      "ferramenta": {
+        "nome": "ZAP",
+        "versao": "2.16.1",
+        "imagem": "sha256:aaaa111111111111111111111111111111111111111111111111111111111111"
+      },
+      "alcance": {
+        "unidade": "URLs",
+        "elegiveis": null,
+        "analisados": null,
+        "falhasParse": null,
+        "naoCobre": [
+          "configuração de produção (TLS, cabeçalhos do proxy, WAF)",
+          "vulnerabilidade que exige ataque ativo",
+          "autorização entre usuários"
+        ]
+      }
+    }
+  ],
+  "pesos": {
+    "versao": "arquitetura-2026-11",
+    "regras": [
+      {
+        "ferramenta": "Roslyn",
+        "padrao": "CA1848",
+        "severidade": "nota",
+        "motivo": "performance de log; não e risco"
+      },
+      {
+        "ferramenta": "KICS",
+        "padrao": "Healthcheck Not Set|Security Opt Not Set|Container Capabilities Unrestricted",
+        "severidade": "nota",
+        "motivo": "ruído medido em compose de desenvolvimento (06-componentes)"
+      },
+      {
+        "ferramenta": "Roslyn",
+        "padrao": "CA2100",
+        "severidade": "alta",
+        "motivo": "SQL montado com texto vindo de fora"
+      }
+    ]
+  },
+  "resumo": {
+    "completo": false,
+    "etapasOk": 10,
+    "etapasIncompletas": [
+      {
+        "id": "dast",
+        "estado": "naoExecutada",
+        "motivo": "a aplicação não respondeu em http://localhost:5080/health em 60 s"
+      }
+    ],
+    "lacunasDeAlcance": [
+      {
+        "etapa": "dependencias",
+        "texto": "NuGet não lido pelo osv-scanner (sem packages.lock.json)"
+      },
+      {
+        "etapa": "sast-front",
+        "texto": "2 arquivos com erro de parse"
+      },
+      {
+        "etapa": "testes",
+        "texto": "cobertura não medida em 1 de 3 projetos de teste"
+      },
+      {
+        "etapa": "imagem",
+        "texto": "imagem de commit não comprovado"
+      }
+    ],
+    "porCategoria": {
+      "segredos": {
+        "critica": 2,
+        "alta": 0,
+        "media": 0,
+        "baixa": 0,
+        "nota": 0
+      },
+      "dependencias": {
+        "critica": 0,
+        "alta": 2,
+        "media": 1,
+        "baixa": 0,
+        "nota": 0
+      },
+      "sast": {
+        "critica": 0,
+        "alta": 2,
+        "media": 1,
+        "baixa": 0,
+        "nota": 43
+      },
+      "configuracao": {
+        "critica": 0,
+        "alta": 2,
+        "media": 0,
+        "baixa": 0,
+        "nota": 0
+      },
+      "imagem": {
+        "critica": 0,
+        "alta": 0,
+        "media": 1,
+        "baixa": 0,
+        "nota": 0
+      },
+      "licencas": {
+        "critica": 0,
+        "alta": 0,
+        "media": 1,
+        "baixa": 0,
+        "nota": 0
+      }
+    },
+    "porEstadoDeBase": {
+      "novos": {
+        "critica": 1,
+        "alta": 4,
+        "media": 2,
+        "baixa": 0,
+        "nota": 2
+      },
+      "existentes": {
+        "critica": 1,
+        "alta": 2,
+        "media": 2,
+        "baixa": 0,
+        "nota": 41
+      },
+      "corrigidos": 4
+    }
+  },
+  "politica": {
+    "modo": "relatorio",
+    "violacoes": []
+  },
+  "testes": {
+    "build": {
+      "estado": "ok",
+      "warningsDistintos": 131,
+      "warningsDistintosBase": 128,
+      "metodo": "código+arquivo+linha, build --no-incremental do projeto do perfil"
+    },
+    "projetos": [
+      {
+        "projeto": "Pedidos.Tests",
+        "total": 1204,
+        "passaram": 1201,
+        "falharam": 1,
+        "ignorados": 2,
+        "falhas": [
+          {
+            "teste": "Pedidos.Tests.Desconto.Desconto_progressivo_nao_passa_de_30_por_cento",
+            "estadoDeBase": "new",
+            "mensagem": "Assert.Equal() Failure: Expected 30, Actual 35"
+          }
+        ],
+        "instaveis": [
+          {
+            "teste": "Pedidos.Tests.Fila.Reenvio_respeita_o_retry_after",
+            "detalhe": "falhou na 1a execução e passou na reexecução; falha também existe na base"
+          }
+        ]
+      },
+      {
+        "projeto": "Pedidos.Dominio.Tests",
+        "total": 380,
+        "passaram": 380,
+        "falharam": 0,
+        "ignorados": 0,
+        "falhas": [],
+        "instaveis": []
+      },
+      {
+        "projeto": "Pedidos.Integracao.Tests",
+        "total": 46,
+        "passaram": 46,
+        "falharam": 0,
+        "ignorados": 4,
+        "falhas": [],
+        "instaveis": []
+      }
+    ],
+    "coberturaCodigo": {
+      "ferramenta": "coverlet.collector 10.0.1",
+      "formato": "cobertura",
+      "linhas": {
+        "cobertas": 8120,
+        "validas": 13400
+      },
+      "ramos": {
+        "cobertas": 2010,
+        "validas": 3950
+      },
+      "linhasBase": {
+        "cobertas": 8001,
+        "validas": 13190
+      },
+      "porProjeto": [
+        {
+          "projeto": "Pedidos.Api",
+          "linhas": {
+            "cobertas": 2100,
+            "validas": 4300
+          }
+        },
+        {
+          "projeto": "Pedidos.Dominio",
+          "linhas": {
+            "cobertas": 4900,
+            "validas": 5600
+          }
+        },
+        {
+          "projeto": "Pedidos.Infra",
+          "linhas": {
+            "cobertas": 1120,
+            "validas": 3500
+          }
+        }
+      ],
+      "linhasAlteradas": {
+        "cobertas": 41,
+        "validas": 68,
+        "arquivos": [
+          {
+            "caminho": "src/Pedidos.Dominio/Desconto/CalculadoraDeDesconto.cs",
+            "cobertas": 30,
+            "validas": 34,
+            "naoCobertas": "88-91"
+          },
+          {
+            "caminho": "src/Pedidos.Api/Endpoints/DescontoEndpoints.cs",
+            "cobertas": 11,
+            "validas": 26,
+            "naoCobertas": "40-48, 61-66"
+          },
+          {
+            "caminho": "src/Pedidos.Infra/Relatorios/RelatorioDeDescontos.cs",
+            "cobertas": 0,
+            "validas": 8,
+            "naoCobertas": "12-19"
+          }
+        ]
+      },
+      "arquivo": {
+        "caminho": "cobertura.xml",
+        "sha256": "bbbb222222222222222222222222222222222222222222222222222222222222"
+      },
+      "naoCobre": [
+        "front (web/)",
+        "Pedidos.Integracao.Tests (sem coverlet.collector)"
+      ]
+    }
+  },
+  "licencas": {
+    "politica": {
+      "fonte": "padrão da Arquitetura 2026-11 (proposta, a confirmar com o jurídico) + .prumo.yml",
+      "excecoes": 1
+    },
+    "contagem": {
+      "permitida": 210,
+      "proibida": 0,
+      "aRevisar": 1,
+      "desconhecida": 3
+    },
+    "componentes": [
+      {
+        "nome": "Exemplo.PdfKit",
+        "versao": "4.2.0",
+        "ecossistema": "nuget",
+        "licenca": "LGPL-2.1-only",
+        "estado": "aRevisar",
+        "estadoDeBase": "new"
+      },
+      {
+        "nome": "Exemplo.Audio",
+        "versao": "2.2.1",
+        "ecossistema": "nuget",
+        "licenca": "Unknown - See URL",
+        "url": "https://exemplo.invalid/licenca",
+        "estado": "desconhecida",
+        "estadoDeBase": "unchanged"
+      },
+      {
+        "nome": "Exemplo.Legado.Codecs",
+        "versao": "1.0.3",
+        "ecossistema": "nuget",
+        "licenca": "Unknown - See URL",
+        "url": "https://exemplo.invalid/codecs",
+        "estado": "desconhecida",
+        "estadoDeBase": "unchanged"
+      },
+      {
+        "nome": "exemplo-grid",
+        "versao": "7.1.0",
+        "ecossistema": "npm",
+        "licenca": "NOASSERTION",
+        "estado": "desconhecida",
+        "estadoDeBase": "unchanged"
+      }
+    ]
+  },
+  "achados": {
+    "version": "2.1.0",
+    "runs": [
+      {
+        "tool": {
+          "driver": {
+            "name": "gitleaks",
+            "version": "8.30.1",
+            "rules": [
+              {
+                "id": "generic-api-key",
+                "helpUri": "https://github.com/gitleaks/gitleaks"
+              },
+              {
+                "id": "gitlab-pat",
+                "helpUri": "https://github.com/gitleaks/gitleaks"
+              }
+            ]
+          }
+        },
+        "properties": {
+          "prumo/etapa": "segredos"
+        },
+        "results": [
+          {
+            "ruleId": "generic-api-key",
+            "level": "error",
+            "baselineState": "new",
+            "message": {
+              "text": "Chave de API em arquivo de configuração versionado"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "src/Pedidos.Api/appsettings.Development.json"
+                  },
+                  "region": {
+                    "startLine": 14
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000001"
+            },
+            "properties": {
+              "prumo/severidade": "critica",
+              "prumo/categoria": "segredos",
+              "prumo/oQueFazer": "1) Revogue a chave no provedor agora: ela já está no histórico da branch. 2) Troque a leitura por user-secrets ou variável de ambiente. 3) Antes do push, reescreva os commits da branch (a chave ainda não chegou na main).",
+              "prumo/commit": "a1b2c3d4"
+            }
+          },
+          {
+            "ruleId": "gitlab-pat",
+            "level": "error",
+            "baselineState": "unchanged",
+            "message": {
+              "text": "Token pessoal do GitLab no histórico"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "scripts/deploy-antigo.sh"
+                  },
+                  "region": {
+                    "startLine": 3
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000002"
+            },
+            "properties": {
+              "prumo/severidade": "critica",
+              "prumo/categoria": "segredos",
+              "prumo/oQueFazer": "Segredo existente: continua válido até ser rotacionado. Revogue o token no GitLab e registre a rotação. Reescrever o histórico da main e decisão do dono do repositório.",
+              "prumo/commit": "77aa1c02"
+            }
+          }
+        ]
+      },
+      {
+        "tool": {
+          "driver": {
+            "name": "osv-scanner",
+            "version": "2.7.1",
+            "rules": [
+              {
+                "id": "GHSA-ficti-0001-demo",
+                "helpUri": "https://osv.dev/vulnerability/GHSA-ficti-0001-demo"
+              },
+              {
+                "id": "GHSA-ficti-0002-demo",
+                "helpUri": "https://osv.dev/vulnerability/GHSA-ficti-0002-demo"
+              },
+              {
+                "id": "GHSA-ficti-0003-demo",
+                "helpUri": "https://osv.dev/vulnerability/GHSA-ficti-0003-demo"
+              }
+            ]
+          }
+        },
+        "properties": {
+          "prumo/etapa": "dependencias"
+        },
+        "results": [
+          {
+            "ruleId": "GHSA-ficti-0001-demo",
+            "level": "error",
+            "baselineState": "new",
+            "message": {
+              "text": "exemplo-parser 2.0.1: execução de código ao processar entrada maliciosa"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "web/package-lock.json"
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000003"
+            },
+            "properties": {
+              "prumo/severidade": "alta",
+              "prumo/categoria": "dependencias",
+              "prumo/oQueFazer": "Atualize exemplo-parser para 2.0.4 ou superior (npm install exemplo-parser@^2.0.4). A branch introduziu está versão."
+            }
+          },
+          {
+            "ruleId": "GHSA-ficti-0002-demo",
+            "level": "warning",
+            "baselineState": "unchanged",
+            "message": {
+              "text": "exemplo-datas 1.4.0: negação de serviço por regex"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "web/package-lock.json"
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000004"
+            },
+            "properties": {
+              "prumo/severidade": "media",
+              "prumo/categoria": "dependencias",
+              "prumo/oQueFazer": "Atualize exemplo-datas para 1.4.3."
+            }
+          },
+          {
+            "ruleId": "GHSA-ficti-0003-demo",
+            "level": "warning",
+            "baselineState": "absent",
+            "message": {
+              "text": "exemplo-http 3.1.0: vazamento de cabeçalho em redirecionamento"
+            },
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000005"
+            },
+            "properties": {
+              "prumo/severidade": "media",
+              "prumo/categoria": "dependencias"
+            }
+          }
+        ]
+      },
+      {
+        "tool": {
+          "driver": {
+            "name": "dotnet list --vulnerable",
+            "version": "10.0.302",
+            "rules": [
+              {
+                "id": "GHSA-ficti-0004-demo",
+                "helpUri": "https://github.com/advisories/GHSA-ficti-0004-demo"
+              }
+            ]
+          }
+        },
+        "properties": {
+          "prumo/etapa": "dependencias-dotnet"
+        },
+        "results": [
+          {
+            "ruleId": "GHSA-ficti-0004-demo",
+            "level": "error",
+            "baselineState": "unchanged",
+            "message": {
+              "text": "Exemplo.Sip 6.0.2 com vulnerabilidade High"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "src/Pedidos.Api/Pedidos.Api.csproj"
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000006"
+            },
+            "properties": {
+              "prumo/severidade": "alta",
+              "prumo/categoria": "dependencias",
+              "prumo/oQueFazer": "Atualize Exemplo.Sip para 6.0.3 no Directory.Packages.props."
+            }
+          }
+        ]
+      },
+      {
+        "tool": {
+          "driver": {
+            "name": "semgrep",
+            "version": "1.97.0",
+            "rules": [
+              {
+                "id": "typescript.react.security.audit.react-dangerouslysetinnerhtml",
+                "helpUri": "https://semgrep.dev/r/typescript.react.security.audit.react-dangerouslysetinnerhtml"
+              }
+            ]
+          }
+        },
+        "properties": {
+          "prumo/etapa": "sast-front"
+        },
+        "results": [
+          {
+            "ruleId": "typescript.react.security.audit.react-dangerouslysetinnerhtml",
+            "level": "error",
+            "baselineState": "new",
+            "message": {
+              "text": "HTML vindo da API vai direto para dangerouslySetInnerHTML: <script>alert('prumo')</script> seria executado"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "web/src/desconto/BannerDesconto.tsx"
+                  },
+                  "region": {
+                    "startLine": 27
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000007"
+            },
+            "properties": {
+              "prumo/severidade": "alta",
+              "prumo/categoria": "sast",
+              "prumo/oQueFazer": "Renderize como texto ({descrição}) ou sanitize com DOMPurify antes. Se o HTML for necessário, documente de onde ele vem."
+            }
+          }
+        ]
+      },
+      {
+        "tool": {
+          "driver": {
+            "name": "Roslyn",
+            "version": "10.0.302",
+            "rules": [
+              {
+                "id": "CA2100",
+                "helpUri": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2100"
+              },
+              {
+                "id": "CA1848",
+                "helpUri": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1848"
+              },
+              {
+                "id": "CA5394",
+                "helpUri": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca5394"
+              }
+            ]
+          }
+        },
+        "properties": {
+          "prumo/etapa": "sast-dotnet"
+        },
+        "results": [
+          {
+            "ruleId": "CA2100",
+            "level": "warning",
+            "baselineState": "new",
+            "message": {
+              "text": "A consulta SQL e montada com o filtro recebido na requisição"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "src/Pedidos.Infra/Relatorios/RelatorioDeDescontos.cs"
+                  },
+                  "region": {
+                    "startLine": 15
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000008"
+            },
+            "properties": {
+              "prumo/severidade": "alta",
+              "prumo/categoria": "sast",
+              "prumo/oQueFazer": "Use parâmetro (SqlParameter ou o Dapper com @filtro) em vez de concatenar."
+            }
+          },
+          {
+            "ruleId": "CA1848",
+            "level": "note",
+            "baselineState": "new",
+            "message": {
+              "text": "Use LoggerMessage delegates"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "src/Pedidos.Api/Endpoints/DescontoEndpoints.cs"
+                  },
+                  "region": {
+                    "startLine": 44
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000009"
+            },
+            "properties": {
+              "prumo/severidade": "nota",
+              "prumo/categoria": "sast"
+            }
+          },
+          {
+            "ruleId": "CA1848",
+            "level": "note",
+            "baselineState": "new",
+            "message": {
+              "text": "Use LoggerMessage delegates"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "src/Pedidos.Api/Endpoints/DescontoEndpoints.cs"
+                  },
+                  "region": {
+                    "startLine": 63
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000010"
+            },
+            "properties": {
+              "prumo/severidade": "nota",
+              "prumo/categoria": "sast"
+            }
+          },
+          {
+            "ruleId": "CA5394",
+            "level": "warning",
+            "baselineState": "unchanged",
+            "message": {
+              "text": "Random não e criptograficamente seguro"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "src/Pedidos.Dominio/Cupons/GeradorDeCupom.cs"
+                  },
+                  "region": {
+                    "startLine": 22
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000011"
+            },
+            "properties": {
+              "prumo/severidade": "media",
+              "prumo/categoria": "sast",
+              "prumo/oQueFazer": "Use RandomNumberGenerator para gerar código de cupom."
+            }
+          },
+          {
+            "ruleId": "CA1848",
+            "level": "note",
+            "baselineState": "unchanged",
+            "message": {
+              "text": "Use LoggerMessage delegates (mais 40 ocorrências existentes)"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "src/Pedidos.Api/Program.cs"
+                  },
+                  "region": {
+                    "startLine": 51
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000012"
+            },
+            "properties": {
+              "prumo/severidade": "nota",
+              "prumo/categoria": "sast",
+              "prumo/ocorrencias": 41
+            }
+          },
+          {
+            "ruleId": "CA2100",
+            "level": "warning",
+            "baselineState": "absent",
+            "message": {
+              "text": "A consulta SQL e montada com texto externo"
+            },
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000013"
+            },
+            "properties": {
+              "prumo/severidade": "alta",
+              "prumo/categoria": "sast"
+            }
+          },
+          {
+            "ruleId": "CA1848",
+            "level": "note",
+            "baselineState": "absent",
+            "message": {
+              "text": "Use LoggerMessage delegates"
+            },
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000014"
+            },
+            "properties": {
+              "prumo/severidade": "nota",
+              "prumo/categoria": "sast",
+              "prumo/ocorrencias": 2
+            }
+          }
+        ]
+      },
+      {
+        "tool": {
+          "driver": {
+            "name": "KICS",
+            "version": "2.2.1",
+            "rules": [
+              {
+                "id": "Privileged Containers Enabled",
+                "helpUri": "https://docs.kics.io/latest/queries/dockercompose-queries/"
+              },
+              {
+                "id": "Missing User Instruction",
+                "helpUri": "https://docs.kics.io/latest/queries/dockerfile-queries/"
+              }
+            ]
+          }
+        },
+        "properties": {
+          "prumo/etapa": "iac"
+        },
+        "results": [
+          {
+            "ruleId": "Privileged Containers Enabled",
+            "level": "error",
+            "baselineState": "new",
+            "message": {
+              "text": "O serviço worker-relatorios roda com privileged: true"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "deploy/docker-compose.local.yml"
+                  },
+                  "region": {
+                    "startLine": 41
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000015"
+            },
+            "properties": {
+              "prumo/severidade": "alta",
+              "prumo/categoria": "configuracao",
+              "prumo/oQueFazer": "Remova privileged: true. Se o serviço precisa de uma capacidade específica, use cap_add com só ela (ex.: cap_add: [NET_BIND_SERVICE])."
+            }
+          },
+          {
+            "ruleId": "Missing User Instruction",
+            "level": "error",
+            "baselineState": "unchanged",
+            "message": {
+              "text": "O Dockerfile não declara USER: o processo roda como root"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "src/Pedidos.Api/Dockerfile"
+                  },
+                  "region": {
+                    "startLine": 1
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000016"
+            },
+            "properties": {
+              "prumo/severidade": "alta",
+              "prumo/categoria": "configuracao",
+              "prumo/oQueFazer": "Acrescente USER app (a imagem aspnet já traz o usuario app, UID 1654) antes do ENTRYPOINT."
+            }
+          }
+        ]
+      },
+      {
+        "tool": {
+          "driver": {
+            "name": "Trivy",
+            "version": "0.76.2",
+            "rules": [
+              {
+                "id": "CVE-0000-0001",
+                "helpUri": "https://avd.aquasec.com/nvd/cve-0000-0001"
+              }
+            ]
+          }
+        },
+        "properties": {
+          "prumo/etapa": "imagem",
+          "prumo/semCorrecao": 37
+        },
+        "results": [
+          {
+            "ruleId": "CVE-0000-0001",
+            "level": "warning",
+            "baselineState": "new",
+            "message": {
+              "text": "libexemplo 3.0.1 na base da imagem: corrigido em 3.0.2"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "pedidos-api:local (ubuntu 24.04)"
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000017"
+            },
+            "properties": {
+              "prumo/severidade": "media",
+              "prumo/categoria": "imagem",
+              "prumo/oQueFazer": "Reconstrua a imagem com a tag atual da base (docker build --pull). O Dockerfile não precisa mudar."
+            }
+          }
+        ]
+      },
+      {
+        "tool": {
+          "driver": {
+            "name": "prumo-licencas",
+            "version": "0.5.0",
+            "rules": [
+              {
+                "id": "licenca-a-revisar"
+              }
+            ]
+          }
+        },
+        "properties": {
+          "prumo/etapa": "licencas"
+        },
+        "results": [
+          {
+            "ruleId": "licenca-a-revisar",
+            "level": "warning",
+            "baselineState": "new",
+            "message": {
+              "text": "Exemplo.PdfKit 4.2.0 usa LGPL-2.1-only, fora das listas da política"
+            },
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": {
+                    "uri": "src/Pedidos.Infra/Pedidos.Infra.csproj"
+                  }
+                }
+              }
+            ],
+            "partialFingerprints": {
+              "prumo/v1": "c0ffee0000000018"
+            },
+            "properties": {
+              "prumo/severidade": "media",
+              "prumo/categoria": "licencas",
+              "prumo/oQueFazer": "Peça revisão a Arquitetura antes do merge. Aprovada, ela vira exceção no .prumo.yml com pacote@versão, motivo e data."
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sbom": [
+    {
+      "ecossistema": "nuget",
+      "formato": "CycloneDX",
+      "specVersion": "1.6",
+      "componentes": 162,
+      "documento": {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "components": []
+      }
+    },
+    {
+      "ecossistema": "npm",
+      "formato": "CycloneDX",
+      "specVersion": "1.6",
+      "componentes": 52,
+      "documento": {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "components": []
+      }
+    }
+  ]
+}

@@ -139,8 +139,12 @@ def _falhas(alvo_main: Path, alvo_q: Path, saida: Path) -> list[Resultado]:
     return resultados
 
 
-def executar(cenario: str, trabalho: Path, modo: str) -> tuple[Path, Gravador]:
-    """Monta a fixture em `trabalho`, roda o cenario no modo pedido e devolve (html, gravador)."""
+def executar(cenario: str, trabalho: Path, modo: str, ao_terminar=None) -> tuple[Path, Gravador]:
+    """Monta a fixture em `trabalho`, roda o cenario no modo pedido e devolve (html, gravador).
+
+    `ao_terminar(resultados, veredito, alvo)`, se vier, e chamado com o que o cenario concluiu, antes de o
+    HTML ser gerado. Serve para testar outra saida (o envelope) a partir da mesma corrida.
+    """
     assert cenario in CENARIOS, cenario
     fx = criar_fx.criar(trabalho)
     saida = trabalho / "saida"
@@ -166,6 +170,8 @@ def executar(cenario: str, trabalho: Path, modo: str) -> tuple[Path, Gravador]:
         veredito = G.avaliar(PERFIL_FX, resultados, F.inventario(alvo),
                              G.ler_gitleaksignore(ign.read_text(encoding="utf-8") if ign.exists() else None),
                              F.gitleaksignore_alterado(alvo), HOJE_FX)
+        if ao_terminar:
+            ao_terminar(resultados, veredito, alvo)
         html = R.gerar(cenario, ref, "fixture", resultados, trabalho / f"{cenario}.html", 0,
                        veredito=veredito, repo="(fixture gerada)")
     return html, g
