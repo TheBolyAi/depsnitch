@@ -58,8 +58,11 @@ def recolher() -> list[Bruto]:
 
 
 # --------------------------------------------------------------------------- limpeza
-# O TRX do `dotnet test` traz o nome da maquina e o usuario em atributos.
-_ATRIBUTO_PESSOAL = re.compile(r'\b(computerName|runUser|machineName|userName)="[^"]*"', re.IGNORECASE)
+# O TRX do `dotnet test` traz o nome da maquina e o usuario em atributos. Dois deles nao tem nome que denuncie:
+# o `name` da corrida ("usuario@MAQUINA 2026-11-26 17:06:10") e a pasta de deploy ("usuario_MAQUINA_2026-...").
+# Achados numa corrida real em 26/11/2026; os quatro primeiros nomes vieram da leitura do formato.
+_ATRIBUTO_PESSOAL = re.compile(r'\b(computerName|runUser|machineName|userName|runDeploymentRoot)="[^"]*"', re.IGNORECASE)
+_NOME_DA_CORRIDA = re.compile(r'(<TestRun\b[^>]*?\bname=")[^"]*(")')
 
 
 def _limpar_json(valor, limpa, pessoais: frozenset[str], sigilosas: frozenset[str]):
@@ -87,7 +90,8 @@ def limpar(b: Bruto, limpa) -> str:
         if b.pessoais or b.sigilosas:
             # Era para ser JSON com campo pessoal e nao deu para ler: sem saber onde esta o campo, nao grava.
             return "(resposta ilegivel: nao foi gravada, porque pode trazer dado pessoal)\n"
-    return _ATRIBUTO_PESSOAL.sub(lambda m: f'{m[1]}=""', limpa.texto(b.texto))
+    texto = _ATRIBUTO_PESSOAL.sub(lambda m: f'{m[1]}=""', limpa.texto(b.texto))
+    return _NOME_DA_CORRIDA.sub(r"\1\2", texto)
 
 
 def gravar(pasta_da_corrida: Path, colhidos: list[tuple[str, list[Bruto]]], limpa) -> Path | None:

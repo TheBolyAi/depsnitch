@@ -134,3 +134,20 @@ def test_brutos_de_cada_cenario_gravado_sem_caminho_da_maquina(cenario, trabalho
         if arq.name.endswith("gitleaks.json") and texto.lstrip().startswith("["):
             for achado in json.loads(texto):
                 assert not {"Author", "Email", "Message", "Date"} & set(achado), arq.name
+
+
+def test_trx_real_sai_sem_o_nome_da_corrida_nem_a_pasta_de_deploy():
+    """O formato que o `dotnet test` grava de verdade (corrida de 26/11/2026): o usuario e a maquina vem tambem
+    no `name` da corrida e na pasta de deploy, que nao tem nome de atributo que denuncie."""
+    trx = ('<?xml version="1.0" encoding="utf-8"?>\n'
+           '<TestRun id="07bf8fea" name="fulano@DESKTOP-EXEMPLO 2026-11-26 17:06:10" runUser="DOMINIO\\fulano" xmlns="http://x">\n'
+           '  <TestSettings name="default" id="e45c">\n'
+           '    <Deployment runDeploymentRoot="fulano_DESKTOP-EXEMPLO_2026-11-26_17_06_10" />\n'
+           '  </TestSettings>\n'
+           '  <Results><UnitTestResult testName="Soma" computerName="DESKTOP-EXEMPLO" outcome="Passed" /></Results>\n'
+           '</TestRun>\n')
+    limpo = brutos.limpar(brutos.Bruto("testes-0.trx", trx, 0), Limpador(CLONE))
+    assert "fulano" not in limpo.lower() and "DESKTOP" not in limpo
+    assert '<TestRun id="07bf8fea" name="" runUser=""' in limpo and 'runDeploymentRoot=""' in limpo
+    assert '<TestSettings name="default"' in limpo                    # so o name da corrida e apagado
+    assert 'testName="Soma"' in limpo and 'outcome="Passed"' in limpo
