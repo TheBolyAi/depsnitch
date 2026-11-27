@@ -448,4 +448,4 @@ Definição do NDepend: "The Depth of Inheritance Tree for a class or a structur
 A cadeia passa por tipos de fora do produto (`Exception`, `ControllerBase`). O extrator procura essas classes na
 pasta do build e nas pastas do runtime do .NET em que ele mesmo está rodando.
 
-A fixture `arq` ganha `Fx.Exe/Heranca.cs`. Total: 20 tipos. Os números de `Fx.Nucleo` e `Fx.App` não mudam.
+A fixture `arq` ganha `Fx.Exe/Heranca.cs`, com cinco tipos e o valor esperado no nome. Total: 23 tipos. Os números de `Fx.Nucleo` e `Fx.App` não mudam.

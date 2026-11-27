@@ -85,7 +85,7 @@ O nome é sempre `<etapa>.<arquivo>`. As etapas `sbom` e `estrutura` não têm a
 
 Três coisas a saber:
 
-1. **A resposta é limpa antes de ser gravada.** Sai sem autor, e-mail, mensagem e data de commit, sem nome de máquina e sem caminho de pasta local. Arquivo do repositório aparece com caminho relativo. Por isso o arquivo não é, byte a byte, o que a ferramenta escreveu.
+1. **A resposta é limpa antes de ser gravada.** Sai sem autor, e-mail, mensagem e data de commit, sem nome de máquina e sem caminho de pasta local. Arquivo do repositório aparece com caminho relativo. Por isso o arquivo não é, byte a byte, o que a ferramenta escreveu. No TRX dos testes, ficam vazios os atributos que trazem usuário ou máquina: `computerName`, `runUser`, o `name` da corrida (`<TestRun name="...">`) e o `runDeploymentRoot`.
 2. **Caminho de fora do repositório é cortado até o fim da linha** e vira `<caminho local>`. Em log de build, a linha que aponta para o SDK ou para o cache do NuGet perde o final.
 3. **A resposta fica guardada mesmo quando a etapa falha.** É quando ela mais ajuda.
 
