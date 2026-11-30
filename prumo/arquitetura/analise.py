@@ -13,7 +13,7 @@ from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 
 from . import camadas as regua_de_camadas
-from . import grafo, metricas
+from . import divida, grafo, metricas
 
 ESQUEMA_DA_ESTRUTURA = "prumo-estrutura/1"
 ESQUEMA = "prumo-arquitetura/1"
@@ -129,7 +129,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
     ciclos_tipo = grafo.ciclos(usa_dentro)
     metodos = _metodos_acima_do_limiar(tipo_info, limiares)
 
-    return {
+    return divida.calcular({
         "esquema": ESQUEMA,
         "limiares": limiares,
         "resumo": {
@@ -167,7 +167,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
         "ciclos": {"namespaces": ciclos_ns, "tipos": ciclos_tipo},
         "naoCobre": list(estrutura.get("naoCobre", [])),
         "avisos": list(estrutura.get("avisos", [])),
-    }
+    })
 
 
 def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fora: set, nivel, rank: float,

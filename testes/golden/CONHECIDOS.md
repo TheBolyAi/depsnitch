@@ -668,3 +668,35 @@ Tipo é casado pelo nome completo; se não achar, pelo nome sem o namespace, qua
 
 Limite conhecido: renomear o método (o nome, não a assinatura), ou renomear um tipo que passa de um limiar de tipo,
 faz o item aparecer como quem cruzou.
+
+### Dívida técnica de arquitetura (2026-11-30, AB#10912, ADR-0027)
+
+Escrito antes do código. Decidido com o Daniel em 30/11: a unidade é tempo estimado, com nota de A a E; e a tabela de
+tempo por problema (fórmulas das regras do NDepend onde existem; 30 min por ligação proibida e 1 h por tipo com
+dependências demais, que são do prumo).
+
+| o quê | antes | depois |
+|---|---|---|
+| `arquitetura.json` | sem dívida | `divida`: `minutos`, `linhasLogicas`, `custoDeReescreverMinutos`, `razao`, `nota`, `porProblema` e `constantes` |
+| `arquitetura.json`, cada método de `metodos` e cada tipo | sem o campo | `dividaMinutos`: a parcela dele; zero quando não deve nada ou é gerado por ferramenta |
+| `arquitetura-base.json` | — | o mesmo, porque sai da mesma conta |
+| relatório, aba Arquitetura | sem dívida | cartão "Dívida técnica" no topo: a nota, a razão, o total, a divisão por problema, onde está a maior parte, e como a conta é feita |
+
+Tempo por problema:
+
+| problema | tempo |
+|---|---|
+| método grande ou complexo | de 20 min a 3 h, pela nota `linhas/2 + complexidade de fonte + complexidade de IL/3`, de 30 a 400 |
+| método com parâmetros demais | de 1 h (até 8 parâmetros) a 6 h (40 ou mais) |
+| tipo com baixa coesão | de 5 min a 4 h, pela nota `1/(1,01 - LCOM)`, de 5 a 50 |
+| herança funda | 3 min por classe base além de duas |
+| tipo com dependências demais | 1 h |
+| ciclo entre namespaces | 2 h por ciclo |
+| ligação proibida | 30 min por ligação que quebra uma regra (sem as de exceção e as de código gerado) |
+
+Custo de reescrever: 18 homens-dia por mil linhas lógicas, dia de 8 horas. Nota: A abaixo de 5%, B abaixo de 10%, C
+abaixo de 20%, D abaixo de 50%, E com 50% ou mais. Código gerado por ferramenta fora da dívida e do custo.
+
+**O que não pode mudar:** nenhum número que já existia, a comparação e o gate `G3`. A dívida não entra em gate.
+
+Nesta entrega os tempos **não** são trocáveis pelo `.prumo.yml`, e não há tendência.

@@ -577,8 +577,9 @@ def test_limiar_de_heranca_mais_baixo_marca_os_tipos_da_fixture():
     assert all(TIPO[nome]["profundidadeDeHeranca"] >= 3 for nome in marcados)
     assert doc["resumo"]["tiposAcimaDoLimiar"] == sum(1 for t in doc["tipos"] if t["acima"] and not t["gerado"])
     # so `acima` e a contagem mudam: nenhuma metrica depende do limiar
-    assert [{k: v for k, v in t.items() if k != "acima"} for t in doc["tipos"]] == \
-           [{k: v for k, v in t.items() if k != "acima"} for t in DOC["tipos"]]
+    # (e a divida, que sai do `acima`)
+    assert [{k: v for k, v in t.items() if k not in ("acima", "dividaMinutos")} for t in doc["tipos"]] == \
+           [{k: v for k, v in t.items() if k not in ("acima", "dividaMinutos")} for t in DOC["tipos"]]
     assert doc["metodos"] == DOC["metodos"] and doc["namespaces"] == DOC["namespaces"]
 
 

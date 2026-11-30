@@ -34,6 +34,7 @@ Na pasta da corrida, `relatorios\<produto>-<data>-<hora>\`:
 
 No relatório HTML, a aba **Arquitetura** mostra, nesta ordem:
 
+0. **Dívida técnica:** uma nota de A a E, a razão de dívida e quanto tempo levaria para corrigir tudo o que a aba aponta. Ver "Dívida técnica", mais abaixo.
 1. **Equilíbrio dos pacotes:** um ponto por assembly e por namespace, com a instabilidade na horizontal e a abstração na vertical. Os pontos em vermelho estão na zona da dor. Passe o mouse para ver os números; a tabela logo abaixo traz todos.
 2. **Matriz de dependência entre namespaces:** cada linha usa as colunas marcadas. Num código em camadas tudo fica abaixo da diagonal; célula vermelha com `↺` é dependência para trás, parte de um ciclo.
 3. **Grafo de dependência:** quem usa à esquerda, quem é usado à direita. Entre assemblies sempre; entre namespaces só até 30, porque acima disso vira um novelo e a matriz mostra o mesmo.
@@ -272,6 +273,98 @@ No `arquitetura.json`, o campo `comparacao` traz `namespacesQueEntraramEmCiclo` 
 
 Renomear um namespace que está em ciclo faz o nome novo "entrar" e o antigo "sair". Para o binário é outro namespace, e o gate reprova. Ciclo entre tipos não entra nesta comparação.
 
+## Dívida técnica
+
+O relatório aponta dezenas de coisas: método grande, ciclo, dependência proibida. A dívida técnica junta tudo isso num número só, em **tempo**, e numa **nota de A a E**.
+
+### Para que serve
+
+- **Para conversar com quem não lê código.** "O produto tem nota B, e corrigir tudo levaria 30 dias" é uma frase que cabe numa reunião de planejamento.
+- **Para comparar o produto com ele mesmo.** A nota de hoje contra a de três meses atrás diz se o time está pagando a dívida ou fazendo mais.
+- **Para escolher por onde começar.** O cartão lista onde está a maior parte da dívida.
+
+Ela **não serve** para comparar dois produtos diferentes, nem como medida exata de esforço. É uma estimativa, e os tempos são médias.
+
+### Como ler o cartão
+
+No relatório, aba **Arquitetura**, cartão **Dívida técnica**:
+
+| número | o que é |
+|---|---|
+| **nota** | de A (melhor) a E (pior). Sai da razão de dívida |
+| **razão de dívida** | a dívida dividida pelo custo de reescrever o produto, em porcentagem |
+| **para corrigir tudo** | a dívida: a soma do tempo estimado para corrigir cada problema |
+| **para reescrever o produto** | o custo de escrever de novo todas as linhas lógicas que o produto tem hoje |
+
+O tempo aparece em dias de trabalho, de 8 horas.
+
+| nota | razão de dívida |
+|---|---|
+| A | abaixo de 5% |
+| B | de 5% a menos de 10% |
+| C | de 10% a menos de 20% |
+| D | de 20% a menos de 50% |
+| E | 50% ou mais |
+
+Abaixo dos números, a tabela mostra a dívida por tipo de problema, do maior para o menor. Em "Onde está a maior parte" estão os métodos e tipos que mais devem, com arquivo e linha.
+
+### Como a conta é feita
+
+**1. Cada problema vale um tempo para corrigir:**
+
+| problema | tempo | quando conta |
+|---|---|---|
+| método grande ou complexo | de 20 min a 3 h | o método passa do limiar de complexidade de fonte, de complexidade de IL ou de linhas lógicas |
+| método com parâmetros demais | de 1 h a 6 h | o método passa do limiar de parâmetros |
+| tipo com baixa coesão | de 5 min a 4 h | o tipo passa do limiar de LCOM ou de LCOM HS |
+| herança funda | 3 min por classe base além de duas | o tipo passa do limiar de profundidade de herança |
+| tipo com dependências demais | 1 h | o tipo passa do limiar de dependências |
+| ciclo entre namespaces | 2 h por ciclo | qualquer ciclo, de qualquer tamanho |
+| dependência proibida | 30 min por ligação | cada ligação que quebra uma regra de `arquitetura.proibido`, fora as que estão em exceção |
+
+Os três primeiros crescem com o tamanho do problema:
+
+- **método grande ou complexo:** a nota do método é `linhas lógicas / 2 + complexidade de fonte + complexidade de IL / 3`. Com nota 30 ou menos, 20 min; com 400 ou mais, 3 h; entre as duas, em linha reta;
+- **parâmetros demais:** com até 8 parâmetros, 1 h; com 40 ou mais, 6 h; entre os dois, em linha reta;
+- **baixa coesão:** a nota do tipo é `1 / (1,01 - LCOM)`. Com nota 5 ou menos, 5 min; com 50 ou mais, 4 h.
+
+Um método pode dever por dois motivos (grande e com parâmetros demais), e um tipo por três. As parcelas somam.
+
+**2. O custo de reescrever** é o número de linhas lógicas do produto vezes 18 dias de trabalho por mil linhas, com dia de 8 horas. Mil linhas lógicas custam 144 horas.
+
+**3. A razão** é a dívida dividida pelo custo. **A nota** sai da tabela acima.
+
+Exemplo: um produto com 10.000 linhas lógicas custa 180 dias para reescrever. Se a dívida soma 12 dias, a razão é 12 / 180 = 6,7%, e a nota é B.
+
+### De onde vêm os números
+
+O modelo (dívida, custo de reescrever, razão e nota) e as fórmulas de tempo vêm das regras padrão do NDepend. Dois tempos são do prumo, porque o NDepend não tem regra padrão para eles: a dependência proibida (30 min) e o tipo com dependências demais (1 h).
+
+**A nota do prumo não é a nota que o NDepend daria.** O prumo marca um método a partir de complexidade 16 ou de 6 parâmetros; as regras do NDepend só a partir de 18 e de 8. Como o prumo aponta mais coisa, a dívida aqui sai maior para o mesmo código.
+
+### O que fica de fora
+
+- **Código gerado por ferramenta** não deve nada e não entra no custo de reescrever: ninguém o escreveu e ninguém vai reescrever.
+- **Segurança, testes e dependências de pacote** não entram. Esta dívida é só de arquitetura e de forma do código.
+- **O aninhamento**, que no NDepend aumenta o tempo do método complexo: o prumo não mede.
+
+Código gerado que o prumo não reconhece conta como escrito à mão. O caso típico é o `OnModelCreating` criado pelo scaffold do EF Core: ele aparece entre os maiores devedores e também aumenta o custo de reescrever.
+
+### No `arquitetura.json`
+
+| onde | o que tem |
+|---|---|
+| `divida.minutos` | a dívida total |
+| `divida.linhasLogicas`, `divida.custoDeReescreverMinutos` | as linhas contadas (sem as de código gerado) e o custo |
+| `divida.razao`, `divida.nota` | a razão como fração (`0.0254` é 2,54%) e a nota. Vazios (`null`) quando não há linha para medir |
+| `divida.porProblema` | para cada problema: `itens` e `minutos` |
+| `divida.constantes` | os números usados na conta |
+| cada item de `metodos` e de `tipos` | `dividaMinutos`: a parcela dele |
+
+A dívida não entra em gate: ela não reprova a corrida. Quem barra o merge é o `G3`, que olha o que a branch piorou ([`camadas.md`](camadas.md), "Barrar o merge: o gate G3").
+
+Os tempos ainda não podem ser trocados pelo `.prumo.yml`.
+
 ## Linha de base
 
 A linha de base responde a uma pergunta: **o que esta branch mudou na arquitetura?** Para responder, o prumo precisa saber como o produto estava antes da branch.
@@ -362,6 +455,7 @@ Está escrito também no `naoCobre` de cada `arquitetura.json`.
 
 ## Para quem mantém o prumo
 
+- Dívida: `prumo/arquitetura/divida.py` (as fórmulas, cada uma com a regra do NDepend de onde veio) e `relatorio_arquitetura.divida_html`. Decisão: ADR-0027.
 - Linha de base: `prumo/linha_de_base.py` (qual é o commit base, chave e pasta do cache) e `prumo/etapa_estrutura.py` (`ler_produto`, `estrutura_da_base`). Decisões: ADR-0005 e ADR-0022.
 
 

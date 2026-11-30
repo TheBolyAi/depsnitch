@@ -565,6 +565,84 @@ def com_namespace_global_nomeado(doc: dict) -> dict:
     }
 
 
+_NOME_DO_PROBLEMA = {
+    "metodoGrandeOuComplexo": ("Método grande ou complexo", "de 20 min a 3 h, conforme o tamanho e a complexidade"),
+    "metodoComParametrosDemais": ("Método com parâmetros demais", "de 1 h a 6 h, conforme o número de parâmetros"),
+    "tipoComBaixaCoesao": ("Tipo com baixa coesão (LCOM)", "de 5 min a 4 h, conforme o LCOM"),
+    "herancaFunda": ("Herança funda", "3 min por classe base além de duas"),
+    "tipoComDependenciasDemais": ("Tipo com dependências demais", "1 h por tipo"),
+    "cicloEntreNamespaces": ("Ciclo entre namespaces", "2 h por ciclo, de qualquer tamanho"),
+    "ligacaoProibida": ("Dependência proibida", "30 min por ligação"),
+}
+_FRASE_DA_NOTA = {
+    "A": "a dívida é menos de 5% do custo de reescrever",
+    "B": "a dívida está entre 5% e 10% do custo de reescrever",
+    "C": "a dívida está entre 10% e 20% do custo de reescrever",
+    "D": "a dívida está entre 20% e 50% do custo de reescrever",
+    "E": "a dívida é 50% ou mais do custo de reescrever",
+}
+
+
+def tempo(minutos: float, horas_por_dia: int = 8) -> str:
+    """Minutos de trabalho escritos como gente fala: "45 min", "3 h 20 min", "12 dias e 4 h". O dia e o de trabalho."""
+    minutos = round(minutos)
+    if minutos < 60:
+        return f"{minutos} min"
+    horas, resto = divmod(minutos, 60)
+    if horas < horas_por_dia:
+        return f"{horas} h" + (f" {resto} min" if resto else "")
+    dias, horas = divmod(horas, horas_por_dia)
+    return f"{_n(dias)} dia{'s' if dias != 1 else ''}" + (f" e {horas} h" if horas else "")
+
+
+def divida_html(doc: dict, quantos: int = 8) -> str:
+    """O cartao da divida tecnica: a nota, de onde ela vem e como a conta e feita. Vazio em documento sem divida."""
+    d = doc.get("divida")
+    if not d:
+        return ""
+    c = d["constantes"]
+    hpd = c["horasPorDia"]
+    if d["nota"] is None:
+        return ("<div class='cartao largo'><h3>Dívida técnica</h3><p class='vazio'>Sem linhas lógicas para medir: "
+                "não há custo de reescrever com que comparar a dívida.</p></div>")
+    linhas = "".join(
+        f"<tr><td class='arq-nome'>{_e(_NOME_DO_PROBLEMA[p['problema']][0])}<div class='det'>{_e(_NOME_DO_PROBLEMA[p['problema']][1])}</div></td>"
+        f"<td class='num'>{_n(p['itens'])}</td><td class='num'>{_e(tempo(p['minutos'], hpd))}</td>"
+        f"<td class='num'>{_n(100 * p['minutos'] / d['minutos'], 0) if d['minutos'] else '0'}%</td></tr>"
+        for p in sorted(d["porProblema"], key=lambda p: -p["minutos"]) if p["itens"])
+    tabela = (f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>problema</th><th class='num'>quantos</th>"
+              f"<th class='num'>tempo</th><th class='num'>da dívida</th></tr></thead><tbody>{linhas}</tbody></table></div>"
+              if linhas else "<p class='vazio'>Nenhum problema com dívida: nada do que o prumo mede passa do combinado.</p>")
+
+    devedores = sorted(
+        [(f"{m['tipo']}.{m['nome']}", m) for m in doc.get("metodos", []) if m.get("dividaMinutos")]
+        + [(t["nome"], t) for t in doc.get("tipos", []) if t.get("dividaMinutos")],
+        key=lambda par: (-par[1]["dividaMinutos"], par[0]))
+    maiores = "".join(
+        f"<li><span class='arq-nome'>{_e(_curto(nome, 90))}</span>: {_e(tempo(item['dividaMinutos'], hpd))}"
+        + (f"<div class='det'>{_e(item['arquivo'])}:{item['linha']}</div>" if item.get("arquivo") else "") + "</li>"
+        for nome, item in devedores[:quantos])
+    onde = (f"<details class='arq-det'><summary>Onde está a maior parte: os {min(quantos, len(devedores))} que mais devem, "
+            f"de {_n(len(devedores))}</summary><ul>{maiores}</ul></details>" if devedores else "")
+
+    return (f"<div class='cartao largo'><h3>Dívida técnica</h3>"
+            f"<div class='arq-nums'><div class='arq-num'><b>{_e(d['nota'])}</b><span>nota, de A a E</span></div>"
+            f"<div class='arq-num'><b>{_n(100 * d['razao'], 1)}%</b><span>razão de dívida</span></div>"
+            f"<div class='arq-num'><b>{_e(tempo(d['minutos'], hpd))}</b><span>para corrigir tudo</span></div>"
+            f"<div class='arq-num'><b>{_e(tempo(d['custoDeReescreverMinutos'], hpd))}</b><span>para reescrever o produto</span></div></div>"
+            f"<p class='cartao-sub'>Nota <b>{_e(d['nota'])}</b>: {_FRASE_DA_NOTA[d['nota']]}. É uma estimativa para comparar o produto com ele mesmo "
+            f"ao longo do tempo, não uma medida exata.</p>{tabela}{onde}"
+            f"<details class='arq-det'><summary>Como a conta é feita</summary>"
+            f"<p><b>Dívida</b> é a soma do tempo estimado para corrigir cada problema da tabela. <b>Custo de reescrever</b> são "
+            f"{_n(d['linhasLogicas'])} linhas lógicas a {_n(c['diasPorMilLinhas'])} dias de trabalho por mil linhas, com dia de {_n(hpd)} horas. "
+            f"<b>Razão</b> é a dívida dividida pelo custo. <b>Nota</b>: A abaixo de 5%, B abaixo de 10%, C abaixo de 20%, D abaixo de 50%, "
+            f"E com 50% ou mais.</p>"
+            f"<p>O modelo e as fórmulas de tempo vêm das regras padrão do NDepend. Dois tempos são do prumo: os da dependência proibida "
+            f"e do tipo com dependências demais. <b>Esta não é a nota que o NDepend daria:</b> o prumo marca mais coisa do que as regras dele "
+            f"(método a partir de complexidade 16, e não 18; a partir de 6 parâmetros, e não 8), então a dívida aqui sai maior. "
+            f"Código gerado por ferramenta fica fora da dívida e do custo.</p></details></div>")
+
+
 def linha_de_base_html(doc: dict) -> str:
     """Uma linha dizendo com que commit a corrida se compara, ou por que nao ha comparacao."""
     lb = doc.get("linhaDeBase")
@@ -602,6 +680,7 @@ def secao(doc: dict | None) -> str:
             if r.get("assembliesDeTesteIgnorados") else "")
     return f"""<div class='arq'>
 <div class='arq-nums'>{numeros}</div>{fora}{linha_de_base_html(doc)}
+{divida_html(doc)}
 <div class='cartao largo'><h3>Equilíbrio dos pacotes</h3>
 <p class='cartao-sub'>Cada ponto é um pacote, e o tamanho é o número de tipos. Perto da linha tracejada está o equilíbrio. No canto de baixo,
 à esquerda, fica o que é concreto e muito usado: mudar ali atinge o resto. No de cima, à direita, o que é abstrato e ninguém usa.</p>
