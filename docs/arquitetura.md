@@ -1,6 +1,6 @@
 # Análise de arquitetura (etapa `estrutura`)
 
-A etapa `estrutura` lê o produto **já compilado** e responde três perguntas: quem depende de quem, onde há ciclo e quais partes estão amarradas demais. Sozinha ela é de aviso. Ela só entra em gate se o repositório ligar o `G3`, que reprova a dependência proibida e o ciclo entre namespaces que a branch cria ([`camadas.md`](camadas.md)).
+A etapa `estrutura` lê o produto **já compilado** e responde três perguntas: quem depende de quem, onde há ciclo e quais partes estão amarradas demais. Sozinha ela é de aviso. Ela só entra em gate se o repositório ligar o `G3`, que reprova a dependência proibida e o ciclo entre namespaces que a branch cria, e o método ou tipo que ela faz passar de um limiar ([`camadas.md`](camadas.md)).
 
 Vale só para .NET 6 ou mais novo.
 
@@ -182,6 +182,57 @@ Cada regra quebrada vira um achado de severidade média (`dependencia-proibida`)
 
 Ciclo entre **tipos** de um mesmo namespace é comum e muitas vezes aceitável (entidades com navegação nos dois sentidos). Ciclo entre **namespaces** é o que cobra o preço: é ele que vira aviso no relatório.
 
+### Limiar: o que a sua branch mudou
+
+Num produto que já existe, dezenas de métodos passam de algum limiar. Ninguém vai refatorar todos antes do próximo merge. O que dá para garantir é que **nenhum método ou tipo novo passe**, e ver quando um que já passava piora.
+
+O prumo compara cada método e cada tipo da sua branch com o mesmo método ou tipo no commit de onde ela saiu (ver "Linha de base", abaixo). Há duas marcas:
+
+| marca | o que quer dizer | o que fazer |
+|---|---|---|
+| **passou nesta branch** | no commit base o método (ou tipo) estava no limiar ou abaixo, ou não existia. Agora está acima | é seu. Divida o método, tire parâmetros, extraia uma classe: o número volta para baixo do limiar |
+| **piorou** | já estava acima do limiar no commit base, e o número subiu | você mexeu num método que já era grande. Não reprova. Se puder, deixe menor do que achou |
+| *(sem marca)* | já estava acima, e o número ficou igual ou desceu | nada |
+
+Cada limiar é julgado sozinho. Um método que já tinha linhas demais e agora ganhou o sexto parâmetro sai com "passou nesta branch" por causa dos parâmetros.
+
+**Como aparece no relatório**, nos cartões "Métodos que merecem olhar" e "Tipos acima do limiar":
+
+```
+Nesta branch, 1 método(s) passaram de um limiar e 1 que já estavam acima pioraram. Eles vêm primeiro na lista.
+
+[passou nesta branch]  Loja.Pedidos.FechamentoDePedido   Fechar(...)      linhas lógicas 34
+[piorou]               Loja.Pedidos.Faturamento          EmitirNota(...)  linhas lógicas 61
+                       Loja.Estoque.Inventario           Recontar(...)    linhas lógicas 45
+```
+
+Se a frase for "Nenhum passou do limiar nem piorou nesta branch", a sua branch não mexeu em nada disso.
+
+**Os limiares são os da sua branch.** Se você apertou um limiar no `.prumo.yml` (ver "Trocar os limiares"), a base é medida com o mesmo limiar. O método que já passava do limiar novo no commit base não aparece como "passou nesta branch".
+
+**O que o prumo entende como o mesmo método.** Ele casa o método da branch com o do commit base nesta ordem:
+
+1. mesmo tipo e mesmo nome com os mesmos parâmetros;
+2. mesmo tipo e mesmo nome, com outros parâmetros (você acrescentou ou tirou um), desde que a versão antiga não exista mais;
+3. mesmo nome e mesmos parâmetros, num tipo que não existe mais (o tipo foi movido ou renomeado).
+
+Assim, acrescentar um parâmetro a um método que já era grande não faz ele parecer um método novo. O tipo é casado pelo nome completo e, se mudou de namespace, pelo nome sem o namespace.
+
+**O que ainda engana a comparação:** renomear o método (o nome, não os parâmetros), ou renomear um tipo que passa de um limiar de tipo. O item aparece como "passou nesta branch". Se o repositório usa o gate `G3`, ele reprova.
+
+Código gerado por ferramenta não entra nesta comparação.
+
+No `arquitetura.json`:
+
+| onde | o que tem |
+|---|---|
+| cada item de `metodos` e de `tipos` | `cruzou`: os limiares que passou nesta branch; `piorou`: os que já passava e o número subiu. Os dois não existem quando não houve comparação |
+| `comparacao` | `metodosQueCruzaramLimiar`, `metodosQuePioraram`, `metodosQueSairamDoLimiar`, e os três iguais para `tipos` |
+
+"Saíram do limiar" conta o que estava acima no commit base e não está mais: melhorou, ou foi apagado.
+
+**O que cruzou reprova a corrida** se o repositório ligou o gate `G3` ([`camadas.md`](camadas.md), "Barrar o merge: o gate G3"). O que só piorou não reprova.
+
 ### Ciclo novo: o que a sua branch mudou
 
 Um produto antigo costuma ter ciclos, e desfazer um ciclo é trabalho de semanas. O que dá para garantir a partir de hoje é que **nenhum namespace novo entre em ciclo**.
@@ -237,7 +288,7 @@ A linha de base responde a uma pergunta: **o que esta branch mudou na arquitetur
 
 O passo 5 é o que torna a comparação justa: se você apertou um limiar ou criou uma regra na branch, a base é medida com a mesma régua.
 
-Com as duas arquiteturas lado a lado, o prumo **compara** as regras de dependência proibida: cada ligação que quebra uma regra sai marcada como nova (a branch criou) ou existente (a branch herdou), e o que saiu aparece como corrigido. Como ler isso está em [`camadas.md`](camadas.md), "O que a sua branch mudou". Ele compara também os **ciclos entre namespaces**: quem entrou em ciclo nesta branch e quem saiu ("Ciclo novo", acima). Limiares ainda não são comparados. Para a ligação nova ou o ciclo novo reprovarem a corrida, o repositório liga o gate `G3` ([`camadas.md`](camadas.md), "Barrar o merge: o gate G3").
+Com as duas arquiteturas lado a lado, o prumo **compara** as regras de dependência proibida: cada ligação que quebra uma regra sai marcada como nova (a branch criou) ou existente (a branch herdou), e o que saiu aparece como corrigido. Como ler isso está em [`camadas.md`](camadas.md), "O que a sua branch mudou". Ele compara também os **ciclos entre namespaces** (quem entrou em ciclo nesta branch e quem saiu; "Ciclo novo", acima) e os **limiares** (que método ou tipo passou de um limiar nesta branch, e qual já passava e piorou; "Limiar", acima). Para qualquer um dos três reprovar a corrida, o repositório liga o gate `G3` ([`camadas.md`](camadas.md), "Barrar o merge: o gate G3").
 
 ### O que você vê
 
@@ -254,7 +305,7 @@ No terminal e no relatório, aba **Arquitetura**, logo abaixo dos números:
 
 **Sem linha de base não é erro.** A análise do seu commit sai inteira, e o relatório diz que nada foi comparado. O prumo nunca finge que comparou.
 
-No `arquitetura.json`, o campo `comparacao` diz se houve comparação (`comparado` ou `semBase`), os totais de ligações novas, existentes e corrigidas, e os namespaces que entraram e saíram de ciclo. O campo `linhaDeBase` traz o resto: `estado` (`comBase` ou `semBase`) e, conforme o caso, `commit`, `ramo`, `origem` (`cache` ou `calculada`) ou `motivo`.
+No `arquitetura.json`, o campo `comparacao` diz se houve comparação (`comparado` ou `semBase`), os totais de ligações novas, existentes e corrigidas, os namespaces que entraram e saíram de ciclo, e quantos métodos e tipos cruzaram um limiar, pioraram ou saíram dele. O campo `linhaDeBase` traz o resto: `estado` (`comBase` ou `semBase`) e, conforme o caso, `commit`, `ramo`, `origem` (`cache` ou `calculada`) ou `motivo`.
 
 ### Quanto custa
 

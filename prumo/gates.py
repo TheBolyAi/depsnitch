@@ -23,6 +23,8 @@ NAO_SE_APLICA = "NAO SE APLICA"
 
 REGRAS_CONHECIDAS = ("G1", "G2", "G3")
 MOSTRAR_NO_GATE = 10   # quantas ligacoes o cartao do G3 lista antes do "e mais N"
+# Para cada limiar de tipo, o campo do tipo em que esta o numero (o mesmo mapa de `arquitetura.comparacao`).
+_CAMPO_DO_TIPO = {"profundidadeDeHeranca": "profundidadeDeHeranca", "dependenciasDoTipo": "ce", "lcom": "lcom", "lcomHs": "lcomHs"}
 MODOS = ("relatorio", "portao")
 
 # Regras de achado da etapa `testes` (ferramentas.build_e_testes) que decidem o G1.
@@ -242,8 +244,9 @@ def renomeacoes(regra: dict) -> tuple[list[dict], list[tuple[dict, dict]]]:
 def avaliar_g3(resultados: list[Resultado], arquitetura: dict | None) -> Gate:
     """A arquitetura nao piorou (ADR-0024 e ADR-0025). `arquitetura` e o `arquitetura.json` da corrida, ja lido.
 
-    Olha duas coisas: dependencia proibida nova, pelas regras de `arquitetura.proibido`, e namespace que
-    entrou em ciclo. A segunda nao depende de configuracao, entao o gate tem o que conferir mesmo sem regra.
+    Olha tres coisas: dependencia proibida nova, pelas regras de `arquitetura.proibido`; namespace que entrou
+    em ciclo; e metodo ou tipo que cruzou um limiar (ADR-0026). As duas ultimas nao dependem de configuracao,
+    entao o gate tem o que conferir mesmo sem regra.
 
     Reprova o que a branch criou, e so isso: o que ja estava no commit base nao e culpa de quem chegou
     depois. Sem comparacao nao ha como saber o que e novo, e o gate fica NAO EXECUTADO.
@@ -262,6 +265,8 @@ def avaliar_g3(resultados: list[Resultado], arquitetura: dict | None) -> Gate:
         return Gate("G3", NAO_EXECUTADO, f"sem linha de base: {motivo}"[:300])
     if "namespacesQueEntraramEmCiclo" not in comp:
         return Gate("G3", NAO_EXECUTADO, "a comparacao desta corrida nao olhou os ciclos entre namespaces")
+    if "metodosQueCruzaramLimiar" not in comp:
+        return Gate("G3", NAO_EXECUTADO, "a comparacao desta corrida nao olhou os limiares de metodo e de tipo")
 
     novas, renomeadas = [], []
     for regra in regras:
@@ -281,21 +286,35 @@ def avaliar_g3(resultados: list[Resultado], arquitetura: dict | None) -> Gate:
                  + (f" em {l['arquivo']}:{l['linha']}" if l.get("arquivo") else "") for regra, l in novas[:MOSTRAR_NO_GATE]]
     if len(novas) > MOSTRAR_NO_GATE:
         detalhes.append(f"e mais {len(novas) - MOSTRAR_NO_GATE} ligacao(oes) nova(s); a lista inteira esta no arquitetura.json")
+    # ---- limiares: quem estava no limiar ou abaixo no commit base e esta acima agora
+    limiares = arquitetura.get("limiares") or {}
+    cruzaram = [("o metodo", f"{m['tipo']}.{m['nome']}", m, m) for m in arquitetura.get("metodos", []) if m.get("cruzou")] \
+        + [("o tipo", t["nome"], t, {l: t.get(c) for l, c in _CAMPO_DO_TIPO.items()}) for t in arquitetura.get("tipos", []) if t.get("cruzou")]
+    for o_que, nome, item, valores in cruzaram[:MOSTRAR_NO_GATE]:
+        partes = ", ".join(f"{l} {valores.get(l)} (limiar {limiares.get(l)})" for l in item["cruzou"])
+        detalhes.append(f"LIMIAR: {o_que} {nome} passou de {partes}"
+                        + (f" em {item['arquivo']}:{item['linha']}" if item.get("arquivo") else ""))
+    if len(cruzaram) > MOSTRAR_NO_GATE:
+        detalhes.append(f"e mais {len(cruzaram) - MOSTRAR_NO_GATE} metodo(s) ou tipo(s) que passaram de um limiar; "
+                        "a lista inteira esta no arquitetura.json")
     detalhes += [f"tratada como renomeacao, nao reprova: {antes['de']} virou {agora['de']} (os dois usam {agora['para']})"
                  for _, antes, agora in renomeadas[:MOSTRAR_NO_GATE]]
     if len(renomeadas) > MOSTRAR_NO_GATE:
         detalhes.append(f"e mais {len(renomeadas) - MOSTRAR_NO_GATE} renomeacao(oes)")
 
     base = ((arquitetura.get("linhaDeBase") or {}).get("commit") or "")[:12]
-    if novas or entraram:
+    if novas or entraram or cruzaram:
         o_que = ([f"{len(novas)} ligacao(oes) proibida(s) nova(s)"] if novas else []) \
-            + ([f"{len(entraram)} namespace(s) que entraram em ciclo"] if entraram else [])
-        return Gate("G3", REPROVADO, f"{' e '.join(o_que)} nesta branch, em relacao ao commit base {base}", detalhes)
+            + ([f"{len(entraram)} namespace(s) que entraram em ciclo"] if entraram else []) \
+            + ([f"{len(cruzaram)} metodo(s) ou tipo(s) que passaram de um limiar"] if cruzaram else [])
+        return Gate("G3", REPROVADO, f"{', '.join(o_que)} nesta branch, em relacao ao commit base {base}", detalhes)
     return Gate("G3", PASSOU,
                 f"{len(regras)} regra(s) e os ciclos conferidos contra o commit base {base}: nenhuma ligacao proibida nova "
                 f"({comp['ligacoesExistentes']} ja existia(m), {comp['ligacoesCorrigidas']} corrigida(s)) e nenhum namespace "
                 f"entrou em ciclo ({comp['namespacesQueJaEstavamEmCiclo']} ja estava(m), "
-                f"{len(comp['namespacesQueSairamDeCiclo'])} saiu(iram))", detalhes)
+                f"{len(comp['namespacesQueSairamDeCiclo'])} saiu(iram)); nenhum metodo ou tipo passou de limiar "
+                f"({comp['metodosQuePioraram'] + comp['tiposQuePioraram']} que ja estava(m) acima piorou(aram), "
+                f"{comp['metodosQueSairamDoLimiar'] + comp['tiposQueSairamDoLimiar']} saiu(iram))", detalhes)
 
 
 def avaliar(perfil: dict, resultados: list[Resultado], inventario: dict, ignore: Ignore,

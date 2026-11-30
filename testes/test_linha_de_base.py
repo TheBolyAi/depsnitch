@@ -232,6 +232,8 @@ def test_com_base_a_arquitetura_dela_e_gravada_com_as_regras_da_branch(produto, 
         r.pop("novas"), r.pop("corrigidas")
         for l in r["ligacoes"]:
             l.pop("estado")
+    for item in [*doc["metodos"], *doc["tipos"]]:
+        item.pop("cruzou"), item.pop("piorou")
     assert {k: v for k, v in doc.items() if k not in ("linhaDeBase", "comparacao")} == puro
 
 

@@ -638,3 +638,33 @@ tenha crescido. Entra no mesmo `G3`.
 **O que não pode mudar:** `ciclos`, `resumo` e o veredito de quem não ligou o `G3`.
 
 Limite conhecido: renomear um namespace que está em ciclo faz o nome novo "entrar" e o antigo "sair". O gate reprova.
+
+### G3 também reprova método ou tipo que cruza um limiar (2026-11-30, AB#10911, ADR-0026)
+
+Escrito antes do código. Definição aprovada pelo Daniel em 30/11: reprova o método ou tipo que estava no limiar ou
+abaixo no commit base (ou não existia) e está acima na branch. Quem já estava acima e piorou não reprova, mas aparece
+marcado.
+
+| o quê | antes | depois |
+|---|---|---|
+| `arquitetura.json`, cada item de `metodos` e de `tipos` | só `acima` | com linha de base, também `cruzou` (os limiares que passou nesta branch) e `piorou` (os que já passava e o número subiu) |
+| `arquitetura.json`, `comparacao` | ligações e ciclos | também `metodosQueCruzaramLimiar`, `tiposQueCruzaramLimiar`, `metodosQuePioraram`, `tiposQuePioraram`, `metodosQueSairamDoLimiar` e `tiposQueSairamDoLimiar` |
+| gate `G3` | ligação proibida nova e namespace que entrou em ciclo | também método ou tipo que cruzou um limiar; o cartão diz qual, o limiar e o número |
+| relatório, "Métodos que merecem olhar" e "Tipos acima do limiar" | a lista | quem cruzou vem primeiro e marcado; quem piorou vem marcado; uma frase com os totais |
+
+Como o método da branch é casado com o do commit base, nesta ordem:
+
+1. mesmo tipo e mesmo nome com assinatura;
+2. mesmo tipo e mesmo nome, com outra assinatura (ganhou ou perdeu parâmetro), se o da base não existe mais na branch;
+3. mesmo nome com assinatura, em tipo que não existe mais na branch (o tipo foi movido ou renomeado).
+
+Tipo é casado pelo nome completo; se não achar, pelo nome sem o namespace, quando o tipo da base não existe mais na branch.
+
+- Os limiares são os da branch, aplicados aos dois lados.
+- Método e tipo gerados por ferramenta não são comparados: saem com `cruzou` e `piorou` vazios e fora das contagens.
+- Sem linha de base, nenhum item ganha `cruzou` nem `piorou`.
+
+**O que não pode mudar:** `acima`, a lista `metodos`, o `resumo` e o veredito de quem não ligou o `G3`.
+
+Limite conhecido: renomear o método (o nome, não a assinatura), ou renomear um tipo que passa de um limiar de tipo,
+faz o item aparecer como quem cruzou.

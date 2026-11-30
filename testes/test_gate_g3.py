@@ -32,14 +32,30 @@ def regra(ligacoes, de="aplicacao", para="infra"):
             "ligacoes": [{"de": a, "para": b, "arquivo": f"src/{a}.cs", "linha": 7} for a, b in ligacoes]}
 
 
-def arquitetura(agora, antes, linha_de_base=BASE, ciclos=(), ciclos_antes=()):
+LIMIARES = {"complexidadeDeFonte": 15, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5, "distancia": 0.7,
+            "profundidadeDeHeranca": 6, "dependenciasDoTipo": 50, "lcom": 0.8, "lcomHs": 1.0}
+
+
+def arquitetura(agora, antes, linha_de_base=BASE, ciclos=(), ciclos_antes=(), metodos=(), metodos_antes=(), tipos=(), tipos_antes=()):
     """O documento da corrida, comparado com o da base. `agora` e `antes` sao listas de regras; `ciclos` e
-    `ciclos_antes`, os ciclos entre namespaces de cada lado."""
-    def doc_de(regras, cs):
-        return {"regrasDeCamada": regras, "tipos": [], "ciclos": {"namespaces": [list(c) for c in cs], "tipos": []}}
-    doc = CP.comparar(doc_de(agora, ciclos), doc_de(antes, ciclos_antes) if antes is not None else None)
+    `ciclos_antes`, os ciclos entre namespaces de cada lado; `metodos` e `tipos`, os de cada lado."""
+    def doc_de(regras, cs, ms, ts):
+        return {"limiares": LIMIARES, "regrasDeCamada": regras, "tipos": [dict(t) for t in ts], "metodos": [dict(m) for m in ms],
+                "ciclos": {"namespaces": [list(c) for c in cs], "tipos": []}}
+    doc = CP.comparar(doc_de(agora, ciclos, metodos, tipos),
+                      doc_de(antes, ciclos_antes, metodos_antes, tipos_antes) if antes is not None else None)
     doc["linhaDeBase"] = linha_de_base
     return doc
+
+
+def metodo(nome, acima, tipo="Loja.Pedidos", fonte=4, il=5, linhas=8, parametros=1, gerado=False):
+    return {"tipo": tipo, "nome": nome, "assembly": "Loja", "arquivo": "src/Pedidos.cs", "linha": 30, "gerado": gerado,
+            "complexidadeDeFonte": fonte, "complexidadeIl": il, "linhasLogicas": linhas, "parametros": parametros, "acima": list(acima)}
+
+
+def tipo(nome, acima, ce=10, heranca=1, lcom=0.2, hs=0.3, gerado=False):
+    return {"nome": nome, "gerado": gerado, "arquivo": "src/T.cs", "linha": 3, "ce": ce, "profundidadeDeHeranca": heranca,
+            "lcom": lcom, "lcomHs": hs, "acima": list(acima)}
 
 
 def g3(doc, resultados=None, perfil=PERFIL):
@@ -59,7 +75,8 @@ def test_branch_que_nao_cria_nenhuma_passa_mesmo_com_violacao_antiga():
     v, gate = g3(arquitetura([regra([("A.Antigo", "I.Repo")])], [regra([("A.Antigo", "I.Repo")])]))
     assert gate.estado == G.PASSOU and v.codigo == G.OK and v.frase == "PODE MERGEAR"
     assert gate.motivo == ("1 regra(s) e os ciclos conferidos contra o commit base bbbbbbbbbbbb: nenhuma ligacao proibida nova "
-                           "(1 ja existia(m), 0 corrigida(s)) e nenhum namespace entrou em ciclo (0 ja estava(m), 0 saiu(iram))")
+                           "(1 ja existia(m), 0 corrigida(s)) e nenhum namespace entrou em ciclo (0 ja estava(m), 0 saiu(iram)); "
+                           "nenhum metodo ou tipo passou de limiar (0 que ja estava(m) acima piorou(aram), 0 saiu(iram))")
 
 
 def test_branch_que_so_corrige_passa_e_o_motivo_conta_as_corrigidas():
@@ -131,7 +148,7 @@ def test_desfazer_um_ciclo_passa_e_o_motivo_conta_quem_saiu():
 
 def test_ligacao_nova_e_ciclo_novo_juntos_aparecem_os_dois_no_motivo():
     _, gate = g3(arquitetura([regra([("A.Novo", "I.Repo")])], [regra([])], ciclos=[("Loja.A", "Loja.B")]))
-    assert gate.motivo == ("1 ligacao(oes) proibida(s) nova(s) e 2 namespace(s) que entraram em ciclo nesta branch, "
+    assert gate.motivo == ("1 ligacao(oes) proibida(s) nova(s), 2 namespace(s) que entraram em ciclo nesta branch, "
                            "em relacao ao commit base bbbbbbbbbbbb")
     assert [d.split(":")[0] for d in gate.detalhes] == ["CICLO NOVO", "CICLO NOVO", "NOVA"]
 
@@ -228,3 +245,67 @@ def test_o_prumo_yml_so_com_g3_na_politica_e_valido():
     assert C.ler(texto, frozenset(C.ETAPAS_PADRAO))["politica"]["regras"] == ["G1", "G3"]
     with pytest.raises(C.ErroDeConfiguracao, match="regras desconhecidas"):
         C.ler(texto.replace("G3", "G4"), frozenset(C.ETAPAS_PADRAO))
+
+
+# ------------------------------------------------------------------ limiar cruzado (ADR-0026)
+def test_metodo_que_passou_do_limiar_nesta_branch_reprova_e_o_cartao_diz_o_numero_e_o_limiar():
+    v, gate = g3(arquitetura([regra([])], [regra([])], metodos=[metodo("Fechar()", ["linhasLogicas"], linhas=34)]))
+    assert gate.estado == G.REPROVADO and v.codigo == G.REPROVA
+    assert gate.motivo == "1 metodo(s) ou tipo(s) que passaram de um limiar nesta branch, em relacao ao commit base bbbbbbbbbbbb"
+    assert gate.detalhes == ["LIMIAR: o metodo Loja.Pedidos.Fechar() passou de linhasLogicas 34 (limiar 20) em src/Pedidos.cs:30"]
+
+
+def test_metodo_que_ja_estava_acima_e_cresceu_nao_reprova():
+    """Aprovado pelo Daniel em 30/11: quem ja estava acima e piorou aparece marcado, e nao reprova."""
+    _, gate = g3(arquitetura([regra([])], [regra([])], metodos=[metodo("Fechar()", ["linhasLogicas"], linhas=60)],
+                             metodos_antes=[metodo("Fechar()", ["linhasLogicas"], linhas=34)]))
+    assert gate.estado == G.PASSOU and "(1 que ja estava(m) acima piorou(aram), 0 saiu(iram))" in gate.motivo
+
+
+def test_metodo_ja_acima_que_passa_de_OUTRO_limiar_reprova_por_esse():
+    _, gate = g3(arquitetura([regra([])], [regra([])],
+                             metodos=[metodo("Fechar()", ["linhasLogicas", "parametros"], linhas=34, parametros=7)],
+                             metodos_antes=[metodo("Fechar()", ["linhasLogicas"], linhas=34, parametros=5)]))
+    assert gate.estado == G.REPROVADO
+    assert gate.detalhes == ["LIMIAR: o metodo Loja.Pedidos.Fechar() passou de parametros 7 (limiar 5) em src/Pedidos.cs:30"]
+
+
+def test_tipo_que_passou_do_limiar_reprova_com_o_numero_do_campo_certo():
+    _, gate = g3(arquitetura([regra([])], [regra([])], tipos=[tipo("Loja.Tudo", ["dependenciasDoTipo"], ce=73)],
+                             tipos_antes=[tipo("Loja.Tudo", [], ce=48)]))
+    assert gate.estado == G.REPROVADO
+    assert gate.detalhes == ["LIMIAR: o tipo Loja.Tudo passou de dependenciasDoTipo 73 (limiar 50) em src/T.cs:3"]
+
+
+def test_metodo_e_tipo_gerados_acima_do_limiar_nao_reprovam():
+    _, gate = g3(arquitetura([regra([])], [regra([])], metodos=[metodo("Chamar()", ["parametros"], parametros=9, gerado=True)],
+                             tipos=[tipo("Cliente.Canal", ["dependenciasDoTipo"], ce=140, gerado=True)]))
+    assert gate.estado == G.PASSOU
+
+
+def test_metodo_que_saiu_do_limiar_passa_e_o_motivo_conta():
+    _, gate = g3(arquitetura([regra([])], [regra([])], metodos_antes=[metodo("Fechar()", ["linhasLogicas"], linhas=34)]))
+    assert gate.estado == G.PASSOU and "(0 que ja estava(m) acima piorou(aram), 1 saiu(iram))" in gate.motivo
+
+
+def test_os_tres_motivos_juntos_aparecem_no_gate():
+    _, gate = g3(arquitetura([regra([("A.Novo", "I.Repo")])], [regra([])], ciclos=[("Loja.A", "Loja.B")],
+                             metodos=[metodo("Fechar()", ["parametros"], parametros=8)]))
+    assert gate.motivo == ("1 ligacao(oes) proibida(s) nova(s), 2 namespace(s) que entraram em ciclo, "
+                           "1 metodo(s) ou tipo(s) que passaram de um limiar nesta branch, em relacao ao commit base bbbbbbbbbbbb")
+    assert [d.split(":")[0] for d in gate.detalhes] == ["CICLO NOVO", "CICLO NOVO", "NOVA", "LIMIAR"]
+
+
+def test_muitos_que_cruzaram_o_cartao_lista_dez_e_conta_o_resto():
+    ms = [metodo(f"M{i:02}()", ["parametros"], parametros=6) for i in range(14)]
+    _, gate = g3(arquitetura([regra([])], [regra([])], metodos=ms))
+    assert sum(d.startswith("LIMIAR:") for d in gate.detalhes) == 10
+    assert gate.detalhes[-1].startswith("e mais 4 metodo(s) ou tipo(s) que passaram de um limiar")
+
+
+def test_documento_comparado_antes_de_o_prumo_olhar_limiar_nao_passa():
+    doc = arquitetura([regra([])], [regra([])])
+    for chave in [k for k in doc["comparacao"] if k.startswith(("metodos", "tipos"))]:
+        doc["comparacao"].pop(chave)
+    _, gate = g3(doc)
+    assert gate.estado == G.NAO_EXECUTADO and "nao olhou os limiares" in gate.motivo

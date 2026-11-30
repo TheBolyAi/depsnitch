@@ -371,10 +371,11 @@ A conta fecha: `violacoes` + `ligacoesEmExcecao` + `ligacoesDeGerados` é o tota
 
 ## Barrar o merge: o gate G3
 
-Até aqui o prumo mostra. Com o gate `G3` ele **barra**: a corrida sai reprovada quando a branch piora a arquitetura. Ele olha duas coisas:
+Até aqui o prumo mostra. Com o gate `G3` ele **barra**: a corrida sai reprovada quando a branch piora a arquitetura. Ele olha três coisas:
 
 - **dependência proibida nova**, pelas regras que você declarou em `proibido`;
-- **namespace que entrou em ciclo**, que não depende de regra nenhuma ([`arquitetura.md`](arquitetura.md), "Ciclo novo").
+- **namespace que entrou em ciclo**, que não depende de regra nenhuma ([`arquitetura.md`](arquitetura.md), "Ciclo novo");
+- **método ou tipo que passou de um limiar** nesta branch ([`arquitetura.md`](arquitetura.md), "Limiar: o que a sua branch mudou").
 
 ### Por que ligar
 
@@ -388,7 +389,7 @@ O `G3` foi desenhado para ser ligado num produto que **já tem** violações:
 
 ### Passo a passo
 
-**1. Declare as camadas e as regras** em `arquitetura.proibido` (as duas partes anteriores deste guia). O gate funciona sem elas, mas aí confere só os ciclos entre namespaces.
+**1. Declare as camadas e as regras** em `arquitetura.proibido` (as duas partes anteriores deste guia). O gate funciona sem elas, mas aí confere só os ciclos entre namespaces e os limiares.
 
 **2. Confira que a etapa `estrutura` roda.** Se o seu `.prumo.yml` não tem a chave `etapas`, ela já roda. Se tem, `estrutura` precisa estar na lista.
 
@@ -421,8 +422,8 @@ python -m prumo executar
 
 | estado | quando | o que fazer |
 |---|---|---|
-| **PASSOU** | a branch não criou nenhuma ligação proibida e não pôs nenhum namespace em ciclo. Pode haver violação e ciclo antigos; eles não contam | nada. O motivo diz quantas já existiam e quantas a branch corrigiu |
-| **REPROVADO** (código 1) | a branch criou ao menos uma ligação proibida, ou pôs ao menos um namespace em ciclo | o cartão do gate lista cada uma. Ligação (`NOVA:`): desfaça a dependência, ou declare a exceção com o motivo. Ciclo (`CICLO NOVO:`): corte uma das setas; o passo a passo está em [`arquitetura.md`](arquitetura.md), "Ciclo novo". Não há exceção para ciclo |
+| **PASSOU** | a branch não criou nenhuma ligação proibida, não pôs nenhum namespace em ciclo e não fez nenhum método ou tipo passar de um limiar. O que já existia não conta, e o que só piorou também não | nada. O motivo diz quantas já existiam e quantas a branch corrigiu |
+| **REPROVADO** (código 1) | a branch criou ao menos uma ligação proibida, pôs ao menos um namespace em ciclo, ou fez ao menos um método ou tipo passar de um limiar | o cartão do gate lista cada uma. Ligação (`NOVA:`): desfaça a dependência, ou declare a exceção com o motivo. Ciclo (`CICLO NOVO:`): corte uma das setas; veja [`arquitetura.md`](arquitetura.md), "Ciclo novo". Limiar (`LIMIAR:`): o cartão diz o número e o limiar; divida o método ou o tipo até voltar para baixo. Não há exceção para ciclo nem para limiar |
 | **NÃO EXECUTADO** (código 4) | o prumo não conseguiu comparar | leia o motivo no cartão. A tabela abaixo traz os casos |
 
 Motivos de **NÃO EXECUTADO**:
@@ -464,9 +465,13 @@ Cada corrigida cobre uma nova só. E o tipo usado tem de ser o mesmo: tirar a li
 
 **O gate olha ciclo entre namespaces?** Olha. O namespace que entra em ciclo na sua branch reprova, mesmo sem regra declarada. O ciclo que já existia não.
 
-**E limiar de complexidade?** Ainda não.
+**E limiar de complexidade, tamanho ou parâmetros?** Também. Reprova o método ou tipo que estava no limiar ou abaixo e passou dele nesta branch. O que já estava acima e só piorou aparece marcado, e não reprova.
 
-**Posso abrir exceção para um ciclo?** Não. A exceção é das regras de dependência proibida.
+**Mexi num método enorme e fui reprovado.** Só se você fez ele passar de um limiar de que ele ainda não passava (por exemplo, o sexto parâmetro). Se ele só ficou maior no que já era grande, o gate marca "piorou" e passa.
+
+**O limiar padrão é apertado demais para o meu produto.** Troque no `.prumo.yml` ([`arquitetura.md`](arquitetura.md), "Trocar os limiares"). O gate usa os limiares da sua branch.
+
+**Posso abrir exceção para um ciclo ou para um limiar?** Não. A exceção é das regras de dependência proibida.
 
 ## Deu erro
 

@@ -31,8 +31,9 @@ dotnet:
     - <pasta do projeto de teste>
 
 # Lido a partir da Fase 4 (ADR-0013). Antes disso o prumo ignora este bloco.
-# G3 reprova a branch que piora a arquitetura: namespace que entra em ciclo e, se houver regra em
-# arquitetura.proibido (mais abaixo), dependencia proibida nova. Ver docs/camadas.md.
+# G3 reprova a branch que piora a arquitetura: namespace que entra em ciclo, metodo ou tipo que passa
+# de um limiar e, se houver regra em arquitetura.proibido (mais abaixo), dependencia proibida nova.
+# Ver docs/camadas.md.
 politica:
   modo: portao
   regras: [G1, G2]

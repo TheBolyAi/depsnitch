@@ -283,6 +283,26 @@ def _origem_dos_limiares(lim: dict, chaves: tuple[str, ...]) -> str:
             + f" e {_lim(metricas.LIMIARES_PADRAO[chaves[-1]])}, na mesma ordem. {fecho}")
 
 
+def _selo_da_branch(item: dict) -> str:
+    """A marca do que a branch fez com o metodo ou o tipo: passou do limiar agora, ou ja passava e piorou."""
+    if item.get("cruzou"):
+        return "<span class='arq-selo arq-erro'>passou nesta branch</span> "
+    if item.get("piorou"):
+        return "<span class='arq-selo arq-aviso'>piorou</span> "
+    return ""
+
+
+def _frase_da_branch(itens: list[dict], o_que: str) -> str:
+    """Quantos itens da lista cruzaram um limiar nesta branch e quantos pioraram. Vazio se nao houve comparacao."""
+    if not any("cruzou" in i for i in itens):
+        return ""
+    cruzaram, pioraram = sum(1 for i in itens if i.get("cruzou")), sum(1 for i in itens if i.get("piorou"))
+    if not cruzaram and not pioraram:
+        return f" Nenhum passou do limiar nem piorou nesta branch: todos já estavam assim no commit base."
+    return (f" <b>Nesta branch, {_n(cruzaram)} {o_que} passaram de um limiar</b> e {_n(pioraram)} que já estavam acima pioraram. "
+            "Eles vêm primeiro na lista.")
+
+
 def tipos_acima_do_limiar(tipos: list[dict], quantos: int = 15, limiares: dict | None = None) -> str:
     """Os tipos que passam de algum limiar da corrida, sem os gerados por ferramenta.
 
@@ -292,8 +312,9 @@ def tipos_acima_do_limiar(tipos: list[dict], quantos: int = 15, limiares: dict |
     if not any("acima" in t for t in tipos):
         return ""
     lim = {**metricas.LIMIARES_PADRAO, **(limiares or {})}
+    # quem cruzou nesta branch vem primeiro, depois quem piorou: e o que o dev pode desfazer agora
     escritos = sorted((t for t in tipos if t.get("acima") and not t.get("gerado")),
-                      key=lambda t: (-len(t["acima"]), -t["ce"], t["nome"]))
+                      key=lambda t: (not t.get("cruzou"), not t.get("piorou"), -len(t["acima"]), -t["ce"], t["nome"]))
     if not escritos:
         return ("<div class='cartao largo'><h3>Tipos acima do limiar</h3>"
                 "<p class='vazio'>Nenhum tipo passa dos limiares de herança, dependências ou coesão.</p></div>")
@@ -306,7 +327,7 @@ def tipos_acima_do_limiar(tipos: list[dict], quantos: int = 15, limiares: dict |
         return f"<td class='num'><b class='arq-acima'>{valor}</b></td>" if limiar in t["acima"] else f"<td class='num'>{valor}</td>"
 
     linhas = "".join(
-        f"<tr><td class='arq-nome' title='{_e(t['nome'])}'>{_e(t['nome']).replace('.', '.<wbr>')}"
+        f"<tr><td class='arq-nome' title='{_e(t['nome'])}'>{_selo_da_branch(t)}{_e(t['nome']).replace('.', '.<wbr>')}"
         + (f"<div class='det'>{_e(t['arquivo'])}:{t['linha']}</div>" if t.get("arquivo") else "") + "</td>"
         + "".join(celula(t, campo, limiar) for _, campo, limiar in colunas) + "</tr>" for t in escritos[:quantos])
     cab = "".join(f"<th class='num'>{_e(rot)}</th>" for rot, _, _ in colunas)
@@ -317,7 +338,7 @@ def tipos_acima_do_limiar(tipos: list[dict], quantos: int = 15, limiares: dict |
             f"<p class='cartao-sub'><b>{_n(len(escritos))} tipo(s)</b> passam de algum limiar: {_lim(lim['profundidadeDeHeranca'])} ou mais "
             f"classes base, mais de {_lim(lim['dependenciasDoTipo'])} dependências, LCOM acima de {_lim(lim['lcom'])} ou LCOM HS acima de "
             f"{_lim(lim['lcomHs'])}. Os dois de coesão só valem em tipo com mais de 10 campos e mais de 10 métodos. O número que passou "
-            f"está em destaque. {origem}{resto}</p>"
+            f"está em destaque. {origem}{resto}{_frase_da_branch(escritos, 'tipo(s)')}</p>"
             f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>tipo</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div></div>")
 
 
@@ -345,7 +366,8 @@ def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15, limiares: 
     """
     lim = {**metricas.LIMIARES_PADRAO, **(limiares or {})}
     origem = _origem_dos_limiares(lim, ("complexidadeDeFonte", "complexidadeIl", "linhasLogicas", "parametros"))
-    escritos = [m for m in metodos if not m.get("gerado")]
+    # A ordem do documento fica; so sobem os que cruzaram nesta branch, e depois os que pioraram.
+    escritos = sorted((m for m in metodos if not m.get("gerado")), key=lambda m: (not m.get("cruzou"), not m.get("piorou")))
     if not escritos:
         return ("<div class='cartao largo'><h3>Métodos que merecem olhar</h3>"
                 "<p class='vazio'>Nenhum método passa dos limiares de complexidade, tamanho ou número de parâmetros.</p></div>")
@@ -357,7 +379,7 @@ def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15, limiares: 
         return f"<td class='num'><b class='arq-acima'>{valor}</b></td>" if campo in m["acima"] else f"<td class='num'>{valor}</td>"
 
     linhas = "".join(
-        f"<tr><td class='arq-nome' title='{_e(m['tipo'])}.{_e(m['nome'])}'>{_e(_curto(m['tipo'], 60)).replace('.', '.<wbr>')}"
+        f"<tr><td class='arq-nome' title='{_e(m['tipo'])}.{_e(m['nome'])}'>{_selo_da_branch(m)}{_e(_curto(m['tipo'], 60)).replace('.', '.<wbr>')}"
         f"<div><b>{_e(_curto(m['nome'], 70))}</b></div>"
         + (f"<div class='det'>{_e(m['arquivo'])}:{m['linha']}</div>" if m.get("arquivo") else "") + "</td>"
         + "".join(celula(m, c) for _, c in colunas) + "</tr>" for m in escritos[:quantos])
@@ -367,7 +389,8 @@ def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15, limiares: 
     return (f"<div class='cartao largo'><h3>Métodos que merecem olhar</h3>"
             f"<p class='cartao-sub'><b>{_n(len(escritos))} método(s)</b> passam de algum limiar: complexidade de fonte acima de {_lim(lim['complexidadeDeFonte'])}, "
             f"complexidade no binário acima de {_lim(lim['complexidadeIl'])}, mais de {_lim(lim['linhasLogicas'])} linhas lógicas ou "
-            f"mais de {_lim(lim['parametros'])} parâmetros. O número que passou está em destaque. {origem}{resto}</p>"
+            f"mais de {_lim(lim['parametros'])} parâmetros. O número que passou está em destaque. {origem}{resto}"
+            f"{_frase_da_branch(escritos, 'método(s)')}</p>"
             f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>método</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div></div>")
 
 

@@ -197,19 +197,20 @@ Isso existe porque o gitleaks já respondeu "0 achados" com a imagem inexistente
 
 ### G3: a arquitetura não piorou
 
-Decisões: ADR-0024 e ADR-0025. Compara com o commit base duas coisas: as regras de `arquitetura.proibido` e os ciclos entre namespaces. Guia do dev: `docs/camadas.md`, "Barrar o merge: o gate G3".
+Decisões: ADR-0024, ADR-0025 e ADR-0026. Compara com o commit base três coisas: as regras de `arquitetura.proibido`, os ciclos entre namespaces e os limiares de método e de tipo. Guia do dev: `docs/camadas.md`, "Barrar o merge: o gate G3".
 
 | estado | quando |
 |---|---|
-| **REPROVADO** | a branch criou ao menos uma ligação que quebra uma regra de dependência proibida e que não existia no commit base; ou pôs em ciclo ao menos um namespace que não estava em ciclo nenhum no commit base |
+| **REPROVADO** | a branch criou ao menos uma ligação que quebra uma regra de dependência proibida e que não existia no commit base; ou pôs em ciclo ao menos um namespace que não estava em ciclo nenhum no commit base; ou fez ao menos um método ou tipo passar de um limiar de que ele não passava no commit base |
 | **NÃO EXECUTADO** | a etapa `estrutura` não rodou ou não terminou ok; não há linha de base (commit na própria branch principal, base que não compila, repositório sem branch principal); o `arquitetura.json` não tem as regras |
-| **PASSOU** | as regras e os ciclos foram conferidos contra o commit base, e a branch não criou ligação proibida nem pôs namespace em ciclo. Violação e ciclo que já existiam não reprovam |
+| **PASSOU** | as regras, os ciclos e os limiares foram conferidos contra o commit base, e a branch não criou ligação proibida, não pôs namespace em ciclo e não fez método ou tipo passar de limiar. O que já existia não reprova; o que já estava acima do limiar e piorou também não |
 
 - **Renomeação não reprova.** A ligação nova que tem, na mesma regra, uma corrigida com o mesmo tipo usado é tratada como renomeação; o cartão do gate diz quais.
-- `G3` funciona sem nenhuma regra em `arquitetura.proibido`: confere só os ciclos.
+- `G3` funciona sem nenhuma regra em `arquitetura.proibido`: confere só os ciclos e os limiares.
+- Os limiares são os de `arquitetura.limiares` da branch (ou os de partida), aplicados aos dois lados. Mudar a assinatura de um método, ou mover o tipo dele, não faz o método parecer novo.
 - Ciclo que cresceu só reprova pelo namespace que entrou. Não há exceção para ciclo.
 - Com `G3` ligado, a etapa `estrutura` deixa de ser só aviso: se ela não termina ok, o gate fica NÃO EXECUTADO (código 4), e não "aviso incompleto" (código 2).
-- O `G3` não olha ciclo entre tipos nem limiar de métrica.
+- O `G3` não olha ciclo entre tipos nem a distância dos pacotes (zona da dor e da inutilidade).
 
 ### Código de saída
 
