@@ -18,7 +18,8 @@ from pathlib import Path
 
 import yaml
 
-from . import brutos, configuracao, envelope, etapa_estrutura, ferramentas, gates, linha_de_base, proveniencia, relatorio
+from . import (brutos, configuracao, envelope, etapa_estrutura, ferramentas, gates, historico, linha_de_base,
+               proveniencia, relatorio)
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel,
                      permitir_no_ambiente, repositorio_local)
 
@@ -89,6 +90,7 @@ class Corrida:
     repo: str                 # URL para os links do relatorio, sem credencial
     relatorios: Path          # onde a pasta da corrida e o HTML sao gravados
     base: linha_de_base.Base = linha_de_base.Base()   # o commit com que a corrida se compara
+    raiz_local: Path | None = None    # o repositorio do dev (sem --perfil): onde o --historico grava
 
 
 def _corrida_por_perfil(args) -> Corrida:
@@ -138,10 +140,33 @@ def _corrida_do_repositorio(args) -> Corrida:
     return Corrida(rotulo, perfil, alvo, local.commit, local.branch or "(sem branch)",
                    gates.url_sem_credencial(local.origem),
                    Path(args.saida) if args.saida else Path.home() / "prumo" / "relatorios",
-                   linha_de_base.descobrir(local.raiz, local.commit))
+                   linha_de_base.descobrir(local.raiz, local.commit), local.raiz)
+
+
+def registrar_no_historico(raiz: Path, arquitetura: dict | None) -> tuple[bool, str]:
+    """Grava o ponto desta corrida no `prumo-historico.json` do repositorio do dev. Devolve (gravou, o que dizer).
+
+    Nao grava quando a etapa `estrutura` nao deixou o documento (nao ha o que registrar), nem quando o arquivo
+    que ja existe nao serve: gravar por cima apagaria a serie de alguem.
+    """
+    atual = (arquitetura or {}).get("tendencia", {}).get("atual")
+    if not atual or not atual.get("commit"):
+        return False, "nao registrei o ponto: a etapa estrutura nao terminou, ou nao consegui ler o commit analisado"
+    arquivo = raiz / historico.ARQUIVO
+    try:
+        texto = arquivo.read_text(encoding="utf-8-sig") if arquivo.exists() else None
+        arquivo.write_text(historico.registrar(texto, atual), encoding="utf-8", newline="\n")
+    except ValueError as exc:
+        return False, f"nao registrei o ponto: {exc}. Corrija ou apague o arquivo, e rode de novo"
+    except (OSError, UnicodeDecodeError) as exc:
+        return False, f"nao registrei o ponto: nao consegui ler ou gravar {arquivo}: {exc}"
+    return True, (f"ponto do commit {atual['commit'][:12]} gravado em {arquivo}. "
+                  f"Faca commit desse arquivo: git add {historico.ARQUIVO}")
 
 
 def cmd_executar(args) -> int:
+    if args.historico and args.perfil:
+        _erro("[prumo] --historico so vale sem --perfil: o ponto e gravado no repositorio em que voce esta.")
     inicio = time.monotonic()  # a copia do repositorio conta: e parte do tempo que o dev espera (DES-001 c)
     comecou_em = datetime.now().astimezone()
     c = _corrida_por_perfil(args) if args.perfil else _corrida_do_repositorio(args)
@@ -228,6 +253,9 @@ def cmd_executar(args) -> int:
     for g in veredito.gates:
         print(f"[prumo] {g.nome}: {g.estado} - {g.motivo}")
     print(f"[prumo] veredito: {veredito.frase} (codigo {veredito.codigo})")
+    if args.historico and c.raiz_local:
+        gravou, o_que = registrar_no_historico(c.raiz_local, _arquitetura_da_corrida(resultados))
+        print(f"[prumo] historico: {o_que}", file=sys.stdout if gravou else sys.stderr)
     if codigo != veredito.codigo:
         print(f"[prumo] codigo de saida: {codigo} (erro do prumo)", file=sys.stderr)
     if not args.manter_clone:
@@ -295,6 +323,8 @@ def main() -> int:
     b.add_argument("--ref", help="com --perfil: sobrescreve repo.ref")
     b.add_argument("--saida", help="pasta onde gravar o relatorio (padrao: prumo/relatorios na pasta do usuario)")
     b.add_argument("--manter-clone", action="store_true", help="nao apaga o clone ao final")
+    b.add_argument("--historico", action="store_true",
+                   help="sem --perfil: grava o ponto desta corrida em prumo-historico.json, no repositorio (docs/arquitetura.md)")
     b.set_defaults(fn=cmd_executar)
 
     c = sub.add_parser("gancho", help="instala o pre-push num repositorio alvo")

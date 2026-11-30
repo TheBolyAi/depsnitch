@@ -715,3 +715,23 @@ Escrito antes do código. Formato aprovado pelo Daniel em 30/11. Era a parte que
 As fórmulas que vêm das regras do NDepend, o tempo por ciclo e o tempo por classe base continuam fixos.
 
 **O que não pode mudar:** sem o bloco, a dívida sai idêntica.
+
+### Tendência: histórico commitado no repositório do produto (2026-11-30, AB#10917, ADR-0028)
+
+Escrito antes do código. Escolha do Daniel em 30/11: o histórico fica num arquivo commitado no repositório do produto
+(e não à espera da esteira).
+
+| o quê | antes | depois |
+|---|---|---|
+| linha de comando | `executar` sem registro | `executar --historico`: depois da corrida, grava o ponto do commit analisado em `prumo-historico.json`, na raiz do repositório do dev |
+| repositório do produto | — | `prumo-historico.json`: `formato` e `pontos`; um ponto por commit, com data do commit, nota, razão, dívida, custo, linhas, contagens e a régua (limiares, números da dívida, número de regras) |
+| `arquitetura.json` | sem o campo | `tendencia`: `estado` (`comHistorico`, `semHistorico` ou `ilegivel`), os `pontos` do arquivo do commit analisado (cada um com `outraRegua`) e o ponto `atual` |
+| relatório, aba Arquitetura | sem série | cartão "Tendência": desenho da razão de dívida, tabela dos pontos e a corrida atual como último ponto |
+
+- O arquivo lido pelo relatório é o do **commit analisado**; o gravado pelo `--historico` é o da pasta de trabalho do dev.
+- Registrar o mesmo commit de novo troca o ponto.
+- Arquivo que existe e não serve: o relatório diz o motivo, a análise sai inteira, e o `--historico` **não** grava por cima.
+- `--historico` não vale com `--perfil` (não há repositório do dev onde gravar).
+- O ponto não tem usuário, máquina nem caminho.
+
+**O que não pode mudar:** nenhum número, nem o veredito. A tendência não entra em gate.

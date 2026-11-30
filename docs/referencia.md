@@ -56,6 +56,7 @@ Sem `etapas`, rodam todas as de .NET: `segredos`, `dependencias`, `dependencias-
 | `--repo` | sobrescreve `repo.url`. Aceita URL https ou caminho local |
 | `--so` | roda só uma etapa. Com política de portão, os gates cujas etapas não rodaram ficam NÃO EXECUTADO (código 4) |
 | `--manter-clone` | não tenta apagar o clone no fim |
+| `--historico` | só sem `--perfil`. Depois da corrida, grava o ponto do commit analisado em `prumo-historico.json`, na raiz do repositório. O commit do arquivo é seu. Ver `docs/arquitetura.md`, "Tendência" |
 
 `plano` só mostra o que rodaria e se o Docker responde.
 

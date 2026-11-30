@@ -34,7 +34,7 @@ Na pasta da corrida, `relatorios\<produto>-<data>-<hora>\`:
 
 No relatório HTML, a aba **Arquitetura** mostra, nesta ordem:
 
-0. **Dívida técnica:** uma nota de A a E, a razão de dívida e quanto tempo levaria para corrigir tudo o que a aba aponta. Ver "Dívida técnica", mais abaixo.
+0. **Dívida técnica:** uma nota de A a E, a razão de dívida e quanto tempo levaria para corrigir tudo o que a aba aponta. Ver "Dívida técnica", mais abaixo. Logo depois, a **Tendência**: a razão de dívida ao longo dos pontos que o repositório registrou. Ver "Tendência".
 1. **Equilíbrio dos pacotes:** um ponto por assembly e por namespace, com a instabilidade na horizontal e a abstração na vertical. Os pontos em vermelho estão na zona da dor. Passe o mouse para ver os números; a tabela logo abaixo traz todos.
 2. **Matriz de dependência entre namespaces:** cada linha usa as colunas marcadas. Num código em camadas tudo fica abaixo da diagonal; célula vermelha com `↺` é dependência para trás, parte de um ciclo.
 3. **Grafo de dependência:** quem usa à esquerda, quem é usado à direita. Entre assemblies sempre; entre namespaces só até 30, porque acima disso vira um novelo e a matriz mostra o mesmo.
@@ -397,6 +397,119 @@ O que saber antes de trocar:
 
 A dívida não entra em gate: ela não reprova a corrida. Quem barra o merge é o `G3`, que olha o que a branch piorou ([`camadas.md`](camadas.md), "Barrar o merge: o gate G3").
 
+## Tendência
+
+A nota de hoje diz como o produto está. A tendência diz **para onde ele vai**: a dívida está sendo paga, ou está crescendo?
+
+### Para que serve
+
+- **Para ver o efeito do trabalho.** Uma sprint de refatoração aparece no gráfico. Três meses de pressa também.
+- **Para a conversa de planejamento.** "A razão de dívida foi de 8% para 12% no semestre" é um dado, não uma impressão.
+- **Para notar cedo.** Um ponto fora da curva pede uma pergunta enquanto ainda é barato responder.
+
+O `G3` barra o que cada branch piora; a tendência mostra o resultado somado de todas elas.
+
+### Como funciona
+
+O histórico mora num arquivo do próprio repositório do produto: `prumo-historico.json`, na raiz. Cada ponto é um commit, com a data do commit, a nota, a razão de dívida e as contagens.
+
+Por ficar no repositório, o histórico:
+
+- viaja com o código: quem clona tem a série inteira;
+- é o mesmo para todo mundo, e não depende de servidor nem da máquina de ninguém;
+- muda por merge request, como o resto.
+
+O prumo **não grava o ponto sozinho**. Você pede, e depois faz commit do arquivo.
+
+### Passo a passo
+
+**1. Esteja na branch principal, atualizada e sem nada pendente.** O ponto é do commit em que você está.
+
+```powershell
+git checkout main
+git pull
+```
+
+**2. Rode o prumo pedindo o registro:**
+
+```powershell
+python -m prumo executar --historico
+```
+
+No fim da corrida aparece:
+
+```
+[prumo] historico: ponto do commit 1a2b3c4d5e6f gravado em ...\prumo-historico.json. Faca commit desse arquivo: git add prumo-historico.json
+```
+
+**3. Faça commit do arquivo**, numa branch e por merge request, como qualquer mudança:
+
+```powershell
+git checkout -b registra-ponto-do-historico
+git add prumo-historico.json
+git commit -m "chore: registra o ponto do historico de arquitetura"
+git push -u origin registra-ponto-do-historico
+```
+
+**4. Veja o resultado.** A partir do segundo ponto, toda corrida mostra o cartão **Tendência** na aba Arquitetura.
+
+### Quando registrar
+
+Escolha um ritmo e mantenha. Os que funcionam:
+
+| ritmo | para quem |
+|---|---|
+| a cada release | produto com versão marcada |
+| no fim de cada sprint | time com sprint de duas semanas |
+| uma vez por mês | produto mais parado |
+
+Não registre a cada commit: o arquivo cresce e o gráfico vira ruído. Um ponto ocupa cerca de 1 KB.
+
+Registrar duas vezes o mesmo commit não duplica: o ponto é trocado.
+
+### Como ler o cartão
+
+```
+Desde 2026-03-02, a razão de dívida subiu: de 8,1% para 11,4%.
+São 6 ponto(s) do prumo-historico.json deste repositório, mais esta corrida.
+```
+
+- **O desenho** mostra a razão de dívida, um ponto por registro, do mais antigo para o mais novo. O último ponto é a corrida que você acabou de fazer. Passe o mouse num ponto para ver a data, o commit e a nota.
+- **A tabela** traz, para cada ponto, a nota, a razão, a dívida em tempo, as linhas lógicas e as contagens: ciclos, métodos e tipos acima do limiar, ligações proibidas.
+- **A frase** compara a corrida de agora com o ponto mais antigo medido com a mesma régua.
+
+Olhe a razão, e não só a dívida em tempo. Um produto que cresce acumula mais minutos de dívida mesmo ficando melhor; a razão desconta o tamanho.
+
+### "Régua diferente"
+
+Cada ponto guarda a régua com que foi medido: os limiares, os números da conta da dívida e quantas regras de camada o repositório tinha.
+
+Se você apertar um limiar ou criar uma regra, os pontos antigos passam a aparecer com a marca **régua diferente**. Eles continuam no gráfico, mas a frase de comparação os ignora: a diferença deles para os novos pode ser da régua, e não do código.
+
+Por isso vale decidir os limiares e as regras cedo, e mexer pouco depois. Quando mexer, a série "recomeça" a partir dali.
+
+### Deu problema
+
+| o que aparece | o que aconteceu | o que fazer |
+|---|---|---|
+| `Este repositório ainda não tem histórico` | o commit analisado não tem o `prumo-historico.json` | siga o passo a passo acima. Se você já rodou com `--historico`, faltou o commit do arquivo |
+| `Não consegui ler o histórico: prumo-historico.json nao e JSON valido` | o arquivo foi editado à mão, ou um conflito de merge deixou marcas dentro dele | resolva o conflito ficando com os pontos dos dois lados, ou restaure a versão anterior com `git checkout main -- prumo-historico.json` |
+| `historico: nao registrei o ponto: ... Corrija ou apague o arquivo` | o arquivo que está na sua pasta não serve, e o prumo não grava por cima | o mesmo da linha acima |
+| `historico: nao registrei o ponto: a etapa estrutura nao terminou` | o build quebrou, ou a etapa `estrutura` não está na lista | corrija o que a etapa disse e rode de novo |
+| `--historico so vale sem --perfil` | você usou a forma antiga da linha de comando | rode de dentro do repositório do produto, sem `--perfil` |
+
+O relatório lê o arquivo **do commit analisado**. Um ponto que você acabou de gravar e ainda não commitou não aparece na tabela como ponto; ele aparece como "esta corrida".
+
+Histórico ilegível não derruba nada: o resto da aba sai inteiro, e o cartão diz o motivo.
+
+### No arquivo e no `arquitetura.json`
+
+`prumo-historico.json`: `formato` (`prumo-historico/1`) e `pontos`. Cada ponto tem `data` e `commit`; `nota`, `razao`, `dividaMinutos`, `custoDeReescreverMinutos`, `linhasLogicas`, `tipos`, `ciclosDeNamespace`, `namespacesEmCiclo`, `metodosAcimaDoLimiar`, `tiposAcimaDoLimiar`, `ligacoesProibidas`; e `regua`. Não tem usuário, máquina nem caminho.
+
+`arquitetura.json`, campo `tendencia`: `estado` (`comHistorico`, `semHistorico` ou `ilegivel`), `pontos` (os do arquivo, cada um com `outraRegua`) e `atual` (o ponto desta corrida).
+
+A tendência não entra em gate: ela não reprova a corrida.
+
 ## Linha de base
 
 A linha de base responde a uma pergunta: **o que esta branch mudou na arquitetura?** Para responder, o prumo precisa saber como o produto estava antes da branch.
@@ -487,6 +600,7 @@ Está escrito também no `naoCobre` de cada `arquitetura.json`.
 
 ## Para quem mantém o prumo
 
+- Tendência: `prumo/historico.py` (o ponto, ler e registrar o arquivo), `__main__.registrar_no_historico` (a opção `--historico`) e `relatorio_arquitetura.tendencia_html`. Decisão: ADR-0028.
 - Dívida: `prumo/arquitetura/divida.py` (as fórmulas, cada uma com a regra do NDepend de onde veio) e `relatorio_arquitetura.divida_html`. Decisão: ADR-0027.
 - Linha de base: `prumo/linha_de_base.py` (qual é o commit base, chave e pasta do cache) e `prumo/etapa_estrutura.py` (`ler_produto`, `estrutura_da_base`). Decisões: ADR-0005 e ADR-0022.
 

@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import configuracao, linha_de_base, nucleo
+from . import configuracao, historico, linha_de_base, nucleo
 from .arquitetura import analise, comparacao
 from .arquitetura.camadas import ErroDeCamadas
 from .ferramentas import prova_roslyn
@@ -291,6 +291,9 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
             artefatos.append(arq_base)
             doc["linhaDeBase"] = {"estado": "comBase", "commit": base.commit, "ramo": base.ramo, "origem": origem}
     comparacao.comparar(doc, doc_base)    # sem base, marca "semBase" e nao marca ligacao nenhuma
+
+    # 6. tendencia: o historico que esta commitado no repositorio do produto, mais o ponto desta corrida
+    doc["tendencia"] = historico.tendencia(_texto_do_historico(alvo), doc, *_commit_e_data(alvo))
     arq_analise.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 
     lidos = len(estrutura["assemblies"])
@@ -308,6 +311,24 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
                          f"{nota}. Sem assembly compilado: {', '.join(sem_dll)}"[:400],
                          achados_da_analise(doc), artefatos)
     return Resultado(NOME, CATEGORIA, Estado.OK, gasto, nota[:400], achados_da_analise(doc), artefatos)
+
+
+def _texto_do_historico(alvo: Path) -> str | None:
+    """O `prumo-historico.json` do commit analisado, ou None se o repositorio ainda nao tem."""
+    arquivo = alvo / historico.ARQUIVO
+    try:
+        return arquivo.read_text(encoding="utf-8-sig") if arquivo.exists() else None
+    except (OSError, UnicodeDecodeError):
+        return "ilegivel"   # nao e JSON: o `historico.ler` devolve o motivo, e o relatorio diz
+
+
+def _commit_e_data(alvo: Path) -> tuple[str, str]:
+    """O hash e a data (ISO 8601) do commit analisado. Vazios se `alvo` nao for um repositorio git."""
+    if not alvo.is_dir():
+        return "", ""
+    s = nucleo.rodar(["git", "show", "-s", "--format=%H%n%cI", "HEAD"], cwd=alvo, timeout=60)
+    linhas = s.out.split() if s.codigo == 0 else []
+    return (linhas[0], linhas[1]) if len(linhas) == 2 else ("", "")
 
 
 def _propriedades_do_projeto(projeto: Path, alvo: Path) -> tuple[dict[str, str], float]:

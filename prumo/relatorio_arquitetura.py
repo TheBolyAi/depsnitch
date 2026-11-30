@@ -656,6 +656,86 @@ def divida_html(doc: dict, quantos: int = 8) -> str:
             f"Código gerado por ferramenta fica fora da dívida e do custo.{trocou}</p></details></div>")
 
 
+def tendencia_html(doc: dict) -> str:
+    """O cartao da tendencia: a razao de divida ao longo dos pontos do historico, mais a corrida atual.
+
+    Ponto medido com outra regua (limiares, numeros da divida ou numero de regras diferentes dos desta corrida)
+    aparece marcado, no desenho e na tabela: a diferenca dele para os outros pode ser da regua, e nao do codigo.
+    """
+    t = doc.get("tendencia")
+    if not t:
+        return ""
+    arquivo = _e(t.get("arquivo", "prumo-historico.json"))
+    if t["estado"] == "ilegivel":
+        return (f"<div class='cartao largo'><h3>Tendência</h3><p class='vazio'>Não consegui ler o histórico: {_e(t['motivo'])}. "
+                "Nada foi desenhado. O resto desta aba não depende dele.</p></div>")
+    if t["estado"] == "semHistorico":
+        return (f"<div class='cartao largo'><h3>Tendência</h3><p class='vazio'>Este repositório ainda não tem histórico. Rode "
+                f"<code>python -m prumo executar --historico</code> e faça commit do <code>{arquivo}</code>: a partir do segundo ponto, "
+                "este cartão mostra se a dívida está subindo ou descendo. Como fazer: <code>docs/arquitetura.md</code>, \"Tendência\".</p></div>")
+
+    atual = t["atual"]
+    pontos = [{**p, "estaCorrida": False} for p in t["pontos"] if p["commit"] != atual.get("commit")]
+    serie = pontos + [{**atual, "outraRegua": False, "estaCorrida": True}]
+    hpd = (doc.get("divida") or {}).get("constantes", {}).get("horasPorDia", 8)
+
+    # ---- desenho: a razao de divida, um ponto por registro, espacados por igual
+    com_razao = [p for p in serie if p.get("razao") is not None]
+    desenho = ""
+    if len(com_razao) >= 2:
+        largura, altura, margem = 640, 180, 34
+        maior = max(p["razao"] for p in com_razao) or 0.01
+        teto = maior * 1.15
+
+        def x(i): return margem + i * (largura - 2 * margem) / (len(com_razao) - 1)
+        def y(v): return altura - margem - v / teto * (altura - 2 * margem)
+        linha = " ".join(f"{x(i):.1f},{y(p['razao']):.1f}" for i, p in enumerate(com_razao))
+        marcas = "".join(
+            f"<circle class='arq-ponto{' arq-aviso' if p['outraRegua'] else ''}{' arq-atual' if p['estaCorrida'] else ''}' "
+            f"cx='{x(i):.1f}' cy='{y(p['razao']):.1f}' r='{5 if p['estaCorrida'] else 4}'>"
+            f"<title>{_e(p['data'][:10])} · {_e(p['commit'][:8])} · nota {_e(p['nota'])} · {_n(100 * p['razao'], 1)}%"
+            f"{' · régua diferente' if p['outraRegua'] else ''}{' · esta corrida' if p['estaCorrida'] else ''}</title></circle>"
+            for i, p in enumerate(com_razao))
+        desenho = (f"<svg class='arq-svg' viewBox='0 0 {largura} {altura}' role='img' aria-label='Razão de dívida ao longo dos "
+                   f"pontos do histórico. Os mesmos números estão na tabela abaixo.'>"
+                   f"<line class='arq-quadro' x1='{margem}' y1='{altura - margem}' x2='{largura - margem}' y2='{altura - margem}'/>"
+                   f"<polyline class='arq-serie' points='{linha}'/>{marcas}"
+                   f"<text class='arq-eixo' x='{margem}' y='{y(maior) - 8:.0f}' text-anchor='start'>{_n(100 * maior, 1)}%</text>"
+                   f"<text class='arq-eixo' x='{margem}' y='{altura - 10}' text-anchor='start'>{_e(com_razao[0]['data'][:10])}</text>"
+                   f"<text class='arq-eixo' x='{largura - margem}' y='{altura - 10}' text-anchor='end'>esta corrida</text></svg>")
+
+    # ---- a frase: do primeiro ponto comparavel ate agora
+    comparaveis = [p for p in pontos if not p["outraRegua"] and p.get("razao") is not None]
+    if comparaveis and atual.get("razao") is not None:
+        de, para = comparaveis[0]["razao"], atual["razao"]
+        sentido = "subiu" if para > de else "desceu" if para < de else "ficou igual"
+        frase = (f"<b>Desde {_e(comparaveis[0]['data'][:10])}, a razão de dívida {sentido}: de {_n(100 * de, 1)}% para {_n(100 * para, 1)}%.</b>"
+                 if sentido != "ficou igual" else
+                 f"<b>Desde {_e(comparaveis[0]['data'][:10])}, a razão de dívida ficou em {_n(100 * para, 1)}%.</b>")
+    else:
+        frase = "Ainda não há ponto anterior medido com a mesma régua desta corrida para comparar."
+    outras = sum(1 for p in pontos if p["outraRegua"])
+    aviso = (f" <b>{_n(outras)} ponto(s) foram medidos com outra régua</b> (limiares, números da dívida ou número de regras diferentes dos "
+             "de hoje). Estão marcados: a diferença deles para os outros pode ser da régua, e não do código." if outras else "")
+
+    def linha_da_tabela(p: dict) -> str:
+        marca = ("<span class='arq-selo'>esta corrida</span> " if p["estaCorrida"] else "") \
+            + ("<span class='arq-selo arq-aviso'>régua diferente</span> " if p["outraRegua"] else "")
+        razao = "—" if p.get("razao") is None else f"{_n(100 * p['razao'], 1)}%"
+        return (f"<tr><td class='arq-nome'>{marca}{_e(p['data'][:10])}<div class='det'>{_e(p['commit'][:12])}</div></td>"
+                f"<td class='num'><b>{_e(p.get('nota') or '—')}</b></td><td class='num'>{razao}</td>"
+                f"<td class='num'>{_e(tempo(p.get('dividaMinutos') or 0, hpd))}</td>"
+                + "".join(f"<td class='num'>{_n(p.get(c))}</td>" for c in ("linhasLogicas", "ciclosDeNamespace", "metodosAcimaDoLimiar",
+                                                                             "tiposAcimaDoLimiar", "ligacoesProibidas")) + "</tr>")
+
+    cab = "".join(f"<th class='num'>{rot}</th>" for rot in ("nota", "razão", "dívida", "linhas lógicas", "ciclos", "métodos acima",
+                                                             "tipos acima", "ligações proibidas"))
+    tabela = (f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>ponto</th>{cab}</tr></thead>"
+              f"<tbody>{''.join(linha_da_tabela(p) for p in reversed(serie))}</tbody></table></div>")
+    return (f"<div class='cartao largo'><h3>Tendência</h3><p class='cartao-sub'>{frase}{aviso} São {_n(len(pontos))} ponto(s) do "
+            f"<code>{arquivo}</code> deste repositório, mais esta corrida.</p>{desenho}{tabela}</div>")
+
+
 def linha_de_base_html(doc: dict) -> str:
     """Uma linha dizendo com que commit a corrida se compara, ou por que nao ha comparacao."""
     lb = doc.get("linhaDeBase")
@@ -694,6 +774,7 @@ def secao(doc: dict | None) -> str:
     return f"""<div class='arq'>
 <div class='arq-nums'>{numeros}</div>{fora}{linha_de_base_html(doc)}
 {divida_html(doc)}
+{tendencia_html(doc)}
 <div class='cartao largo'><h3>Equilíbrio dos pacotes</h3>
 <p class='cartao-sub'>Cada ponto é um pacote, e o tamanho é o número de tipos. Perto da linha tracejada está o equilíbrio. No canto de baixo,
 à esquerda, fica o que é concreto e muito usado: mudar ali atinge o resto. No de cima, à direita, o que é abstrato e ninguém usa.</p>
@@ -715,6 +796,7 @@ Em vermelho e com <b>↺</b>, o que está num ciclo. Passe o mouse num bloco par
 CSS = r"""
 .arq h3{margin:0 0 4px;font-size:1rem}.arq h4{margin:14px 0 4px;font-size:.85rem;color:var(--texto-sutil);font-weight:600}
 .arq-acima{color:var(--erro,#b3261e)}
+.arq-serie{fill:none;stroke:var(--primaria);stroke-width:2}.arq-ponto.arq-atual{stroke:var(--texto);stroke-width:2}
 .arq-excecoes{margin:.2rem 0;padding-left:1.1rem;list-style:none}.arq-regras{margin:.4rem 0 0;padding-left:1.2rem}.arq-regras>li{margin:.35rem 0}.arq-ok{color:var(--texto-sutil)}
 .arq-nums{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .arq-num{background:var(--superficie);border:1px solid var(--borda);border-radius:var(--r2);padding:10px 16px;min-width:120px}
