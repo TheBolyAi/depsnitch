@@ -111,3 +111,17 @@ def test_limiar_invalido_no_perfil_falha_antes_do_build(monkeypatch, tmp_path):
     r = E.executar(tmp_path, perfil, tmp_path / "saida")
     assert r.estado is Estado.FALHOU
     assert r.mensagem.startswith("perfil invalido: limiares desconhecidos em arquitetura.limiares: complexidade")
+
+
+# ------------------------------------------------------------------ camadas no perfil (AB#10904, ADR-0019)
+def test_camada_com_formato_errado_no_perfil_falha_antes_do_build(monkeypatch, tmp_path):
+    (tmp_path / "P.sln").write_text("", encoding="utf-8")
+    monkeypatch.setattr(nucleo, "tem_executavel", lambda nome: True)
+
+    def nao_pode_rodar(*args, **kwargs):
+        raise AssertionError("o build nao pode comecar com o perfil invalido")
+    monkeypatch.setattr(nucleo, "rodar", nao_pode_rodar)
+
+    perfil = {"dotnet": {"solution": "P.sln"}, "arquitetura": {"camadas": {"dominio": {"assemblies": ["Loja.*"]}}}}
+    r = E.executar(tmp_path, perfil, tmp_path / "saida")
+    assert r.estado is Estado.FALHOU and "Assembly e pelo nome exato" in r.mensagem

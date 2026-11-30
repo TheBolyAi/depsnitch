@@ -598,3 +598,105 @@ def test_tipo_gerado_acima_do_limiar_fica_marcado_e_fora_da_contagem():
     por_nome = {t["nome"]: t for t in doc["tipos"]}
     assert all(por_nome[g]["acima"] for g in gerados)
     assert doc["resumo"]["tiposAcimaDoLimiar"] == sum(1 for t in doc["tipos"] if t["acima"]) - len(gerados)
+
+
+# ------------------------------------------------------------------ camadas (AB#10904, ADR-0019)
+from prumo.arquitetura import camadas as CAM   # noqa: E402
+
+FX_CAMADAS = {
+    "dominio": {"assemblies": [], "namespaces": ["Fx.Nucleo.Dominio"]},
+    "servicos": {"assemblies": [], "namespaces": ["Fx.Nucleo.Servicos"]},
+    "ciclo": {"assemblies": [], "namespaces": ["Fx.Nucleo.Ciclo.*"]},
+    "app": {"assemblies": ["Fx.App"], "namespaces": []},
+}
+
+
+@pytest.mark.parametrize("namespace, padrao, esperado", [
+    ("Loja.Dominio", "Loja.Dominio", True),
+    ("Loja.Dominio.Pedidos", "Loja.Dominio", False),        # sem `.*`, so o exato
+    ("Loja.Dominio", "Loja.Dominio.*", True),               # o proprio namespace entra
+    ("Loja.Dominio.Pedidos.Itens", "Loja.Dominio.*", True),
+    ("Loja.DominioAntigo", "Loja.Dominio.*", False),        # nome que so comeca igual nao entra
+    ("Loja", "Loja.Dominio.*", False),
+    ("", "Loja.*", False),                                  # namespace global
+])
+def test_padrao_de_namespace(namespace, padrao, esperado):
+    assert CAM.casa(namespace, padrao) is esperado
+
+
+def test_sem_camada_declarada_o_documento_so_ganha_os_campos_vazios():
+    assert DOC["camadas"] == [] and DOC["dependencias"]["camadas"] == []
+    assert DOC["resumo"]["camadas"] == 0 and DOC["resumo"]["tiposSemCamada"] is None
+    assert all(t["camada"] is None for t in DOC["tipos"])
+
+
+def test_cada_tipo_sai_com_a_camada_que_o_arquivo_declarou():
+    doc = analise.analisar(ESTRUTURA, camadas=FX_CAMADAS)
+    por_tipo = {t["nome"]: t for t in doc["tipos"]}
+    for t in doc["tipos"]:
+        if t["namespace"] == "Fx.Nucleo.Dominio":
+            esperada = "dominio"
+        elif t["namespace"] == "Fx.Nucleo.Servicos":
+            esperada = "servicos"
+        elif t["namespace"].startswith("Fx.Nucleo.Ciclo."):
+            esperada = "ciclo"
+        elif t["assembly"] == "Fx.App":
+            esperada = "app"
+        else:
+            esperada = None
+        assert t["camada"] == esperada, t["nome"]
+    assert [c["nome"] for c in doc["camadas"]] == ["dominio", "servicos", "ciclo", "app"]      # a ordem do arquivo
+    assert sum(c["tipos"] for c in doc["camadas"]) + doc["resumo"]["tiposSemCamada"] == len(doc["tipos"])
+    assert doc["resumo"]["camadas"] == 4 and doc["resumo"]["tiposSemCamada"] > 0     # Fx.Exe e Fx.Nucleo.Coesao ficam de fora
+    assert por_tipo["Fx.Exe.Raiz1"]["camada"] is None
+    # so os campos de camada sao novos: nenhuma metrica depende da declaracao
+    sem = lambda d: [{k: v for k, v in t.items() if k != "camada"} for t in d["tipos"]]   # noqa: E731
+    assert sem(doc) == sem(DOC)
+    for chave in ("assemblies", "namespaces", "metodos", "ciclos", "limiares"):
+        assert doc[chave] == DOC[chave]
+
+
+def test_dependencias_entre_camadas_contam_as_ligacoes_entre_tipos():
+    """Refaz a conta por fora, a partir de quem cada tipo usa na estrutura, e compara com o documento."""
+    doc = analise.analisar(ESTRUTURA, camadas=FX_CAMADAS)
+    camada = {t["nome"]: t["camada"] for t in doc["tipos"]}
+    esperado: dict[tuple[str, str], int] = {}
+    for a in ESTRUTURA["assemblies"]:
+        for t in a["tipos"]:
+            destinos = {d["tipo"] for d in t["dependencias"] if d["tipo"] in camada and d["tipo"] != t["nome"]}
+            for d in destinos:
+                de, para = camada[t["nome"]], camada[d]
+                if de and para and de != para:
+                    esperado[(de, para)] = esperado.get((de, para), 0) + 1
+    assert {(d["de"], d["para"]): d["tipos"] for d in doc["dependencias"]["camadas"]} == esperado
+    assert ("servicos", "dominio") in esperado and ("dominio", "servicos") not in esperado    # a fixture e em camadas
+    por_nome = {c["nome"]: c for c in doc["camadas"]}
+    assert "dominio" in por_nome["servicos"]["usa"] and "servicos" in por_nome["dominio"]["usadaPor"]
+    assert por_nome["dominio"]["usa"] == []
+
+
+def test_tipo_em_duas_camadas_e_erro_que_diz_o_tipo_e_as_camadas():
+    duas = {"nucleo": {"assemblies": ["Fx.Nucleo"], "namespaces": []},
+            "dominio": {"assemblies": [], "namespaces": ["Fx.Nucleo.Dominio"]}}
+    with pytest.raises(CAM.ErroDeCamadas) as erro:
+        analise.analisar(ESTRUTURA, camadas=duas)
+    texto = str(erro.value)
+    assert "estao nas camadas 'nucleo' e 'dominio' ao mesmo tempo" in texto and "Fx.Nucleo.Dominio." in texto
+
+
+def test_camada_que_nao_pega_tipo_nenhum_e_erro_que_mostra_os_assemblies_do_produto():
+    with pytest.raises(CAM.ErroDeCamadas) as erro:
+        analise.analisar(ESTRUTURA, camadas={"dominio": {"assemblies": ["Fx.Nucelo"], "namespaces": []}})
+    assert "camada(s) sem nenhum tipo: dominio" in str(erro.value)
+    assert "os assemblies do produto sao Fx.App, Fx.Exe, Fx.Nucleo" in str(erro.value)
+
+
+def test_assembly_de_teste_nao_e_do_produto_e_camada_so_com_ele_fica_vazia():
+    with pytest.raises(CAM.ErroDeCamadas, match="sem nenhum tipo: app"):
+        analise.analisar(ESTRUTURA, frozenset({"Fx.App"}), camadas={"app": {"assemblies": ["Fx.App"], "namespaces": []}})
+
+
+def test_mensagem_de_erro_com_muitos_tipos_mostra_cinco_e_conta_o_resto():
+    tipos = {f"N.T{i}": {"assembly": "A", "namespace": "N"} for i in range(8)}
+    with pytest.raises(CAM.ErroDeCamadas, match=r"8 tipo\(s\) estao nas camadas 'x' e 'y'.*N\.T4 e mais 3"):
+        CAM.classificar(tipos, {"x": {"assemblies": ["A"]}, "y": {"namespaces": ["N"]}})

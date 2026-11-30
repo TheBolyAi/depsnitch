@@ -490,3 +490,24 @@ Como cada limiar de tipo é lido (definições do NDepend, "Code Metrics Definit
   e os métodos contados são os que entraram na conta da coesão (`camposNaCoesao`, `metodosNaCoesao`). Os 10 são fixos.
 
 **O que não pode mudar:** nenhuma métrica, e nada do que já existia nos tipos, pacotes, métodos e ciclos. Só entram os campos novos.
+
+### Camadas declaradas no `.prumo.yml` (2026-11-30, AB#10904, ADR-0019)
+
+Escrito antes do código. Formato aprovado pelo Daniel em 30/11: cada camada se define por assemblies, por
+namespaces, ou pelos dois; `.*` no fim do namespace pega o que está abaixo; tipo em duas camadas é erro; tipo em
+nenhuma fica de fora e é contado.
+
+| o quê | antes | depois |
+|---|---|---|
+| `.prumo.yml`, bloco `arquitetura` | só `limiares` | também `camadas`: nome da camada para `assemblies` e/ou `namespaces` |
+| `arquitetura.json` | sem camadas | `camadas`: uma linha por camada declarada (tipos, quem ela usa, quem a usa). Lista vazia sem declaração |
+| `arquitetura.json`, cada tipo | sem o campo | `camada`: o nome, ou `null` quando nenhuma camada pega o tipo |
+| `arquitetura.json`, `dependencias` | `assemblies` e `namespaces` | também `camadas`: de, para e quantas ligações entre tipos |
+| `arquitetura.json`, `resumo` | sem os campos | `camadas` (quantas) e `tiposSemCamada` (`null` quando nada foi declarado) |
+| relatório, aba Arquitetura | sem camadas | cartão "Camadas": tipos por camada, quem usa quem, e quantos tipos ficaram sem camada. Sem declaração, uma linha dizendo como declarar |
+| tipo que cai em duas camadas, ou camada sem tipo nenhum | — | a etapa `estrutura` sai `falhou`, dizendo qual tipo ou qual camada |
+| formato errado no arquivo (chave desconhecida, `*` no meio do nome, mesmo assembly em duas camadas) | — | erro de configuração; a corrida não começa |
+
+**O que não pode mudar:** nenhuma métrica, lista ou ciclo. Sem o bloco `camadas`, só entram os campos novos, vazios.
+
+Nesta entrega **não há regra**: o prumo só mostra as dependências entre camadas. A dependência proibida é a entrega seguinte.

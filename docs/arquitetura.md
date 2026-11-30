@@ -38,8 +38,9 @@ No relatório HTML, a aba **Arquitetura** mostra, nesta ordem:
 2. **Matriz de dependência entre namespaces:** cada linha usa as colunas marcadas. Num código em camadas tudo fica abaixo da diagonal; célula vermelha com `↺` é dependência para trás, parte de um ciclo.
 3. **Grafo de dependência:** quem usa à esquerda, quem é usado à direita. Entre assemblies sempre; entre namespaces só até 30, porque acima disso vira um novelo e a matriz mostra o mesmo.
 4. **Ciclos** e três listas de **tipos que merecem olhar**: os mais usados, os que mais dependem de outros e os que juntam coisas que não conversam.
-5. **Tipos acima do limiar:** os que passam de algum limiar de herança, dependências ou coesão, com o número que passou em destaque.
-6. **Métodos que merecem olhar:** os que passam de algum limiar de complexidade, tamanho ou número de parâmetros, com o número que passou em destaque.
+5. **Camadas:** as que o repositório declarou no `.prumo.yml`, com o tamanho de cada uma e quem usa quem. Sem declaração, uma linha dizendo como declarar. Guia: [`camadas.md`](camadas.md).
+6. **Tipos acima do limiar:** os que passam de algum limiar de herança, dependências ou coesão, com o número que passou em destaque.
+7. **Métodos que merecem olhar:** os que passam de algum limiar de complexidade, tamanho ou número de parâmetros, com o número que passou em destaque.
 
 Os desenhos são SVG dentro do próprio arquivo: abrem sem internet e acompanham o tema claro ou escuro.
 
@@ -83,6 +84,7 @@ Há também `instabilidade`, `distancia` e `zona` sem o sufixo. São os mesmos c
 | `profundidadeDeHeranca` | quantas classes base o tipo tem, contando `object` | 1 é quem só herda de `object`; 6 ou mais é herança funda demais. Vazio em interface, enum e delegate, e quando a classe base não foi achada em disco |
 | `rank` | importância pelo grafo: sobe quando muitos dependem dele, ou quando tipos importantes dependem | média 1; os maiores são onde um defeito se espalha mais |
 | `acima` | em quais limiares de tipo ele passa | lista vazia: não passa de nenhum. Ver a tabela abaixo |
+| `camada` | a camada do tipo, pelas camadas declaradas no `.prumo.yml` | vazio (`null`): nenhuma camada pega o tipo, ou o repositório não declarou camadas. Ver [`camadas.md`](camadas.md) |
 
 **Quando um tipo entra em `acima`.** São quatro limiares, cada um lido como o NDepend escreve:
 
@@ -158,6 +160,18 @@ O que muda e o que não muda:
 O `arquitetura.json` grava em `limiares` os nove números da corrida, declarados ou não, em camelCase: `complexidadeDeFonte`, `complexidadeIl`, `linhasLogicas`, `parametros`, `profundidadeDeHeranca`, `dependenciasDoTipo`, `lcom`, `lcomHs` e `distancia`. São os mesmos nomes que aparecem em `acima`.
 
 Nome de limiar errado, valor que não é número maior que zero, ou valor acima do teto da métrica (`distancia` e `lcom` até 1, `lcom_hs` até 2) é erro de configuração: o prumo para com código 3 e diz qual chave corrigir. Com `--perfil` (forma antiga), a etapa `estrutura` sai **falhou** com o mesmo motivo, antes do build.
+
+### Camadas
+
+Nível é o que o prumo mede sozinho. Camada é o que o time declara: "isto é domínio, isto é infraestrutura". O repositório declara as suas em `arquitetura.camadas`, no `.prumo.yml`, e o `arquitetura.json` ganha:
+
+| onde | o que tem |
+|---|---|
+| `camadas` | uma linha por camada declarada: `nome`, `assemblies` e `namespaces` (como foi definida), `tipos`, `usa` e `usadaPor` |
+| `dependencias.camadas` | `de`, `para` e `tipos`: quantas ligações entre tipos existem de uma camada para outra |
+| `resumo.camadas`, `resumo.tiposSemCamada` | quantas camadas, e quantos tipos nenhuma delas pegou. `tiposSemCamada` é vazio (`null`) quando nada foi declarado |
+
+Hoje isso só mostra; não reprova. O passo a passo para o dev, com exemplos e a correção de cada erro, está em [`camadas.md`](camadas.md).
 
 ### Ciclos
 

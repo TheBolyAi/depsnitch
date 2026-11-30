@@ -12,6 +12,8 @@ do repositório e produz um relatório único, sem filtro.
 
 - [`docs/guia-rapido.md`](docs/guia-rapido.md): o que é, o que precisa, como instalar, rodar e ler o relatório.
 - [`docs/referencia.md`](docs/referencia.md): perfil, etapas, gates, códigos de saída, baseline de segredos, protocolos do revisor e limites conhecidos.
+- [`docs/arquitetura.md`](docs/arquitetura.md): a análise de arquitetura (.NET): o que sai, como ler cada número e como trocar os limiares.
+- [`docs/camadas.md`](docs/camadas.md): como o dev declara as camadas do produto no `.prumo.yml`, e por quê.
 - [`docs/envelope.md`](docs/envelope.md): o `envelope.json` que toda corrida grava, e como conferir uma corrida por ele.
 
 ---

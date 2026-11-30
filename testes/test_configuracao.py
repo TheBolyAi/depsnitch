@@ -172,7 +172,7 @@ def test_bloco_vazio_e_o_mesmo_que_nao_ter_bloco():
 @pytest.mark.parametrize("bloco, trecho", [
     ("arquitetura: limiares\n", "arquitetura tem de ser um mapa"),
     ("arquitetura:\n  limiares: [15]\n", "arquitetura.limiares tem de ser um mapa"),
-    ("arquitetura:\n  camadas: {}\n", "chaves desconhecidas em arquitetura: camadas"),
+    ("arquitetura:\n  regras: {}\n", "chaves desconhecidas em arquitetura: regras"),
     # nome errado nao pode ser ignorado: o dev acharia que apertou a regua
     ("arquitetura:\n  limiares:\n    complexidade: 10\n", "limiares desconhecidos em arquitetura.limiares: complexidade "),
     # o nome do codigo (TypeCe) nao e o nome publico
@@ -195,3 +195,48 @@ def test_bloco_de_arquitetura_invalido_diz_o_que_esta_errado(bloco, trecho):
     import yaml
     with pytest.raises(C.ErroDeConfiguracao, match=trecho.replace(".", r"\.")):
         C.limiares_de_arquitetura(yaml.safe_load(MINIMO + bloco))
+
+
+# ------------------------------------------------------------------ camadas (AB#10904, ADR-0019)
+CAMADAS = ("arquitetura:\n  camadas:\n    dominio:\n      assemblies: [Core]\n"
+           "    api:\n      namespaces: ['Loja.Api.*', Loja.Contratos]\n"
+           "    infra:\n      assemblies: [Infra]\n      namespaces: [Loja.Dados.*]\n")
+
+
+def test_sem_o_bloco_nao_ha_camada():
+    assert C.camadas_de_arquitetura(C.ler(MINIMO, ETAPAS)) == {}
+    assert C.camadas_de_arquitetura(C.ler(MINIMO + "arquitetura:\n  camadas:\n", ETAPAS)) == {}
+    assert C.camadas_de_arquitetura(C.ler(MINIMO + "arquitetura:\n  camadas: {}\n", ETAPAS)) == {}
+
+
+def test_camadas_declaradas_saem_na_ordem_do_arquivo_com_as_duas_listas():
+    camadas = C.camadas_de_arquitetura(C.ler(MINIMO + CAMADAS, ETAPAS))
+    assert list(camadas) == ["dominio", "api", "infra"]
+    assert camadas["dominio"] == {"assemblies": ["Core"], "namespaces": []}
+    assert camadas["api"] == {"assemblies": [], "namespaces": ["Loja.Api.*", "Loja.Contratos"]}
+    assert camadas["infra"] == {"assemblies": ["Infra"], "namespaces": ["Loja.Dados.*"]}
+
+
+def test_camadas_e_limiares_convivem_no_mesmo_bloco():
+    perfil = C.ler(MINIMO + CAMADAS + "  limiares:\n    parametros: 7\n", ETAPAS)
+    assert C.limiares_de_arquitetura(perfil)["parametros"] == 7 and len(C.camadas_de_arquitetura(perfil)) == 3
+
+
+@pytest.mark.parametrize("bloco, trecho", [
+    ("camadas: [dominio]\n", "arquitetura.camadas tem de ser um mapa"),
+    ("camadas:\n    dominio: Core\n", "arquitetura.camadas.dominio tem de ser um mapa com assemblies ou namespaces"),
+    ("camadas:\n    dominio:\n      assembly: [Core]\n", "chaves desconhecidas em arquitetura.camadas.dominio: assembly"),
+    ("camadas:\n    dominio: {}\n", "arquitetura.camadas.dominio nao diz o que e a camada"),
+    ("camadas:\n    dominio:\n      assemblies: []\n", "nao diz o que e a camada"),
+    ("camadas:\n    dominio:\n      assemblies: Core\n", "arquitetura.camadas.dominio.assemblies tem de ser uma lista de nomes"),
+    ("camadas:\n    dominio:\n      namespaces: [1, 2]\n", "namespaces tem de ser uma lista de nomes"),
+    ("camadas:\n    dominio:\n      assemblies: ['Loja.*']\n", "Assembly e pelo nome exato"),
+    ("camadas:\n    dominio:\n      namespaces: ['Loja.*.Dominio']\n", "tem '\\*' fora do lugar"),
+    ("camadas:\n    dominio:\n      namespaces: ['*']\n", "fora do lugar"),
+    ("camadas:\n    dominio:\n      namespaces: ['Loja*']\n", "fora do lugar"),
+    # o mesmo assembly em duas camadas da para ver sem ler o produto
+    ("camadas:\n    a:\n      assemblies: [Core]\n    b:\n      assemblies: [Core]\n", "o assembly 'Core' esta em duas camadas: a e b"),
+])
+def test_camadas_com_formato_errado_dizem_o_que_esta_errado(bloco, trecho):
+    with pytest.raises(C.ErroDeConfiguracao, match=trecho.replace(".", r"\.")):
+        C.ler(MINIMO + "arquitetura:\n  " + bloco, ETAPAS)

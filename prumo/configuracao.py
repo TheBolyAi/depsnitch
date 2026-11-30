@@ -110,11 +110,12 @@ def erros_de_arquitetura(dados: dict) -> list[str]:
     if bloco is None:
         return []
     if not isinstance(bloco, dict):
-        return ["arquitetura tem de ser um mapa (hoje so com a chave limiares)"]
+        return ["arquitetura tem de ser um mapa, com as chaves limiares e camadas"]
     problemas = []
-    sobrando = sorted(str(k) for k in bloco if k != "limiares")
+    sobrando = sorted(str(k) for k in bloco if k not in ("limiares", "camadas"))
     if sobrando:
-        problemas.append(f"chaves desconhecidas em arquitetura: {', '.join(sobrando)} (aceita: limiares)")
+        problemas.append(f"chaves desconhecidas em arquitetura: {', '.join(sobrando)} (aceitas: limiares, camadas)")
+    problemas += _erros_de_camadas(bloco.get("camadas"))
     limiares = bloco.get("limiares")
     if limiares is None:
         return problemas
@@ -148,3 +149,58 @@ def limiares_de_arquitetura(perfil: dict) -> dict[str, float]:
         raise ErroDeConfiguracao("; ".join(problemas))
     declarados = (perfil.get("arquitetura") or {}).get("limiares") or {}
     return {**metricas.LIMIARES_PADRAO, **{LIMIARES_DE_ARQUITETURA[k]: v for k, v in declarados.items()}}
+
+
+def _erros_de_camadas(camadas) -> list[str]:
+    """O que esta errado em `arquitetura.camadas`, so pelo formato. Se os nomes existem no produto, quem
+    confere e a etapa, depois de ler o binario (`prumo.arquitetura.camadas`)."""
+    if camadas is None:
+        return []
+    if not isinstance(camadas, dict):
+        return ["arquitetura.camadas tem de ser um mapa: o nome da camada e, embaixo, assemblies ou namespaces"]
+    problemas = []
+    dono_do_assembly: dict[str, str] = {}
+    for nome, corpo in camadas.items():
+        onde = f"arquitetura.camadas.{nome}"
+        if not isinstance(nome, str) or not nome.strip():
+            problemas.append(f"nome de camada invalido em arquitetura.camadas: {nome!r} (use um texto, como dominio)")
+            continue
+        if not isinstance(corpo, dict):
+            problemas.append(f"{onde} tem de ser um mapa com assemblies ou namespaces")
+            continue
+        sobrando = sorted(str(k) for k in corpo if k not in ("assemblies", "namespaces"))
+        if sobrando:
+            problemas.append(f"chaves desconhecidas em {onde}: {', '.join(sobrando)} (aceitas: assemblies, namespaces)")
+        itens = 0
+        for chave in ("assemblies", "namespaces"):
+            lista = corpo.get(chave)
+            if lista is None:
+                continue
+            if not isinstance(lista, list) or not all(isinstance(x, str) and x.strip() for x in lista):
+                problemas.append(f"{onde}.{chave} tem de ser uma lista de nomes")
+                continue
+            itens += len(lista)
+            for x in lista:
+                if chave == "assemblies":
+                    if "*" in x:
+                        problemas.append(f"{onde}.assemblies: '{x}' tem '*'. Assembly e pelo nome exato; "
+                                         "para pegar varios de uma vez, use namespaces")
+                    elif dono_do_assembly.setdefault(x, nome) != nome:
+                        problemas.append(f"o assembly '{x}' esta em duas camadas: {dono_do_assembly[x]} e {nome}")
+                elif "*" in x.removesuffix(".*") or x == ".*":
+                    problemas.append(f"{onde}.namespaces: '{x}' tem '*' fora do lugar. "
+                                     "O unico formato aceito e '.*' no fim, como Loja.Dominio.*")
+        if itens == 0 and not sobrando:
+            problemas.append(f"{onde} nao diz o que e a camada: ponha assemblies ou namespaces com ao menos um nome")
+    return problemas
+
+
+def camadas_de_arquitetura(perfil: dict) -> dict[str, dict[str, list[str]]]:
+    """As camadas declaradas, na ordem do arquivo: `camada -> {"assemblies": [...], "namespaces": [...]}`.
+    Vazio quando o perfil nao declara nenhuma. Levanta ErroDeConfiguracao se o bloco estiver errado."""
+    problemas = erros_de_arquitetura(perfil)
+    if problemas:
+        raise ErroDeConfiguracao("; ".join(problemas))
+    declaradas = (perfil.get("arquitetura") or {}).get("camadas") or {}
+    return {nome: {"assemblies": list(c.get("assemblies") or []), "namespaces": list(c.get("namespaces") or [])}
+            for nome, c in declaradas.items()}

@@ -48,6 +48,13 @@ arquitetura:
     lcom: 0.8
     lcom_hs: 1.0
     distancia: 0.7
+  # Opcional. As camadas do produto: o relatorio passa a mostrar quanto cada uma depende das outras.
+  # Troque pelos nomes do seu produto, ou apague o bloco. Passo a passo: docs/camadas.md.
+  # camadas:
+  #   dominio:
+  #     assemblies: [<Produto>.Dominio]
+  #   api:
+  #     namespaces: ["<Produto>.Api.*"]
 
 timeouts:
   segredos: 1800

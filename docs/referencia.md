@@ -112,6 +112,11 @@ arquitetura:                  # opcional; só para a etapa "estrutura"
     lcom: 0.8                 # de 0 a 1
     lcom_hs: 1.0              # de 0 a 2
     distancia: 0.7            # de 0 a 1
+  camadas:                    # opcional; o nome de cada camada é livre. Guia: docs/camadas.md
+    dominio:
+      assemblies: [Produto.Dominio]         # nome exato do assembly
+    api:
+      namespaces: ["Produto.Api.*"]         # ".*" no fim pega o namespace e o que está abaixo
 
 timeouts:                     # segundos; padrões abaixo
   segredos: 1800
@@ -128,6 +133,7 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 - pôr regra de C# (`p/csharp` ou qualquer nome com `csharp`) em `sast.regras`: a etapa sai **falhou** sem rodar. O semgrep gratuito não lê C# 12 ou mais novo (ADR-0015); o C# é da etapa `sast-dotnet`;
 - esquecer um projeto de teste em `test_projects`: o G1 fica NÃO EXECUTADO ("Projeto de teste fora do perfil");
 - apontar `solution` para um `.csproj` só: build, Roslyn e SBOM cobrem só aquele projeto;
+- declarar em `arquitetura.camadas` uma camada que não pega tipo nenhum (nome digitado errado), ou duas camadas que pegam o mesmo tipo: a etapa `estrutura` sai **falhou** e diz qual. Correção de cada caso: `docs/camadas.md`, "Deu erro";
 - errar o nome de um limiar em `arquitetura.limiares` (por exemplo `complexidade`): o perfil é inválido (código 3). O prumo não ignora limiar que não conhece. Como usar: `docs/arquitetura.md`, "Trocar os limiares".
 
 ## 4. Etapas

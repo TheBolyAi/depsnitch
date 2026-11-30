@@ -251,3 +251,40 @@ def test_lista_longa_de_tipos_mostra_os_primeiros_e_diz_onde_esta_o_resto():
     html = RA.tipos_acima_do_limiar([_tipo_acima(f"N.T{i:02}", ["dependenciasDoTipo"], ce=60 + i) for i in range(20)])
     assert "<b>20 tipo(s)</b>" in html and "Aparecem os 15 primeiros" in html
     assert "N.<wbr>T19" in html and "N.<wbr>T04" not in html          # os de maior dependencia primeiro
+
+
+# ------------------------------------------------------------------ camadas (AB#10904, ADR-0019)
+FX_CAMADAS = {
+    "dominio": {"assemblies": [], "namespaces": ["Fx.Nucleo.Dominio"]},
+    "servicos": {"assemblies": [], "namespaces": ["Fx.Nucleo.Servicos"]},
+    "app": {"assemblies": ["Fx.App"], "namespaces": []},
+}
+
+
+def test_sem_camada_declarada_o_relatorio_diz_como_declarar():
+    assert "ainda não declarou as suas camadas" in HTML and "docs/camadas.md" in HTML
+
+
+def test_cartao_de_camadas_mostra_tamanho_quem_usa_quem_e_os_tipos_sem_camada():
+    doc = analise.analisar(ESTRUTURA, camadas=FX_CAMADAS)
+    html = RA.camadas_html(doc)
+    peso = {(d["de"], d["para"]): d["tipos"] for d in doc["dependencias"]["camadas"]}
+    assert "<b>servicos</b><div class='det'>namespace Fx.Nucleo.Servicos</div>" in html
+    assert "<b>app</b><div class='det'>assembly Fx.App</div>" in html
+    assert f"dominio ({peso[('servicos', 'dominio')]})" in html
+    assert f"<b>{doc['resumo']['tiposSemCamada']} tipo(s) sem camada</b>, de {doc['resumo']['tipos']}" in html
+    assert "ainda não há regra que reprove" in html
+    assert html in RA.secao(doc)
+
+
+def test_com_todos_os_tipos_em_camada_o_relatorio_diz_isso():
+    tudo = {"nucleo": {"assemblies": ["Fx.Nucleo"], "namespaces": []}, "app": {"assemblies": ["Fx.App"], "namespaces": []},
+            "exe": {"assemblies": ["Fx.Exe"], "namespaces": []}}
+    doc = analise.analisar(ESTRUTURA, camadas=tudo)
+    assert doc["resumo"]["tiposSemCamada"] == 0
+    assert "Todos os tipos do produto estão em alguma camada." in RA.camadas_html(doc)
+
+
+def test_documento_gravado_antes_das_camadas_nao_ganha_o_cartao():
+    antigo = {k: v for k, v in DOC.items() if k != "camadas"}
+    assert RA.camadas_html(antigo) == "" and "<h3>Camadas</h3>" not in RA.secao(antigo)

@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Mapping
 
+from . import camadas as regua_de_camadas
 from . import grafo, metricas
 
 ESQUEMA_DA_ESTRUTURA = "prumo-estrutura/1"
@@ -30,8 +31,12 @@ def _namespace_de(nome_do_tipo: str) -> str:
 
 
 def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = frozenset(),
-             limiares: Mapping[str, float] | None = None) -> dict:
+             limiares: Mapping[str, float] | None = None, camadas: Mapping[str, Mapping] | None = None) -> dict:
     """Calcula o documento de arquitetura. Funcao pura: a mesma estrutura da sempre o mesmo documento.
+
+    `camadas` e a declaracao do `.prumo.yml` (`camada -> {"assemblies": [...], "namespaces": [...]}`). Com ela,
+    cada tipo sai com a sua camada e o documento traz as dependencias entre camadas. Levanta
+    `camadas.ErroDeCamadas` se a declaracao nao bater com o produto.
 
     `limiares` troca os de partida (`metricas.LIMIARES_PADRAO`), chave a chave: o que nao vier fica no de
     partida. Os cinco numeros usados saem no documento, em `limiares`, para o relatorio dizer com que regua
@@ -103,6 +108,12 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
     for a in assemblies:
         a["nivel"] = nivel_asm[a["nome"]]
 
+    # ---- camadas: o que o time declarou, por cima do que o codigo e
+    camada_de = regua_de_camadas.classificar(tipo_info, camadas or {})
+    for t in tipos:
+        t["camada"] = camada_de[t["nome"]]
+    linhas_de_camada, dep_camadas = _camadas(camadas or {}, camada_de, usa_dentro)
+
     ciclos_ns = grafo.ciclos(grafo_ns)
     ciclos_tipo = grafo.ciclos(usa_dentro)
     metodos = _metodos_acima_do_limiar(tipo_info, limiares)
@@ -116,6 +127,9 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
             "tipos": len(tipos),
             "tiposGerados": sum(1 for t in tipos if t["gerado"]),
             "tiposAcimaDoLimiar": sum(1 for t in tipos if t["acima"] and not t["gerado"]),
+            "camadas": len(linhas_de_camada),
+            # Sem camada declarada a pergunta nao se aplica: `None`, e nao "todos os tipos estao sem camada".
+            "tiposSemCamada": sum(1 for c in camada_de.values() if c is None) if camadas else None,
             "metodos": sum(t["metodos"] for t in tipos),
             "metodosAcimaDoLimiar": sum(1 for m in metodos if not m["gerado"]),
             "pontosDeSequencia": sum(t["pontosDeSequencia"] for t in tipos),
@@ -128,9 +142,10 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
         },
         "assemblies": assemblies,
         "namespaces": namespaces,
+        "camadas": linhas_de_camada,
         "tipos": tipos,
         "metodos": metodos,
-        "dependencias": {"assemblies": dep_assemblies, "namespaces": dep_namespaces},
+        "dependencias": {"assemblies": dep_assemblies, "namespaces": dep_namespaces, "camadas": dep_camadas},
         "ciclos": {"namespaces": ciclos_ns, "tipos": ciclos_tipo},
         "naoCobre": list(estrutura.get("naoCobre", [])),
         "avisos": list(estrutura.get("avisos", [])),
@@ -212,6 +227,35 @@ def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fo
         "acima": metricas.tipo_acima_do_limiar(t.get("profundidadeDeHeranca"), ce, lcom, lcom_hs,
                                                len(metodos_lcom), len(campos_lcom), limiares),
     }
+
+
+def _camadas(declaradas: Mapping[str, Mapping], camada_de: Mapping[str, str | None],
+             usa_dentro: Mapping[str, set[str]]) -> tuple[list[dict], list[dict]]:
+    """As linhas de camada e as dependencias entre elas, na ordem em que o arquivo declara.
+
+    O peso de uma dependencia e o numero de ligacoes entre tipos (o tipo A da camada X usa o tipo B da camada
+    Y conta 1), a mesma conta das dependencias entre assemblies e entre namespaces. Tipo sem camada nao entra:
+    nao ha o que dizer sobre o sentido de uma dependencia que sai de lugar nenhum.
+    """
+    pesos: dict[tuple[str, str], int] = defaultdict(int)
+    for tipo, destinos in usa_dentro.items():
+        de = camada_de[tipo]
+        for d in destinos:
+            para = camada_de[d]
+            if de is not None and para is not None and de != para:
+                pesos[(de, para)] += 1
+    ordem = {nome: i for i, nome in enumerate(declaradas)}
+    linhas = [{
+        "nome": nome,
+        "assemblies": list(c.get("assemblies", [])),
+        "namespaces": list(c.get("namespaces", [])),
+        "tipos": sum(1 for x in camada_de.values() if x == nome),
+        "usa": sorted((para for de, para in pesos if de == nome), key=ordem.get),
+        "usadaPor": sorted((de for de, para in pesos if para == nome), key=ordem.get),
+    } for nome, c in declaradas.items()]
+    dependencias = [{"de": de, "para": para, "tipos": peso}
+                    for (de, para), peso in sorted(pesos.items(), key=lambda p: (ordem[p[0][0]], ordem[p[0][1]]))]
+    return linhas, dependencias
 
 
 def _metodos_acima_do_limiar(tipo_info: dict[str, dict], limiares: Mapping[str, float]) -> list[dict]:

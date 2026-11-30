@@ -371,6 +371,45 @@ def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15, limiares: 
             f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>método</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div></div>")
 
 
+def camadas_html(doc: dict) -> str:
+    """O cartao das camadas declaradas no `.prumo.yml`: o tamanho de cada uma e quem usa quem.
+
+    Documento gravado antes das camadas existirem nao tem a chave: o cartao nao aparece. Com a chave e sem
+    nenhuma camada declarada, fica uma linha dizendo como declarar, porque e so assim que o dev descobre.
+    """
+    if "camadas" not in doc:
+        return ""
+    camadas = doc["camadas"]
+    if not camadas:
+        return ("<div class='cartao largo'><h3>Camadas</h3><p class='vazio'>Este repositório ainda não declarou as suas camadas. "
+                "Declarando, o prumo mostra quanto cada camada depende das outras. Como fazer: <code>docs/camadas.md</code>, "
+                "no repositório do prumo.</p></div>")
+    peso = {(d["de"], d["para"]): d["tipos"] for d in doc["dependencias"].get("camadas", [])}
+
+    def definicao(c: dict) -> str:
+        partes = [f"assembly {_e(a)}" for a in c["assemblies"]] + [f"namespace {_e(n)}" for n in c["namespaces"]]
+        return "; ".join(partes)
+
+    def ligacoes(c: dict, chave: str, par) -> str:
+        return ", ".join(f"{_e(o)} ({_n(peso[par(c['nome'], o)])})" for o in c[chave]) or "—"
+
+    linhas = "".join(
+        f"<tr><td class='arq-nome'><b>{_e(c['nome'])}</b><div class='det'>{definicao(c)}</div></td>"
+        f"<td class='num'>{_n(c['tipos'])}</td>"
+        f"<td>{ligacoes(c, 'usa', lambda eu, outra: (eu, outra))}</td>"
+        f"<td>{ligacoes(c, 'usadaPor', lambda eu, outra: (outra, eu))}</td></tr>" for c in camadas)
+    sem = doc["resumo"].get("tiposSemCamada") or 0
+    nota = (f"<p class='arq-nota'><b>{_n(sem)} tipo(s) sem camada</b>, de {_n(doc['resumo']['tipos'])}: nenhuma camada declarada os pega, "
+            "e as dependências deles não entram na conta acima. No <code>arquitetura.json</code>, são os tipos com "
+            "<code>camada</code> vazio.</p>" if sem else
+            "<p class='arq-nota'>Todos os tipos do produto estão em alguma camada.</p>")
+    return (f"<div class='cartao largo'><h3>Camadas</h3>"
+            f"<p class='cartao-sub'>São as camadas que este repositório declarou no <code>.prumo.yml</code>. O número entre parênteses é "
+            f"quantas ligações entre tipos existem de uma camada para a outra. Esta lista só mostra: ainda não há regra que reprove.</p>"
+            f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>camada</th><th class='num'>tipos</th>"
+            f"<th>usa</th><th>é usada por</th></tr></thead><tbody>{linhas}</tbody></table></div>{nota}</div>")
+
+
 def ciclos_html(doc: dict) -> str:
     ns, tp = doc["ciclos"]["namespaces"], doc["ciclos"]["tipos"]
     if not ns and not tp:
@@ -446,6 +485,7 @@ def secao(doc: dict | None) -> str:
 <div class='cartao largo'><h3>Grafo de dependência</h3>
 <p class='cartao-sub'>Quem <b>usa</b> fica à esquerda; quem <b>é usado</b>, à direita. A linha engrossa com o número de tipos envolvidos.
 Em vermelho e com <b>↺</b>, o que está num ciclo. Passe o mouse num bloco para destacar as ligações dele.</p><h4>Entre assemblies</h4>{grafo_asm}{grafo_ns}</div>
+{camadas_html(doc)}
 <div class='cartao largo'><h3>Ciclos</h3>{ciclos_html(doc)}</div>
 {tipos_que_merecem_olhar(doc["tipos"], limiar_de_dependencias=limiares["dependenciasDoTipo"])}
 {tipos_acima_do_limiar(doc["tipos"], limiares=limiares)}
