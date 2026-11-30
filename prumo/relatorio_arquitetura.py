@@ -243,7 +243,7 @@ def _ordenar_colunas(colunas: dict[int, list[str]], vizinhos: dict[str, set[str]
                 posicao[n] = k
 
 
-def _ficha(p: dict, peso: dict[tuple[str, str], int], em_ciclo: set[str]) -> str:
+def _ficha(p: dict, peso: dict[tuple[str, str], int], em_ciclo: set[str], abre_projeto: bool = False) -> str:
     """O projeto isolado: os numeros dele, o que ele usa e quem o usa. Aparece ao clicar no bloco."""
     n = p["nome"]
 
@@ -258,13 +258,14 @@ def _ficha(p: dict, peso: dict[tuple[str, str], int], em_ciclo: set[str]) -> str
     numeros = " · ".join(f"<b>{_n(v)}</b> {rot}" for v, rot in [
         (p.get("tipos"), "tipos"), (p.get("instabilidadeNoProduto"), "de instabilidade"), (p.get("abstracao"), "de abstração"),
         (p.get("distanciaNoProduto"), "de distância do equilíbrio")] if v is not None)
-    return (f"<div class='arq-ficha' data-ficha='{_e(n)}' hidden><p class='arq-ficha-tit'><b>{_e(n)}</b>{selos}</p>"
+    abrir = (f" <button type='button' class='acao' data-arq-projeto='{_e(n)}' hidden>ver só este projeto</button>" if abre_projeto else "")
+    return (f"<div class='arq-ficha' data-ficha='{_e(n)}' hidden><p class='arq-ficha-tit'><b>{_e(n)}</b>{selos}{abrir}</p>"
             f"<p class='arq-ficha-nums'>{numeros}</p><div class='arq-ficha-cols'>"
             f"<div><h4>Usa ({len(p['usa'])})</h4><ul>{lista(p['usa'], lambda o: (n, o))}</ul></div>"
             f"<div><h4>É usado por ({len(p['usadoPor'])})</h4><ul>{lista(p['usadoPor'], lambda o: (o, n))}</ul></div></div></div>")
 
 
-def grafo_de_dependencia(pacotes: list[dict], dependencias: list[dict]) -> str:
+def grafo_de_dependencia(pacotes: list[dict], dependencias: list[dict], abre_projeto: bool = False) -> str:
     """Camadas da esquerda (quem usa) para a direita (quem e usado). Aresta de ciclo em destaque, com ↺.
 
     Para continuar legivel com dezenas de projetos:
@@ -274,6 +275,8 @@ def grafo_de_dependencia(pacotes: list[dict], dependencias: list[dict]) -> str:
     - os blocos de cada coluna sao ordenados para as linhas cruzarem menos;
     - quem nao tem ligacao nenhuma sai do desenho e vira uma linha de texto;
     - clicar num bloco isola o projeto (o que ele usa e quem o usa) e abre a ficha dele.
+
+    `abre_projeto` poe na ficha o botao "ver só este projeto" (so faz sentido no grafo de assemblies).
     """
     usa = {p["nome"]: set(p["usa"]) for p in pacotes}
     ligados = {n for n, ds in usa.items() if ds} | {d for ds in usa.values() for d in ds}
@@ -364,7 +367,7 @@ def grafo_de_dependencia(pacotes: list[dict], dependencias: list[dict]) -> str:
             + (f" <b>{_n(escondidas)} ligação(ões) são só atalho</b> e ficam fora do desenho (aparecem tracejadas ao isolar um bloco): "
                "quem usa já chega lá por outro caminho. Todas continuam na matriz." if escondidas else "")
             + (f" Sem ligação com os outros, e por isso fora do desenho: {_e(', '.join(soltos))}." if soltos else "") + "</p>")
-    fichas = "".join(_ficha(por_nome[n], peso, em_ciclo) for n in nomes)
+    fichas = "".join(_ficha(por_nome[n], peso, em_ciclo, abre_projeto) for n in nomes)
     return (
         f"<div class='arq-grafo-caixa'>{controles}"
         f"<div class='arq-rolagem'><svg class='arq-grafo' viewBox='0 0 {largura + 40:.0f} {altura:.0f}' "
@@ -933,6 +936,114 @@ def branch_html(doc: dict) -> str:
             f"<div class='arq-nums'>{quadros}</div>{base}</div>")
 
 
+def numeros_do_projeto(doc: dict, assembly: str) -> dict:
+    """Os numeros de um projeto, tirados do documento do produto. Nada aqui e medido de novo: e outro recorte.
+
+    A divida do projeto e a soma do que os tipos e os metodos dele devem, mais o tempo das ligacoes proibidas que
+    saem dele. O ciclo entre namespaces e do produto (um namespace pode estar em dois projetos) e nao entra.
+    """
+    tipos = [t for t in doc.get("tipos", []) if t.get("assembly") == assembly]
+    escritos = [t for t in tipos if not t.get("gerado")]
+    metodos = [m for m in doc.get("metodos", []) if m.get("assembly") == assembly and not m.get("gerado")]
+    dono = {t["nome"]: t.get("assembly") for t in doc.get("tipos", [])}
+    ligacoes = [{**l, "regra": f"{r['de']} não pode usar {r['para']}"}
+                for r in doc.get("regrasDeCamada", []) for l in r["ligacoes"] if dono.get(l["de"]) == assembly]
+    por_ligacao = ((doc.get("divida") or {}).get("constantes") or {}).get("minutosPorLigacaoProibida", 0)
+    devedores = sorted(
+        [(f"{m['tipo']}.{m['nome']}", m) for m in metodos if m.get("dividaMinutos")]
+        + [(t["nome"], t) for t in escritos if t.get("dividaMinutos")],
+        key=lambda par: (-par[1]["dividaMinutos"], par[0]))
+    return {
+        "tipos": len(tipos), "tiposGerados": len(tipos) - len(escritos),
+        "linhasLogicas": sum(t.get("pontosDeSequencia", 0) for t in escritos),
+        "dividaMinutos": sum(i.get("dividaMinutos", 0) for _, i in devedores) + por_ligacao * len(ligacoes),
+        "metodosAcima": len(metodos), "tiposAcima": sum(1 for t in escritos if t.get("acima")),
+        "ligacoes": ligacoes, "devedores": devedores,
+        "namespaces": sorted({t["namespace"] for t in tipos}),
+        "cruzaram": sum(1 for i in [*metodos, *escritos] if i.get("cruzou")),
+        "pioraram": sum(1 for i in [*metodos, *escritos] if i.get("piorou")),
+        "ligacoesNovas": sum(1 for l in ligacoes if l.get("estado") == "nova"),
+    }
+
+
+def projeto_html(doc: dict, pacote: dict, quantos: int = 10) -> str:
+    """A pagina de um projeto: o mesmo relatorio, so com o que e dele. Fica escondida ate o projeto ser escolhido."""
+    nome = pacote["nome"]
+    n = numeros_do_projeto(doc, nome)
+    divida = doc.get("divida") or {}
+    hpd = (divida.get("constantes") or {}).get("horasPorDia", 8)
+    total = divida.get("minutos") or 0
+    peso = {(d["de"], d["para"]): d["tipos"] for d in doc["dependencias"]["assemblies"]}
+    ciclos = {x for c in grafo.ciclos({p["nome"]: set(p["usa"]) for p in doc["assemblies"]}) for x in c}
+    classe, zona = _ZONA.get(pacote.get("zonaNoProduto", ""), ("", "—"))
+    selos = (f" <span class='arq-selo arq-{classe}'>{_e(zona)}</span>" if classe else "") \
+        + (" <span class='arq-selo arq-erro'>↺ em ciclo com outro projeto</span>" if nome in ciclos else "")
+
+    parte = f"{_n(100 * n['dividaMinutos'] / total, 0)}% da dívida do produto" if total else "o produto não tem dívida"
+    quadros = (
+        f"<div class='arq-num'><b>{_e(tempo(n['dividaMinutos'], hpd))}</b><span>dívida deste projeto</span><small>{parte}</small></div>"
+        f"<div class='arq-num'><b>{_n(n['metodosAcima'])}</b><span>método(s) acima de um limiar</span></div>"
+        f"<div class='arq-num'><b>{_n(n['tiposAcima'])}</b><span>tipo(s) acima de um limiar</span></div>"
+        f"<div class='arq-num{' arq-n-erro' if n['ligacoes'] else ''}'><b>{_n(len(n['ligacoes']))}</b>"
+        f"<span>ligação(ões) proibida(s) que saem dele</span></div>")
+
+    comp = doc.get("comparacao") or {}
+    if comp.get("estado") == "comparado" and "metodosQueCruzaramLimiar" in comp:
+        mudou = n["cruzaram"] + n["ligacoesNovas"]
+        branch = (f"<p class='arq-nota'><b>Nesta branch, neste projeto:</b> {_n(n['ligacoesNovas'])} ligação(ões) proibida(s) nova(s), "
+                  f"{_n(n['cruzaram'])} método(s) ou tipo(s) que passaram de um limiar e {_n(n['pioraram'])} que já estavam acima e pioraram."
+                  + ("" if mudou else " Nada piorou aqui.") + "</p>")
+    else:
+        branch = ""
+
+    def lista(nomes, par) -> str:
+        itens = sorted(nomes, key=lambda o: (-peso.get(par(o), 0), o))
+        return "".join(f"<li><span class='arq-nome'>{_e(o)}</span><span class='num'>{_n(peso.get(par(o), 0))} tipo(s)</span></li>"
+                       for o in itens) or "<li class='vazio'>ninguém</li>"
+
+    vizinhos = (f"<div class='arq-ficha-cols'><div><h4>Usa ({len(pacote['usa'])})</h4><ul class='arq-lista'>{lista(pacote['usa'], lambda o: (nome, o))}</ul></div>"
+                f"<div><h4>É usado por ({len(pacote['usadoPor'])})</h4><ul class='arq-lista'>{lista(pacote['usadoPor'], lambda o: (o, nome))}</ul></div></div>")
+
+    em_ciclo = {x for c in doc["ciclos"]["namespaces"] for x in c}
+    do_namespace = {ns["nome"]: ns for ns in doc["namespaces"]}
+    linhas_ns = "".join(
+        f"<tr><td class='arq-nome'>{_e(ns or NAMESPACE_GLOBAL)}"
+        + (" <span class='arq-selo arq-erro'>↺ ciclo</span>" if ns in em_ciclo else "") + "</td>"
+        f"<td class='num'>{_n(sum(1 for t in doc['tipos'] if t.get('assembly') == nome and t['namespace'] == ns))}</td>"
+        f"<td>{_e(_ZONA.get((do_namespace.get(ns) or {}).get('zonaNoProduto', ''), ('', '—'))[1])}</td></tr>" for ns in n["namespaces"])
+    namespaces = (f"<details class='arq-det'{' open' if len(n['namespaces']) <= 8 else ''}><summary>Os {_n(len(n['namespaces']))} namespace(s) deste projeto</summary>"
+                  f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>namespace</th><th class='num'>tipos deste projeto</th>"
+                  f"<th>zona</th></tr></thead><tbody>{linhas_ns}</tbody></table></div></details>")
+
+    maiores = "".join(
+        f"<li><div class='arq-dev-nome'>{_selo_da_branch(item)}<span class='arq-nome' title='{_e(nm)}'>{_e(_nome_de_lista(nm))}</span>"
+        + (f"<div class='det'>{_e(item['arquivo'])}:{item['linha']}</div>" if item.get("arquivo") else "") + "</div>"
+        f"<span class='arq-dev-tempo'>{_e(tempo(item['dividaMinutos'], hpd))}</span></li>" for nm, item in n["devedores"][:quantos])
+    onde = (f"<h4>Onde mexer primeiro: os {min(quantos, len(n['devedores']))} que mais devem, de {_n(len(n['devedores']))}</h4>"
+            f"<ol class='arq-devedores'>{maiores}</ol>" if n["devedores"] else
+            "<p class='vazio'>Nenhum tipo ou método deste projeto passa de um limiar.</p>")
+
+    proibidas = ""
+    if n["ligacoes"]:
+        itens = "".join(
+            "<li>" + ("<span class='arq-selo arq-erro'>nova</span> " if l.get("estado") == "nova" else "")
+            + f"<span class='arq-nome'>{_e(l['de'])}</span> usa <span class='arq-nome'>{_e(l['para'])}</span>"
+            f"<div class='det'>{_e(l['regra'])}" + (f" · {_e(l['arquivo'])}:{l['linha']}" if l.get("arquivo") else "") + "</div></li>"
+            for l in sorted(n["ligacoes"], key=lambda l: (l.get("estado") != "nova", l["de"], l["para"]))[:quantos])
+        resto = f"<p class='arq-nota'>Aparecem as {quantos} primeiras, de {_n(len(n['ligacoes']))}.</p>" if len(n["ligacoes"]) > quantos else ""
+        proibidas = f"<h4>Dependências proibidas que saem deste projeto</h4><ul class='arq-regras'>{itens}</ul>{resto}"
+
+    gerados = f", {_n(n['tiposGerados'])} gerado(s) por ferramenta" if n["tiposGerados"] else ""
+    return (f"<section class='arq-projeto' data-projeto='{_e(nome)}' hidden><div class='cartao largo'>"
+            f"<h3>{_e(nome)}{selos}</h3>"
+            f"<p class='cartao-sub'><b>{_n(n['tipos'])}</b> tipo(s){gerados} · <b>{_n(n['linhasLogicas'])}</b> linha(s) lógica(s) · "
+            f"<b>{_n(len(n['namespaces']))}</b> namespace(s) · instabilidade <b>{_n(pacote.get('instabilidadeNoProduto'))}</b> · "
+            f"abstração <b>{_n(pacote.get('abstracao'))}</b>. É o mesmo relatório, só com o que é deste projeto. "
+            f"A dívida dos ciclos entre namespaces é do produto, e não entra aqui.</p>"
+            f"<div class='arq-nums'>{quadros}</div>{branch}"
+            f"<div class='arq-duas'><div>{onde}{proibidas}</div><div class='arq-lado'>{vizinhos}</div></div>{namespaces}</div></section>")
+
+
 def linha_de_base_html(doc: dict) -> str:
     """Uma linha dizendo com que commit a corrida se compara, ou por que nao ha comparacao."""
     lb = doc.get("linhaDeBase")
@@ -955,7 +1066,7 @@ def secao(doc: dict | None) -> str:
     asm, ns = doc["assemblies"], doc["namespaces"]
     limiares = {**metricas.LIMIARES_PADRAO, **(doc.get("limiares") or {})}
     d = limiares["distancia"]
-    grafo_asm = grafo_de_dependencia(asm, doc["dependencias"]["assemblies"]) if len(asm) > 1 else \
+    grafo_asm = grafo_de_dependencia(asm, doc["dependencias"]["assemblies"], abre_projeto=True) if len(asm) > 1 else \
         "<p class='vazio'>Um assembly só: não há dependência entre assemblies a desenhar.</p>"
     if 1 < len(ns) <= LIMITE_DO_GRAFO:
         grafo_ns = "<h4>Entre namespaces</h4>" + grafo_de_dependencia(ns, doc["dependencias"]["namespaces"])
@@ -998,12 +1109,21 @@ Em vermelho e com <b>↺</b>, o que está num ciclo. Passe o mouse num bloco par
     blocos = "".join(
         f"<section class='arq-sec' id='arq-{sid}'><header class='arq-sec-cab'><p class='arq-sec-tit'>{_e(titulo)}</p>"
         f"<p class='arq-sec-guia'>{_e(guia)}</p></header>{corpo}</section>" for sid, titulo, guia, corpo in presentes)
+    # um projeto so: o seletor e as paginas so existem com mais de um projeto, e so aparecem com JavaScript
+    if len(asm) > 1:
+        opcoes = "".join(f"<option value='{_e(p['nome'])}'>{_e(p['nome'])} ({_n(p['tipos'])} tipos)</option>"
+                         for p in sorted(asm, key=lambda p: p["nome"]))
+        seletor = ("<label class='arq-seletor' hidden>Ver <select class='arq-seletor-projeto' aria-label='ver o produto inteiro ou um projeto só'>"
+                   f"<option value=''>o produto inteiro</option>{opcoes}</select></label>")
+        paginas = "".join(projeto_html(doc, p) for p in sorted(asm, key=lambda p: p["nome"]))
+    else:
+        seletor = paginas = ""
     return f"""<div class='arq'>
-<nav class='arq-indice' aria-label='seções da aba Arquitetura'>{indice}</nav>
-{tamanho}{fora}
+<nav class='arq-indice' aria-label='seções da aba Arquitetura'>{seletor}<span class='arq-indice-links'>{indice}</span></nav>
+<div class='arq-produto'>{tamanho}{fora}
 {blocos}
-<details class='arq-det'><summary>O que esta análise não vê</summary><ul>{nao_cobre}</ul></details>
-</div>"""
+<details class='arq-det'><summary>O que esta análise não vê</summary><ul>{nao_cobre}</ul></details></div>
+{paginas}</div>"""
 
 
 CSS = r"""
@@ -1014,6 +1134,16 @@ CSS = r"""
 .arq-indice a{font-size:.82rem;font-weight:600;text-decoration:none;color:var(--texto-sutil);border:1px solid var(--borda);
 background:var(--superficie);border-radius:999px;padding:5px 12px}
 .arq-indice a:hover,.arq-indice a:focus-visible{color:var(--texto);border-color:var(--texto-sutil)}
+.arq-indice-links{display:contents}
+.arq-seletor{display:flex;align-items:center;gap:8px;font-size:.84rem;font-weight:600;color:var(--texto-sutil);margin-right:8px}
+.js [hidden].arq-seletor{display:flex}.js [hidden][data-arq-projeto]{display:inline-block;margin-left:10px}
+.arq-seletor select{font:inherit;font-weight:600;color:var(--texto);background:var(--superficie);border:1px solid var(--borda);
+border-radius:var(--r1);padding:5px 8px;max-width:320px}
+.arq.isolado .arq-produto,.arq.isolado .arq-indice-links{display:none}
+.arq-projeto{margin-top:16px}.arq-projeto h3{font-size:1.25rem}
+.arq-lista{margin:0;padding:0;list-style:none;max-height:300px;overflow:auto}
+.arq-lista li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--borda);font-size:.85rem}
+.arq-lista li:last-child{border-bottom:none}.arq-lista li .num{color:var(--texto-sutil);white-space:nowrap}
 .arq-contexto{margin:4px 0 0;font-size:.88rem;color:var(--texto-sutil)}.arq-contexto b{color:var(--texto);font-variant-numeric:tabular-nums}
 .arq-sec{margin-top:36px;scroll-margin-top:104px}.arq-sec:first-of-type{margin-top:20px}
 .arq-sec-cab{margin:0 0 12px;padding-left:12px;border-left:3px solid var(--marca)}
@@ -1135,6 +1265,16 @@ document.addEventListener('click',function(ev){
   var a=ev.target.closest('[data-arq-ir]');if(!a)return;
   var alvo=document.getElementById(a.getAttribute('data-arq-ir'));
   if(alvo){ev.preventDefault();alvo.scrollIntoView({behavior:'smooth',block:'start'})}
+});
+[].forEach.call(document.querySelectorAll('.arq'),function(arq){
+  var sel=arq.querySelector('.arq-seletor-projeto');if(!sel)return;
+  function ver(nome){
+    sel.value=nome;arq.classList.toggle('isolado',!!nome);
+    [].forEach.call(arq.querySelectorAll('.arq-projeto'),function(p){p.hidden=p.getAttribute('data-projeto')!==nome});
+    if(nome)window.scrollTo({top:0});
+  }
+  sel.addEventListener('change',function(){ver(sel.value)});
+  arq.addEventListener('click',function(ev){var b=ev.target.closest('[data-arq-projeto]');if(b)ver(b.getAttribute('data-arq-projeto'))});
 });
 [].forEach.call(document.querySelectorAll('.arq-grafo-caixa'),function(cx){
   var svg=cx.querySelector('.arq-grafo'),fixo=null,soltar=cx.querySelector('.arq-grafo-soltar');

@@ -784,3 +784,20 @@ achados"); ele aprovou começar por esta parte.
 
 **O que não pode mudar:** ferramentas, achados, contagens, gates e os golden. O extrator dos golden lê os grupos por
 `<details class='grp'>`, `grp-tit` e as linhas da tabela; o bloco novo não tem nenhum dos três.
+
+### Ver um projeto só na aba Arquitetura (2026-11-30, AB#10920, ADR-0031)
+
+Escrito antes do código. Segunda parte do "relatório mais dinâmico" ("abrir um csproj isolado"); o Daniel aprovou seguir.
+
+| o quê | antes | depois |
+|---|---|---|
+| aba Arquitetura, com mais de um projeto | só a visão do produto | um seletor de projeto ao lado do índice |
+| ao escolher um projeto | — | a aba mostra só a página dele: números, quem ele usa e quem o usa, namespaces, os que mais devem, ligações proibidas que saem dele, e o que a branch mudou nele |
+| ficha de um bloco no grafo de assemblies | números e as duas listas | mais o botão "ver só este projeto" |
+| sem JavaScript | a aba inteira | igual: o seletor e as páginas de projeto ficam escondidos |
+
+Dívida do projeto: a soma de `dividaMinutos` dos tipos e dos métodos dele, mais o tempo das ligações proibidas que
+saem dele. A dívida dos ciclos é do produto e não entra em projeto nenhum. A soma dos projetos mais a dos ciclos dá a
+dívida do produto (a menos do arredondamento de cada item).
+
+**O que não pode mudar:** nenhum número da visão do produto, e nada no `arquitetura.json`.

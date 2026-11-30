@@ -550,3 +550,91 @@ def test_a_nota_tem_cor_e_rotulo():
 def test_a_matriz_fica_numa_caixa_com_cabecalho_fixo_e_a_tendencia_tem_eixo():
     assert "class='arq-rolagem arq-dsm-caixa'" in HTML and ".arq-dsm thead th{position:sticky" in RA.CSS
     assert RA._teto_redondo(2.7) == 5 and RA._teto_redondo(13.7) == 20 and RA._teto_redondo(0.4) == 0.5 and RA._teto_redondo(0) == 1
+
+
+# ------------------------------------------------------------------ ver um projeto so (AB#10920, ADR-0031)
+REGRAS_FX = dict(camadas={"dominio": {"assemblies": [], "namespaces": ["Fx.Nucleo.Dominio"]},
+                          "servicos": {"assemblies": [], "namespaces": ["Fx.Nucleo.Servicos"]}},
+                 proibido=[("servicos", "dominio")])
+
+
+def test_com_mais_de_um_projeto_a_aba_tem_o_seletor_e_uma_pagina_por_projeto():
+    html = RA.secao(DOC)
+    assert "<select class='arq-seletor-projeto'" in html and "<option value=''>o produto inteiro</option>" in html
+    for nome in ("Fx.App", "Fx.Exe", "Fx.Nucleo"):
+        assert f"<option value='{nome}'>{nome} (" in html
+        assert f"<section class='arq-projeto' data-projeto='{nome}' hidden>" in html
+    assert html.count("<section class='arq-projeto'") == 3
+
+
+def test_com_um_projeto_so_nao_ha_seletor():
+    um = analise.analisar({**ESTRUTURA, "assemblies": [a for a in ESTRUTURA["assemblies"] if a["nome"] == "Fx.Nucleo"]})
+    html = RA.secao(um)
+    assert "arq-seletor" not in html and "arq-projeto" not in html
+
+
+def test_sem_script_o_seletor_e_as_paginas_ficam_escondidos_e_a_aba_aparece_inteira():
+    html = RA.secao(DOC)
+    assert "<label class='arq-seletor' hidden>" in html
+    assert ".js [hidden].arq-seletor{display:flex}" in RA.CSS and ".arq.isolado .arq-produto" in RA.CSS
+    assert "<div class='arq-produto'>" in html                           # o produto inteiro continua no HTML, a vista
+
+
+def test_os_numeros_do_projeto_sao_um_recorte_dos_do_produto():
+    doc = analise.analisar(ESTRUTURA, limiares={"complexidadeDeFonte": 3}, **REGRAS_FX)
+    por_projeto = {a["nome"]: RA.numeros_do_projeto(doc, a["nome"]) for a in doc["assemblies"]}
+    assert sum(n["tipos"] for n in por_projeto.values()) == doc["resumo"]["tipos"]
+    assert sum(n["linhasLogicas"] for n in por_projeto.values()) == doc["divida"]["linhasLogicas"]
+    assert sum(n["metodosAcima"] for n in por_projeto.values()) == doc["resumo"]["metodosAcimaDoLimiar"]
+    assert sum(len(n["ligacoes"]) for n in por_projeto.values()) == doc["resumo"]["ligacoesProibidas"] > 0
+    # as ligacoes proibidas saem todas do Fx.Nucleo, que e onde estao as duas camadas
+    assert [nome for nome, n in por_projeto.items() if n["ligacoes"]] == ["Fx.Nucleo"]
+
+
+def test_a_divida_dos_projetos_mais_a_dos_ciclos_e_a_do_produto():
+    doc = analise.analisar(ESTRUTURA, limiares={"complexidadeDeFonte": 3}, **REGRAS_FX)
+    dos_projetos = sum(RA.numeros_do_projeto(doc, a["nome"])["dividaMinutos"] for a in doc["assemblies"])
+    dos_ciclos = next(p["minutos"] for p in doc["divida"]["porProblema"] if p["problema"] == "cicloEntreNamespaces")
+    assert dos_ciclos == 120 and dos_projetos > 0
+    assert dos_projetos + dos_ciclos == pytest.approx(doc["divida"]["minutos"], abs=1)     # a diferenca e so o arredondamento
+
+
+def test_projeto_sem_nada_acima_do_limiar_diz_isso():
+    html = RA.projeto_html(DOC, next(a for a in DOC["assemblies"] if a["nome"] == "Fx.App"))
+    assert "Nenhum tipo ou método deste projeto passa de um limiar." in html
+    assert "<b>0 min</b><span>dívida deste projeto</span>" in html and "0% da dívida do produto" in html
+
+
+def test_a_pagina_do_projeto_mostra_quem_ele_usa_os_namespaces_e_as_ligacoes_proibidas():
+    doc = analise.analisar(ESTRUTURA, **REGRAS_FX)
+    nucleo = RA.projeto_html(doc, next(a for a in doc["assemblies"] if a["nome"] == "Fx.Nucleo"))
+    assert "<h3>Fx.Nucleo" in nucleo and "<h4>É usado por (" in nucleo and "Fx.App</span>" in nucleo
+    assert "Fx.Nucleo.Ciclo.Ida <span class='arq-selo arq-erro'>↺ ciclo</span>" in nucleo
+    assert "Dependências proibidas que saem deste projeto" in nucleo and "servicos não pode usar dominio" in nucleo
+    n = RA.numeros_do_projeto(doc, "Fx.Nucleo")
+    assert f"<b>{len(n['ligacoes'])}</b><span>ligação(ões) proibida(s) que saem dele</span>" in nucleo
+    app = RA.projeto_html(doc, next(a for a in doc["assemblies"] if a["nome"] == "Fx.App"))
+    assert "Dependências proibidas que saem deste projeto" not in app and "<h4>Usa (1)</h4>" in app
+
+
+def test_com_comparacao_a_pagina_diz_o_que_a_branch_mudou_no_projeto():
+    doc = analise.analisar(ESTRUTURA, limiares={"complexidadeDeFonte": 3}, **REGRAS_FX)
+    sem = RA.projeto_html(doc, next(a for a in doc["assemblies"] if a["nome"] == "Fx.Exe"))
+    assert "Nesta branch, neste projeto" not in sem
+    vazio = analise.analisar({**ESTRUTURA, "assemblies": [a for a in ESTRUTURA["assemblies"] if a["nome"] != "Fx.Exe"]},
+                             limiares={"complexidadeDeFonte": 3}, **REGRAS_FX)
+    _CP.comparar(doc, vazio)                                              # na base o Fx.Exe nao existia: tudo dele e novo
+    exe = RA.projeto_html(doc, next(a for a in doc["assemblies"] if a["nome"] == "Fx.Exe"))
+    cruzaram = RA.numeros_do_projeto(doc, "Fx.Exe")["cruzaram"]
+    assert cruzaram > 0 and f"{cruzaram} método(s) ou tipo(s) que passaram de um limiar" in exe
+    assert "passou nesta branch</span>" in exe
+    nucleo = RA.projeto_html(doc, next(a for a in doc["assemblies"] if a["nome"] == "Fx.Nucleo"))
+    assert "Nada piorou aqui." in nucleo
+
+
+def test_so_a_ficha_do_grafo_de_assemblies_abre_o_projeto():
+    com = RA.grafo_de_dependencia(DOC["assemblies"], DOC["dependencias"]["assemblies"], abre_projeto=True)
+    sem = RA.grafo_de_dependencia(DOC["namespaces"], DOC["dependencias"]["namespaces"])
+    assert "data-arq-projeto='Fx.Nucleo' hidden>ver só este projeto</button>" in com and "data-arq-projeto" not in sem
+    html = RA.secao(DOC)
+    assert html.count("ver só este projeto") == com.count("ver só este projeto") > 0     # o grafo de namespaces nao ganha o botao

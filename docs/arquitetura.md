@@ -76,6 +76,44 @@ Ligação entre dois projetos do mesmo ciclo nunca é tratada como atalho: o cic
 
 Os desenhos são SVG dentro do próprio arquivo: abrem sem internet e acompanham o tema claro ou escuro.
 
+### Ver um projeto só
+
+**Para que serve.** A aba abre com os números do produto inteiro. Quem cuida de um projeto (um `.csproj`) quer saber só do dele: quanto ele deve, por onde começar, quem ele usa e quem o usa.
+
+**Como abrir.** Dois caminhos, o resultado é o mesmo:
+
+1. No topo da aba, na caixa **Ver**, troque "o produto inteiro" pelo nome do projeto. O número entre parênteses é a quantidade de tipos dele.
+2. No grafo de dependência entre assemblies, clique no bloco do projeto e, na ficha que abre, em **ver só este projeto**.
+
+Para voltar, escolha "o produto inteiro" na mesma caixa.
+
+A caixa só aparece quando o produto tem mais de um projeto.
+
+**O que a página do projeto mostra:**
+
+| parte | o que responde |
+|---|---|
+| quatro quadros | quanto este projeto deve (e que parte da dívida do produto é dele), quantos métodos e quantos tipos passam de um limiar, quantas ligações proibidas saem dele |
+| **Nesta branch, neste projeto** | o que a sua branch piorou aqui: ligações proibidas novas, métodos e tipos que passaram de um limiar, e os que já estavam acima e pioraram. Só aparece quando houve comparação com a linha de base |
+| **Onde mexer primeiro** | os 10 métodos e tipos deste projeto que mais devem, com arquivo e linha. Comece pelo primeiro |
+| **Dependências proibidas que saem deste projeto** | cada ligação que quebra uma regra de camada e que parte de um tipo deste projeto, com a regra quebrada. As novas da branch vêm marcadas "nova" |
+| **Usa** e **É usado por** | os projetos vizinhos, com o número de tipos de cada ligação, do maior para o menor |
+| namespaces | os namespaces que têm tipo neste projeto, quantos tipos, a zona, e se o namespace está em ciclo |
+
+**Exemplo.** Num produto com `Loja.Api`, `Loja.Aplicacao`, `Loja.Dominio` e `Loja.Infra`, quem escolhe `Loja.Infra` vê algo como: dívida de 5 dias e 4 h, 43% da dívida do produto; 21 métodos e 6 tipos acima de um limiar; nenhuma ligação proibida; usa `Loja.Dominio`; é usado por `Loja.Api`.
+
+**Como a dívida do projeto é contada.** É a soma do que devem os tipos e os métodos dele, mais o tempo das ligações proibidas que saem dele. Nada é medido de novo: é o mesmo número do produto, recortado.
+
+**Por que a soma dos projetos não dá exatamente a dívida do produto.** A dívida dos ciclos entre namespaces é do produto: um namespace pode ter tipos em mais de um projeto, então o ciclo não é de nenhum deles. A conta fecha assim: dívida dos projetos + dívida dos ciclos = dívida do produto (pode sobrar 1 minuto de arredondamento).
+
+**O que não muda ao escolher um projeto:**
+
+- os gates: `G3` continua olhando o produto inteiro;
+- as outras abas e a lista de achados da etapa, logo abaixo, continuam com o produto inteiro;
+- o `arquitetura.json`: a página do projeto é outra forma de ler o mesmo arquivo.
+
+Sem JavaScript (pré-visualização de e-mail) a caixa não aparece e a aba mostra o produto inteiro, como sempre.
+
 ## Como ler os números
 
 ### Por assembly e por namespace
