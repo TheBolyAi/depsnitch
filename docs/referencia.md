@@ -19,6 +19,7 @@ Tudo aqui foi conferido contra o código da `main` em 2026-11-12 (`1a6866f`). As
 | `prumo/nucleo.py` | modelo (`Achado`, `Resultado`, `Estado`, `Severidade`), execução de processo, clone |
 | `prumo/ferramentas.py` | uma função por ferramenta; prova de execução; inventário do clone |
 | `prumo/gates.py` | política, G1, G2, G3, baseline, código de saída. Só funções puras |
+| `prumo/ajuda.py` | o catálogo de ajuda por achado. Para acrescentar a ajuda de uma regra: uma entrada em `POR_REGRA`, com a chave igual ao `regra=` do achado |
 | `prumo/relatorio.py` | o painel HTML |
 
 Estados de uma etapa: `ok`, `falhou`, `indisponivel`, `timeout`, `pulada`. Severidades: `critica`, `alta`, `media`, `baixa`, `info`.
@@ -281,7 +282,9 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 | veredito | a frase, o código de saída e um cartão por gate, com motivo e detalhes |
 | visão geral | cartões por severidade (clicáveis), composição por severidade, "o que olhar primeiro", 10 regras e 10 arquivos com mais achados, tabela de etapas (estado, composição, tempo) |
 | abas de categoria | por ferramenta: estado, observação e os achados **agrupados por regra**, recolhidos; busca e filtro por severidade |
+| ajuda do achado | ao abrir um grupo, antes da lista de ocorrências: **o que é**, **por que importa** e **como corrigir**, em passos, e onde ler mais |
 
+- **Ajuda do achado.** O texto vem de um catálogo do prumo (`prumo/ajuda.py`). Toda regra que o prumo emite tem a sua (build quebrado, teste vermelho, dependência proibida, ciclo, licença...). As regras das ferramentas têm ajuda por família: segredo, pacote com vulnerabilidade, regra do analisador do .NET (`CA…`; as de segurança têm texto próprio) e regra do semgrep. Achado sem entrada no catálogo aparece sem o bloco. A ajuda diz o caminho geral; o detalhe daquela regra está no link do identificador, na linha do grupo.
 - **Links** (só `href`, nada é carregado): regra `CA…` na Microsoft; `GHSA-…` no GitHub Advisories; `CVE-…` na NVD; outros ids no OSV; regra do semgrep; arquivo no GitLab, na linha e no commit analisado. O link de arquivo só existe para repositório GitLab por https.
 - **Sem script** (pré-visualização do Teams e do e-mail): a página aparece empilhada, com os grupos recolhidos, sem abas nem busca.
 - **"Leitura incompleta":** faixa que lista toda etapa que não terminou `ok`. Ausência de achado numa etapa que não rodou não é ausência de problema.

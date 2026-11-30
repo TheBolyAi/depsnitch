@@ -25,7 +25,7 @@ from collections import Counter, OrderedDict
 from datetime import datetime
 from pathlib import Path
 
-from . import relatorio_arquitetura
+from . import ajuda, relatorio_arquitetura
 from .nucleo import Achado, Estado, Resultado, Severidade
 
 SEVS = ("critica", "alta", "media", "baixa", "info")
@@ -153,6 +153,25 @@ def _linha(a: Achado, repo: str, commit: str, mostra_titulo: bool, sev_grupo: st
     return f"<tr{marca}><td class='mono onde'>{onde or '—'}</td><td>{txt}</td></tr>"
 
 
+def _rico(texto: str) -> str:
+    """Texto do catalogo de ajuda para HTML: escapa tudo, e so entao poe `codigo` e **negrito**."""
+    t = _e(texto)
+    t = re.sub(r"`([^`]+)`", r"<code>\1</code>", t)
+    return re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", t)
+
+
+def _ajuda_html(a: Achado) -> str:
+    """O bloco "o que e, por que importa, como corrigir" de um grupo de achados. Vazio sem entrada no catalogo."""
+    aj = ajuda.para(a.categoria, a.regra, a.ferramenta)
+    if aj is None:
+        return ""
+    passos = "".join(f"<li>{_rico(p)}</li>" for p in aj.como)
+    ler = (f"<p class='ajuda-ler'>Para ler mais, na documentação do prumo: {'; '.join(_rico(x) for x in aj.ler)}.</p>" if aj.ler else "")
+    return (f"<div class='ajuda'><div class='ajuda-par'><p><b>O que é.</b> {_rico(aj.o_que)}</p>"
+            f"<p><b>Por que importa.</b> {_rico(aj.por_que)}</p></div>"
+            f"<div class='ajuda-como'><p><b>Como corrigir.</b></p><ol>{passos}</ol></div>{ler}</div>")
+
+
 def _grupo_html(chave: str, itens: list[Achado], repo: str, commit: str) -> str:
     sev = _pior(itens)
     regra = itens[0].regra
@@ -171,7 +190,7 @@ def _grupo_html(chave: str, itens: list[Achado], repo: str, commit: str) -> str:
         f"<details class='grp' data-sev='{sev}' data-q=\"{busca}\">"
         f"<summary>{_chip(sev)}{rot}<span class='grp-tit'>{_e(titulo)}</span>"
         f"<span class='grp-meta'>{meta}</span></summary>"
-        f"<div class='grp-corpo'><table><thead><tr><th>onde</th><th>detalhe</th></tr></thead>"
+        f"<div class='grp-corpo'>{_ajuda_html(itens[0])}<table><thead><tr><th>onde</th><th>detalhe</th></tr></thead>"
         f"<tbody>{linhas}</tbody></table></div></details>"
     )
 
@@ -465,6 +484,12 @@ td{padding:8px 8px;border-bottom:1px solid var(--borda);vertical-align:top}tr:la
 .grp-meta{flex:none;color:var(--texto-sutil);font-size:.78rem;font-variant-numeric:tabular-nums}
 .grp-corpo{padding:4px 10px 8px;max-height:420px;overflow:auto;background:var(--superficie)}
 .onde{width:44%;word-break:break-all}
+.ajuda{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 28px;margin:8px 0 12px;padding:12px 16px;
+border-left:4px solid var(--primaria);background:var(--fundo);border-radius:0 var(--r2) var(--r2) 0;font-size:.88rem;line-height:1.5}
+.ajuda p{margin:0 0 6px}.ajuda ol{margin:0;padding-left:20px}.ajuda li{margin:0 0 4px}
+.ajuda code{font-family:var(--mono);font-size:.82rem;background:var(--superficie);border:1px solid var(--borda);border-radius:3px;padding:0 4px;
+overflow-wrap:anywhere}
+.ajuda-ler{grid-column:1/-1;margin:6px 0 0!important;padding-top:8px;border-top:1px solid var(--borda);color:var(--texto-sutil);font-size:.82rem}
 .vazio{color:var(--texto-sutil);font-style:italic}
 .ferr-barra{position:sticky;top:46px;z-index:4;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--fundo);
 padding:8px 0;margin-bottom:6px}
@@ -490,7 +515,7 @@ footer{max-width:1240px;margin:0 auto;padding:16px 24px 40px;color:var(--texto-s
 .js main.sub .veredito{padding:10px 16px}.js main.sub .ver-frase{margin:0}
 .js main.sub .ver-icone{width:28px;height:28px;font-size:16px}.js main.sub .ver-titulo{font-size:1.05rem}
 .oculto{display:none!important}
-@media (max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.cab h1{font-size:1.5rem}main{padding:16px}
+@media (max-width:760px){.ajuda{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.cab h1{font-size:1.5rem}main{padding:16px}
 .abas{padding:0 12px}.ferr-res{margin-left:0;width:100%}.regra{max-width:100%}.grp>summary{flex-wrap:wrap}.tema{position:static;margin:8px 0 0}}
 @media print{.abas,.ferr-barra,.copiar,.tema,#dica{display:none!important}.js .painel{display:block}.js .painel>h2{display:block}
 .grp-corpo{max-height:none}body{background:#fff}}

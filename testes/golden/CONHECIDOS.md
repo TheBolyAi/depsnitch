@@ -770,3 +770,17 @@ Acrescentado no mesmo card, depois de o Daniel ver o relatório ("o grafo vai em
 | ordem dos blocos no HTML | a da entrada | fixa (alfabética): o mesmo produto dá sempre o mesmo arquivo |
 
 Medido num produto de mentira com 40 projetos em 6 camadas e 182 ligações: 86 são atalho; o desenho abre com 96.
+
+### Ajuda para o dev em cada achado (2026-11-30, AB#10919, ADR-0030)
+
+Escrito antes de ligar no relatório. Ideia do Daniel em 30/11 ("documentações pros desenvolvedores de acordo com os
+achados"); ele aprovou começar por esta parte.
+
+| o quê | antes | depois |
+|---|---|---|
+| grupo de achados, aberto | a tabela de ocorrências | antes da tabela, um bloco: o que é, por que importa e como corrigir, e onde ler mais |
+| de onde vem a ajuda | — | `prumo/ajuda.py`: uma entrada por regra que o prumo emite; uma por família para as regras das ferramentas (segredos, avisos de pacote, `CAxxxx`, semgrep) |
+| achado sem entrada no catálogo | — | sem bloco: aparece como antes |
+
+**O que não pode mudar:** ferramentas, achados, contagens, gates e os golden. O extrator dos golden lê os grupos por
+`<details class='grp'>`, `grp-tit` e as linhas da tabela; o bloco novo não tem nenhum dos três.
