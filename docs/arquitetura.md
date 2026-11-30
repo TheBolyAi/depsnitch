@@ -46,9 +46,33 @@ Como ler cada desenho:
 
 - **Equilíbrio dos pacotes:** instabilidade na horizontal, abstração na vertical. Os pontos em vermelho estão na zona da dor. Passe o mouse para ver o nome e os números; a tabela logo abaixo traz todos.
 - **Matriz de dependência:** cada linha usa as colunas marcadas. Num código em camadas tudo fica abaixo da diagonal; célula vermelha com `↺` é dependência para trás, parte de um ciclo. A matriz rola dentro da própria caixa, com os números das colunas fixos no topo.
-- **Grafo de dependência:** quem usa à esquerda, quem é usado à direita. Entre assemblies sempre; entre namespaces só até 30, porque acima disso vira um novelo e a matriz mostra o mesmo.
+- **Grafo de dependência:** quem usa à esquerda, quem é usado à direita. Entre assemblies sempre; entre namespaces só até 30, porque acima disso vira um novelo e a matriz mostra o mesmo. Como usar com muitos projetos: ver "O grafo com muitos projetos", logo abaixo.
 
 Nenhum estado depende só da cor: todo vermelho, laranja ou verde vem com um rótulo, um sinal (✓, ✕, ↺) ou uma forma diferente.
+
+### O grafo com muitos projetos
+
+Num produto com dezenas de projetos, desenhar toda ligação vira um novelo: a camada de cima usa todas as de baixo, e as linhas se cobrem. O grafo faz quatro coisas para continuar legível:
+
+| o que ele faz | por quê |
+|---|---|
+| **esconde os atalhos** | se `Api` usa `Aplicacao`, e `Aplicacao` usa `Dominio`, a ligação direta de `Api` para `Dominio` é um atalho: `Api` já chega lá. Ela é verdadeira, mas no desenho só repete o que o caminho mais longo já diz. Sem os atalhos sobra a espinha do produto |
+| **ordena os blocos de cada coluna** | cada bloco fica perto dos blocos a que se liga, para as linhas cruzarem menos |
+| **tira do desenho quem não se liga a ninguém** | os nomes aparecem numa linha de texto, embaixo |
+| **deixa isolar um projeto** | clique num bloco: o resto apaga, ficam só o que ele usa e quem o usa, e abre a **ficha** dele |
+
+Como usar:
+
+1. **Para ver o desenho geral**, olhe como abre: só as ligações diretas.
+2. **Para estudar um projeto**, clique no bloco dele. O grafo destaca as ligações dele, inclusive os atalhos (tracejados), e a ficha embaixo lista o que ele usa e quem o usa, com o número de tipos de cada ligação, do maior para o menor. Clique de novo, em "soltar o bloco" ou aperte Esc para voltar.
+3. **Para achar um projeto**, digite parte do nome na caixa "achar um bloco pelo nome". Os outros apagam.
+4. **Para ver todas as ligações de uma vez**, marque "mostrar também os atalhos".
+
+A ficha de um projeto traz: quantos tipos ele tem, a instabilidade, a abstração, a distância do equilíbrio, se está na zona da dor ou num ciclo, e as duas listas (usa e é usado por).
+
+Nada some: os atalhos continuam na matriz de dependência, na ficha de cada bloco e no `arquitetura.json`. Se o relatório for aberto sem JavaScript (pré-visualização de e-mail), todas as ligações aparecem, com os atalhos tracejados.
+
+Ligação entre dois projetos do mesmo ciclo nunca é tratada como atalho: o ciclo aparece inteiro, em vermelho.
 
 Os desenhos são SVG dentro do próprio arquivo: abrem sem internet e acompanham o tema claro ou escuro.
 

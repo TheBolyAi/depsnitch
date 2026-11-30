@@ -757,3 +757,16 @@ Só a apresentação muda. Nenhum número, e nada no `arquitetura.json`.
 
 O HTML das funções mudou em três pontos que os testes não fixavam: os cinco quadros do topo deixaram de existir, os
 maiores devedores saíram de um `details`, e a tabela da tendência entrou num `details`.
+
+Acrescentado no mesmo card, depois de o Daniel ver o relatório ("o grafo vai embolar tudo com muitos projetos"):
+
+| o quê | antes | depois |
+|---|---|---|
+| grafo de dependência | toda ligação desenhada | as ligações que são só atalho de um caminho mais longo ficam escondidas (aparecem ao isolar um bloco, ao marcar a opção, ou sem JavaScript) |
+| ordem dos blocos numa coluna | alfabética | a que cruza menos linhas (baricentro), com empate alfabético |
+| bloco sem ligação nenhuma | desenhado numa coluna | fora do desenho, citado numa linha de texto |
+| clicar num bloco | nada (só o passar do mouse destacava) | fixa o destaque e abre a ficha do projeto: números, o que usa e quem o usa |
+| achar um bloco | — | caixa de busca pelo nome |
+| ordem dos blocos no HTML | a da entrada | fixa (alfabética): o mesmo produto dá sempre o mesmo arquivo |
+
+Medido num produto de mentira com 40 projetos em 6 camadas e 182 ligações: 86 são atalho; o desenho abre com 96.

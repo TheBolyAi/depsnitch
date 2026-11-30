@@ -75,10 +75,102 @@ def test_tabela_traz_os_mesmos_numeros_do_grafico():
 # ------------------------------------------------------------------ grafo
 def test_grafo_tem_um_bloco_por_pacote_e_uma_linha_por_dependencia():
     g = RA.grafo_de_dependencia(DOC["namespaces"], DOC["dependencias"]["namespaces"])
-    assert g.count("<g class='arq-no") == 8 and g.count("<path class='arq-aresta") == 6
+    # 8 namespaces, um deles sem ligacao com os outros: ele sai do desenho e vira texto
+    assert g.count("<g class='arq-no") == 7 and g.count("<path class='arq-aresta") == 6
+    assert "Sem ligação com os outros, e por isso fora do desenho: Fx.Nucleo.Coesao." in g
     assert g.count("<path class='arq-aresta arq-erro'") == 2            # ida e volta do ciclo
     assert g.count("class='arq-no arq-erro'") == 2
     assert "data-de='Fx.App' data-para='Fx.Nucleo.Servicos'" in g
+
+
+# ------------------------------------------------------------------ grafo legivel com muitos projetos (AB#10918)
+def _pacote(nome, usa=(), usado_por=(), tipos=5):
+    return {"nome": nome, "tipos": tipos, "usa": list(usa), "usadoPor": list(usado_por), "zonaNoProduto": "equilibrio",
+            "instabilidadeNoProduto": 0.5, "abstracao": 0.2, "distanciaNoProduto": 0.3}
+
+
+def _produto(ligacoes, soltos=()):
+    """Pacotes e dependencias a partir de uma lista de (de, para)."""
+    nomes = sorted({n for par in ligacoes for n in par} | set(soltos))
+    pacotes = [_pacote(n, [b for a, b in ligacoes if a == n], [a for a, b in ligacoes if b == n]) for n in nomes]
+    return pacotes, [{"de": a, "para": b, "tipos": 1 + i} for i, (a, b) in enumerate(ligacoes)]
+
+
+EM_CAMADAS = [("Api", "Aplicacao"), ("Aplicacao", "Dominio"), ("Api", "Dominio"), ("Infra", "Dominio"), ("Api", "Infra")]
+
+
+def test_atalho_e_a_ligacao_que_tem_outro_caminho():
+    """Api usa Dominio, mas ja chega la por Aplicacao (e por Infra): e atalho. As outras quatro nao tem outro caminho."""
+    usa = {"Api": {"Aplicacao", "Dominio", "Infra"}, "Aplicacao": {"Dominio"}, "Infra": {"Dominio"}, "Dominio": set()}
+    assert RA.atalhos(usa, lambda a, b: False) == {("Api", "Dominio")}
+
+
+def test_ligacao_dentro_de_um_ciclo_nunca_e_atalho():
+    usa = {"A": {"B", "C"}, "B": {"C"}, "C": {"A"}}
+    assert RA.atalhos(usa, lambda a, b: True) == set()                  # os tres estao no mesmo ciclo
+    assert ("A", "C") in RA.atalhos(usa, lambda a, b: False)            # sem a protecao, A -> C seria atalho
+
+
+def test_no_desenho_o_atalho_fica_marcado_e_as_ligacoes_diretas_nao():
+    g = RA.grafo_de_dependencia(*_produto(EM_CAMADAS))
+    assert g.count("<path class='arq-aresta") == 5 and g.count("<path class='arq-aresta arq-atalho'") == 1
+    assert "class='arq-aresta arq-atalho'" in g.split("data-de='Api' data-para='Dominio'")[0].rsplit("<path", 1)[1]
+    assert "mostrar também os 1 atalho(s)" in g and "<b>1 ligação(ões) são só atalho</b>" in g
+    assert "atalho: também chega lá por outro caminho" in g
+
+
+def test_sem_atalho_nao_ha_a_opcao_de_mostrar():
+    g = RA.grafo_de_dependencia(*_produto([("Api", "Aplicacao"), ("Aplicacao", "Dominio")]))
+    assert "arq-atalho" not in g and "arq-grafo-todas" not in g and "são só atalho" not in g
+
+
+def test_sem_script_os_atalhos_aparecem_o_css_so_esconde_com_script():
+    assert ".js .arq-grafo:not(.todas):not(.foco) .arq-atalho{display:none}" in RA.CSS
+    assert ".arq-atalho{display:none}" not in RA.CSS.replace(".js .arq-grafo:not(.todas):not(.foco) .arq-atalho{display:none}", "")\
+        .replace(".arq-grafo.foco .arq-atalho:not(.liga){display:none}", "")
+
+
+def test_cada_bloco_tem_a_ficha_com_o_que_usa_e_quem_o_usa():
+    g = RA.grafo_de_dependencia(*_produto(EM_CAMADAS))
+    assert g.count("<div class='arq-ficha' data-ficha=") == 4 and g.count("class='arq-ficha' data-ficha='Api' hidden") == 1
+    ficha = g.split("data-ficha='Dominio'")[1].split("<div class='arq-ficha'")[0]
+    assert "<h4>Usa (0)</h4><ul><li class='vazio'>ninguém</li></ul>" in ficha and "<h4>É usado por (3)</h4>" in ficha
+    # quem mais usa vem primeiro: Infra (4 tipos), depois Api (3), depois Aplicacao (2)
+    assert ficha.index("Infra</span>") < ficha.index("Api</span>") < ficha.index("Aplicacao</span>")
+    assert "<b>5</b> tipos" in ficha and "de instabilidade" in ficha
+
+
+def test_bloco_em_ciclo_tem_o_selo_na_ficha():
+    g = RA.grafo_de_dependencia(*_produto([("A", "B"), ("B", "A"), ("C", "A")]))
+    assert "↺ em ciclo" in g.split("data-ficha='A'")[1].split("<div class='arq-ficha'")[0]
+    assert "↺ em ciclo" not in g.split("data-ficha='C'")[1]
+
+
+def test_quem_nao_tem_ligacao_sai_do_desenho_e_e_citado():
+    g = RA.grafo_de_dependencia(*_produto([("Api", "Dominio")], soltos=["Utilitarios", "Ferramentas"]))
+    assert g.count("<g class='arq-no") == 2
+    assert "fora do desenho: Ferramentas, Utilitarios." in g
+    assert "data-ficha='Utilitarios'" not in g
+
+
+def test_grafo_sem_ligacao_nenhuma_desenha_todos():
+    """Se ninguem usa ninguem, nao ha "os outros": os blocos ficam, para o desenho nao sair vazio."""
+    pacotes = [_pacote("A"), _pacote("B")]
+    g = RA.grafo_de_dependencia(pacotes, [])
+    assert g.count("<g class='arq-no") == 2 and "fora do desenho" not in g
+
+
+def test_a_ordem_dentro_da_coluna_aproxima_quem_se_liga():
+    """Duas cadeias paralelas: A1 -> B1 e A2 -> B2. Pela ordem alfabetica invertida das pontas, as linhas cruzariam."""
+    colunas = {0: ["A1", "A2"], 1: ["B2x", "B1x"]}
+    vizinhos = {"A1": {"B1x"}, "A2": {"B2x"}, "B1x": {"A1"}, "B2x": {"A2"}}
+    RA._ordenar_colunas(colunas, vizinhos)
+    assert [colunas[0].index("A1") < colunas[0].index("A2"), colunas[1].index("B1x") < colunas[1].index("B2x")] in ([True, True], [False, False])
+
+
+def test_o_desenho_e_sempre_o_mesmo_para_a_mesma_entrada():
+    pacotes, deps = _produto(EM_CAMADAS + [("Web", "Api"), ("Servico", "Aplicacao"), ("Servico", "Infra")])
+    assert RA.grafo_de_dependencia(pacotes, deps) == RA.grafo_de_dependencia(list(reversed(pacotes)), list(reversed(deps)))
 
 
 def test_muitos_namespaces_o_grafo_da_lugar_a_um_aviso_que_aponta_a_matriz():

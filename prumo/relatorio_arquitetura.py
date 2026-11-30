@@ -198,17 +198,106 @@ def matriz_de_dependencia(pacotes: list[dict], dependencias: list[dict]) -> str:
 
 
 # ------------------------------------------------------------------ grafo de dependencia
+def atalhos(usa: dict[str, set[str]], em_ciclo_juntos) -> set[tuple[str, str]]:
+    """As ligacoes que sao so atalho: `a` usa `c`, mas `a` ja chega em `c` por outro caminho (`a` usa `b`, `b` usa `c`).
+
+    Sao verdadeiras, e continuam na matriz e na ficha de cada bloco. No desenho elas so repetem o que os caminhos
+    mais longos ja dizem, e sao elas que viram o novelo: num produto em camadas, a camada de cima usa todas as de
+    baixo. Escondidas, sobra a espinha do grafo. Ligacao entre dois nos do mesmo ciclo nunca e atalho: o ciclo
+    tem de aparecer inteiro.
+    """
+    achados = set()
+    for a, destinos in usa.items():
+        for c in destinos:
+            if c == a or em_ciclo_juntos(a, c):
+                continue
+            # da para chegar de `a` em `c` sem usar a ligacao direta?
+            visitados, fila = {a}, [b for b in destinos if b != c and b != a]
+            while fila:
+                n = fila.pop()
+                if n == c:
+                    achados.add((a, c))
+                    break
+                if n in visitados:
+                    continue
+                visitados.add(n)
+                fila.extend(x for x in usa.get(n, ()) if x not in visitados)
+    return achados
+
+
+def _ordenar_colunas(colunas: dict[int, list[str]], vizinhos: dict[str, set[str]], voltas: int = 4) -> None:
+    """Reordena os nos de cada coluna para as linhas cruzarem menos (heuristica do baricentro).
+
+    Cada no vai para perto da media da posicao dos vizinhos nas outras colunas. Algumas voltas, indo e
+    voltando, bastam; o empate fica na ordem alfabetica, para o desenho ser sempre o mesmo.
+    """
+    for volta in range(voltas):
+        ordem = sorted(colunas) if volta % 2 == 0 else sorted(colunas, reverse=True)
+        posicao = {n: k for ns in colunas.values() for k, n in enumerate(ns)}
+        for c in ordem:
+            def centro(n: str) -> float:
+                pos = [posicao[v] for v in vizinhos.get(n, ()) if v in posicao and v not in colunas[c]]
+                return sum(pos) / len(pos) if pos else posicao[n]
+            colunas[c].sort(key=lambda n: (centro(n), n))
+            for k, n in enumerate(colunas[c]):
+                posicao[n] = k
+
+
+def _ficha(p: dict, peso: dict[tuple[str, str], int], em_ciclo: set[str]) -> str:
+    """O projeto isolado: os numeros dele, o que ele usa e quem o usa. Aparece ao clicar no bloco."""
+    n = p["nome"]
+
+    def lista(nomes, par) -> str:
+        itens = sorted(nomes, key=lambda o: (-peso.get(par(o), 0), o))
+        return "".join(f"<li><span class='arq-nome'>{_e(o)}</span><span class='num'>{_n(peso.get(par(o), 0))} tipo(s)</span></li>"
+                       for o in itens) or "<li class='vazio'>ninguém</li>"
+
+    classe, zona = _ZONA.get(p.get("zonaNoProduto", ""), ("", "—"))
+    selos = (f" <span class='arq-selo arq-{classe}'>{_e(zona)}</span>" if classe else "") \
+        + (" <span class='arq-selo arq-erro'>↺ em ciclo</span>" if n in em_ciclo else "")
+    numeros = " · ".join(f"<b>{_n(v)}</b> {rot}" for v, rot in [
+        (p.get("tipos"), "tipos"), (p.get("instabilidadeNoProduto"), "de instabilidade"), (p.get("abstracao"), "de abstração"),
+        (p.get("distanciaNoProduto"), "de distância do equilíbrio")] if v is not None)
+    return (f"<div class='arq-ficha' data-ficha='{_e(n)}' hidden><p class='arq-ficha-tit'><b>{_e(n)}</b>{selos}</p>"
+            f"<p class='arq-ficha-nums'>{numeros}</p><div class='arq-ficha-cols'>"
+            f"<div><h4>Usa ({len(p['usa'])})</h4><ul>{lista(p['usa'], lambda o: (n, o))}</ul></div>"
+            f"<div><h4>É usado por ({len(p['usadoPor'])})</h4><ul>{lista(p['usadoPor'], lambda o: (o, n))}</ul></div></div></div>")
+
+
 def grafo_de_dependencia(pacotes: list[dict], dependencias: list[dict]) -> str:
-    """Camadas da esquerda (quem usa) para a direita (quem e usado). Aresta de ciclo em destaque, com ↺."""
-    nomes = [p["nome"] for p in pacotes]
+    """Camadas da esquerda (quem usa) para a direita (quem e usado). Aresta de ciclo em destaque, com ↺.
+
+    Para continuar legivel com dezenas de projetos:
+
+    - as ligacoes que sao so atalho de um caminho mais longo ficam escondidas (`atalhos`). Aparecem ao focar um
+      bloco, ou ao marcar "mostrar todas". Sem JavaScript, aparecem todas, tracejadas;
+    - os blocos de cada coluna sao ordenados para as linhas cruzarem menos;
+    - quem nao tem ligacao nenhuma sai do desenho e vira uma linha de texto;
+    - clicar num bloco isola o projeto (o que ele usa e quem o usa) e abre a ficha dele.
+    """
     usa = {p["nome"]: set(p["usa"]) for p in pacotes}
+    ligados = {n for n, ds in usa.items() if ds} | {d for ds in usa.values() for d in ds}
+    soltos = sorted(n for n in usa if n not in ligados) if ligados else []
+    nomes = sorted(p["nome"] for p in pacotes if p["nome"] not in soltos)    # ordem fixa: o desenho nao depende da entrada
     camada = grafo.camadas(usa)
     em_ciclo = {n for c in grafo.ciclos(usa) for n in c}
     ciclo_de = {n: i for i, c in enumerate(grafo.ciclos(usa)) for n in c}
-    maior_camada = max(camada.values(), default=0)
+
+    def mesmo_ciclo(a: str, b: str) -> bool:
+        return a in ciclo_de and b in ciclo_de and ciclo_de[a] == ciclo_de[b]
+
+    so_atalho = atalhos(usa, mesmo_ciclo)
+    maior_camada = max((camada[n] for n in nomes), default=0)
     colunas: dict[int, list[str]] = {}
     for n in sorted(nomes):
         colunas.setdefault(maior_camada - camada[n], []).append(n)     # coluna 0 = quem mais usa
+    diretos: dict[str, set[str]] = {n: set() for n in nomes}
+    for a, ds in usa.items():
+        for b in ds:
+            if (a, b) not in so_atalho and a in diretos and b in diretos:
+                diretos[a].add(b)
+                diretos[b].add(a)
+    _ordenar_colunas(colunas, diretos)
 
     alt, vao_v, margem = 30, 12, 16
     larg = {n: 16 + 6.6 * len(_curto(n, 30)) for n in nomes}
@@ -234,6 +323,7 @@ def grafo_de_dependencia(pacotes: list[dict], dependencias: list[dict]) -> str:
         if de not in pos or para not in pos:
             continue
         no_ciclo = de in em_ciclo and para in em_ciclo and ciclo_de[de] == ciclo_de[para]
+        atalho = (de, para) in so_atalho
         x1, y1 = pos[de][0] + larg[de], pos[de][1] + alt / 2
         x2, y2 = pos[para][0], pos[para][1] + alt / 2
         if x2 <= x1:      # mesma coluna (ciclo): sai e volta pela direita, em arco
@@ -244,25 +334,43 @@ def grafo_de_dependencia(pacotes: list[dict], dependencias: list[dict]) -> str:
             meio = (x1 + x2) / 2
             caminho = f"M{x1:.1f},{y1:.1f} C{meio:.1f},{y1:.1f} {meio:.1f},{y2:.1f} {x2 - 6:.1f},{y2:.1f}"
         grossura = 1 + 2.5 * math.log1p(n) / math.log1p(maior) if maior > 1 else 1.5
-        dica = f"{de} usa {n} tipo(s) de {para}" + (" · parte de um ciclo" if no_ciclo else "")
-        arestas.append(f"<path class='arq-aresta{' arq-erro' if no_ciclo else ''}' d='{caminho}' stroke-width='{grossura:.1f}' "
+        dica = (f"{de} usa {n} tipo(s) de {para}" + (" · parte de um ciclo" if no_ciclo else "")
+                + (" · atalho: também chega lá por outro caminho" if atalho else ""))
+        classe = "arq-aresta" + (" arq-erro" if no_ciclo else "") + (" arq-atalho" if atalho else "")
+        arestas.append(f"<path class='{classe}' d='{caminho}' stroke-width='{grossura:.1f}' "
                        f"marker-end='url(#arq-seta{'-c' if no_ciclo else ''})' data-de='{_e(de)}' data-para='{_e(para)}'>"
                        f"<title>{_e(dica)}</title></path>")
     nos = []
+    por_nome = {p["nome"]: p for p in pacotes}
     for n in nomes:
         nx, ny = pos[n]
-        p = next(q for q in pacotes if q["nome"] == n)
+        p = por_nome[n]
         dica = f"{n}: {p['tipos']} tipos; usa {len(p['usa'])}, usado por {len(p['usadoPor'])}" + (" · está num ciclo" if n in em_ciclo else "")
         marca = "↺ " if n in em_ciclo else ""
-        nos.append(f"<g class='arq-no{' arq-erro' if n in em_ciclo else ''}' data-no='{_e(n)}' tabindex='0'>"
+        nos.append(f"<g class='arq-no{' arq-erro' if n in em_ciclo else ''}' data-no='{_e(n)}' tabindex='0' role='button' "
+                   f"aria-label='{_e(dica)}. Enter isola este bloco.'>"
                    f"<rect x='{nx:.1f}' y='{ny:.1f}' width='{larg[n] + (12 if marca else 0):.1f}' height='{alt}' rx='6'/>"
                    f"<text x='{nx + 8:.1f}' y='{ny + alt / 2 + 4:.1f}'>{marca}{_e(_curto(n, 30))}</text><title>{_e(dica)}</title></g>")
     seta = ("<marker id='arq-seta{s}' class='arq-seta{c}' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='9' markerHeight='9' "
             "markerUnits='userSpaceOnUse' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z'/></marker>")
+
+    escondidas = sum(1 for par in so_atalho if par[0] in pos and par[1] in pos)
+    controles = (
+        "<div class='arq-grafo-ctl' hidden><input type='search' class='arq-grafo-busca' placeholder='achar um bloco pelo nome' "
+        "aria-label='achar um bloco do grafo pelo nome'>"
+        + (f"<label><input type='checkbox' class='arq-grafo-todas'> mostrar também os {_n(escondidas)} atalho(s)</label>" if escondidas else "")
+        + "<button type='button' class='acao arq-grafo-soltar' hidden>soltar o bloco</button></div>")
+    nota = ("<p class='arq-nota'>Clique num bloco para isolar o que ele usa e quem o usa, e ver a ficha dele."
+            + (f" <b>{_n(escondidas)} ligação(ões) são só atalho</b> e ficam fora do desenho (aparecem tracejadas ao isolar um bloco): "
+               "quem usa já chega lá por outro caminho. Todas continuam na matriz." if escondidas else "")
+            + (f" Sem ligação com os outros, e por isso fora do desenho: {_e(', '.join(soltos))}." if soltos else "") + "</p>")
+    fichas = "".join(_ficha(por_nome[n], peso, em_ciclo) for n in nomes)
     return (
+        f"<div class='arq-grafo-caixa'>{controles}"
         f"<div class='arq-rolagem'><svg class='arq-grafo' viewBox='0 0 {largura + 40:.0f} {altura:.0f}' "
         f"width='{largura + 40:.0f}' height='{altura:.0f}' role='img' aria-label='Grafo de dependência. As mesmas ligações estão na matriz.'>"
-        f"<defs>{seta.format(s='', c='')}{seta.format(s='-c', c=' arq-erro')}</defs>{''.join(arestas)}{''.join(nos)}</svg></div>")
+        f"<defs>{seta.format(s='', c='')}{seta.format(s='-c', c=' arq-erro')}</defs>{''.join(arestas)}{''.join(nos)}</svg></div>"
+        f"{nota}{fichas}</div>")
 
 
 # ------------------------------------------------------------------ tipos e ciclos
@@ -991,6 +1099,25 @@ background:var(--chip-neutro-fundo);color:var(--chip-neutro-texto)}
 .arq-grafo.foco .arq-aresta,.arq-grafo.foco .arq-no{opacity:.12}
 .arq-grafo.foco .arq-aresta.liga{opacity:1;stroke:var(--primaria)}.arq-grafo.foco .arq-aresta.liga.arq-erro{stroke:var(--erro)}
 .arq-grafo.foco .arq-no.liga{opacity:1}
+.arq-no{cursor:pointer}.arq-no:focus{outline:none}.arq-no:focus-visible rect{stroke-width:3}
+.arq-no.fixo rect{stroke-width:3;fill:color-mix(in srgb,var(--primaria) 14%,var(--superficie))}
+.arq-no.fora{opacity:.18}
+.arq-atalho{stroke-dasharray:5 4}
+.js .arq-grafo:not(.todas):not(.foco) .arq-atalho{display:none}
+.arq-grafo.foco .arq-atalho:not(.liga){display:none}
+.arq-grafo-ctl{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 0 10px;font-size:.84rem;color:var(--texto-sutil)}
+.js [hidden].arq-grafo-ctl{display:flex}
+.arq-grafo-busca{font:inherit;padding:6px 10px;border:1px solid var(--borda);border-radius:var(--r1);background:var(--superficie);
+color:var(--texto);min-width:230px}
+.arq-grafo-ctl label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.arq-ficha{border:1px solid var(--borda);border-left:4px solid var(--primaria);border-radius:var(--r2);background:var(--fundo);
+padding:12px 16px;margin-top:12px}
+.arq-ficha-tit{margin:0;font-size:1rem}.arq-ficha-nums{margin:4px 0 0;font-size:.86rem;color:var(--texto-sutil)}
+.arq-ficha-nums b{color:var(--texto)}
+.arq-ficha-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px 28px;margin-top:6px}
+.arq-ficha ul{margin:0;padding:0;list-style:none;max-height:260px;overflow:auto}
+.arq-ficha li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--borda);font-size:.85rem}
+.arq-ficha li:last-child{border-bottom:none}.arq-ficha li .num{color:var(--texto-sutil);white-space:nowrap}
 .arq-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:16px}
 .arq-grade .arq-nome{overflow-wrap:anywhere;min-width:150px}
 .arq-grade .arq-tab th{text-transform:none;letter-spacing:0;font-size:.78rem}.arq-grade .arq-tab td,.arq-grade .arq-tab th{padding:8px 6px}
@@ -1009,19 +1136,46 @@ document.addEventListener('click',function(ev){
   var alvo=document.getElementById(a.getAttribute('data-arq-ir'));
   if(alvo){ev.preventDefault();alvo.scrollIntoView({behavior:'smooth',block:'start'})}
 });
-[].forEach.call(document.querySelectorAll('.arq-grafo'),function(svg){
-  function foco(no){
-    var nome=no&&no.getAttribute('data-no');svg.classList.toggle('foco',!!nome);
+[].forEach.call(document.querySelectorAll('.arq-grafo-caixa'),function(cx){
+  var svg=cx.querySelector('.arq-grafo'),fixo=null,soltar=cx.querySelector('.arq-grafo-soltar');
+  var nos=[].slice.call(svg.querySelectorAll('.arq-no'));
+  function nomeDe(n){return n.getAttribute('data-no')}
+  function foco(nome){
+    svg.classList.toggle('foco',!!nome);
     [].forEach.call(svg.querySelectorAll('.liga'),function(e){e.classList.remove('liga')});
     if(!nome)return;var vizinhos={};vizinhos[nome]=1;
     [].forEach.call(svg.querySelectorAll('.arq-aresta'),function(a){
       var de=a.getAttribute('data-de'),para=a.getAttribute('data-para');
       if(de===nome||para===nome){a.classList.add('liga');vizinhos[de]=1;vizinhos[para]=1}});
-    [].forEach.call(svg.querySelectorAll('.arq-no'),function(n){if(vizinhos[n.getAttribute('data-no')])n.classList.add('liga')});
+    nos.forEach(function(n){if(vizinhos[nomeDe(n)])n.classList.add('liga')});
   }
-  [].forEach.call(svg.querySelectorAll('.arq-no'),function(n){
-    n.addEventListener('mouseenter',function(){foco(n)});n.addEventListener('focus',function(){foco(n)});
-    n.addEventListener('mouseleave',function(){foco(null)});n.addEventListener('blur',function(){foco(null)});});
+  function fixar(nome){
+    fixo=fixo===nome?null:nome;
+    nos.forEach(function(n){n.classList.toggle('fixo',nomeDe(n)===fixo)});
+    [].forEach.call(cx.querySelectorAll('.arq-ficha'),function(f){f.hidden=f.getAttribute('data-ficha')!==fixo});
+    if(soltar)soltar.hidden=!fixo;
+    foco(fixo);
+  }
+  nos.forEach(function(n){
+    n.addEventListener('mouseenter',function(){if(!fixo)foco(nomeDe(n))});
+    n.addEventListener('mouseleave',function(){if(!fixo)foco(null)});
+    n.addEventListener('focus',function(){if(!fixo)foco(nomeDe(n))});
+    n.addEventListener('blur',function(){if(!fixo)foco(null)});
+    n.addEventListener('click',function(ev){ev.stopPropagation();fixar(nomeDe(n))});
+    n.addEventListener('keydown',function(ev){
+      if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();fixar(nomeDe(n))}
+      if(ev.key==='Escape'&&fixo)fixar(fixo)});
+  });
+  svg.addEventListener('click',function(){if(fixo)fixar(fixo)});
+  if(soltar)soltar.addEventListener('click',function(){if(fixo)fixar(fixo)});
+  var todas=cx.querySelector('.arq-grafo-todas');
+  if(todas)todas.addEventListener('change',function(){svg.classList.toggle('todas',todas.checked)});
+  var busca=cx.querySelector('.arq-grafo-busca');
+  if(busca)busca.addEventListener('input',function(){
+    var q=busca.value.trim().toLowerCase(),achou=[];
+    nos.forEach(function(n){var ok=!q||nomeDe(n).toLowerCase().indexOf(q)>=0;n.classList.toggle('fora',!ok);if(ok&&q)achou.push(n)});
+    if(!fixo)foco(achou.length===1?nomeDe(achou[0]):null);
+  });
 });
 })();
 """
