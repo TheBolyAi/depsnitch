@@ -384,8 +384,17 @@ def regras_de_camada_html(doc: dict, quantas_ligacoes: int = 10) -> str:
         titulo = f"<b>{_e(r['de'])}</b> não pode usar <b>{_e(r['para'])}</b>"
         gerados = (f" Fora da conta: {_n(r['ligacoesDeGerados'])} ligação(ões) que saem de tipo gerado por ferramenta."
                    if r.get("ligacoesDeGerados") else "")
+        excecoes = r.get("excecoes") or []
+        if excecoes:
+            gerados += ("<ul class='arq-excecoes'>" + "".join(
+                f"<li>Exceção: <span class='arq-nome'>{_e(e['tipo'])}</span>, "
+                + (f"{_n(e['ligacoes'])} ligação(ões)." if e["ligacoes"] else
+                   "<span class='arq-selo arq-aviso'>sem uso</span> nenhuma ligação: pode sair do <code>.prumo.yml</code>.")
+                + f"<div class='det'>Motivo: {_e(e['motivo'])}</div></li>" for e in excecoes) + "</ul>")
         if not r["violacoes"]:
-            blocos.append(f"<li>{titulo}: <span class='arq-ok'>cumprida</span>, nenhuma ligação.{gerados}</li>")
+            quanto = (f"{_n(r['ligacoesEmExcecao'])} ligação(ões), todas em exceção." if r.get("ligacoesEmExcecao")
+                      else "nenhuma ligação.")
+            blocos.append(f"<li>{titulo}: <span class='arq-ok'>cumprida</span>, {quanto}{gerados}</li>")
             continue
         itens = "".join(
             f"<li><span class='arq-nome'>{_e(l['de'])}</span> usa <span class='arq-nome'>{_e(l['para'])}</span>"
@@ -529,7 +538,7 @@ Em vermelho e com <b>↺</b>, o que está num ciclo. Passe o mouse num bloco par
 CSS = r"""
 .arq h3{margin:0 0 4px;font-size:1rem}.arq h4{margin:14px 0 4px;font-size:.85rem;color:var(--texto-sutil);font-weight:600}
 .arq-acima{color:var(--erro,#b3261e)}
-.arq-regras{margin:.4rem 0 0;padding-left:1.2rem}.arq-regras>li{margin:.35rem 0}.arq-ok{color:var(--texto-sutil)}
+.arq-excecoes{margin:.2rem 0;padding-left:1.1rem;list-style:none}.arq-regras{margin:.4rem 0 0;padding-left:1.2rem}.arq-regras>li{margin:.35rem 0}.arq-ok{color:var(--texto-sutil)}
 .arq-nums{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .arq-num{background:var(--superficie);border:1px solid var(--borda);border-radius:var(--r2);padding:10px 16px;min-width:120px}
 .arq-num b{display:block;font-size:1.5rem;font-variant-numeric:tabular-nums}.arq-num span{font-size:.78rem;color:var(--texto-sutil)}

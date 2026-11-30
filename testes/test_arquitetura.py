@@ -719,7 +719,8 @@ def test_regra_quebrada_lista_as_ligacoes_e_regra_cumprida_aparece_com_zero():
     for l in quebrada["ligacoes"]:
         assert camada[l["de"]] == "servicos" and camada[l["para"]] == "dominio"
         assert l["arquivo"] == TIPO[l["de"]]["arquivo"] and l["linha"] == TIPO[l["de"]]["linha"]
-    assert cumprida == {"de": "dominio", "para": "servicos", "violacoes": 0, "ligacoesDeGerados": 0, "ligacoes": []}
+    assert cumprida == {"de": "dominio", "para": "servicos", "violacoes": 0, "ligacoesDeGerados": 0, "ligacoesEmExcecao": 0,
+                        "excecoes": [], "ligacoes": []}
     assert (doc["resumo"]["regrasDeCamada"], doc["resumo"]["regrasQuebradas"]) == (2, 1)
     assert doc["resumo"]["ligacoesProibidas"] == quebrada["violacoes"]
     # a regra nao muda mais nada no documento
@@ -751,3 +752,60 @@ def test_a_regra_tem_sentido_o_inverso_nao_e_violacao():
 def test_regra_sobre_camada_que_a_analise_nao_recebeu_e_recusada():
     with pytest.raises(ValueError, match="cita camada nao declarada: infra"):
         analise.analisar(ESTRUTURA, camadas=FX_CAMADAS, proibido=[("dominio", "infra")])
+
+
+# ------------------------------------------------------------------ excecao a uma regra (AB#10906, ADR-0021)
+_T = {"Api.Controle": {"gerado": False, "arquivo": "src/Controle.cs", "linha": 4},
+      "Api.Montagem": {"gerado": False, "arquivo": "src/Montagem.cs", "linha": 7},
+      "Api.Gerado": {"gerado": True, "arquivo": "src/Ref.cs", "linha": 1},
+      "Infra.Repo": {"gerado": False}, "Infra.Fila": {"gerado": False}}
+_C = {"Api.Controle": "api", "Api.Montagem": "api", "Api.Gerado": "api", "Infra.Repo": "infra", "Infra.Fila": "infra"}
+_U = {"Api.Controle": {"Infra.Repo"}, "Api.Montagem": {"Infra.Repo", "Infra.Fila"}, "Api.Gerado": {"Infra.Fila"},
+      "Infra.Repo": set(), "Infra.Fila": set()}
+
+
+def test_ligacao_de_tipo_em_excecao_sai_das_violacoes_e_e_contada_na_excecao():
+    sem = CAM.conferir([("api", "infra")], _C, _U, _T)[0]
+    assert sem["violacoes"] == 3 and sem["excecoes"] == [] and sem["ligacoesEmExcecao"] == 0
+
+    com = CAM.conferir([{"de": "api", "para": "infra", "exceto": [{"tipo": "Api.Montagem", "motivo": "ponto de montagem"}]}], _C, _U, _T)[0]
+    assert com["violacoes"] == 1 and [l["de"] for l in com["ligacoes"]] == ["Api.Controle"]
+    assert com["excecoes"] == [{"tipo": "Api.Montagem", "motivo": "ponto de montagem", "ligacoes": 2}]
+    assert com["ligacoesEmExcecao"] == 2 and com["ligacoesDeGerados"] == 1
+    # nada some: violacoes + em excecao + de gerados e o total de ligacoes entre as duas camadas
+    assert com["violacoes"] + com["ligacoesEmExcecao"] + com["ligacoesDeGerados"] == sem["violacoes"] + sem["ligacoesDeGerados"]
+
+
+def test_excecao_que_nao_cobre_ligacao_nenhuma_sai_com_zero_e_nao_e_erro():
+    """Tres jeitos de ficar sem uso: o tipo nao existe mais (ou foi digitado errado), esta noutra camada, ou parou de usar."""
+    exceto = [{"tipo": "Api.NaoExiste", "motivo": "a"}, {"tipo": "Infra.Repo", "motivo": "b"}, {"tipo": "Api.Controle", "motivo": "c"}]
+    usa = {**_U, "Api.Controle": set()}
+    (regra,) = CAM.conferir([{"de": "api", "para": "infra", "exceto": exceto}], _C, usa, _T)
+    assert [e["ligacoes"] for e in regra["excecoes"]] == [0, 0, 0]
+    assert regra["violacoes"] == 2                                   # as de Api.Montagem continuam aparecendo
+
+
+def test_excecao_em_tipo_gerado_nao_conta_duas_vezes():
+    (regra,) = CAM.conferir([{"de": "api", "para": "infra", "exceto": [{"tipo": "Api.Gerado", "motivo": "x"}]}], _C, _U, _T)
+    assert regra["ligacoesDeGerados"] == 1 and regra["excecoes"][0]["ligacoes"] == 0
+
+
+def test_excecao_na_fixture_tira_do_resultado_so_as_ligacoes_daquele_tipo():
+    sem = analise.analisar(ESTRUTURA, camadas=FX_CAMADAS, proibido=[("servicos", "dominio")])
+    origem = sem["regrasDeCamada"][0]["ligacoes"][0]["de"]
+    dele = sum(1 for l in sem["regrasDeCamada"][0]["ligacoes"] if l["de"] == origem)
+    doc = analise.analisar(ESTRUTURA, camadas=FX_CAMADAS,
+                           proibido=[{"de": "servicos", "para": "dominio", "exceto": [{"tipo": origem, "motivo": "teste"}]}])
+    regra = doc["regrasDeCamada"][0]
+    assert regra["violacoes"] == sem["regrasDeCamada"][0]["violacoes"] - dele
+    assert regra["excecoes"] == [{"tipo": origem, "motivo": "teste", "ligacoes": dele}]
+    assert all(l["de"] != origem for l in regra["ligacoes"])
+    r = doc["resumo"]
+    assert (r["excecoesDeCamada"], r["excecoesSemUso"], r["ligacoesEmExcecao"]) == (1, 0, dele)
+    assert r["ligacoesProibidas"] == regra["violacoes"]
+    assert doc["dependencias"] == sem["dependencias"]                # a dependencia entre camadas continua a mesma
+
+
+def test_sem_excecao_o_resumo_traz_os_campos_zerados():
+    r = DOC["resumo"]
+    assert (r["excecoesDeCamada"], r["excecoesSemUso"], r["ligacoesEmExcecao"]) == (0, 0, 0)

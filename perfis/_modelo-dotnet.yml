@@ -59,6 +59,9 @@ arquitetura:
   # proibido:
   #   - de: dominio
   #     para: [api]
+  #     exceto:                                  # tipo que pode quebrar a regra; o motivo e obrigatorio
+  #       - tipo: <Produto>.Dominio.<Tipo>
+  #         motivo: <por que este tipo pode>
 
 timeouts:
   segredos: 1800

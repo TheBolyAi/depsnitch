@@ -80,18 +80,31 @@ def classificar(tipos: Mapping[str, Mapping], declaradas: Mapping[str, Mapping])
     return camada_de
 
 
+def regra(r) -> dict:
+    """Uma regra na forma que `conferir` usa. Aceita o par (de, para), para quem nao tem excecao a declarar."""
+    if isinstance(r, Mapping):
+        return {"de": r["de"], "para": r["para"], "exceto": [dict(e) for e in r.get("exceto", ())]}
+    de, para = r
+    return {"de": de, "para": para, "exceto": []}
+
+
 def conferir(proibido, camada_de: Mapping[str, str | None], usa: Mapping[str, set[str]], tipos: Mapping[str, Mapping]) -> list[dict]:
     """Confere cada regra de dependencia proibida e devolve uma linha por regra, na ordem do arquivo.
 
-    `proibido` e a lista de pares (de, para), ja validada. A linha de uma regra cumprida sai com zero
-    violacoes: regra conferida nao some.
+    `proibido` e a lista de regras, ja validada: `{"de", "para", "exceto": [{"tipo", "motivo"}]}`, ou so o par
+    (de, para). A linha de uma regra cumprida sai com zero violacoes: regra conferida nao some.
 
-    Violacao e uma ligacao entre tipos: um tipo da camada `de` que usa um tipo da camada `para`. A ligacao
-    que sai de tipo gerado por ferramenta nao conta (ninguem escreveu aquele codigo, e nao ha o que corrigir
-    nele); ela e so contada em `ligacoesDeGerados`, para o numero nao sumir.
+    Violacao e uma ligacao entre tipos: um tipo da camada `de` que usa um tipo da camada `para`. Duas
+    ligacoes ficam de fora da conta, e sao contadas a parte para o numero nao sumir:
+
+    - a que sai de tipo gerado por ferramenta (`ligacoesDeGerados`): ninguem escreveu aquele codigo;
+    - a que sai de um tipo em excecao (`excecoes`, `ligacoesEmExcecao`): o time disse, com motivo, que aquele
+      tipo pode. A excecao que nao cobre ligacao nenhuma sai com zero, para o relatorio dizer que esta sem uso.
     """
     linhas = []
-    for de, para in proibido:
+    for r in map(regra, proibido):
+        de, para = r["de"], r["para"]
+        cobertas = {e["tipo"]: 0 for e in r["exceto"]}
         ligacoes, de_gerados = [], 0
         for origem in sorted(usa):
             if camada_de.get(origem) != de:
@@ -101,8 +114,15 @@ def conferir(proibido, camada_de: Mapping[str, str | None], usa: Mapping[str, se
                     continue
                 if tipos[origem].get("gerado"):
                     de_gerados += 1
+                elif origem in cobertas:
+                    cobertas[origem] += 1
                 else:
                     ligacoes.append({"de": origem, "para": destino,
                                      "arquivo": tipos[origem].get("arquivo"), "linha": tipos[origem].get("linha")})
-        linhas.append({"de": de, "para": para, "violacoes": len(ligacoes), "ligacoesDeGerados": de_gerados, "ligacoes": ligacoes})
+        linhas.append({
+            "de": de, "para": para, "violacoes": len(ligacoes), "ligacoesDeGerados": de_gerados,
+            "ligacoesEmExcecao": sum(cobertas.values()),
+            "excecoes": [{"tipo": e["tipo"], "motivo": e["motivo"], "ligacoes": cobertas[e["tipo"]]} for e in r["exceto"]],
+            "ligacoes": ligacoes,
+        })
     return linhas

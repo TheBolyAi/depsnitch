@@ -252,7 +252,8 @@ def test_sem_o_bloco_nao_ha_regra():
 def test_regra_com_lista_vira_um_par_por_combinacao_sem_repetir():
     perfil = C.ler(MINIMO + CAMADAS + "  proibido:\n    - de: dominio\n      para: [api, infra]\n"
                                       "    - de: [api, dominio]\n      para: infra\n", ETAPAS)
-    assert C.proibido_de_arquitetura(perfil) == [("dominio", "api"), ("dominio", "infra"), ("api", "infra")]
+    assert [(r["de"], r["para"]) for r in C.proibido_de_arquitetura(perfil)] == [("dominio", "api"), ("dominio", "infra"), ("api", "infra")]
+    assert all(r["exceto"] == [] for r in C.proibido_de_arquitetura(perfil))
 
 
 @pytest.mark.parametrize("bloco, trecho", [
@@ -274,3 +275,41 @@ def test_regra_com_formato_errado_diz_qual_regra_e_o_que_esta_errado(bloco, trec
 def test_regra_sem_nenhuma_camada_declarada_e_erro():
     with pytest.raises(C.ErroDeConfiguracao, match=r"camada nao declarada.*\(declaradas: nenhuma\)"):
         C.ler(MINIMO + "arquitetura:\n  proibido:\n    - de: dominio\n      para: infra\n", ETAPAS)
+
+
+# ------------------------------------------------------------------ excecao a uma regra (AB#10906, ADR-0021)
+EXCETO = ("  proibido:\n    - de: api\n      para: [infra, dominio]\n      exceto:\n"
+          "        - tipo: Loja.Api.Configuracao.InjecaoDeDependencia\n          motivo: '  ponto de montagem  '\n")
+
+
+def test_excecao_vale_para_cada_par_da_regra_e_o_motivo_sai_sem_espaco_sobrando():
+    regras = C.proibido_de_arquitetura(C.ler(MINIMO + CAMADAS + EXCETO, ETAPAS))
+    esperada = [{"tipo": "Loja.Api.Configuracao.InjecaoDeDependencia", "motivo": "ponto de montagem"}]
+    assert regras == [{"de": "api", "para": "infra", "exceto": esperada}, {"de": "api", "para": "dominio", "exceto": esperada}]
+
+
+def test_par_repetido_em_duas_regras_junta_as_excecoes():
+    perfil = C.ler(MINIMO + CAMADAS + EXCETO + "    - de: api\n      para: infra\n      exceto:\n"
+                   "        - tipo: Loja.Api.Program\n          motivo: arranque\n", ETAPAS)
+    (infra, dominio) = C.proibido_de_arquitetura(perfil)
+    assert [e["tipo"] for e in infra["exceto"]] == ["Loja.Api.Configuracao.InjecaoDeDependencia", "Loja.Api.Program"]
+    assert [e["tipo"] for e in dominio["exceto"]] == ["Loja.Api.Configuracao.InjecaoDeDependencia"]
+
+
+@pytest.mark.parametrize("exceto, trecho", [
+    ("exceto: Loja.Api.Program\n", "regra 1: exceto tem de ser uma lista de excecoes"),
+    ("exceto: [Loja.Api.Program]\n", "regra 1, excecao 1: tem de ser um mapa com tipo e motivo"),
+    # o motivo e obrigatorio: e ele que o revisor le no merge request
+    ("exceto:\n        - tipo: Loja.Api.Program\n", "regra 1, excecao 1: falta motivo"),
+    ("exceto:\n        - tipo: Loja.Api.Program\n          motivo: '   '\n", "excecao 1: falta motivo"),
+    ("exceto:\n        - motivo: arranque\n", "excecao 1: falta tipo"),
+    ("exceto:\n        - tipo: Loja.Api.Program\n          motivo: arranque\n          ate: 2027-01-01\n",
+     "excecao 1: chaves desconhecidas: ate"),
+    ("exceto:\n        - tipo: 'Loja.Api.*'\n          motivo: tudo\n", "Excecao e para um tipo, pelo nome completo"),
+    ("exceto:\n        - tipo: Loja.Api.Program\n          motivo: a\n        - tipo: Loja.Api.Program\n          motivo: b\n",
+     "excecao 2: o tipo Loja.Api.Program ja tem excecao nesta regra"),
+])
+def test_excecao_com_formato_errado_diz_qual_regra_e_qual_excecao(exceto, trecho):
+    regra = "  proibido:\n    - de: api\n      para: infra\n      " + exceto
+    with pytest.raises(C.ErroDeConfiguracao, match=trecho.replace(".", r"\.")):
+        C.ler(MINIMO + CAMADAS + regra, ETAPAS)

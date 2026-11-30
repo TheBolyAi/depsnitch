@@ -120,6 +120,9 @@ arquitetura:                  # opcional; só para a etapa "estrutura"
   proibido:                   # opcional; "de" não pode usar "para". Não reprova: vira achado e lista no relatório
     - de: dominio
       para: [api]             # um nome ou uma lista; têm de ser camadas declaradas acima
+      exceto:                 # opcional; tipos da camada "de" que podem quebrar esta regra
+        - tipo: Produto.Dominio.Algum.Tipo      # nome completo, sem "*"
+          motivo: por que este tipo pode        # obrigatório
 
 timeouts:                     # segundos; padrões abaixo
   segredos: 1800

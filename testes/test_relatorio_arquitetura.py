@@ -321,3 +321,35 @@ def test_documento_gravado_antes_das_regras_nao_ganha_a_secao():
     doc = analise.analisar(ESTRUTURA, camadas=FX_CAMADAS)
     antigo = {k: v for k, v in doc.items() if k != "regrasDeCamada"}
     assert "Dependências proibidas" not in RA.camadas_html(antigo) and "<h3>Camadas</h3>" in RA.camadas_html(antigo)
+
+
+# ------------------------------------------------------------------ excecao a uma regra (AB#10906, ADR-0021)
+def _regra(violacoes, excecoes):
+    return {"de": "api", "para": "infra", "violacoes": violacoes, "ligacoesDeGerados": 0,
+            "ligacoesEmExcecao": sum(e["ligacoes"] for e in excecoes), "excecoes": excecoes,
+            "ligacoes": [{"de": f"Api.T{i}", "para": "Infra.Repo", "arquivo": "src/A.cs", "linha": i} for i in range(violacoes)]}
+
+
+def test_excecao_aparece_na_regra_com_o_motivo_e_quantas_ligacoes_cobre():
+    html = RA.regras_de_camada_html({"regrasDeCamada": [_regra(1, [
+        {"tipo": "Api.Montagem", "motivo": "ponto de montagem <DI>", "ligacoes": 2}])]})
+    assert "Exceção: <span class='arq-nome'>Api.Montagem</span>, 2 ligação(ões)." in html
+    assert "Motivo: ponto de montagem &lt;DI&gt;" in html            # o motivo e texto do dev: sai escapado
+    assert "quebrada</span> em <b>1 ligação(ões)</b>" in html
+
+
+def test_regra_so_com_ligacoes_em_excecao_sai_cumprida_dizendo_quantas():
+    html = RA.regras_de_camada_html({"regrasDeCamada": [_regra(0, [{"tipo": "Api.Montagem", "motivo": "ponto de montagem", "ligacoes": 28}])]})
+    assert "<span class='arq-ok'>cumprida</span>, 28 ligação(ões), todas em exceção." in html
+    assert "<b>As 1 regra(s) estão cumpridas.</b>" in html
+
+
+def test_excecao_sem_uso_e_marcada_para_sair_do_arquivo():
+    html = RA.regras_de_camada_html({"regrasDeCamada": [_regra(0, [{"tipo": "Api.Antigo", "motivo": "legado", "ligacoes": 0}])]})
+    assert "<span class='arq-selo arq-aviso'>sem uso</span>" in html and "pode sair do <code>.prumo.yml</code>" in html
+
+
+def test_documento_gravado_antes_das_excecoes_ainda_mostra_as_regras():
+    antiga = {k: v for k, v in _regra(1, []).items() if k not in ("excecoes", "ligacoesEmExcecao")}
+    html = RA.regras_de_camada_html({"regrasDeCamada": [antiga, {**antiga, "violacoes": 0, "ligacoes": []}]})
+    assert "quebrada" in html and "cumprida</span>, nenhuma ligação." in html and "Exceção" not in html

@@ -229,9 +229,10 @@ def _erros_de_proibido(proibido, camadas) -> list[str]:
         if not isinstance(regra, dict):
             problemas.append(f"{onde}: tem de ser um mapa com de e para")
             continue
-        sobrando = sorted(str(k) for k in regra if k not in ("de", "para"))
+        sobrando = sorted(str(k) for k in regra if k not in ("de", "para", "exceto"))
         if sobrando:
-            problemas.append(f"{onde}: chaves desconhecidas: {', '.join(sobrando)} (aceitas: de, para)")
+            problemas.append(f"{onde}: chaves desconhecidas: {', '.join(sobrando)} (aceitas: de, para, exceto)")
+        problemas += _erros_de_exceto(regra.get("exceto"), onde)
         de, para = _nomes(regra.get("de")), _nomes(regra.get("para"))
         if de is None or para is None:
             problemas.append(f"{onde}: de e para sao obrigatorios, cada um com o nome de uma camada ou uma lista de nomes")
@@ -248,17 +249,51 @@ def _erros_de_proibido(proibido, camadas) -> list[str]:
     return problemas
 
 
-def proibido_de_arquitetura(perfil: dict) -> list[tuple[str, str]]:
-    """As dependencias proibidas, um par (camada de, camada para) por regra, na ordem do arquivo e sem repeticao.
-    Regra com lista em `de` ou `para` vira um par para cada combinacao. Levanta ErroDeConfiguracao se o bloco
-    estiver errado."""
+def _erros_de_exceto(exceto, onde: str) -> list[str]:
+    """O que esta errado em `exceto`, a lista de tipos que podem quebrar a regra. O motivo e obrigatorio:
+    excecao sem motivo vira lista de coisas que ninguem lembra por que estao la."""
+    if exceto is None:
+        return []
+    if not isinstance(exceto, list):
+        return [f"{onde}: exceto tem de ser uma lista de excecoes, cada uma com tipo e motivo"]
+    problemas, vistos = [], set()
+    for j, excecao in enumerate(exceto, 1):
+        aqui = f"{onde}, excecao {j}"
+        if not isinstance(excecao, dict):
+            problemas.append(f"{aqui}: tem de ser um mapa com tipo e motivo")
+            continue
+        sobrando = sorted(str(k) for k in excecao if k not in ("tipo", "motivo"))
+        if sobrando:
+            problemas.append(f"{aqui}: chaves desconhecidas: {', '.join(sobrando)} (aceitas: tipo, motivo)")
+        tipo, motivo = excecao.get("tipo"), excecao.get("motivo")
+        if not isinstance(tipo, str) or not tipo.strip():
+            problemas.append(f"{aqui}: falta tipo, o nome completo do tipo que pode quebrar a regra")
+        elif "*" in tipo:
+            problemas.append(f"{aqui}: '{tipo}' tem '*'. Excecao e para um tipo, pelo nome completo; "
+                             "se um namespace inteiro precisa de excecao, a regra e que esta errada")
+        elif tipo in vistos:
+            problemas.append(f"{aqui}: o tipo {tipo} ja tem excecao nesta regra")
+        else:
+            vistos.add(tipo)
+        if not isinstance(motivo, str) or not motivo.strip():
+            problemas.append(f"{aqui}: falta motivo. Escreva por que este tipo pode quebrar a regra")
+    return problemas
+
+
+def proibido_de_arquitetura(perfil: dict) -> list[dict]:
+    """As dependencias proibidas, uma por par de camadas, na ordem do arquivo e sem repeticao:
+    `{"de", "para", "exceto": [{"tipo", "motivo"}]}`. Regra com lista em `de` ou `para` vira uma para cada
+    combinacao, todas com as excecoes da regra. Par que se repete em duas regras junta as excecoes das duas.
+    Levanta ErroDeConfiguracao se o bloco estiver errado."""
     problemas = erros_de_arquitetura(perfil)
     if problemas:
         raise ErroDeConfiguracao("; ".join(problemas))
-    pares: list[tuple[str, str]] = []
+    regras: dict[tuple[str, str], dict] = {}
     for regra in (perfil.get("arquitetura") or {}).get("proibido") or []:
         for de in _nomes(regra["de"]):
             for para in _nomes(regra["para"]):
-                if (de, para) not in pares:
-                    pares.append((de, para))
-    return pares
+                linha = regras.setdefault((de, para), {"de": de, "para": para, "exceto": []})
+                for e in regra.get("exceto") or []:
+                    if all(e["tipo"] != ja["tipo"] for ja in linha["exceto"]):
+                        linha["exceto"].append({"tipo": e["tipo"], "motivo": e["motivo"].strip()})
+    return list(regras.values())

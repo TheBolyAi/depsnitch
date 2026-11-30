@@ -32,15 +32,16 @@ def _namespace_de(nome_do_tipo: str) -> str:
 
 def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = frozenset(),
              limiares: Mapping[str, float] | None = None, camadas: Mapping[str, Mapping] | None = None,
-             proibido: Sequence[tuple[str, str]] = ()) -> dict:
+             proibido: Sequence[tuple[str, str] | Mapping] = ()) -> dict:
     """Calcula o documento de arquitetura. Funcao pura: a mesma estrutura da sempre o mesmo documento.
 
     `camadas` e a declaracao do `.prumo.yml` (`camada -> {"assemblies": [...], "namespaces": [...]}`). Com ela,
     cada tipo sai com a sua camada e o documento traz as dependencias entre camadas. Levanta
     `camadas.ErroDeCamadas` se a declaracao nao bater com o produto.
 
-    `proibido` e a lista de pares (camada de, camada para) que o `.prumo.yml` proibe. Cada par vira uma linha
-    em `regrasDeCamada`, com as ligacoes entre tipos que o quebram.
+    `proibido` e a lista de dependencias que o `.prumo.yml` proibe: o par (camada de, camada para), ou o mapa
+    com `de`, `para` e `exceto` quando a regra tem excecao. Cada uma vira uma linha em `regrasDeCamada`, com as
+    ligacoes entre tipos que a quebram.
 
     `limiares` troca os de partida (`metricas.LIMIARES_PADRAO`), chave a chave: o que nao vier fica no de
     partida. Os cinco numeros usados saem no documento, em `limiares`, para o relatorio dizer com que regua
@@ -117,7 +118,8 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
     for t in tipos:
         t["camada"] = camada_de[t["nome"]]
     linhas_de_camada, dep_camadas = _camadas(camadas or {}, camada_de, usa_dentro)
-    fora = sorted({c for par in proibido for c in par} - set(camadas or {}))
+    proibido = [regua_de_camadas.regra(r) for r in proibido]
+    fora = sorted({c for r in proibido for c in (r["de"], r["para"])} - set(camadas or {}))
     if fora:
         raise ValueError(f"regra de dependencia proibida cita camada nao declarada: {', '.join(fora)}")
     regras = regua_de_camadas.conferir(proibido, camada_de, usa_dentro, tipo_info)
@@ -141,6 +143,9 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
             "regrasDeCamada": len(regras),
             "regrasQuebradas": sum(1 for r in regras if r["violacoes"]),
             "ligacoesProibidas": sum(r["violacoes"] for r in regras),
+            "excecoesDeCamada": sum(len(r["excecoes"]) for r in regras),
+            "excecoesSemUso": sum(1 for r in regras for e in r["excecoes"] if not e["ligacoes"]),
+            "ligacoesEmExcecao": sum(r["ligacoesEmExcecao"] for r in regras),
             "metodos": sum(t["metodos"] for t in tipos),
             "metodosAcimaDoLimiar": sum(1 for m in metodos if not m["gerado"]),
             "pontosDeSequencia": sum(t["pontosDeSequencia"] for t in tipos),

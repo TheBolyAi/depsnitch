@@ -2,7 +2,7 @@
 
 Este guia é para o dev do produto. Em dez minutos você declara as camadas do seu repositório, e o prumo passa a mostrar quanto cada uma depende das outras. Com mais cinco, você escreve as dependências que o time proíbe, e o prumo aponta cada lugar que as quebra.
 
-São duas partes, nesta ordem: **declarar as camadas** e depois **proibir uma dependência**.
+São duas partes, nesta ordem: **declarar as camadas** e depois **proibir uma dependência**. Dentro da segunda está como **abrir uma exceção** para o tipo que precisa quebrar a regra.
 
 Vale para .NET 6 ou mais novo, com a etapa `estrutura` ligada (ver [`arquitetura.md`](arquitetura.md), "Como ligar").
 
@@ -243,28 +243,82 @@ O que fazer com cada ligação:
 |---|---|
 | é um desvio de verdade | corrija. O caminho mais comum: criar uma interface na camada que usa (ou no domínio), implementar na outra, e injetar |
 | são muitas, de código antigo | não tente zerar de uma vez. Mantenha a regra, use a lista como fila de trabalho e não deixe o número subir |
-| a ligação é legítima | veja o caso do ponto de montagem, logo abaixo |
+| a ligação é legítima | declare uma exceção, com o motivo. Veja "Abrir uma exceção", logo abaixo |
 
-**O caso do ponto de montagem.** Quase todo produto tem uma classe que registra a injeção de dependência (`Program`, `Startup`, `DependencyInjectionConfig`). Ela **precisa** conhecer a infraestrutura: é ali que `IRepositorio` vira `RepositorioSql`. Se essa classe está na camada `api`, a regra "`api` não usa `infra`" vai apontar todas as linhas dela.
+### Abrir uma exceção
 
-Hoje não existe um jeito de marcar exceção. O que dá para fazer agora é tirar o ponto de montagem da camada, declarando a `api` só pelos namespaces que são API de verdade:
+Às vezes um tipo **precisa** quebrar a regra, e isso faz parte do desenho.
 
-```yaml
-    api:
-      namespaces: ["Loja.Api.Controllers.*", "Loja.Api.Filtros.*"]
+O caso clássico é o **ponto de montagem**: a classe que registra a injeção de dependência (`Program`, `Startup`, `InjecaoDeDependencia`). É ali que `IRepositorio` vira `RepositorioSql`, então ela tem de conhecer a infraestrutura. Se ela mora na camada `api`, a regra "`api` não usa `infra`" aponta todas as linhas dela, e a lista de violações vira ruído que esconde o desvio de verdade.
+
+**Por que declarar a exceção, em vez de afrouxar a regra.** Sem exceção você teria duas saídas ruins: apagar a regra (e perder a proteção para todos os outros tipos da camada) ou conviver com uma lista de violações que ninguém mais lê. Com a exceção, a regra continua valendo para a camada inteira, menos para aquele tipo, e o motivo fica escrito ao lado dela.
+
+**Passo a passo:**
+
+**1. Copie o nome completo do tipo** como ele aparece no relatório, em "Ver as ligações" da regra quebrada. É o nome antes da palavra "usa":
+
+```
+Loja.Api.Configuracao.InjecaoDeDependencia usa Loja.Infra.Dados.LojaContext
+└────────────── copie isto ──────────────┘
 ```
 
-Assim a classe de configuração fica sem camada, e as ligações dela deixam de contar.
+Copie inteiro, com o namespace. Se o nome vier com o assembly entre parênteses, como `Program (Loja.Api)`, copie assim mesmo, com os parênteses.
+
+**2. Acrescente `exceto` dentro da regra**, com o tipo e o motivo:
+
+```yaml
+  proibido:
+    - de: api
+      para: infra
+      exceto:
+        - tipo: Loja.Api.Configuracao.InjecaoDeDependencia
+          motivo: ponto de montagem da injeção de dependência
+```
+
+- `tipo` é **o tipo que usa**, o que está na camada `de`. Não é o tipo usado.
+- `motivo` é **obrigatório**. Sem ele o prumo não aceita o arquivo. Escreva para quem vai ler daqui a um ano: "ponto de montagem da injeção de dependência" serve; "legado" ou "depois a gente vê" não diz nada.
+- Um tipo por exceção, pelo nome exato. Não há `*`: se um namespace inteiro precisa de exceção, a regra é que está errada, ou a camada foi declarada larga demais.
+- A exceção vale só para a regra em que está escrita. O mesmo tipo continua sujeito às outras regras.
+
+**3. Faça commit e rode.** A exceção entra por merge request, como qualquer código: é ali que o time revisa o motivo.
+
+**4. Confira no relatório.** A regra passa a mostrar a exceção, o motivo e quantas ligações ela cobre:
+
+```
+api não pode usar infra: cumprida, 28 ligação(ões), todas em exceção.
+  Exceção: Loja.Api.Configuracao.InjecaoDeDependencia, 28 ligação(ões).
+  Motivo: ponto de montagem da injeção de dependência
+```
+
+As ligações em exceção saem da contagem de violações. A regra só fica "quebrada" se sobrar ligação de outro tipo.
+
+**Exceção "sem uso".** Se a exceção não cobre nenhuma ligação, o relatório a marca como **sem uso**. Acontece em três casos:
+
+| caso | o que fazer |
+|---|---|
+| o tipo foi corrigido e não quebra mais a regra | apague a exceção do `.prumo.yml` |
+| o tipo foi apagado ou renomeado | apague, ou atualize o nome |
+| o nome foi digitado errado | corrija. Você vai notar porque as violações do tipo continuam aparecendo |
+
+Exceção sem uso não quebra a corrida. Consertar o código nunca deve fazer o prumo falhar.
+
+**Quando não usar exceção:**
+
+- para calar uma violação que é desvio de verdade. Se o motivo que você consegue escrever é "ainda não deu tempo", é dívida, não exceção: deixe a violação aparecendo;
+- para dez tipos da mesma camada. Aí o combinado mudou: reescreva a regra, ou divida a camada.
 
 ### No `arquitetura.json`
 
 | onde | o que tem |
 |---|---|
-| `regrasDeCamada` | uma linha por regra: `de`, `para`, `violacoes` (quantas ligações quebram), `ligacoes` (a lista) e `ligacoesDeGerados` |
+| `regrasDeCamada` | uma linha por regra: `de`, `para`, `violacoes` (quantas ligações quebram), `ligacoes` (a lista), `excecoes`, `ligacoesEmExcecao` e `ligacoesDeGerados` |
+| cada item de `excecoes` | `tipo`, `motivo` e `ligacoes` (quantas ela cobre; zero quer dizer sem uso) |
 | cada item de `ligacoes` | `de` (o tipo que usa), `para` (o tipo usado), `arquivo` e `linha` do tipo que usa |
-| `resumo` | `regrasDeCamada` (quantas regras), `regrasQuebradas` e `ligacoesProibidas` (o total de ligações) |
+| `resumo` | `regrasDeCamada` (quantas regras), `regrasQuebradas`, `ligacoesProibidas` (o total de ligações que quebram), `excecoesDeCamada`, `excecoesSemUso` e `ligacoesEmExcecao` |
 
-Uma regra com lista (`para: [a, b]`) vira uma linha para cada par.
+Uma regra com lista (`para: [a, b]`) vira uma linha para cada par, e as exceções da regra valem em todos eles.
+
+A conta fecha: `violacoes` + `ligacoesEmExcecao` + `ligacoesDeGerados` é o total de ligações entre as duas camadas.
 
 `ligacoesDeGerados` conta as ligações que saem de código gerado por ferramenta (cliente de serviço, por exemplo). Elas **não** entram em `violacoes`: ninguém escreveu aquele código, e não há o que corrigir nele.
 
@@ -286,6 +340,11 @@ O prumo prefere parar a seguir com uma declaração que não bate. A mensagem di
 | `arquitetura.proibido, regra 1: de e para sao obrigatorios` | faltou `de` ou `para`, ou um deles está vazio | cada regra precisa dos dois |
 | `arquitetura.proibido, regra 1: api aparece em de e em para` | a mesma camada dos dois lados | regra é entre camadas diferentes; dentro de uma camada tudo é permitido |
 | `arquitetura.proibido tem de ser uma lista de regras` | faltou o `-` antes de `de:` | cada regra começa com `- de:` |
+| `arquitetura.proibido, regra 1, excecao 1: falta motivo` | a exceção está sem `motivo`, ou com ele vazio | escreva por que aquele tipo pode quebrar a regra |
+| `regra 1, excecao 1: falta tipo` | a exceção está sem `tipo` | ponha o nome completo do tipo que usa |
+| `'Loja.Api.*' tem '*'. Excecao e para um tipo, pelo nome completo` | `*` no nome do tipo | uma exceção por tipo; se são muitos, reveja a regra |
+| `regra 1, excecao 2: o tipo ... ja tem excecao nesta regra` | o mesmo tipo duas vezes | deixe uma só |
+| `regra 1: exceto tem de ser uma lista de excecoes` | faltou o `-` antes de `tipo:` | cada exceção começa com `- tipo:` |
 
 ### Erros que só aparecem depois de ler o produto (a etapa `estrutura` sai **falhou**)
 
@@ -316,7 +375,11 @@ Por que tipo em duas camadas é erro: a camada dele dependeria da ordem das linh
 
 **A regra quebrada reprova o meu merge?** Hoje não. Ela aparece no relatório e nos achados.
 
-**Tenho uma ligação que é legítima. Como marco exceção?** Ainda não há como. Veja "O caso do ponto de montagem", acima, para o contorno.
+**Tenho uma ligação que é legítima. Como marco exceção?** Com `exceto` dentro da regra, e o motivo. Veja "Abrir uma exceção", acima.
+
+**Posso marcar a exceção com um atributo no código, em vez do `.prumo.yml`?** Não. O produto teria de referenciar um pacote do prumo só para isso, e as exceções ficariam espalhadas pelo código. No arquivo elas ficam juntas, ao lado da regra, e o revisor vê todas de uma vez.
+
+**A exceção tem prazo de validade?** Não. Ela vale até alguém tirar. O que o prumo faz é avisar quando ela ficou sem uso.
 
 **Mudei o nome de um projeto e a corrida falhou.** É o erro "camada sem nenhum tipo". Atualize o nome no `.prumo.yml` no mesmo merge request da renomeação.
 
@@ -324,8 +387,8 @@ Por que tipo em duas camadas é erro: a camada dele dependeria da ordem das linh
 
 - Leitura e validação do formato: `prumo/configuracao.py` (`_erros_de_camadas`, `camadas_de_arquitetura`).
 - Classificação dos tipos, os dois erros que dependem do produto e a conferência das regras: `prumo/arquitetura/camadas.py` (`classificar`, `conferir`).
-- Leitura e validação das regras: `prumo/configuracao.py` (`_erros_de_proibido`, `proibido_de_arquitetura`).
+- Leitura e validação das regras e das exceções: `prumo/configuracao.py` (`_erros_de_proibido`, `_erros_de_exceto`, `proibido_de_arquitetura`).
 - Linhas de camada e dependências: `prumo/arquitetura/analise.py` (`_camadas`).
 - Cartão do relatório: `prumo/relatorio_arquitetura.py` (`camadas_html`, `regras_de_camada_html`).
 - Achado por regra quebrada: `prumo/etapa_estrutura.py` (`achados_da_analise`).
-- Decisões: ADR-0019 (camadas) e ADR-0020 (dependência proibida), nas notas do projeto.
+- Decisões: ADR-0019 (camadas), ADR-0020 (dependência proibida) e ADR-0021 (exceção), nas notas do projeto.

@@ -532,3 +532,23 @@ que é permitido.
 - **Não reprova a corrida.** Os gates de hoje (G1 e G2) não olham achado de arquitetura.
 
 **O que não pode mudar:** sem o bloco `proibido`, tudo igual, só com os campos novos vazios.
+
+### Exceção a uma regra de dependência proibida (2026-11-30, AB#10906, ADR-0021)
+
+Escrito antes do código. Formato escolhido pelo Daniel em 30/11: exceção dentro da regra, no `.prumo.yml`, com
+motivo obrigatório (e não atributo no código do produto).
+
+| o quê | antes | depois |
+|---|---|---|
+| `.prumo.yml`, cada regra de `arquitetura.proibido` | `de` e `para` | também `exceto`: lista de exceções, cada uma com `tipo` (o tipo que pode quebrar a regra) e `motivo` |
+| `arquitetura.json`, cada linha de `regrasDeCamada` | `violacoes`, `ligacoes`, `ligacoesDeGerados` | também `excecoes` (tipo, motivo e quantas ligações cobre) e `ligacoesEmExcecao` (o total) |
+| `violacoes` e `ligacoes` de uma regra | toda ligação de `de` para `para` | sem as que saem de um tipo em exceção |
+| `arquitetura.json`, `resumo` | sem os campos | `excecoesDeCamada`, `excecoesSemUso` e `ligacoesEmExcecao` |
+| relatório, cada regra | cumprida ou quebrada | também as exceções, com o motivo e quantas ligações cada uma cobre; a que não cobre nenhuma sai marcada "sem uso" |
+| exceção sem `tipo`, sem `motivo`, repetida, ou com chave desconhecida | — | erro de configuração; a corrida não começa |
+
+- Exceção sem uso **não** é erro: o tipo pode ter sido corrigido ou apagado, e consertar o código não pode quebrar a corrida.
+  Nome digitado errado também cai aqui, e se denuncia sozinho: a exceção não vale e as violações continuam aparecendo.
+- Regra cujas únicas ligações estão em exceção sai **cumprida**, sem achado.
+
+**O que não pode mudar:** regra sem `exceto` dá o mesmo resultado de antes, só com os campos novos vazios.

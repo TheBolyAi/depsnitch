@@ -170,8 +170,9 @@ Nível é o que o prumo mede sozinho. Camada é o que o time declara: "isto é d
 | `camadas` | uma linha por camada declarada: `nome`, `assemblies` e `namespaces` (como foi definida), `tipos`, `usa` e `usadaPor` |
 | `dependencias.camadas` | `de`, `para` e `tipos`: quantas ligações entre tipos existem de uma camada para outra |
 | `resumo.camadas`, `resumo.tiposSemCamada` | quantas camadas, e quantos tipos nenhuma delas pegou. `tiposSemCamada` é vazio (`null`) quando nada foi declarado |
-| `regrasDeCamada` | uma linha por dependência proibida em `arquitetura.proibido`: `de`, `para`, `violacoes`, `ligacoes` (tipo que usa, tipo usado, arquivo e linha) e `ligacoesDeGerados` |
+| `regrasDeCamada` | uma linha por dependência proibida em `arquitetura.proibido`: `de`, `para`, `violacoes`, `ligacoes` (tipo que usa, tipo usado, arquivo e linha), `excecoes` (tipo, motivo e quantas ligações cobre), `ligacoesEmExcecao` e `ligacoesDeGerados` |
 | `resumo.regrasDeCamada`, `resumo.regrasQuebradas`, `resumo.ligacoesProibidas` | quantas regras, quantas quebradas, e o total de ligações que quebram |
+| `resumo.excecoesDeCamada`, `resumo.excecoesSemUso`, `resumo.ligacoesEmExcecao` | quantas exceções declaradas, quantas não cobrem nenhuma ligação, e quantas ligações estão em exceção |
 
 Cada regra quebrada vira um achado de severidade média (`dependencia-proibida`), ao lado do de ciclo entre namespaces. Nada disso reprova a corrida. O passo a passo para o dev, com exemplos e a correção de cada erro, está em [`camadas.md`](camadas.md).
 

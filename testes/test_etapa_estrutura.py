@@ -138,3 +138,15 @@ def test_regra_quebrada_vira_achado_e_regra_cumprida_nao():
     assert achados[0].titulo == f"Dependencia proibida: a camada servicos usa a camada dominio em {n} ligacao(oes)"
     assert doc["regrasDeCamada"][0]["ligacoes"][0]["de"] in achados[0].detalhe
     assert [a.regra for a in E.achados_da_analise(analise.analisar(ESTRUTURA))] == ["estrutura-lida", "ciclo-de-namespace"]
+
+
+# ------------------------------------------------------------------ excecao a uma regra (AB#10906, ADR-0021)
+def test_regra_com_todas_as_ligacoes_em_excecao_nao_vira_achado():
+    camadas = {"dominio": {"assemblies": [], "namespaces": ["Fx.Nucleo.Dominio"]},
+               "servicos": {"assemblies": [], "namespaces": ["Fx.Nucleo.Servicos"]}}
+    sem = analise.analisar(ESTRUTURA, camadas=camadas, proibido=[("servicos", "dominio")])
+    origens = sorted({l["de"] for l in sem["regrasDeCamada"][0]["ligacoes"]})
+    exceto = [{"tipo": o, "motivo": "teste"} for o in origens]
+    doc = analise.analisar(ESTRUTURA, camadas=camadas, proibido=[{"de": "servicos", "para": "dominio", "exceto": exceto}])
+    assert doc["regrasDeCamada"][0]["violacoes"] == 0 and doc["regrasDeCamada"][0]["ligacoesEmExcecao"] > 0
+    assert not [a for a in E.achados_da_analise(doc) if a.regra == "dependencia-proibida"]
