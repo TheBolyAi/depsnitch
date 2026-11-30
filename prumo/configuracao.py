@@ -31,7 +31,13 @@ LIMIARES_DE_ARQUITETURA = {
     "linhas_logicas": "linhasLogicas",
     "parametros": "parametros",
     "distancia": "distancia",
+    "profundidade_de_heranca": "profundidadeDeHeranca",
+    "dependencias_do_tipo": "dependenciasDoTipo",
+    "lcom": "lcom",
+    "lcom_hs": "lcomHs",
 }
+# Metrica que tem teto: limiar acima dele nunca seria passado, e so pode ser engano.
+TETO_DO_LIMIAR = {"distancia": 1, "lcom": 1, "lcom_hs": 2}
 
 EXEMPLO = """\
 dotnet:
@@ -125,9 +131,9 @@ def erros_de_arquitetura(dados: dict) -> list[str]:
         # `true` e numero para o Python (vale 1); num limiar e engano de digitacao.
         if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor) or valor <= 0:
             problemas.append(f"arquitetura.limiares.{chave} tem de ser um numero maior que zero (veio {valor!r})")
-        elif chave == "distancia" and valor > 1:
-            problemas.append(f"arquitetura.limiares.distancia vai de 0 a 1 (veio {valor!r}): "
-                             "a distancia de um pacote nunca passa de 1")
+        elif valor > TETO_DO_LIMIAR.get(chave, math.inf):
+            problemas.append(f"arquitetura.limiares.{chave} vai de 0 a {TETO_DO_LIMIAR[chave]} (veio {valor!r}): "
+                             "a metrica nunca passa disso, e o limiar nao pegaria nada")
     return problemas
 
 

@@ -273,7 +273,55 @@ def nota_dos_gerados(tipos: list[dict]) -> str:
             f"porque outros tipos dependem deles. De onde vêm: {de_onde}.</p>")
 
 
-def tipos_que_merecem_olhar(tipos: list[dict], quantos: int = 8) -> str:
+def _origem_dos_limiares(lim: dict, chaves: tuple[str, ...]) -> str:
+    """A frase que diz de onde vem a regua: do NDepend, ou do `.prumo.yml` (e ai quais eram os do NDepend)."""
+    fecho = "Servem para escolher onde olhar primeiro, não como sentença."
+    if all(lim[c] == metricas.LIMIARES_PADRAO[c] for c in chaves):
+        return f"São os limiares do NDepend. {fecho}"
+    return ("São os limiares que este repositório declarou no <code>.prumo.yml</code>; os do NDepend são "
+            + ", ".join(_lim(metricas.LIMIARES_PADRAO[c]) for c in chaves[:-1])
+            + f" e {_lim(metricas.LIMIARES_PADRAO[chaves[-1]])}, na mesma ordem. {fecho}")
+
+
+def tipos_acima_do_limiar(tipos: list[dict], quantos: int = 15, limiares: dict | None = None) -> str:
+    """Os tipos que passam de algum limiar da corrida, sem os gerados por ferramenta.
+
+    Documento gravado antes de o tipo ter `acima` nao tem como responder: o cartao nao aparece, em vez de
+    dizer "nenhum" sem ter olhado.
+    """
+    if not any("acima" in t for t in tipos):
+        return ""
+    lim = {**metricas.LIMIARES_PADRAO, **(limiares or {})}
+    escritos = sorted((t for t in tipos if t.get("acima") and not t.get("gerado")),
+                      key=lambda t: (-len(t["acima"]), -t["ce"], t["nome"]))
+    if not escritos:
+        return ("<div class='cartao largo'><h3>Tipos acima do limiar</h3>"
+                "<p class='vazio'>Nenhum tipo passa dos limiares de herança, dependências ou coesão.</p></div>")
+    # coluna: rotulo, campo do tipo, nome do limiar em `acima`
+    colunas = [("classes base", "profundidadeDeHeranca", "profundidadeDeHeranca"), ("dependências", "ce", "dependenciasDoTipo"),
+               ("LCOM", "lcom", "lcom"), ("LCOM HS", "lcomHs", "lcomHs")]
+
+    def celula(t: dict, campo: str, limiar: str) -> str:
+        valor = _n(t.get(campo))
+        return f"<td class='num'><b class='arq-acima'>{valor}</b></td>" if limiar in t["acima"] else f"<td class='num'>{valor}</td>"
+
+    linhas = "".join(
+        f"<tr><td class='arq-nome' title='{_e(t['nome'])}'>{_e(t['nome']).replace('.', '.<wbr>')}"
+        + (f"<div class='det'>{_e(t['arquivo'])}:{t['linha']}</div>" if t.get("arquivo") else "") + "</td>"
+        + "".join(celula(t, campo, limiar) for _, campo, limiar in colunas) + "</tr>" for t in escritos[:quantos])
+    cab = "".join(f"<th class='num'>{_e(rot)}</th>" for rot, _, _ in colunas)
+    resto = (f" Aparecem os {quantos} primeiros; os outros estão em <code>arquitetura.json</code>, nos tipos com <code>acima</code> preenchido."
+             if len(escritos) > quantos else "")
+    origem = _origem_dos_limiares(lim, ("profundidadeDeHeranca", "dependenciasDoTipo", "lcom", "lcomHs"))
+    return (f"<div class='cartao largo'><h3>Tipos acima do limiar</h3>"
+            f"<p class='cartao-sub'><b>{_n(len(escritos))} tipo(s)</b> passam de algum limiar: {_lim(lim['profundidadeDeHeranca'])} ou mais "
+            f"classes base, mais de {_lim(lim['dependenciasDoTipo'])} dependências, LCOM acima de {_lim(lim['lcom'])} ou LCOM HS acima de "
+            f"{_lim(lim['lcomHs'])}. Os dois de coesão só valem em tipo com mais de 10 campos e mais de 10 métodos. O número que passou "
+            f"está em destaque. {origem}{resto}</p>"
+            f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>tipo</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div></div>")
+
+
+def tipos_que_merecem_olhar(tipos: list[dict], quantos: int = 8, limiar_de_dependencias: float = metricas.LIMIAR_TIPO_CE) -> str:
     nota = nota_dos_gerados(tipos)
     tipos = [t for t in tipos if not t.get("gerado")]
     centrais = sorted(tipos, key=lambda t: (-t["ca"], t["nome"]))[:quantos]
@@ -282,7 +330,7 @@ def tipos_que_merecem_olhar(tipos: list[dict], quantos: int = 8) -> str:
     return nota + "<div class='arq-grade'>" + "".join([
         _lista_de_tipos("Tipos mais usados", "Muita gente depende deles: um defeito aqui se espalha, e é onde teste e revisão rendem mais.",
                         [t for t in centrais if t["ca"] > 0], [("usado por", "ca"), ("rank", "rank")]),
-        _lista_de_tipos("Tipos que mais dependem de outros", "Quebram quando os outros mudam. Acima de 50 no total é dependência demais.",
+        _lista_de_tipos("Tipos que mais dependem de outros", f"Quebram quando os outros mudam. Acima de {_lim(limiar_de_dependencias)} no total é dependência demais.",
                         [t for t in dependentes if t["ceNoProduto"] > 0], [("no produto", "ceNoProduto"), ("no total", "ce")]),
         _lista_de_tipos("Tipos que juntam coisas que não conversam", "Os métodos se dividem em grupos sem campo nem chamada em comum: a classe pode ser dividida nesses grupos.",
                         divididos, [("grupos", "gruposDeCoesao"), ("métodos", "metodos"), ("campos", "campos")]),
@@ -296,14 +344,7 @@ def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15, limiares: 
     os unicos que existiam.
     """
     lim = {**metricas.LIMIARES_PADRAO, **(limiares or {})}
-    por_metodo = ("complexidadeDeFonte", "complexidadeIl", "linhasLogicas", "parametros")
-    if all(lim[c] == metricas.LIMIARES_PADRAO[c] for c in por_metodo):
-        origem = "São os limiares do NDepend: servem para escolher onde olhar primeiro, não como sentença."
-    else:
-        origem = ("São os limiares que este repositório declarou no <code>.prumo.yml</code>; os do NDepend são "
-                  + ", ".join(_lim(metricas.LIMIARES_PADRAO[c]) for c in por_metodo[:-1])
-                  + f" e {_lim(metricas.LIMIARES_PADRAO[por_metodo[-1]])}, na mesma ordem. "
-                  "Servem para escolher onde olhar primeiro, não como sentença.")
+    origem = _origem_dos_limiares(lim, ("complexidadeDeFonte", "complexidadeIl", "linhasLogicas", "parametros"))
     escritos = [m for m in metodos if not m.get("gerado")]
     if not escritos:
         return ("<div class='cartao largo'><h3>Métodos que merecem olhar</h3>"
@@ -406,7 +447,8 @@ def secao(doc: dict | None) -> str:
 <p class='cartao-sub'>Quem <b>usa</b> fica à esquerda; quem <b>é usado</b>, à direita. A linha engrossa com o número de tipos envolvidos.
 Em vermelho e com <b>↺</b>, o que está num ciclo. Passe o mouse num bloco para destacar as ligações dele.</p><h4>Entre assemblies</h4>{grafo_asm}{grafo_ns}</div>
 <div class='cartao largo'><h3>Ciclos</h3>{ciclos_html(doc)}</div>
-{tipos_que_merecem_olhar(doc["tipos"])}
+{tipos_que_merecem_olhar(doc["tipos"], limiar_de_dependencias=limiares["dependenciasDoTipo"])}
+{tipos_acima_do_limiar(doc["tipos"], limiares=limiares)}
 {metodos_que_merecem_olhar(doc.get("metodos", []), limiares=limiares)}
 <details class='arq-det'><summary>O que esta análise não vê</summary><ul>{nao_cobre}</ul></details>
 </div>"""

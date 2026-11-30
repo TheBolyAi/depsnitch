@@ -507,7 +507,8 @@ def test_limiar_por_metodo_trocado_vale_no_lugar_do_de_partida():
 
 
 def test_sem_limiar_declarado_o_documento_e_o_de_antes_mais_a_regua_usada():
-    assert DOC["limiares"] == {"complexidadeDeFonte": 15, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5, "distancia": 0.7}
+    assert DOC["limiares"] == {"complexidadeDeFonte": 15, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5, "distancia": 0.7,
+        "profundidadeDeHeranca": 6, "dependenciasDoTipo": 50, "lcom": 0.8, "lcomHs": 1.0}
     assert analise.analisar(ESTRUTURA, limiares={}) == DOC
     assert analise.analisar(ESTRUTURA, limiares=dict(metricas.LIMIARES_PADRAO)) == DOC
 
@@ -536,3 +537,64 @@ def test_limiar_de_distancia_muda_a_zona_e_nao_a_distancia():
 def test_limiar_com_nome_que_a_analise_nao_conhece_e_recusado():
     with pytest.raises(ValueError, match="limiar desconhecido: complexidade_de_fonte"):
         analise.analisar(ESTRUTURA, limiares={"complexidade_de_fonte": 3})
+
+
+# ------------------------------------------------------------------ tipos acima do limiar (AB#10892, ADR-0018)
+def test_limiares_por_tipo():
+    acima = metricas.tipo_acima_do_limiar
+    assert acima(5, 50, 0.8, 1.0, 11, 11) == []                                   # todos no limiar ou abaixo
+    assert acima(6, 50, 0.8, 1.0, 11, 11) == ["profundidadeDeHeranca"]            # heranca: o proprio limiar ja passa
+    assert acima(1, 51, 0.81, 1.01, 11, 11) == ["dependenciasDoTipo", "lcom", "lcomHs"]
+    assert acima(None, 3, None, None, 0, 0) == []                                 # interface: nada se aplica
+
+
+@pytest.mark.parametrize("metodos, campos, esperado", [
+    (11, 11, ["lcom", "lcomHs"]),
+    (10, 11, []),             # "mais de 10": com 10 metodos ainda e tipo pequeno
+    (11, 10, []),
+    (50, 2, []),              # muitos metodos e dois campos: o indice salta, e nao diz nada
+])
+def test_coesao_so_passa_em_tipo_com_mais_de_dez_campos_e_dez_metodos(metodos, campos, esperado):
+    assert metricas.tipo_acima_do_limiar(1, 3, 0.95, 1.4, metodos, campos) == esperado
+
+
+def test_limiar_por_tipo_trocado_vale_no_lugar_do_de_partida():
+    limiares = {**metricas.LIMIARES_PADRAO, "profundidadeDeHeranca": 3, "dependenciasDoTipo": 10, "lcom": 0.5}
+    assert metricas.tipo_acima_do_limiar(3, 11, 0.6, 0.7, 11, 11, limiares) == ["profundidadeDeHeranca", "dependenciasDoTipo", "lcom"]
+    assert metricas.tipo_acima_do_limiar(3, 11, 0.6, 0.7, 11, 11) == []
+
+
+def test_na_fixture_nenhum_tipo_passa_dos_limiares_de_partida():
+    assert all(t["acima"] == [] for t in DOC["tipos"]) and DOC["resumo"]["tiposAcimaDoLimiar"] == 0
+
+
+def test_limiar_de_heranca_mais_baixo_marca_os_tipos_da_fixture():
+    """Fx.Exe/Heranca.cs: o numero no fim do nome e a profundidade. Com limiar 3, passam Neta3 e ErroDeNegocio4."""
+    doc = analise.analisar(ESTRUTURA, limiares={"profundidadeDeHeranca": 3})
+    marcados = {t["nome"]: t["acima"] for t in doc["tipos"] if t["acima"]}
+    assert marcados["Fx.Exe.Neta3"] == ["profundidadeDeHeranca"] and marcados["Fx.Exe.ErroDeNegocio4"] == ["profundidadeDeHeranca"]
+    assert "Fx.Exe.Filha2" not in marcados and "Fx.Exe.Ponto2" not in marcados
+    assert all(TIPO[nome]["profundidadeDeHeranca"] >= 3 for nome in marcados)
+    assert doc["resumo"]["tiposAcimaDoLimiar"] == sum(1 for t in doc["tipos"] if t["acima"] and not t["gerado"])
+    # so `acima` e a contagem mudam: nenhuma metrica depende do limiar
+    assert [{k: v for k, v in t.items() if k != "acima"} for t in doc["tipos"]] == \
+           [{k: v for k, v in t.items() if k != "acima"} for t in DOC["tipos"]]
+    assert doc["metodos"] == DOC["metodos"] and doc["namespaces"] == DOC["namespaces"]
+
+
+def test_limiar_de_dependencias_usa_o_ce_total_do_tipo():
+    maior = max(DOC["tipos"], key=lambda t: t["ce"])
+    doc = analise.analisar(ESTRUTURA, limiares={"dependenciasDoTipo": maior["ce"] - 1})
+    marcados = [t for t in doc["tipos"] if "dependenciasDoTipo" in t["acima"]]
+    assert marcados and all(t["ce"] >= maior["ce"] for t in marcados)
+    no_limiar = analise.analisar(ESTRUTURA, limiares={"dependenciasDoTipo": maior["ce"]})
+    assert not any("dependenciasDoTipo" in t["acima"] for t in no_limiar["tipos"])   # igual ao limiar nao passa
+
+
+def test_tipo_gerado_acima_do_limiar_fica_marcado_e_fora_da_contagem():
+    gerados = [t["nome"] for t in DOC["tipos"] if t["gerado"]]
+    assert gerados                                                                  # a fixture tem dois
+    doc = analise.analisar(ESTRUTURA, limiares={"dependenciasDoTipo": 0.5, "profundidadeDeHeranca": 1})
+    por_nome = {t["nome"]: t for t in doc["tipos"]}
+    assert all(por_nome[g]["acima"] for g in gerados)
+    assert doc["resumo"]["tiposAcimaDoLimiar"] == sum(1 for t in doc["tipos"] if t["acima"]) - len(gerados)

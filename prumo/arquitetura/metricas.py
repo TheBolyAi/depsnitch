@@ -27,14 +27,18 @@ LIMIAR_PARAMETROS = 5               # "NbParameters > 5" (grave acima de 8)
 LIMIAR_PROFUNDIDADE_DE_HERANCA = 6  # "DIT >= 6": a partir de 6 ja avisa (aqui o limiar entra na conta)
 
 # Os limiares que o repositorio do produto pode trocar no `.prumo.yml` (ADR-0018), com o valor de partida.
-# As chaves sao as do `arquitetura.json`. So entra aqui limiar que alguma lista ou desenho usa de verdade:
-# os de tipo (heranca, dependencias, LCOM) ficam de fora ate existir a lista que os consome.
+# As chaves sao as do `arquitetura.json`, e sao tambem os nomes que aparecem em `acima`, no metodo e no tipo.
+# So entra aqui limiar que alguma lista ou desenho usa de verdade.
 LIMIARES_PADRAO: dict[str, float] = {
     "complexidadeDeFonte": LIMIAR_COMPLEXIDADE_DE_FONTE,
     "complexidadeIl": LIMIAR_COMPLEXIDADE_IL,
     "linhasLogicas": LIMIAR_LINHAS_LOGICAS,
     "parametros": LIMIAR_PARAMETROS,
     "distancia": LIMIAR_DISTANCIA,
+    "profundidadeDeHeranca": LIMIAR_PROFUNDIDADE_DE_HERANCA,
+    "dependenciasDoTipo": LIMIAR_TIPO_CE,
+    "lcom": LIMIAR_LCOM,
+    "lcomHs": LIMIAR_LCOM_HS,
 }
 
 
@@ -159,3 +163,30 @@ def acima_do_limiar(complexidade_de_fonte: int | None, complexidade_il: int, lin
         ("linhasLogicas", linhas_logicas),
         ("parametros", parametros),
     ) if valor is not None and valor > limiares[nome]]
+
+
+def tipo_acima_do_limiar(profundidade_de_heranca: int | None, ce: int, lcom: float | None, lcom_hs: float | None,
+                         metodos_na_coesao: int, campos_na_coesao: int,
+                         limiares: Mapping[str, float] = LIMIARES_PADRAO) -> list[str]:
+    """Em quais dos quatro limiares por tipo o tipo passa. Lista vazia: nada a olhar.
+
+    Cada um segue a frase do NDepend para a metrica:
+
+    - profundidade de heranca: "higher or equal than 6". E o unico em que o proprio limiar ja passa;
+    - dependencias do tipo: "TypeCe > 50";
+    - LCOM e LCOM HS: maior que o limiar, e so em tipo com mais de 10 campos e mais de 10 metodos. Em tipo
+      pequeno o indice salta com um metodo a mais ou a menos, e nao diz nada.
+
+    `None` quer dizer "nao se aplica" ou "nao registrada", e nao passa de limiar nenhum.
+    """
+    grande = campos_na_coesao > LIMIAR_LCOM_CAMPOS and metodos_na_coesao > LIMIAR_LCOM_METODOS
+    acima = []
+    if profundidade_de_heranca is not None and profundidade_de_heranca >= limiares["profundidadeDeHeranca"]:
+        acima.append("profundidadeDeHeranca")
+    if ce > limiares["dependenciasDoTipo"]:
+        acima.append("dependenciasDoTipo")
+    if grande and lcom is not None and lcom > limiares["lcom"]:
+        acima.append("lcom")
+    if grande and lcom_hs is not None and lcom_hs > limiares["lcomHs"]:
+        acima.append("lcomHs")
+    return acima

@@ -43,6 +43,10 @@ arquitetura:
     complexidade_il: 20
     linhas_logicas: 20
     parametros: 5
+    profundidade_de_heranca: 6
+    dependencias_do_tipo: 50
+    lcom: 0.8
+    lcom_hs: 1.0
     distancia: 0.7
 
 timeouts:

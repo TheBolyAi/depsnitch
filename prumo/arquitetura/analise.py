@@ -85,7 +85,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
     # ---- tipos
     nivel_tipo = grafo.niveis(usa_dentro, {n: bool(usa_fora[n]) for n in tipo_info})
     rank_tipo = grafo.rank(usa_dentro)
-    tipos = [_metricas_do_tipo(t, usado_por[nome], usa_dentro[nome], usa_fora[nome], nivel_tipo[nome], rank_tipo[nome])
+    tipos = [_metricas_do_tipo(t, usado_por[nome], usa_dentro[nome], usa_fora[nome], nivel_tipo[nome], rank_tipo[nome], limiares)
              for nome, t in sorted(tipo_info.items())]
 
     # ---- pacotes (assembly e namespace): a mesma conta, mudando so o agrupamento
@@ -115,6 +115,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
             "namespaces": len(namespaces),
             "tipos": len(tipos),
             "tiposGerados": sum(1 for t in tipos if t["gerado"]),
+            "tiposAcimaDoLimiar": sum(1 for t in tipos if t["acima"] and not t["gerado"]),
             "metodos": sum(t["metodos"] for t in tipos),
             "metodosAcimaDoLimiar": sum(1 for m in metodos if not m["gerado"]),
             "pontosDeSequencia": sum(t["pontosDeSequencia"] for t in tipos),
@@ -136,7 +137,8 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
     }
 
 
-def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fora: set, nivel, rank: float) -> dict:
+def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fora: set, nivel, rank: float,
+                      limiares: Mapping[str, float] = metricas.LIMIARES_PADRAO) -> dict:
     """Metricas de um tipo.
 
     LCOM e LCOM HS seguem o NDepend ("Code Metrics Definitions", relida em 26/11/2026):
@@ -172,6 +174,9 @@ def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fo
         {m["nome"]: m["metodosChamados"] for m in de_instancia},
     ) if de_instancia and campos else None
 
+    ce = len(usa_dentro) + len(usa_fora)
+    lcom, lcom_hs = _r(metricas.lcom(len(metodos_lcom), acessos)), _r(metricas.lcom_hs(len(metodos_lcom), acessos))
+
     return {
         "nome": t["nome"],
         "namespace": t["namespace"],
@@ -185,7 +190,7 @@ def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fo
         "arquivo": t["arquivo"],
         "linha": t["linha"],
         "ca": len(usado_por),
-        "ce": len(usa_dentro) + len(usa_fora),
+        "ce": ce,
         "ceNoProduto": len(usa_dentro),
         "metodos": len(metodos),
         "campos": len(campos),
@@ -196,12 +201,16 @@ def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fo
                                          if m.get("complexidadeDeFonte") is not None), default=None),
         "metodosNaCoesao": len(metodos_lcom),
         "camposNaCoesao": len(campos_lcom),
-        "lcom": _r(metricas.lcom(len(metodos_lcom), acessos)),
-        "lcomHs": _r(metricas.lcom_hs(len(metodos_lcom), acessos)),
+        "lcom": lcom,
+        "lcomHs": lcom_hs,
         "gruposDeCoesao": grupos,
         "profundidadeDeHeranca": t.get("profundidadeDeHeranca"),
         "nivel": nivel,
         "rank": _r(rank),
+        # Em quais limiares de tipo ele passa (ADR-0018). A comparacao usa o numero como esta gravado acima,
+        # arredondado: quem le o arquivo tem de conseguir refazer a conta com o que esta nele.
+        "acima": metricas.tipo_acima_do_limiar(t.get("profundidadeDeHeranca"), ce, lcom, lcom_hs,
+                                               len(metodos_lcom), len(campos_lcom), limiares),
     }
 
 

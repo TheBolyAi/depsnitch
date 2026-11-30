@@ -466,5 +466,27 @@ pode declarar os seus em `arquitetura.limiares`. Quem não declara fica com os d
 **O que não pode mudar:** sem o bloco, `metodos`, `resumo`, as zonas e todo o resto do `arquitetura.json` saem
 iguais aos de antes. A única diferença é a chave `limiares`, que passa a existir.
 
-Ficam fixos nesta entrega os limiares por tipo (profundidade de herança, dependências do tipo, LCOM e LCOM HS):
-o prumo ainda não tem lista que os use, e chave aceita sem efeito seria promessa falsa.
+Na primeira entrega (`167523f`) os limiares por tipo ficaram fixos, porque nenhuma lista os usava. A segunda
+entrega, abaixo, cria a lista e libera as quatro chaves.
+
+### Tipos acima do limiar (2026-11-30, AB#10892, ADR-0018)
+
+Escrito antes do código. Aprovado pelo Daniel em 30/11 ("Siga com a 1").
+
+| o quê | antes | depois |
+|---|---|---|
+| `.prumo.yml`, `arquitetura.limiares` | cinco chaves | mais quatro: `profundidade_de_heranca`, `dependencias_do_tipo`, `lcom`, `lcom_hs` |
+| `arquitetura.json`, `limiares` | cinco números | nove: entram `profundidadeDeHeranca` (6), `dependenciasDoTipo` (50), `lcom` (0,8) e `lcomHs` (1) |
+| `arquitetura.json`, cada tipo | sem o campo | `acima`: em quais desses quatro limiares o tipo passa. Lista vazia quando não passa de nenhum |
+| `arquitetura.json`, `resumo` | sem o campo | `tiposAcimaDoLimiar`: quantos tipos passam de algum, sem contar os gerados por ferramenta |
+| relatório, aba Arquitetura | três listas de tipos | mais o cartão "Tipos acima do limiar", com o número que passou em destaque, sem os gerados |
+| relatório, lista "Tipos que mais dependem de outros" | "Acima de 50" escrito no texto | o número da corrida |
+
+Como cada limiar de tipo é lido (definições do NDepend, "Code Metrics Definitions"):
+
+- `profundidadeDeHeranca`: passa quem tem o limiar **ou mais** ("higher or equal than 6"). É o único que inclui o próprio número;
+- `dependenciasDoTipo`: passa quem tem `ce` maior que o limiar ("TypeCe > 50");
+- `lcom` e `lcomHs`: passa quem tem o número maior que o limiar **e** mais de 10 campos e mais de 10 métodos. Os campos
+  e os métodos contados são os que entraram na conta da coesão (`camposNaCoesao`, `metodosNaCoesao`). Os 10 são fixos.
+
+**O que não pode mudar:** nenhuma métrica, e nada do que já existia nos tipos, pacotes, métodos e ciclos. Só entram os campos novos.

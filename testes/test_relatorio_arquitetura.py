@@ -193,8 +193,15 @@ def test_o_relatorio_diz_o_limiar_que_a_corrida_usou():
 
 
 def test_documento_gravado_antes_dos_limiares_ainda_vira_relatorio():
+    """Sem `limiares` no documento e sem `acima` nos tipos: valem os de partida, e o cartao de tipos nao aparece,
+    porque dizer "nenhum tipo passa" sem ter olhado seria mentira."""
     antigo = {k: v for k, v in DOC.items() if k != "limiares"}
-    assert RA.secao(antigo) == HTML
+    antigo["tipos"] = [{k: v for k, v in t.items() if k != "acima"} for t in DOC["tipos"]]
+    html = RA.secao(antigo)
+    assert "Tipos acima do limiar" not in html and "Tipos acima do limiar" in HTML
+    assert "complexidade de fonte acima de 15" in RA.metodos_que_merecem_olhar(
+        [_metodo_de_lista("N.Grande", "Enrolado()", ["complexidadeDeFonte"])], limiares=antigo.get("limiares"))
+    assert html == HTML.replace(RA.tipos_acima_do_limiar(DOC["tipos"]), "")
 
 
 def test_limiar_de_distancia_aparece_no_desenho_e_na_tabela():
@@ -202,3 +209,45 @@ def test_limiar_de_distancia_aparece_no_desenho_e_na_tabela():
     html = RA.secao(doc)
     assert "acima de 0,5 merece olhar" in html and "acima de 0,7 merece olhar" in HTML
     assert html.count("arq-selo arq-") > HTML.count("arq-selo arq-")   # Fx.Nucleo.Dominio saiu do equilibrio
+
+
+# ------------------------------------------------------------------ tipos acima do limiar (AB#10892, ADR-0018)
+def _tipo_acima(nome, acima, gerado=False, heranca=2, ce=12, lcom=0.4, lcom_hs=0.5):
+    return {**_tipo_de_lista(nome, 3, gerado=gerado), "profundidadeDeHeranca": heranca, "ce": ce, "lcom": lcom, "lcomHs": lcom_hs,
+            "acima": acima}
+
+
+def test_tipos_acima_do_limiar_destaca_o_numero_que_passou_e_omite_os_gerados():
+    html = RA.tipos_acima_do_limiar([
+        _tipo_acima("Dominio.Tudo", ["dependenciasDoTipo", "lcom"], ce=73, lcom=0.91),
+        _tipo_acima("Cliente.Canal", ["dependenciasDoTipo"], gerado=True, ce=140),
+        _tipo_acima("Tela.Base", ["profundidadeDeHeranca"], heranca=7, lcom=None),
+        _tipo_acima("Dominio.Pedido", []),
+    ])
+    assert "<b>2 tipo(s)</b>" in html and "Cliente.<wbr>Canal" not in html and "Dominio.<wbr>Pedido" not in html
+    assert "<b class='arq-acima'>73</b>" in html and "<b class='arq-acima'>0,91</b>" in html and "<b class='arq-acima'>7</b>" in html
+    assert "<td class='num'>12</td>" in html                         # dependencias de Tela.Base nao passou: sem destaque
+    assert "<td class='num'>—</td>" in html                          # lcom que nao se aplica: travessao
+    assert html.index("Dominio.<wbr>Tudo") < html.index("Tela.<wbr>Base")   # quem passa de mais limiares vem primeiro
+    assert "6 ou mais classes base, mais de 50 dependências, LCOM acima de 0,8 ou LCOM HS acima de 1." in html
+    assert "São os limiares do NDepend." in html
+
+
+def test_tipos_acima_do_limiar_diz_o_limiar_que_a_corrida_usou():
+    html = RA.tipos_acima_do_limiar([_tipo_acima("Dominio.Tudo", ["dependenciasDoTipo"], ce=40)],
+                                    limiares={"dependenciasDoTipo": 30, "profundidadeDeHeranca": 4})
+    assert "4 ou mais classes base, mais de 30 dependências" in html
+    assert "declarou no <code>.prumo.yml</code>; os do NDepend são 6, 50, 0,8 e 1, na mesma ordem." in html
+    assert "Acima de 30 no total é dependência demais." in RA.tipos_que_merecem_olhar(
+        [_tipo_de_lista("Dominio.Pedido", 7)], limiar_de_dependencias=30)
+
+
+def test_sem_tipo_acima_do_limiar_o_relatorio_diz_isso():
+    assert "Nenhum tipo passa dos limiares" in RA.tipos_acima_do_limiar([_tipo_acima("Dominio.Pedido", [])])
+    assert "Nenhum tipo passa dos limiares" in HTML                   # a fixture nao tem tipo acima
+
+
+def test_lista_longa_de_tipos_mostra_os_primeiros_e_diz_onde_esta_o_resto():
+    html = RA.tipos_acima_do_limiar([_tipo_acima(f"N.T{i:02}", ["dependenciasDoTipo"], ce=60 + i) for i in range(20)])
+    assert "<b>20 tipo(s)</b>" in html and "Aparecem os 15 primeiros" in html
+    assert "N.<wbr>T19" in html and "N.<wbr>T04" not in html          # os de maior dependencia primeiro

@@ -145,14 +145,23 @@ def test_a_copia_funciona_com_head_solto(repo, tmp_path):
 # ------------------------------------------------------------------ limiares de arquitetura (AB#10892, ADR-0018)
 def test_sem_o_bloco_valem_os_limiares_de_partida():
     perfil = C.ler(MINIMO, ETAPAS)
-    assert C.limiares_de_arquitetura(perfil) == {
-        "complexidadeDeFonte": 15, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5, "distancia": 0.7}
+    assert C.limiares_de_arquitetura(perfil) == {"complexidadeDeFonte": 15, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5, "distancia": 0.7,
+        "profundidadeDeHeranca": 6, "dependenciasDoTipo": 50, "lcom": 0.8, "lcomHs": 1.0}
 
 
 def test_limiar_declarado_troca_so_o_dele():
-    perfil = C.ler(MINIMO + "arquitetura:\n  limiares:\n    complexidade_de_fonte: 10\n    distancia: 0.5\n", ETAPAS)
+    perfil = C.ler(MINIMO + "arquitetura:\n  limiares:\n    complexidade_de_fonte: 10\n    distancia: 0.5\n"
+                            "    dependencias_do_tipo: 30\n    lcom_hs: 0.9\n", ETAPAS)
     assert C.limiares_de_arquitetura(perfil) == {
-        "complexidadeDeFonte": 10, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5, "distancia": 0.5}
+        "complexidadeDeFonte": 10, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5, "distancia": 0.5,
+        "profundidadeDeHeranca": 6, "dependenciasDoTipo": 30, "lcom": 0.8, "lcomHs": 0.9}
+
+
+def test_as_nove_chaves_do_arquivo_tem_limiar_de_partida_e_vice_versa():
+    """Chave aceita sem limiar por tras seria promessa falsa; limiar sem chave nao poderia ser trocado."""
+    from prumo.arquitetura import metricas
+    assert sorted(C.LIMIARES_DE_ARQUITETURA.values()) == sorted(metricas.LIMIARES_PADRAO)
+    assert len(C.LIMIARES_DE_ARQUITETURA) == 9
 
 
 def test_bloco_vazio_e_o_mesmo_que_nao_ter_bloco():
@@ -166,8 +175,11 @@ def test_bloco_vazio_e_o_mesmo_que_nao_ter_bloco():
     ("arquitetura:\n  camadas: {}\n", "chaves desconhecidas em arquitetura: camadas"),
     # nome errado nao pode ser ignorado: o dev acharia que apertou a regua
     ("arquitetura:\n  limiares:\n    complexidade: 10\n", "limiares desconhecidos em arquitetura.limiares: complexidade "),
-    # limiar de tipo ainda nao tem lista que o use: nao e aceito sem efeito
-    ("arquitetura:\n  limiares:\n    lcom: 0.9\n", "limiares desconhecidos em arquitetura.limiares: lcom"),
+    # o nome do codigo (TypeCe) nao e o nome publico
+    ("arquitetura:\n  limiares:\n    tipo_ce: 40\n", "limiares desconhecidos em arquitetura.limiares: tipo_ce"),
+    ("arquitetura:\n  limiares:\n    lcom: 1.2\n", "arquitetura.limiares.lcom vai de 0 a 1"),
+    ("arquitetura:\n  limiares:\n    lcom_hs: 2.5\n", "arquitetura.limiares.lcom_hs vai de 0 a 2"),
+    ("arquitetura:\n  limiares:\n    profundidade_de_heranca: 0\n", "numero maior que zero"),
     ("arquitetura:\n  limiares:\n    parametros: 0\n", "arquitetura.limiares.parametros tem de ser um numero maior que zero"),
     ("arquitetura:\n  limiares:\n    parametros: -3\n", "numero maior que zero"),
     ("arquitetura:\n  limiares:\n    parametros: cinco\n", "numero maior que zero"),

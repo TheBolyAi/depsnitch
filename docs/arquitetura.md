@@ -38,7 +38,8 @@ No relatório HTML, a aba **Arquitetura** mostra, nesta ordem:
 2. **Matriz de dependência entre namespaces:** cada linha usa as colunas marcadas. Num código em camadas tudo fica abaixo da diagonal; célula vermelha com `↺` é dependência para trás, parte de um ciclo.
 3. **Grafo de dependência:** quem usa à esquerda, quem é usado à direita. Entre assemblies sempre; entre namespaces só até 30, porque acima disso vira um novelo e a matriz mostra o mesmo.
 4. **Ciclos** e três listas de **tipos que merecem olhar**: os mais usados, os que mais dependem de outros e os que juntam coisas que não conversam.
-5. **Métodos que merecem olhar:** os que passam de algum limiar de complexidade, tamanho ou número de parâmetros, com o número que passou em destaque.
+5. **Tipos acima do limiar:** os que passam de algum limiar de herança, dependências ou coesão, com o número que passou em destaque.
+6. **Métodos que merecem olhar:** os que passam de algum limiar de complexidade, tamanho ou número de parâmetros, com o número que passou em destaque.
 
 Os desenhos são SVG dentro do próprio arquivo: abrem sem internet e acompanham o tema claro ou escuro.
 
@@ -81,6 +82,20 @@ Há também `instabilidade`, `distancia` e `zona` sem o sufixo. São os mesmos c
 | `nivel` | camada | vazio: o tipo está num ciclo ou depende de um |
 | `profundidadeDeHeranca` | quantas classes base o tipo tem, contando `object` | 1 é quem só herda de `object`; 6 ou mais é herança funda demais. Vazio em interface, enum e delegate, e quando a classe base não foi achada em disco |
 | `rank` | importância pelo grafo: sobe quando muitos dependem dele, ou quando tipos importantes dependem | média 1; os maiores são onde um defeito se espalha mais |
+| `acima` | em quais limiares de tipo ele passa | lista vazia: não passa de nenhum. Ver a tabela abaixo |
+
+**Quando um tipo entra em `acima`.** São quatro limiares, cada um lido como o NDepend escreve:
+
+| nome em `acima` | campo comparado | passa quando | limiar de partida |
+|---|---|---|---|
+| `profundidadeDeHeranca` | `profundidadeDeHeranca` | é **igual ou maior** que o limiar | 6 |
+| `dependenciasDoTipo` | `ce` | é maior que o limiar | 50 |
+| `lcom` | `lcom` | é maior que o limiar, **e** o tipo tem mais de 10 campos e mais de 10 métodos | 0,8 |
+| `lcomHs` | `lcomHs` | é maior que o limiar, com a mesma condição de tamanho | 1 |
+
+- A profundidade de herança é o único em que o próprio número do limiar já passa.
+- Os campos e os métodos da condição de tamanho são `camposNaCoesao` e `metodosNaCoesao`, os mesmos que entram na conta. Os dois 10 são fixos.
+- Tipo gerado por ferramenta também recebe `acima`, mas não aparece no relatório nem conta em `resumo.tiposAcimaDoLimiar`.
 
 ### Por método
 
@@ -107,15 +122,22 @@ Lambda e função local contam no método que os contém.
 
 ### Trocar os limiares
 
-Os limiares de partida são os do NDepend. O repositório do produto pode trocar cinco deles no `.prumo.yml`:
+Os limiares de partida são os do NDepend. O repositório do produto pode trocar os nove no `.prumo.yml`:
 
 ```yaml
 arquitetura:
   limiares:
+    # por método
     complexidade_de_fonte: 10    # padrão 15
     complexidade_il: 20          # padrão 20
     linhas_logicas: 30           # padrão 20
     parametros: 5                # padrão 5
+    # por tipo
+    profundidade_de_heranca: 6   # padrão 6; passa quem tem 6 ou mais
+    dependencias_do_tipo: 50     # padrão 50; compara com o campo "ce" do tipo
+    lcom: 0.8                    # padrão 0.8; vai de 0 a 1
+    lcom_hs: 1.0                 # padrão 1.0; vai de 0 a 2
+    # por assembly e por namespace
     distancia: 0.7               # padrão 0.7; vai de 0 a 1
 ```
 
@@ -124,20 +146,18 @@ Passo a passo:
 1. Abra o `.prumo.yml` na raiz do repositório do produto.
 2. Acrescente o bloco `arquitetura`, só com os limiares que quer trocar. Os outros ficam no padrão.
 3. Faça commit. O prumo lê o arquivo do commit analisado, não o que está só no disco.
-4. Rode o prumo. Na aba Arquitetura, a lista "Métodos que merecem olhar" diz os números usados e avisa que não são os do NDepend.
+4. Rode o prumo. Na aba Arquitetura, os cartões "Tipos acima do limiar" e "Métodos que merecem olhar" dizem os números usados e avisam que não são os do NDepend.
 
 O que muda e o que não muda:
 
-- **Muda** quais métodos entram em `metodos` e em que zona cada pacote cai (`zona` e `zonaNoProduto`).
+- **Muda** quais métodos entram em `metodos`, o `acima` de cada tipo e em que zona cada pacote cai (`zona` e `zonaNoProduto`).
 - **Não muda** nenhuma métrica: a complexidade, a distância e os outros números são os mesmos com qualquer limiar.
 - **Não reprova a corrida.** Limiar serve para escolher onde olhar; a etapa continua sendo de aviso.
-- Passar do limiar é ser **maior** que ele. Com `complexidade_de_fonte: 10`, o método com 10 não entra; o com 11 entra.
+- Passar do limiar é ser **maior** que ele. Com `complexidade_de_fonte: 10`, o método com 10 não entra; o com 11 entra. A exceção é `profundidade_de_heranca`: com 6, o tipo com 6 classes base já entra.
 
-O `arquitetura.json` grava em `limiares` os cinco números da corrida, declarados ou não, com os nomes dos campos do próprio JSON (`complexidadeDeFonte`, `complexidadeIl`, `linhasLogicas`, `parametros`, `distancia`).
+O `arquitetura.json` grava em `limiares` os nove números da corrida, declarados ou não, em camelCase: `complexidadeDeFonte`, `complexidadeIl`, `linhasLogicas`, `parametros`, `profundidadeDeHeranca`, `dependenciasDoTipo`, `lcom`, `lcomHs` e `distancia`. São os mesmos nomes que aparecem em `acima`.
 
-Nome de limiar errado, ou valor que não é número maior que zero, é erro de configuração: o prumo para com código 3 e diz qual chave corrigir. Com `--perfil` (forma antiga), a etapa `estrutura` sai **falhou** com o mesmo motivo, antes do build.
-
-Os limiares por tipo (profundidade de herança, dependências do tipo, LCOM) ainda não podem ser trocados: o prumo ainda não tem lista que os use.
+Nome de limiar errado, valor que não é número maior que zero, ou valor acima do teto da métrica (`distancia` e `lcom` até 1, `lcom_hs` até 2) é erro de configuração: o prumo para com código 3 e diz qual chave corrigir. Com `--perfil` (forma antiga), a etapa `estrutura` sai **falhou** com o mesmo motivo, antes do build.
 
 ### Ciclos
 
