@@ -371,7 +371,10 @@ A conta fecha: `violacoes` + `ligacoesEmExcecao` + `ligacoesDeGerados` é o tota
 
 ## Barrar o merge: o gate G3
 
-Até aqui o prumo mostra. Com o gate `G3` ele **barra**: a corrida sai reprovada quando a branch cria uma dependência proibida.
+Até aqui o prumo mostra. Com o gate `G3` ele **barra**: a corrida sai reprovada quando a branch piora a arquitetura. Ele olha duas coisas:
+
+- **dependência proibida nova**, pelas regras que você declarou em `proibido`;
+- **namespace que entrou em ciclo**, que não depende de regra nenhuma ([`arquitetura.md`](arquitetura.md), "Ciclo novo").
 
 ### Por que ligar
 
@@ -385,7 +388,7 @@ O `G3` foi desenhado para ser ligado num produto que **já tem** violações:
 
 ### Passo a passo
 
-**1. Tenha as camadas e ao menos uma regra** em `arquitetura.proibido` (as duas partes anteriores deste guia). Sem regra, o prumo recusa o arquivo: um gate sem o que conferir passaria sempre.
+**1. Declare as camadas e as regras** em `arquitetura.proibido` (as duas partes anteriores deste guia). O gate funciona sem elas, mas aí confere só os ciclos entre namespaces.
 
 **2. Confira que a etapa `estrutura` roda.** Se o seu `.prumo.yml` não tem a chave `etapas`, ela já roda. Se tem, `estrutura` precisa estar na lista.
 
@@ -418,8 +421,8 @@ python -m prumo executar
 
 | estado | quando | o que fazer |
 |---|---|---|
-| **PASSOU** | a branch não criou nenhuma ligação proibida. Pode haver violação antiga; ela não conta | nada. O motivo diz quantas já existiam e quantas a branch corrigiu |
-| **REPROVADO** (código 1) | a branch criou ao menos uma ligação proibida | o cartão do gate lista cada uma, com arquivo e linha. Desfaça a dependência, ou declare a exceção com o motivo, e rode de novo |
+| **PASSOU** | a branch não criou nenhuma ligação proibida e não pôs nenhum namespace em ciclo. Pode haver violação e ciclo antigos; eles não contam | nada. O motivo diz quantas já existiam e quantas a branch corrigiu |
+| **REPROVADO** (código 1) | a branch criou ao menos uma ligação proibida, ou pôs ao menos um namespace em ciclo | o cartão do gate lista cada uma. Ligação (`NOVA:`): desfaça a dependência, ou declare a exceção com o motivo. Ciclo (`CICLO NOVO:`): corte uma das setas; o passo a passo está em [`arquitetura.md`](arquitetura.md), "Ciclo novo". Não há exceção para ciclo |
 | **NÃO EXECUTADO** (código 4) | o prumo não conseguiu comparar | leia o motivo no cartão. A tabela abaixo traz os casos |
 
 Motivos de **NÃO EXECUTADO**:
@@ -459,7 +462,11 @@ Cada corrigida cobre uma nova só. E o tipo usado tem de ser o mesmo: tirar a li
 
 **Posso deixar o G3 desligado e só olhar o relatório?** Pode. Sem `G3` em `politica.regras`, nada muda: a regra quebrada continua aparecendo como achado.
 
-**O gate olha ciclo entre namespaces ou limiar de complexidade?** Ainda não. Hoje ele olha só dependência proibida.
+**O gate olha ciclo entre namespaces?** Olha. O namespace que entra em ciclo na sua branch reprova, mesmo sem regra declarada. O ciclo que já existia não.
+
+**E limiar de complexidade?** Ainda não.
+
+**Posso abrir exceção para um ciclo?** Não. A exceção é das regras de dependência proibida.
 
 ## Deu erro
 
@@ -479,7 +486,6 @@ O prumo prefere parar a seguir com uma declaração que não bate. A mensagem di
 | `arquitetura.proibido, regra 1: de e para sao obrigatorios` | faltou `de` ou `para`, ou um deles está vazio | cada regra precisa dos dois |
 | `arquitetura.proibido, regra 1: api aparece em de e em para` | a mesma camada dos dois lados | regra é entre camadas diferentes; dentro de uma camada tudo é permitido |
 | `arquitetura.proibido tem de ser uma lista de regras` | faltou o `-` antes de `de:` | cada regra começa com `- de:` |
-| `politica.regras tem G3, mas arquitetura.proibido nao declara nenhuma dependencia proibida` | o gate foi ligado sem nenhuma regra | declare ao menos uma regra em `proibido`, ou tire o `G3` |
 | `arquitetura.proibido, regra 1, excecao 1: falta motivo` | a exceção está sem `motivo`, ou com ele vazio | escreva por que aquele tipo pode quebrar a regra |
 | `regra 1, excecao 1: falta tipo` | a exceção está sem `tipo` | ponha o nome completo do tipo que usa |
 | `'Loja.Api.*' tem '*'. Excecao e para um tipo, pelo nome completo` | `*` no nome do tipo | uma exceção por tipo; se são muitos, reveja a regra |

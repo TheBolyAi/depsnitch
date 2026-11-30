@@ -78,10 +78,13 @@ def achados_da_analise(doc: dict) -> list[Achado]:
                  f"{r['ciclosDeNamespace']} ciclo(s) entre namespaces, {r['ciclosDeTipo']} entre tipos. "
                  "Os numeros por assembly, namespace e tipo estao no arquivo arquitetura.json desta corrida."),
     )]
+    entraram = set((doc.get("comparacao") or {}).get("namespacesQueEntraramEmCiclo") or [])
+    comparado = (doc.get("comparacao") or {}).get("estado") == "comparado"
     for ciclo in doc["ciclos"]["namespaces"]:
+        novos = f" ({len(entraram & set(ciclo))} entraram nesta branch)" if comparado and "namespacesQueEntraramEmCiclo" in doc["comparacao"] else ""
         achados.append(Achado(
             NOME, CATEGORIA, Severidade.MEDIA,
-            f"Ciclo entre {len(ciclo)} namespaces: {', '.join(ciclo[:4])}{'...' if len(ciclo) > 4 else ''}",
+            f"Ciclo entre {len(ciclo)} namespaces: {', '.join(ciclo[:4])}{'...' if len(ciclo) > 4 else ''}{novos}",
             regra="ciclo-de-namespace",
             detalhe=("Estes namespaces dependem uns dos outros em circulo: nenhum pode ser entendido, testado ou "
                      "movido sem os outros. Lista completa: " + ", ".join(ciclo))[:900],

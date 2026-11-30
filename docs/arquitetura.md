@@ -1,6 +1,6 @@
 # Análise de arquitetura (etapa `estrutura`)
 
-A etapa `estrutura` lê o produto **já compilado** e responde três perguntas: quem depende de quem, onde há ciclo e quais partes estão amarradas demais. Sozinha ela é de aviso. Ela só entra em gate se o repositório ligar o `G3`, que reprova a dependência proibida que a branch cria ([`camadas.md`](camadas.md)).
+A etapa `estrutura` lê o produto **já compilado** e responde três perguntas: quem depende de quem, onde há ciclo e quais partes estão amarradas demais. Sozinha ela é de aviso. Ela só entra em gate se o repositório ligar o `G3`, que reprova a dependência proibida e o ciclo entre namespaces que a branch cria ([`camadas.md`](camadas.md)).
 
 Vale só para .NET 6 ou mais novo.
 
@@ -182,6 +182,45 @@ Cada regra quebrada vira um achado de severidade média (`dependencia-proibida`)
 
 Ciclo entre **tipos** de um mesmo namespace é comum e muitas vezes aceitável (entidades com navegação nos dois sentidos). Ciclo entre **namespaces** é o que cobra o preço: é ele que vira aviso no relatório.
 
+### Ciclo novo: o que a sua branch mudou
+
+Um produto antigo costuma ter ciclos, e desfazer um ciclo é trabalho de semanas. O que dá para garantir a partir de hoje é que **nenhum namespace novo entre em ciclo**.
+
+O prumo compara a sua branch com o commit de onde ela saiu (ver "Linha de base", abaixo) e responde, para cada namespace: **ele estava em algum ciclo antes?**
+
+| situação | é ciclo novo? |
+|---|---|
+| o namespace não estava em ciclo nenhum e agora está | **sim** |
+| o namespace já estava em ciclo e continua | não |
+| o ciclo dele ganhou um vizinho | não para ele; **sim** para o vizinho, se o vizinho não estava em ciclo |
+| dois ciclos que já existiam viraram um só | não: todos já estavam em ciclo |
+| o namespace saiu de ciclo | não. Aparece como "saiu de ciclo" |
+
+A pergunta é por namespace de propósito. Quem herdou um novelo não é culpado por ele; quem põe um namespace limpo dentro do novelo é.
+
+**Como aparece no relatório**, no cartão "Ciclos":
+
+```
+↺ 2 namespaces   Loja.Pedidos, Loja.Entregas (entrou nesta branch)
+
+Esta branch pôs 1 namespace(s) em ciclo: Loja.Entregas. 4 já estava(m) em ciclo no commit base.
+```
+
+**Como desfazer um ciclo que você acabou de criar.** O ciclo existe porque `A` usa `B` e `B` usa `A`. Uma das duas setas é a que você acrescentou:
+
+1. Na matriz de dependência do relatório, ache a célula vermelha com `↺` entre os dois namespaces. Ela mostra quantos tipos fazem a ligação.
+2. Veja qual das duas direções é nova. Em geral é a que vai do namespace mais básico para o mais específico: o domínio passando a conhecer a tela, o modelo passando a conhecer o serviço.
+3. Corte essa seta. Os três jeitos mais comuns:
+   - mover o tipo para o namespace de quem o usa;
+   - criar uma interface no namespace básico e implementar no específico;
+   - passar o dado por parâmetro, em vez de o tipo básico buscar no específico.
+
+No `arquitetura.json`, o campo `comparacao` traz `namespacesQueEntraramEmCiclo` e `namespacesQueSairamDeCiclo` (as listas) e `namespacesQueJaEstavamEmCiclo` (quantos). Sem linha de base, os três não existem.
+
+**O ciclo novo reprova a corrida** se o repositório ligou o gate `G3` ([`camadas.md`](camadas.md), "Barrar o merge: o gate G3"). Sem o gate, ele só aparece.
+
+Renomear um namespace que está em ciclo faz o nome novo "entrar" e o antigo "sair". Para o binário é outro namespace, e o gate reprova. Ciclo entre tipos não entra nesta comparação.
+
 ## Linha de base
 
 A linha de base responde a uma pergunta: **o que esta branch mudou na arquitetura?** Para responder, o prumo precisa saber como o produto estava antes da branch.
@@ -198,7 +237,7 @@ A linha de base responde a uma pergunta: **o que esta branch mudou na arquitetur
 
 O passo 5 é o que torna a comparação justa: se você apertou um limiar ou criou uma regra na branch, a base é medida com a mesma régua.
 
-Com as duas arquiteturas lado a lado, o prumo **compara** as regras de dependência proibida: cada ligação que quebra uma regra sai marcada como nova (a branch criou) ou existente (a branch herdou), e o que saiu aparece como corrigido. Como ler isso está em [`camadas.md`](camadas.md), "O que a sua branch mudou". Ciclos e limiares ainda não são comparados. Para a ligação nova reprovar a corrida, o repositório liga o gate `G3` ([`camadas.md`](camadas.md), "Barrar o merge: o gate G3").
+Com as duas arquiteturas lado a lado, o prumo **compara** as regras de dependência proibida: cada ligação que quebra uma regra sai marcada como nova (a branch criou) ou existente (a branch herdou), e o que saiu aparece como corrigido. Como ler isso está em [`camadas.md`](camadas.md), "O que a sua branch mudou". Ele compara também os **ciclos entre namespaces**: quem entrou em ciclo nesta branch e quem saiu ("Ciclo novo", acima). Limiares ainda não são comparados. Para a ligação nova ou o ciclo novo reprovarem a corrida, o repositório liga o gate `G3` ([`camadas.md`](camadas.md), "Barrar o merge: o gate G3").
 
 ### O que você vê
 
@@ -215,7 +254,7 @@ No terminal e no relatório, aba **Arquitetura**, logo abaixo dos números:
 
 **Sem linha de base não é erro.** A análise do seu commit sai inteira, e o relatório diz que nada foi comparado. O prumo nunca finge que comparou.
 
-No `arquitetura.json`, o campo `comparacao` diz se houve comparação (`comparado` ou `semBase`) e os totais de ligações novas, existentes e corrigidas. O campo `linhaDeBase` traz o resto: `estado` (`comBase` ou `semBase`) e, conforme o caso, `commit`, `ramo`, `origem` (`cache` ou `calculada`) ou `motivo`.
+No `arquitetura.json`, o campo `comparacao` diz se houve comparação (`comparado` ou `semBase`), os totais de ligações novas, existentes e corrigidas, e os namespaces que entraram e saíram de ciclo. O campo `linhaDeBase` traz o resto: `estado` (`comBase` ou `semBase`) e, conforme o caso, `commit`, `ramo`, `origem` (`cache` ou `calculada`) ou `motivo`.
 
 ### Quanto custa
 

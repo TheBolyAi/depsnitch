@@ -195,20 +195,21 @@ Projeto de teste, para o prumo, é um `.csproj` que referencia `Microsoft.NET.Te
 
 Isso existe porque o gitleaks já respondeu "0 achados" com a imagem inexistente e numa pasta sem `.git`.
 
-### G3: dependência proibida nova
+### G3: a arquitetura não piorou
 
-Decisão: ADR-0024. Olha as regras de `arquitetura.proibido` e a comparação com o commit base. Guia do dev: `docs/camadas.md`, "Barrar o merge: o gate G3".
+Decisões: ADR-0024 e ADR-0025. Compara com o commit base duas coisas: as regras de `arquitetura.proibido` e os ciclos entre namespaces. Guia do dev: `docs/camadas.md`, "Barrar o merge: o gate G3".
 
 | estado | quando |
 |---|---|
-| **REPROVADO** | a branch criou ao menos uma ligação que quebra uma regra de dependência proibida e que não existia no commit base |
+| **REPROVADO** | a branch criou ao menos uma ligação que quebra uma regra de dependência proibida e que não existia no commit base; ou pôs em ciclo ao menos um namespace que não estava em ciclo nenhum no commit base |
 | **NÃO EXECUTADO** | a etapa `estrutura` não rodou ou não terminou ok; não há linha de base (commit na própria branch principal, base que não compila, repositório sem branch principal); o `arquitetura.json` não tem as regras |
-| **PASSOU** | as regras foram conferidas contra o commit base e a branch não criou nenhuma ligação proibida. Violação que já existia não reprova |
+| **PASSOU** | as regras e os ciclos foram conferidos contra o commit base, e a branch não criou ligação proibida nem pôs namespace em ciclo. Violação e ciclo que já existiam não reprovam |
 
 - **Renomeação não reprova.** A ligação nova que tem, na mesma regra, uma corrigida com o mesmo tipo usado é tratada como renomeação; o cartão do gate diz quais.
-- `G3` em `politica.regras` sem nenhuma regra em `arquitetura.proibido` é perfil inválido (código 3).
+- `G3` funciona sem nenhuma regra em `arquitetura.proibido`: confere só os ciclos.
+- Ciclo que cresceu só reprova pelo namespace que entrou. Não há exceção para ciclo.
 - Com `G3` ligado, a etapa `estrutura` deixa de ser só aviso: se ela não termina ok, o gate fica NÃO EXECUTADO (código 4), e não "aviso incompleto" (código 2).
-- O `G3` não olha ciclo entre namespaces nem limiar de métrica.
+- O `G3` não olha ciclo entre tipos nem limiar de métrica.
 
 ### Código de saída
 

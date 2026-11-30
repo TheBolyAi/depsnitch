@@ -33,7 +33,8 @@ def test_ligacao_que_nao_estava_na_base_e_nova_e_a_que_estava_e_existente():
     (regra,) = doc["regrasDeCamada"]
     assert [(l["de"], l["estado"]) for l in regra["ligacoes"]] == [("A.Antigo", "existente"), ("A.Novo", "nova")]
     assert regra["novas"] == 1 and regra["corrigidas"] == []
-    assert doc["comparacao"] == {"estado": "comparado", "ligacoesNovas": 1, "ligacoesExistentes": 1, "ligacoesCorrigidas": 0}
+    assert doc["comparacao"] == {"estado": "comparado", "ligacoesNovas": 1, "ligacoesExistentes": 1, "ligacoesCorrigidas": 0,
+                                 "namespacesQueEntraramEmCiclo": [], "namespacesQueSairamDeCiclo": [], "namespacesQueJaEstavamEmCiclo": 0}
     assert regra["violacoes"] == 2                                   # a comparacao nao mexe no que ja estava contado
 
 
@@ -42,7 +43,8 @@ def test_ligacao_que_estava_na_base_e_saiu_e_corrigida():
     doc = CP.comparar(_doc(_regra("aplicacao", "infra", [("A.Y", "I.Fila")])), base)
     (regra,) = doc["regrasDeCamada"]
     assert regra["corrigidas"] == [{"de": "A.X", "para": "I.Repo"}] and regra["novas"] == 0
-    assert doc["comparacao"] == {"estado": "comparado", "ligacoesNovas": 0, "ligacoesExistentes": 1, "ligacoesCorrigidas": 1}
+    assert doc["comparacao"] == {"estado": "comparado", "ligacoesNovas": 0, "ligacoesExistentes": 1, "ligacoesCorrigidas": 1,
+                                 "namespacesQueEntraramEmCiclo": [], "namespacesQueSairamDeCiclo": [], "namespacesQueJaEstavamEmCiclo": 0}
 
 
 def test_o_mesmo_tipo_usando_outro_tipo_da_camada_proibida_e_ligacao_nova():
@@ -100,7 +102,8 @@ def test_tipo_gerado_com_nome_que_muda_de_um_build_para_o_outro_nao_vira_nova_ne
     la, aqui = "I.<RegexGenerator_g>F486__Limpar_0", "I.<RegexGenerator_g>FA9E__Limpar_0"
     base = _doc(_regra("aplicacao", "infra", [("A.X", la)]), gerados=[la])
     doc = CP.comparar(_doc(_regra("aplicacao", "infra", [("A.X", aqui)]), gerados=[aqui]), base)
-    assert doc["comparacao"] == {"estado": "comparado", "ligacoesNovas": 0, "ligacoesExistentes": 1, "ligacoesCorrigidas": 0}
+    c = doc["comparacao"]
+    assert (c["ligacoesNovas"], c["ligacoesExistentes"], c["ligacoesCorrigidas"]) == (0, 1, 0)
 
 
 def test_uma_ligacao_a_mais_para_tipo_gerado_ainda_e_nova():
@@ -200,3 +203,122 @@ def test_muitas_corrigidas_mostram_dez_e_contam_o_resto(quantas):
     base = _doc(_regra("aplicacao", "infra", [(f"A.T{i:02}", "I.Repo") for i in range(quantas)]))
     html = RA.regras_de_camada_html(CP.comparar(_doc(_regra("aplicacao", "infra", [])), base))
     assert f"Corrigidas nesta branch: {quantas}" in html and f"e mais {quantas - 10}" in html and "A.T10" not in html
+
+
+# ------------------------------------------------------------------ ciclo entre namespaces (AB#10910, ADR-0025)
+def _com_ciclos(*ciclos):
+    return {"regrasDeCamada": [], "tipos": [], "ciclos": {"namespaces": [list(c) for c in ciclos], "tipos": []}}
+
+
+def _ciclo(doc):
+    c = doc["comparacao"]
+    return c["namespacesQueEntraramEmCiclo"], c["namespacesQueSairamDeCiclo"], c["namespacesQueJaEstavamEmCiclo"]
+
+
+def test_namespace_que_nao_estava_em_ciclo_nenhum_e_passa_a_estar_e_novo():
+    doc = CP.comparar(_com_ciclos(("Loja.A", "Loja.B")), _com_ciclos())
+    assert _ciclo(doc) == (["Loja.A", "Loja.B"], [], 0)
+
+
+def test_ciclo_que_ja_existia_no_commit_base_nao_tem_namespace_novo():
+    doc = CP.comparar(_com_ciclos(("Loja.A", "Loja.B")), _com_ciclos(("Loja.A", "Loja.B")))
+    assert _ciclo(doc) == ([], [], 2)
+
+
+def test_ciclo_que_cresceu_so_acusa_o_namespace_que_entrou():
+    """A e B ja estavam em ciclo; a branch pos C no meio. So C e novo: quem herdou o ciclo nao e culpado por ele."""
+    doc = CP.comparar(_com_ciclos(("Loja.A", "Loja.B", "Loja.C")), _com_ciclos(("Loja.A", "Loja.B")))
+    assert _ciclo(doc) == (["Loja.C"], [], 2)
+
+
+def test_dois_ciclos_que_viraram_um_nao_tem_namespace_novo():
+    """A pergunta e por namespace: todos ja estavam em algum ciclo. Juntar dois ciclos piora, mas nao e "namespace novo"."""
+    doc = CP.comparar(_com_ciclos(("A", "B", "C", "D")), _com_ciclos(("A", "B"), ("C", "D")))
+    assert _ciclo(doc) == ([], [], 4)
+
+
+def test_namespace_que_saiu_de_ciclo_aparece_como_saida():
+    doc = CP.comparar(_com_ciclos(), _com_ciclos(("Loja.A", "Loja.B")))
+    assert _ciclo(doc) == ([], ["Loja.A", "Loja.B"], 0)
+
+
+def test_namespace_que_trocou_de_ciclo_nao_e_novo():
+    doc = CP.comparar(_com_ciclos(("A", "C")), _com_ciclos(("A", "B")))
+    assert _ciclo(doc) == (["C"], ["B"], 1)
+
+
+def test_renomear_um_namespace_em_ciclo_faz_o_novo_entrar_e_o_antigo_sair():
+    """Limite conhecido e documentado."""
+    doc = CP.comparar(_com_ciclos(("Loja.A", "Loja.Novo")), _com_ciclos(("Loja.A", "Loja.Velho")))
+    assert _ciclo(doc) == (["Loja.Novo"], ["Loja.Velho"], 1)
+
+
+def test_sem_base_a_comparacao_nao_fala_de_ciclo():
+    doc = CP.comparar(_com_ciclos(("Loja.A", "Loja.B")), None)
+    assert doc["comparacao"] == {"estado": "semBase"}
+
+
+def test_documento_sem_a_chave_ciclos_e_tratado_como_sem_ciclo():
+    doc = CP.comparar({"regrasDeCamada": [], "tipos": []}, {"regrasDeCamada": [], "tipos": []})
+    assert _ciclo(doc) == ([], [], 0)
+
+
+def test_ciclo_entre_tipos_nao_entra_na_comparacao():
+    agora = {"regrasDeCamada": [], "tipos": [], "ciclos": {"namespaces": [], "tipos": [["N.A", "N.B"]]}}
+    assert _ciclo(CP.comparar(agora, _com_ciclos())) == ([], [], 0)
+
+
+def test_na_fixture_o_ciclo_que_ja_existe_nao_e_novo_e_tirado_da_base_vira_novo():
+    """A fixture tem o ciclo Fx.Nucleo.Ciclo.Ida <-> Fx.Nucleo.Ciclo.Volta."""
+    doc = analise.analisar(ESTRUTURA)
+    assert _ciclo(CP.comparar(analise.analisar(ESTRUTURA), doc)) == ([], [], 2)
+    antes = copy.deepcopy(ESTRUTURA)
+    for a in antes["assemblies"]:                                   # a "base": sem a dependencia de Volta para Ida
+        for t in a["tipos"]:
+            if t["namespace"] == "Fx.Nucleo.Ciclo.Volta":
+                t["dependencias"] = [d for d in t["dependencias"] if not d["tipo"].startswith("Fx.Nucleo.Ciclo.Ida.")]
+    base = analise.analisar(antes)
+    assert base["ciclos"]["namespaces"] == []
+    assert _ciclo(CP.comparar(analise.analisar(ESTRUTURA), base)) == (["Fx.Nucleo.Ciclo.Ida", "Fx.Nucleo.Ciclo.Volta"], [], 0)
+
+
+def test_o_achado_de_ciclo_diz_quantos_entraram_so_quando_houve_comparacao():
+    doc = analise.analisar(ESTRUTURA)
+    assert [a.titulo for a in E.achados_da_analise(doc) if a.regra == "ciclo-de-namespace"] == [
+        "Ciclo entre 2 namespaces: Fx.Nucleo.Ciclo.Ida, Fx.Nucleo.Ciclo.Volta"]
+    CP.comparar(doc, _com_ciclos(("Fx.Nucleo.Ciclo.Ida", "Outro")))
+    assert [a.titulo for a in E.achados_da_analise(doc) if a.regra == "ciclo-de-namespace"] == [
+        "Ciclo entre 2 namespaces: Fx.Nucleo.Ciclo.Ida, Fx.Nucleo.Ciclo.Volta (1 entraram nesta branch)"]
+
+
+def test_relatorio_marca_o_namespace_que_entrou_e_diz_quem_saiu():
+    doc = analise.analisar(ESTRUTURA)
+    CP.comparar(doc, _com_ciclos(("Fx.Nucleo.Ciclo.Ida", "Fx.Antigo")))
+    html = RA.ciclos_html(doc)
+    assert "Fx.Nucleo.Ciclo.Ida, <b>Fx.Nucleo.Ciclo.Volta</b> (entrou nesta branch)" in html
+    assert "<b>Esta branch pôs 1 namespace(s) em ciclo:</b> Fx.Nucleo.Ciclo.Volta." in html
+    assert "Saíram de ciclo: Fx.Antigo." in html and "1 já estava(m) em ciclo no commit base." in html
+
+
+def test_relatorio_sem_namespace_novo_diz_que_nenhum_entrou():
+    doc = analise.analisar(ESTRUTURA)
+    CP.comparar(doc, analise.analisar(ESTRUTURA))
+    html = RA.ciclos_html(doc)
+    assert "Nenhum namespace entrou em ciclo nesta branch." in html and "entrou nesta branch)" not in html
+
+
+def test_relatorio_sem_comparacao_mostra_os_ciclos_como_antes():
+    doc = analise.analisar(ESTRUTURA)
+    antes = RA.ciclos_html(doc)
+    assert "nesta branch" not in antes and RA.ciclos_html(CP.comparar(doc, None)) == antes
+
+
+def test_relatorio_sem_ciclo_nenhum_ainda_diz_quem_saiu():
+    doc = CP.comparar(_com_ciclos(), _com_ciclos(("Loja.A", "Loja.B")))
+    html = RA.ciclos_html(doc)
+    assert "Nenhum ciclo de dependência." in html and "Saíram de ciclo: Loja.A, Loja.B." in html
+
+
+def test_namespace_global_aparece_com_nome_no_relatorio():
+    html = RA.ciclos_html(CP.comparar(_com_ciclos(("", "Loja.A")), _com_ciclos()))
+    assert "(namespace global), Loja.A." in html

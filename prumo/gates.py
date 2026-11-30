@@ -73,11 +73,6 @@ def erros_de_politica(perfil: dict) -> list[str]:
         erros.append(f"politica.regras desconhecidas: {desconhecidas} (aceitas: {', '.join(REGRAS_CONHECIDAS)})")
     if modo == "portao" and not regras:
         erros.append("politica.modo = portao sem nenhuma regra")
-    arquitetura = perfil.get("arquitetura")
-    if "G3" in regras and not (isinstance(arquitetura, dict) and arquitetura.get("proibido")):
-        # Gate sem regra para conferir passaria sempre: e engano de configuracao, nao gate aprovado.
-        erros.append("politica.regras tem G3, mas arquitetura.proibido nao declara nenhuma dependencia proibida: "
-                     "o G3 nao teria o que conferir")
     return erros
 
 
@@ -245,32 +240,45 @@ def renomeacoes(regra: dict) -> tuple[list[dict], list[tuple[dict, dict]]]:
 
 
 def avaliar_g3(resultados: list[Resultado], arquitetura: dict | None) -> Gate:
-    """Dependencia proibida nova (ADR-0024). `arquitetura` e o `arquitetura.json` da corrida, ja lido.
+    """A arquitetura nao piorou (ADR-0024 e ADR-0025). `arquitetura` e o `arquitetura.json` da corrida, ja lido.
 
-    Reprova o que a branch criou, e so isso: a violacao que ja estava no commit base nao e culpa de quem
-    chegou depois. Sem comparacao nao ha como saber o que e novo, e o gate fica NAO EXECUTADO.
+    Olha duas coisas: dependencia proibida nova, pelas regras de `arquitetura.proibido`, e namespace que
+    entrou em ciclo. A segunda nao depende de configuracao, entao o gate tem o que conferir mesmo sem regra.
+
+    Reprova o que a branch criou, e so isso: o que ja estava no commit base nao e culpa de quem chegou
+    depois. Sem comparacao nao ha como saber o que e novo, e o gate fica NAO EXECUTADO.
     """
     r = _primeiro(resultados, "arquitetura")
     if r is None:
         return Gate("G3", NAO_EXECUTADO, "a etapa estrutura nao rodou nesta corrida")
     if r.estado is not Estado.OK:
         return Gate("G3", NAO_EXECUTADO, f"estrutura {r.estado.value}: {r.mensagem or 'sem motivo'}"[:300])
-    if not isinstance(arquitetura, dict) or "regrasDeCamada" not in arquitetura:
-        return Gate("G3", NAO_EXECUTADO, "a etapa estrutura nao gravou o arquitetura.json com as regras de camada")
+    if not isinstance(arquitetura, dict) or "regrasDeCamada" not in arquitetura or "ciclos" not in arquitetura:
+        return Gate("G3", NAO_EXECUTADO, "a etapa estrutura nao gravou o arquitetura.json com as regras de camada e os ciclos")
     regras = arquitetura["regrasDeCamada"]
-    if not regras:
-        return Gate("G3", NAO_EXECUTADO, "nenhuma dependencia proibida declarada: o G3 nao teve o que conferir")
-    if (arquitetura.get("comparacao") or {}).get("estado") != "comparado":
+    comp = arquitetura.get("comparacao") or {}
+    if comp.get("estado") != "comparado":
         motivo = (arquitetura.get("linhaDeBase") or {}).get("motivo") or "a corrida nao comparou com o commit base"
         return Gate("G3", NAO_EXECUTADO, f"sem linha de base: {motivo}"[:300])
+    if "namespacesQueEntraramEmCiclo" not in comp:
+        return Gate("G3", NAO_EXECUTADO, "a comparacao desta corrida nao olhou os ciclos entre namespaces")
 
     novas, renomeadas = [], []
     for regra in regras:
         de_verdade, pares = renomeacoes(regra)
         novas += [(regra, l) for l in de_verdade]
         renomeadas += [(regra, antes, agora) for antes, agora in pares]
-    detalhes = [f"NOVA: {l['de']} usa {l['para']} (regra {regra['de']} -> {regra['para']})"
-                + (f" em {l['arquivo']}:{l['linha']}" if l.get("arquivo") else "") for regra, l in novas[:MOSTRAR_NO_GATE]]
+    entraram = comp["namespacesQueEntraramEmCiclo"]
+    ciclo_de = {ns: ciclo for ciclo in arquitetura["ciclos"].get("namespaces", []) for ns in ciclo}
+    detalhes = []
+    for ns in entraram[:MOSTRAR_NO_GATE]:
+        vizinhos = [v or "(namespace global)" for v in ciclo_de.get(ns, []) if v != ns]
+        detalhes.append(f"CICLO NOVO: o namespace {ns or '(namespace global)'} entrou em ciclo com "
+                        + (", ".join(vizinhos[:4]) + (f" e mais {len(vizinhos) - 4}" if len(vizinhos) > 4 else "")))
+    if len(entraram) > MOSTRAR_NO_GATE:
+        detalhes.append(f"e mais {len(entraram) - MOSTRAR_NO_GATE} namespace(s) que entraram em ciclo; a lista inteira esta no arquitetura.json")
+    detalhes += [f"NOVA: {l['de']} usa {l['para']} (regra {regra['de']} -> {regra['para']})"
+                 + (f" em {l['arquivo']}:{l['linha']}" if l.get("arquivo") else "") for regra, l in novas[:MOSTRAR_NO_GATE]]
     if len(novas) > MOSTRAR_NO_GATE:
         detalhes.append(f"e mais {len(novas) - MOSTRAR_NO_GATE} ligacao(oes) nova(s); a lista inteira esta no arquitetura.json")
     detalhes += [f"tratada como renomeacao, nao reprova: {antes['de']} virou {agora['de']} (os dois usam {agora['para']})"
@@ -278,13 +286,16 @@ def avaliar_g3(resultados: list[Resultado], arquitetura: dict | None) -> Gate:
     if len(renomeadas) > MOSTRAR_NO_GATE:
         detalhes.append(f"e mais {len(renomeadas) - MOSTRAR_NO_GATE} renomeacao(oes)")
 
-    comp = arquitetura["comparacao"]
     base = ((arquitetura.get("linhaDeBase") or {}).get("commit") or "")[:12]
-    if novas:
-        return Gate("G3", REPROVADO, f"{len(novas)} ligacao(oes) proibida(s) nova(s) nesta branch, em relacao ao commit base {base}", detalhes)
+    if novas or entraram:
+        o_que = ([f"{len(novas)} ligacao(oes) proibida(s) nova(s)"] if novas else []) \
+            + ([f"{len(entraram)} namespace(s) que entraram em ciclo"] if entraram else [])
+        return Gate("G3", REPROVADO, f"{' e '.join(o_que)} nesta branch, em relacao ao commit base {base}", detalhes)
     return Gate("G3", PASSOU,
-                f"{len(regras)} regra(s) conferida(s) contra o commit base {base}: nenhuma ligacao proibida nova "
-                f"({comp['ligacoesExistentes']} ja existia(m), {comp['ligacoesCorrigidas']} corrigida(s))", detalhes)
+                f"{len(regras)} regra(s) e os ciclos conferidos contra o commit base {base}: nenhuma ligacao proibida nova "
+                f"({comp['ligacoesExistentes']} ja existia(m), {comp['ligacoesCorrigidas']} corrigida(s)) e nenhum namespace "
+                f"entrou em ciclo ({comp['namespacesQueJaEstavamEmCiclo']} ja estava(m), "
+                f"{len(comp['namespacesQueSairamDeCiclo'])} saiu(iram))", detalhes)
 
 
 def avaliar(perfil: dict, resultados: list[Resultado], inventario: dict, ignore: Ignore,

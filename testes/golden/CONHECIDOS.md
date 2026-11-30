@@ -616,3 +616,25 @@ como o `G1` e o `G2`.
 
 **O que não pode mudar:** sem `G3` em `politica.regras`, o veredito, a frase e o código de saída são os de antes. A regra
 quebrada continua sendo achado de severidade média.
+
+### G3 também reprova namespace que entra em ciclo (2026-11-30, AB#10910, ADR-0025)
+
+Escrito antes do código. Definição aprovada pelo Daniel em 30/11: ciclo novo é um namespace que está em ciclo na branch
+e não estava em ciclo nenhum no commit base. Namespace que já estava em ciclo e continua não conta, mesmo que o ciclo
+tenha crescido. Entra no mesmo `G3`.
+
+| o quê | antes | depois |
+|---|---|---|
+| `arquitetura.json`, `comparacao` | só os totais de ligações | também `namespacesQueEntraramEmCiclo` e `namespacesQueSairamDeCiclo` (as listas) e `namespacesQueJaEstavamEmCiclo` (quantos) |
+| gate `G3` | reprova por ligação proibida nova | reprova também por namespace que entrou em ciclo; o motivo e o cartão dizem qual, e com quem ele está em ciclo |
+| `G3` na política sem nenhuma regra em `arquitetura.proibido` | erro de configuração | **aceito**: o gate confere os ciclos, que não dependem de configuração |
+| `G3` com documento sem nenhuma regra | NÃO EXECUTADO ("não teve o que conferir") | avalia os ciclos |
+| achado `ciclo-de-namespace` | "Ciclo entre N namespaces: ..." | com comparação, diz quantos entraram nesta branch |
+| relatório, cartão "Ciclos" | os ciclos | com comparação, uma linha dizendo quem entrou e quem saiu |
+
+- Sem linha de base, `comparacao` não ganha os campos de ciclo.
+- Ciclo entre **tipos** não entra: continua só informado.
+
+**O que não pode mudar:** `ciclos`, `resumo` e o veredito de quem não ligou o `G3`.
+
+Limite conhecido: renomear um namespace que está em ciclo faz o nome novo "entrar" e o antigo "sair". O gate reprova.

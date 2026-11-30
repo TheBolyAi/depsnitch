@@ -32,9 +32,12 @@ def regra(ligacoes, de="aplicacao", para="infra"):
             "ligacoes": [{"de": a, "para": b, "arquivo": f"src/{a}.cs", "linha": 7} for a, b in ligacoes]}
 
 
-def arquitetura(agora, antes, linha_de_base=BASE):
-    """O documento da corrida, comparado com o da base. `agora` e `antes` sao listas de regras."""
-    doc = CP.comparar({"regrasDeCamada": agora, "tipos": []}, {"regrasDeCamada": antes, "tipos": []} if antes is not None else None)
+def arquitetura(agora, antes, linha_de_base=BASE, ciclos=(), ciclos_antes=()):
+    """O documento da corrida, comparado com o da base. `agora` e `antes` sao listas de regras; `ciclos` e
+    `ciclos_antes`, os ciclos entre namespaces de cada lado."""
+    def doc_de(regras, cs):
+        return {"regrasDeCamada": regras, "tipos": [], "ciclos": {"namespaces": [list(c) for c in cs], "tipos": []}}
+    doc = CP.comparar(doc_de(agora, ciclos), doc_de(antes, ciclos_antes) if antes is not None else None)
     doc["linhaDeBase"] = linha_de_base
     return doc
 
@@ -55,8 +58,8 @@ def test_branch_que_cria_ligacao_proibida_e_reprovada():
 def test_branch_que_nao_cria_nenhuma_passa_mesmo_com_violacao_antiga():
     v, gate = g3(arquitetura([regra([("A.Antigo", "I.Repo")])], [regra([("A.Antigo", "I.Repo")])]))
     assert gate.estado == G.PASSOU and v.codigo == G.OK and v.frase == "PODE MERGEAR"
-    assert gate.motivo == ("1 regra(s) conferida(s) contra o commit base bbbbbbbbbbbb: nenhuma ligacao proibida nova "
-                           "(1 ja existia(m), 0 corrigida(s))")
+    assert gate.motivo == ("1 regra(s) e os ciclos conferidos contra o commit base bbbbbbbbbbbb: nenhuma ligacao proibida nova "
+                           "(1 ja existia(m), 0 corrigida(s)) e nenhum namespace entrou em ciclo (0 ja estava(m), 0 saiu(iram))")
 
 
 def test_branch_que_so_corrige_passa_e_o_motivo_conta_as_corrigidas():
@@ -87,13 +90,62 @@ def test_etapa_estrutura_que_nao_terminou_ok_deixa_o_gate_nao_executado(estado):
 
 def test_etapa_ok_sem_o_documento_nao_passa():
     """Gate que nao rodou nunca passa: sem o arquitetura.json nao ha prova de que as regras foram conferidas."""
-    for doc in (None, {}, {"tipos": []}):
+    for doc in (None, {}, {"tipos": []}, {"regrasDeCamada": []}):
         assert g3(doc)[1].estado == G.NAO_EXECUTADO
 
 
-def test_documento_sem_nenhuma_regra_nao_passa():
-    _, gate = g3(arquitetura([], []))
-    assert gate.estado == G.NAO_EXECUTADO and "o G3 nao teve o que conferir" in gate.motivo
+def test_documento_comparado_antes_de_o_prumo_olhar_ciclo_nao_passa():
+    """Um arquitetura.json com a comparacao so de ligacoes (formato de antes do ADR-0025) nao prova nada sobre ciclo."""
+    doc = arquitetura([regra([])], [regra([])])
+    for chave in ("namespacesQueEntraramEmCiclo", "namespacesQueSairamDeCiclo", "namespacesQueJaEstavamEmCiclo"):
+        doc["comparacao"].pop(chave)
+    _, gate = g3(doc)
+    assert gate.estado == G.NAO_EXECUTADO and "nao olhou os ciclos" in gate.motivo
+
+
+def test_sem_nenhuma_regra_declarada_o_gate_confere_os_ciclos():
+    """O ciclo nao depende de configuracao: G3 ligado sem `arquitetura.proibido` tem o que conferir."""
+    _, limpo = g3(arquitetura([], []))
+    assert limpo.estado == G.PASSOU and limpo.motivo.startswith("0 regra(s) e os ciclos conferidos")
+    v, novo = g3(arquitetura([], [], ciclos=[("Loja.A", "Loja.B")]))
+    assert novo.estado == G.REPROVADO and v.codigo == G.REPROVA
+
+
+# ------------------------------------------------------------------ ciclo entre namespaces (ADR-0025)
+def test_namespace_que_entra_em_ciclo_reprova_e_o_cartao_diz_com_quem():
+    v, gate = g3(arquitetura([regra([])], [regra([])], ciclos=[("Loja.A", "Loja.B", "Loja.C")], ciclos_antes=[("Loja.A", "Loja.B")]))
+    assert gate.estado == G.REPROVADO and v.codigo == G.REPROVA
+    assert gate.motivo == "1 namespace(s) que entraram em ciclo nesta branch, em relacao ao commit base bbbbbbbbbbbb"
+    assert gate.detalhes == ["CICLO NOVO: o namespace Loja.C entrou em ciclo com Loja.A, Loja.B"]
+
+
+def test_ciclo_que_ja_existia_nao_reprova():
+    _, gate = g3(arquitetura([regra([])], [regra([])], ciclos=[("Loja.A", "Loja.B")], ciclos_antes=[("Loja.A", "Loja.B")]))
+    assert gate.estado == G.PASSOU and "nenhum namespace entrou em ciclo (2 ja estava(m), 0 saiu(iram))" in gate.motivo
+
+
+def test_desfazer_um_ciclo_passa_e_o_motivo_conta_quem_saiu():
+    _, gate = g3(arquitetura([regra([])], [regra([])], ciclos_antes=[("Loja.A", "Loja.B")]))
+    assert gate.estado == G.PASSOU and "(0 ja estava(m), 2 saiu(iram))" in gate.motivo
+
+
+def test_ligacao_nova_e_ciclo_novo_juntos_aparecem_os_dois_no_motivo():
+    _, gate = g3(arquitetura([regra([("A.Novo", "I.Repo")])], [regra([])], ciclos=[("Loja.A", "Loja.B")]))
+    assert gate.motivo == ("1 ligacao(oes) proibida(s) nova(s) e 2 namespace(s) que entraram em ciclo nesta branch, "
+                           "em relacao ao commit base bbbbbbbbbbbb")
+    assert [d.split(":")[0] for d in gate.detalhes] == ["CICLO NOVO", "CICLO NOVO", "NOVA"]
+
+
+def test_ciclo_grande_o_cartao_mostra_quatro_vizinhos_e_conta_o_resto():
+    grande = tuple(f"Loja.N{i}" for i in range(8))
+    _, gate = g3(arquitetura([regra([])], [regra([])], ciclos=[grande], ciclos_antes=[grande[1:]]))
+    assert gate.detalhes == ["CICLO NOVO: o namespace Loja.N0 entrou em ciclo com Loja.N1, Loja.N2, Loja.N3, Loja.N4 e mais 3"]
+
+
+def test_renomeacao_de_tipo_nao_desconta_ciclo_novo():
+    """A regra da renomeacao e das ligacoes proibidas. Ciclo novo reprova de qualquer jeito."""
+    _, gate = g3(arquitetura([regra([("A.NomeNovo", "I.Repo")])], [regra([("A.NomeVelho", "I.Repo")])], ciclos=[("Loja.A", "Loja.B")]))
+    assert gate.estado == G.REPROVADO and gate.motivo.startswith("2 namespace(s) que entraram em ciclo")
 
 
 def test_muitas_novas_o_cartao_lista_dez_e_conta_o_resto():
@@ -164,17 +216,15 @@ def test_quem_chama_sem_o_documento_continua_funcionando():
     assert [g.nome for g in v.gates] == ["G2"]
 
 
-def test_g3_sem_nenhuma_regra_declarada_e_erro_de_configuracao():
+def test_g3_sem_nenhuma_regra_declarada_e_aceito():
+    """Era erro de configuracao ate o ADR-0025. Com o ciclo no gate, o G3 tem o que conferir sem regra nenhuma."""
     sem_regra = {**PERFIL, "arquitetura": {"camadas": PERFIL["arquitetura"]["camadas"]}}
-    assert any("politica.regras tem G3, mas arquitetura.proibido nao declara" in e for e in G.erros_de_politica(sem_regra))
-    assert any("tem G3" in e for e in G.erros_de_politica({**PERFIL, "arquitetura": None}))
+    assert G.erros_de_politica(sem_regra) == [] and G.erros_de_politica({**PERFIL, "arquitetura": None}) == []
     assert G.erros_de_politica(PERFIL) == []
 
 
-def test_o_prumo_yml_com_g3_e_sem_regra_nem_comeca_a_corrida():
+def test_o_prumo_yml_so_com_g3_na_politica_e_valido():
     texto = "dotnet:\n  solution: P.sln\npolitica:\n  modo: portao\n  regras: [G1, G3]\n"
-    with pytest.raises(C.ErroDeConfiguracao, match="politica.regras tem G3, mas arquitetura.proibido"):
-        C.ler(texto, frozenset(C.ETAPAS_PADRAO))
-    completo = (texto + "arquitetura:\n  camadas:\n    a:\n      assemblies: [A]\n    b:\n      assemblies: [B]\n"
-                "  proibido:\n    - de: a\n      para: b\n")
-    assert C.ler(completo, frozenset(C.ETAPAS_PADRAO))["politica"]["regras"] == ["G1", "G3"]
+    assert C.ler(texto, frozenset(C.ETAPAS_PADRAO))["politica"]["regras"] == ["G1", "G3"]
+    with pytest.raises(C.ErroDeConfiguracao, match="regras desconhecidas"):
+        C.ler(texto.replace("G3", "G4"), frozenset(C.ETAPAS_PADRAO))

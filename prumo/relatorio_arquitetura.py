@@ -479,20 +479,41 @@ def camadas_html(doc: dict) -> str:
             f"<th>usa</th><th>é usada por</th></tr></thead><tbody>{linhas}</tbody></table></div>{nota}{regras_de_camada_html(doc)}</div>")
 
 
+def _ciclos_da_branch_html(doc: dict) -> str:
+    """O que a branch mudou nos ciclos entre namespaces: quem entrou e quem saiu. Vazio se nao houve comparacao."""
+    comp = doc.get("comparacao") or {}
+    if comp.get("estado") != "comparado" or "namespacesQueEntraramEmCiclo" not in comp:
+        return ""
+    nome = lambda n: _e(n or NAMESPACE_GLOBAL)   # noqa: E731
+    entraram, sairam = comp["namespacesQueEntraramEmCiclo"], comp["namespacesQueSairamDeCiclo"]
+    frases = []
+    if entraram:
+        frases.append(f"<b>Esta branch pôs {_n(len(entraram))} namespace(s) em ciclo:</b> {', '.join(nome(n) for n in entraram)}.")
+    else:
+        frases.append("Nenhum namespace entrou em ciclo nesta branch.")
+    if sairam:
+        frases.append(f"Saíram de ciclo: {', '.join(nome(n) for n in sairam)}.")
+    frases.append(f"{_n(comp['namespacesQueJaEstavamEmCiclo'])} já estava(m) em ciclo no commit base.")
+    return f"<p class='arq-nota'>{' '.join(frases)}</p>"
+
+
 def ciclos_html(doc: dict) -> str:
     ns, tp = doc["ciclos"]["namespaces"], doc["ciclos"]["tipos"]
     if not ns and not tp:
-        return "<p class='vazio'>Nenhum ciclo de dependência.</p>"
+        return "<p class='vazio'>Nenhum ciclo de dependência.</p>" + _ciclos_da_branch_html(doc)
+    entraram = set((doc.get("comparacao") or {}).get("namespacesQueEntraramEmCiclo") or [])
     partes = []
     for c in ns:
-        partes.append(f"<li><span class='arq-selo arq-erro'>↺ {len(c)} namespaces</span> {_e(', '.join(c))}</li>")
+        # o namespace que entrou nesta branch vai em negrito, dentro do ciclo em que entrou
+        membros = ", ".join(f"<b>{_e(n)}</b> (entrou nesta branch)" if n in entraram else _e(n) for n in c)
+        partes.append(f"<li><span class='arq-selo arq-erro'>↺ {len(c)} namespaces</span> {membros}</li>")
     if tp:
         maiores = sorted(tp, key=len, reverse=True)
         exemplo = ", ".join(_curto(n, 50) for n in maiores[0][:4]) + ("…" if len(maiores[0]) > 4 else "")
         partes.append(f"<li>{len(tp)} ciclo(s) entre tipos, o maior com {len(maiores[0])} tipos ({_e(exemplo)}). "
                       "Ciclo entre tipos do mesmo namespace é comum, por exemplo entidades com navegação nos dois sentidos; "
                       "o que cobra o preço é o ciclo entre namespaces.</li>")
-    return f"<ul class='arq-ciclos'>{''.join(partes)}</ul>"
+    return f"<ul class='arq-ciclos'>{''.join(partes)}</ul>" + _ciclos_da_branch_html(doc)
 
 
 # ------------------------------------------------------------------ a aba inteira

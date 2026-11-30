@@ -8,6 +8,8 @@ documento com cada ligacao proibida marcada:
 
 E, por regra, as "corrigidas": estavam na base e nao estao mais.
 
+Sai tambem quem entrou e quem saiu de ciclo entre namespaces (`_ciclos`).
+
 A identidade de uma ligacao e o par (tipo que usa, tipo usado). Nao entra arquivo nem linha: mover o tipo de
 arquivo nao cria ligacao nova. Renomear o tipo cria, porque para o binario e outro tipo: aparece uma nova e
 uma corrigida. E um limite conhecido, e visivel.
@@ -81,5 +83,24 @@ def comparar(doc: dict, base: dict | None) -> dict:
         existentes += len(r["ligacoes"]) - r["novas"]
         corrigidas += len(r["corrigidas"])
     doc["comparacao"] = {"estado": "comparado", "ligacoesNovas": novas, "ligacoesExistentes": existentes,
-                         "ligacoesCorrigidas": corrigidas}
+                         "ligacoesCorrigidas": corrigidas, **_ciclos(doc, base)}
     return doc
+
+
+def _em_ciclo(doc: dict) -> set[str]:
+    return {ns for ciclo in (doc.get("ciclos") or {}).get("namespaces", []) for ns in ciclo}
+
+
+def _ciclos(doc: dict, base: dict) -> dict:
+    """Quem entrou e quem saiu de ciclo entre namespaces (ADR-0025).
+
+    A pergunta e por NAMESPACE, e nao por ciclo: "este namespace estava em algum ciclo no commit base?". Se
+    estava e continua, nao e novo, mesmo que o ciclo dele tenha ganhado ou perdido vizinhos. Assim quem herdou
+    um novelo nao e culpado por ele, e quem poe um namespace limpo dentro do novelo e.
+
+    Ciclo entre tipos fica de fora: dentro de um namespace ele e comum e muitas vezes aceitavel.
+    """
+    aqui, la = _em_ciclo(doc), _em_ciclo(base)
+    return {"namespacesQueEntraramEmCiclo": sorted(aqui - la),
+            "namespacesQueSairamDeCiclo": sorted(la - aqui),
+            "namespacesQueJaEstavamEmCiclo": len(aqui & la)}
