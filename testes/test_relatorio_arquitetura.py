@@ -609,6 +609,7 @@ def test_a_pagina_do_projeto_mostra_quem_ele_usa_os_namespaces_e_as_ligacoes_pro
     doc = analise.analisar(ESTRUTURA, **REGRAS_FX)
     nucleo = RA.projeto_html(doc, next(a for a in doc["assemblies"] if a["nome"] == "Fx.Nucleo"))
     assert "<h3>Fx.Nucleo" in nucleo and "<h4>É usado por (" in nucleo and "Fx.App</span>" in nucleo
+    assert "data-arq-projeto='' hidden>← voltar ao produto inteiro</button>" in nucleo     # nome vazio = o produto inteiro
     assert "Fx.Nucleo.Ciclo.Ida <span class='arq-selo arq-erro'>↺ ciclo</span>" in nucleo
     assert "Dependências proibidas que saem deste projeto" in nucleo and "servicos não pode usar dominio" in nucleo
     n = RA.numeros_do_projeto(doc, "Fx.Nucleo")

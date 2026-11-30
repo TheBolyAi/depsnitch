@@ -1035,7 +1035,7 @@ def projeto_html(doc: dict, pacote: dict, quantos: int = 10) -> str:
 
     gerados = f", {_n(n['tiposGerados'])} gerado(s) por ferramenta" if n["tiposGerados"] else ""
     return (f"<section class='arq-projeto' data-projeto='{_e(nome)}' hidden><div class='cartao largo'>"
-            f"<h3>{_e(nome)}{selos}</h3>"
+            f"<h3>{_e(nome)}{selos} <button type='button' class='acao' data-arq-projeto='' hidden>← voltar ao produto inteiro</button></h3>"
             f"<p class='cartao-sub'><b>{_n(n['tipos'])}</b> tipo(s){gerados} · <b>{_n(n['linhasLogicas'])}</b> linha(s) lógica(s) · "
             f"<b>{_n(len(n['namespaces']))}</b> namespace(s) · instabilidade <b>{_n(pacote.get('instabilidadeNoProduto'))}</b> · "
             f"abstração <b>{_n(pacote.get('abstracao'))}</b>. É o mesmo relatório, só com o que é deste projeto. "

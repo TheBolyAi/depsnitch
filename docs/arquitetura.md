@@ -85,7 +85,7 @@ Os desenhos são SVG dentro do próprio arquivo: abrem sem internet e acompanham
 1. No topo da aba, na caixa **Ver**, troque "o produto inteiro" pelo nome do projeto. O número entre parênteses é a quantidade de tipos dele.
 2. No grafo de dependência entre assemblies, clique no bloco do projeto e, na ficha que abre, em **ver só este projeto**.
 
-Para voltar, escolha "o produto inteiro" na mesma caixa.
+Para voltar, clique em **← voltar ao produto inteiro**, ao lado do nome do projeto, ou escolha "o produto inteiro" na mesma caixa.
 
 A caixa só aparece quando o produto tem mais de um projeto.
 
