@@ -29,6 +29,15 @@ MINUTOS_POR_CLASSE_BASE = 3                # ND1202: (classes base - 2) * 3 minu
 # Faixas da nota: (limite de cima, fora da faixa; nota). A razao e uma fracao: 0.05 e 5%.
 FAIXAS = ((0.05, "A"), (0.10, "B"), (0.20, "C"), (0.50, "D"))
 
+# Os numeros que o repositorio pode trocar no `.prumo.yml`, com o valor de partida. As chaves sao as do
+# `arquitetura.json` (`divida.constantes`).
+CONSTANTES_PADRAO: dict[str, float] = {
+    "diasPorMilLinhas": DIAS_POR_MIL_LINHAS,
+    "horasPorDia": HORAS_POR_DIA,
+    "minutosPorLigacaoProibida": MINUTOS_POR_LIGACAO_PROIBIDA,
+    "minutosPorTipoComDependenciasDemais": MINUTOS_POR_TIPO_COM_DEPENDENCIAS,
+}
+
 PROBLEMAS = ("metodoGrandeOuComplexo", "metodoComParametrosDemais", "tipoComBaixaCoesao", "herancaFunda",
              "tipoComDependenciasDemais", "cicloEntreNamespaces", "ligacaoProibida")
 
@@ -83,13 +92,19 @@ def nota_da_razao(razao: float | None) -> str | None:
     return next((nota for limite, nota in FAIXAS if razao < limite), "E")
 
 
-def calcular(doc: dict) -> dict:
+def calcular(doc: dict, constantes: dict | None = None) -> dict:
     """Calcula a divida do documento de arquitetura, grava em `doc["divida"]` e em cada metodo e tipo
     (`dividaMinutos`), e devolve `doc`.
 
     Um metodo pode dever por dois motivos (grande ou complexo, e parametros demais), e um tipo por tres (coesao,
     heranca, dependencias): as parcelas somam.
+
+    `constantes` troca os numeros de partida (`CONSTANTES_PADRAO`), chave a chave.
     """
+    desconhecidas = sorted(set(constantes or {}) - set(CONSTANTES_PADRAO))
+    if desconhecidas:
+        raise ValueError(f"constante de divida desconhecida: {', '.join(desconhecidas)}")
+    c = {**CONSTANTES_PADRAO, **(constantes or {})}
     por_problema = {p: {"itens": 0, "minutos": 0.0} for p in PROBLEMAS}
 
     def somar(problema: str, minutos: float) -> float:
@@ -118,17 +133,17 @@ def calcular(doc: dict) -> dict:
             if "profundidadeDeHeranca" in acima:
                 minutos += somar("herancaFunda", da_heranca(t.get("profundidadeDeHeranca")))
             if "dependenciasDoTipo" in acima:
-                minutos += somar("tipoComDependenciasDemais", MINUTOS_POR_TIPO_COM_DEPENDENCIAS)
+                minutos += somar("tipoComDependenciasDemais", c["minutosPorTipoComDependenciasDemais"])
         t["dividaMinutos"] = round(minutos, 1)
 
     for _ in (doc.get("ciclos") or {}).get("namespaces", []):
         somar("cicloEntreNamespaces", MINUTOS_POR_CICLO)
     for regra in doc.get("regrasDeCamada", []):
         for _ in range(regra["violacoes"]):
-            somar("ligacaoProibida", MINUTOS_POR_LIGACAO_PROIBIDA)
+            somar("ligacaoProibida", c["minutosPorLigacaoProibida"])
 
     total = sum(p["minutos"] for p in por_problema.values())
-    custo = linhas / 1000 * DIAS_POR_MIL_LINHAS * HORAS_POR_DIA * 60
+    custo = linhas / 1000 * c["diasPorMilLinhas"] * c["horasPorDia"] * 60
     razao = total / custo if custo else None
     doc["divida"] = {
         "minutos": round(total),
@@ -137,11 +152,6 @@ def calcular(doc: dict) -> dict:
         "razao": None if razao is None else round(razao, 4),
         "nota": nota_da_razao(razao),
         "porProblema": [{"problema": p, "itens": v["itens"], "minutos": round(v["minutos"])} for p, v in por_problema.items()],
-        "constantes": {
-            "diasPorMilLinhas": DIAS_POR_MIL_LINHAS, "horasPorDia": HORAS_POR_DIA,
-            "minutosPorLigacaoProibida": MINUTOS_POR_LIGACAO_PROIBIDA,
-            "minutosPorTipoComDependenciasDemais": MINUTOS_POR_TIPO_COM_DEPENDENCIAS,
-            "minutosPorCiclo": MINUTOS_POR_CICLO, "minutosPorClasseBaseAlemDeDuas": MINUTOS_POR_CLASSE_BASE,
-        },
+        "constantes": {**c, "minutosPorCiclo": MINUTOS_POR_CICLO, "minutosPorClasseBaseAlemDeDuas": MINUTOS_POR_CLASSE_BASE},
     }
     return doc

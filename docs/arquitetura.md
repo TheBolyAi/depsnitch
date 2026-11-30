@@ -350,6 +350,40 @@ O modelo (dívida, custo de reescrever, razão e nota) e as fórmulas de tempo v
 
 Código gerado que o prumo não reconhece conta como escrito à mão. O caso típico é o `OnModelCreating` criado pelo scaffold do EF Core: ele aparece entre os maiores devedores e também aumenta o custo de reescrever.
 
+### Trocar os números da conta
+
+Quatro números da conta podem ser trocados no `.prumo.yml` do produto:
+
+```yaml
+arquitetura:
+  divida:
+    dias_por_mil_linhas: 18                        # padrão 18
+    horas_por_dia: 8                               # padrão 8
+    minutos_por_ligacao_proibida: 30               # padrão 30
+    minutos_por_tipo_com_dependencias_demais: 60   # padrão 60
+```
+
+| chave | o que muda | quando faz sentido trocar |
+|---|---|---|
+| `horas_por_dia` | o custo de reescrever, e como os tempos aparecem em dias | a empresa conta dia de 6 horas produtivas, por exemplo |
+| `dias_por_mil_linhas` | o custo de reescrever, e com ele a razão e a nota | o time tem a própria medida de produtividade. Mexa com cuidado: é o número que mais move a nota |
+| `minutos_por_ligacao_proibida` | a parcela das dependências proibidas | desfazer uma ligação entre as suas camadas costuma custar mais (ou menos) que meia hora |
+| `minutos_por_tipo_com_dependencias_demais` | a parcela dos tipos com dependências demais | o mesmo, para dividir um tipo |
+
+Passo a passo:
+
+1. Abra o `.prumo.yml` na raiz do repositório do produto.
+2. Acrescente `divida` dentro de `arquitetura`, só com os números que quer trocar. Os outros ficam no padrão.
+3. Faça commit e rode o prumo.
+4. No cartão "Dívida técnica", abra "Como a conta é feita": o relatório diz quais números este repositório trocou e qual era o padrão.
+
+O que saber antes de trocar:
+
+- **Trocar um número muda a nota sem mudar o código.** A nota de antes e a de depois não são comparáveis. Troque uma vez, no começo, e deixe.
+- **A comparação com o commit base usa os números da sua branch** nos dois lados. Trocar um número não faz a dívida "aparecer" como aumento da branch.
+- As fórmulas que vêm das regras do NDepend (método, parâmetros, coesão, herança) e o tempo por ciclo **não** podem ser trocados. Para mudar o que conta como problema, troque os limiares ("Trocar os limiares", acima).
+- Chave com nome errado, valor que não é número maior que zero, ou `horas_por_dia` acima de 24 é erro de configuração: o prumo para e diz qual chave corrigir.
+
 ### No `arquitetura.json`
 
 | onde | o que tem |
@@ -358,12 +392,10 @@ Código gerado que o prumo não reconhece conta como escrito à mão. O caso tí
 | `divida.linhasLogicas`, `divida.custoDeReescreverMinutos` | as linhas contadas (sem as de código gerado) e o custo |
 | `divida.razao`, `divida.nota` | a razão como fração (`0.0254` é 2,54%) e a nota. Vazios (`null`) quando não há linha para medir |
 | `divida.porProblema` | para cada problema: `itens` e `minutos` |
-| `divida.constantes` | os números usados na conta |
+| `divida.constantes` | os números usados na conta, trocados pelo `.prumo.yml` ou não |
 | cada item de `metodos` e de `tipos` | `dividaMinutos`: a parcela dele |
 
 A dívida não entra em gate: ela não reprova a corrida. Quem barra o merge é o `G3`, que olha o que a branch piorou ([`camadas.md`](camadas.md), "Barrar o merge: o gate G3").
-
-Os tempos ainda não podem ser trocados pelo `.prumo.yml`.
 
 ## Linha de base
 

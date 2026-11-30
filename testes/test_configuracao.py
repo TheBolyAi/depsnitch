@@ -313,3 +313,38 @@ def test_excecao_com_formato_errado_diz_qual_regra_e_qual_excecao(exceto, trecho
     regra = "  proibido:\n    - de: api\n      para: infra\n      " + exceto
     with pytest.raises(C.ErroDeConfiguracao, match=trecho.replace(".", r"\.")):
         C.ler(MINIMO + CAMADAS + regra, ETAPAS)
+
+
+# ------------------------------------------------------------------ numeros da divida (AB#10913, ADR-0027)
+def test_sem_o_bloco_valem_os_numeros_de_partida_da_divida():
+    assert C.divida_de_arquitetura(C.ler(MINIMO, ETAPAS)) == {
+        "diasPorMilLinhas": 18, "horasPorDia": 8, "minutosPorLigacaoProibida": 30, "minutosPorTipoComDependenciasDemais": 60}
+    for bloco in ("arquitetura:\n  divida:\n", "arquitetura:\n  divida: {}\n"):
+        assert C.divida_de_arquitetura(C.ler(MINIMO + bloco, ETAPAS))["horasPorDia"] == 8
+
+
+def test_numero_da_divida_declarado_troca_so_o_dele():
+    perfil = C.ler(MINIMO + "arquitetura:\n  divida:\n    horas_por_dia: 6\n    minutos_por_ligacao_proibida: 45\n", ETAPAS)
+    assert C.divida_de_arquitetura(perfil) == {
+        "diasPorMilLinhas": 18, "horasPorDia": 6, "minutosPorLigacaoProibida": 45, "minutosPorTipoComDependenciasDemais": 60}
+
+
+def test_as_chaves_da_divida_no_arquivo_tem_numero_de_partida_e_vice_versa():
+    from prumo.arquitetura import divida
+    assert sorted(C.NUMEROS_DA_DIVIDA.values()) == sorted(divida.CONSTANTES_PADRAO)
+
+
+@pytest.mark.parametrize("bloco, trecho", [
+    ("divida: 8\n", "arquitetura.divida tem de ser um mapa"),
+    ("divida:\n    horas: 8\n", "chaves desconhecidas em arquitetura.divida: horas "),
+    # o tempo por ciclo vem da regra do NDepend e fica fixo: nao e aceito sem efeito
+    ("divida:\n    minutos_por_ciclo: 60\n", "chaves desconhecidas em arquitetura.divida: minutos_por_ciclo"),
+    ("divida:\n    horas_por_dia: 0\n", "arquitetura.divida.horas_por_dia tem de ser um numero maior que zero"),
+    ("divida:\n    dias_por_mil_linhas: -1\n", "numero maior que zero"),
+    ("divida:\n    minutos_por_ligacao_proibida: trinta\n", "numero maior que zero"),
+    ("divida:\n    minutos_por_ligacao_proibida: true\n", "numero maior que zero"),
+    ("divida:\n    horas_por_dia: 25\n", "horas_por_dia nao pode passar de 24"),
+])
+def test_bloco_de_divida_invalido_diz_o_que_esta_errado(bloco, trecho):
+    with pytest.raises(C.ErroDeConfiguracao, match=trecho.replace(".", r"\.")):
+        C.ler(MINIMO + "arquitetura:\n  " + bloco, ETAPAS)

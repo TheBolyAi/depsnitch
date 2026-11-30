@@ -112,6 +112,11 @@ arquitetura:                  # opcional; só para a etapa "estrutura"
     lcom: 0.8                 # de 0 a 1
     lcom_hs: 1.0              # de 0 a 2
     distancia: 0.7            # de 0 a 1
+  divida:                     # opcional; os números da conta da dívida técnica. Abaixo, o padrão de cada um
+    dias_por_mil_linhas: 18
+    horas_por_dia: 8
+    minutos_por_ligacao_proibida: 30
+    minutos_por_tipo_com_dependencias_demais: 60
   camadas:                    # opcional; o nome de cada camada é livre. Guia: docs/camadas.md
     dominio:
       assemblies: [Produto.Dominio]         # nome exato do assembly

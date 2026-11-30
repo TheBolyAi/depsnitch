@@ -192,3 +192,70 @@ def test_documento_gravado_antes_da_divida_nao_ganha_o_cartao():
     assert "<h3>Dívida técnica</h3>" in RA.secao(doc)
     antigo = {k: v for k, v in doc.items() if k != "divida"}
     assert RA.divida_html(antigo) == "" and "<h3>Dívida técnica</h3>" not in RA.secao(antigo)
+
+
+# ------------------------------------------------------------------ numeros trocados pelo .prumo.yml (AB#10913)
+def _doc_para_trocar():
+    return {"metodos": [_metodo("Tudo()", ["linhasLogicas", "parametros"], linhas=21, fonte=3, il=6, parametros=24)],
+            "tipos": [_tipo("Loja.Fundo", ["dependenciasDoTipo"]), _tipo("Loja.Normal", [])],
+            "ciclos": {"namespaces": [["A", "B"]], "tipos": []},
+            "regrasDeCamada": [{"de": "a", "para": "b", "violacoes": 4}]}
+
+
+def test_sem_numero_trocado_a_divida_e_a_de_antes():
+    assert D.calcular(_doc_para_trocar(), {})["divida"] == D.calcular(_doc_para_trocar())["divida"]
+    assert D.calcular(_doc_para_trocar(), dict(D.CONSTANTES_PADRAO))["divida"] == D.calcular(_doc_para_trocar())["divida"]
+
+
+def test_horas_por_dia_muda_o_custo_e_a_razao_e_nao_a_divida():
+    """2.000 linhas: com dia de 8 h, 17.280 min; com dia de 6 h, 2 x 18 x 6 x 60 = 12.960 min."""
+    oito, seis = D.calcular(_doc_para_trocar())["divida"], D.calcular(_doc_para_trocar(), {"horasPorDia": 6})["divida"]
+    assert (oito["custoDeReescreverMinutos"], seis["custoDeReescreverMinutos"]) == (17280, 12960)
+    assert seis["minutos"] == oito["minutos"] and seis["razao"] > oito["razao"]
+    assert seis["constantes"]["horasPorDia"] == 6 and seis["constantes"]["diasPorMilLinhas"] == 18
+
+
+def test_dias_por_mil_linhas_muda_o_custo():
+    d = D.calcular(_doc_para_trocar(), {"diasPorMilLinhas": 9})["divida"]
+    assert d["custoDeReescreverMinutos"] == 8640                          # 2 x 9 x 8 x 60
+
+
+def test_tempo_por_ligacao_e_por_tipo_mudam_so_a_parcela_deles():
+    """De partida: 230 (metodo) + 60 (tipo) + 120 (ciclo) + 4 x 30 (ligacoes) = 530.
+    Trocado: 230 + 90 + 120 + 4 x 45 = 620."""
+    antes = D.calcular(_doc_para_trocar())
+    depois = D.calcular(_doc_para_trocar(), {"minutosPorLigacaoProibida": 45, "minutosPorTipoComDependenciasDemais": 90})
+    assert (antes["divida"]["minutos"], depois["divida"]["minutos"]) == (530, 620)
+    por = lambda d: {p["problema"]: p["minutos"] for p in d["divida"]["porProblema"]}   # noqa: E731
+    assert (por(depois)["ligacaoProibida"], por(depois)["tipoComDependenciasDemais"]) == (180, 90)
+    for igual in ("metodoGrandeOuComplexo", "metodoComParametrosDemais", "cicloEntreNamespaces"):
+        assert por(depois)[igual] == por(antes)[igual]
+    assert depois["tipos"][0]["dividaMinutos"] == 90.0
+
+
+def test_constante_que_a_conta_nao_conhece_e_recusada():
+    with pytest.raises(ValueError, match="constante de divida desconhecida: minutosPorCiclo"):
+        D.calcular(_doc_para_trocar(), {"minutosPorCiclo": 60})
+
+
+def test_a_analise_passa_os_numeros_para_a_conta():
+    doc = analise.analisar(ESTRUTURA, constantes_da_divida={"horasPorDia": 4})
+    assert doc["divida"]["constantes"]["horasPorDia"] == 4
+    assert doc["divida"]["custoDeReescreverMinutos"] == round(doc["divida"]["linhasLogicas"] * 4.32)   # 18 x 4 x 60 / 1000
+    assert {k: v for k, v in doc.items() if k != "divida"} == {k: v for k, v in analise.analisar(ESTRUTURA).items() if k != "divida"}
+
+
+def test_relatorio_escreve_os_tempos_da_corrida_e_diz_o_que_o_repositorio_trocou():
+    de_partida = RA.divida_html(D.calcular(_doc_para_trocar()))
+    assert "30 min por ligação" in de_partida and "1 h por tipo" in de_partida and "Este repositório trocou" not in de_partida
+    trocado = RA.divida_html(D.calcular(_doc_para_trocar(), {"horasPorDia": 6, "minutosPorLigacaoProibida": 45,
+                                                             "minutosPorTipoComDependenciasDemais": 90}))
+    assert "45 min por ligação" in trocado and "1 h 30 min por tipo" in trocado
+    assert "com dia de 6 horas" in trocado
+    assert "<b>Este repositório trocou no <code>.prumo.yml</code>:</b>" in trocado
+    assert "horas por dia: 6 (o de partida é 8)" in trocado and "minutos por ligação proibida: 45 (o de partida é 30)" in trocado
+    assert "dias de trabalho por mil linhas: " not in trocado.split("Este repositório trocou")[1]     # o que nao foi trocado nao e citado
+
+
+def test_tempo_usa_o_dia_de_trabalho_da_corrida():
+    assert RA.tempo(720, 6) == "2 dias" and RA.tempo(720, 8) == "1 dia e 4 h"

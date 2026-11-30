@@ -17,7 +17,7 @@ from __future__ import annotations
 import html
 import math
 
-from .arquitetura import grafo, metricas
+from .arquitetura import divida, grafo, metricas
 
 LIMITE_DO_GRAFO = 30      # acima disto o grafo de namespaces vira novelo; a matriz e a vista que escala
 ROTULOS_NO_GRAFICO = 6    # no maximo quantos pontos recebem nome escrito ao lado
@@ -570,9 +570,14 @@ _NOME_DO_PROBLEMA = {
     "metodoComParametrosDemais": ("Método com parâmetros demais", "de 1 h a 6 h, conforme o número de parâmetros"),
     "tipoComBaixaCoesao": ("Tipo com baixa coesão (LCOM)", "de 5 min a 4 h, conforme o LCOM"),
     "herancaFunda": ("Herança funda", "3 min por classe base além de duas"),
-    "tipoComDependenciasDemais": ("Tipo com dependências demais", "1 h por tipo"),
+    "tipoComDependenciasDemais": ("Tipo com dependências demais", "{minutosPorTipoComDependenciasDemais} por tipo"),
     "cicloEntreNamespaces": ("Ciclo entre namespaces", "2 h por ciclo, de qualquer tamanho"),
-    "ligacaoProibida": ("Dependência proibida", "30 min por ligação"),
+    "ligacaoProibida": ("Dependência proibida", "{minutosPorLigacaoProibida} por ligação"),
+}
+_NOME_DA_CONSTANTE = {
+    "diasPorMilLinhas": "dias de trabalho por mil linhas:", "horasPorDia": "horas por dia:",
+    "minutosPorLigacaoProibida": "minutos por ligação proibida:",
+    "minutosPorTipoComDependenciasDemais": "minutos por tipo com dependências demais:",
 }
 _FRASE_DA_NOTA = {
     "A": "a dívida é menos de 5% do custo de reescrever",
@@ -602,11 +607,19 @@ def divida_html(doc: dict, quantos: int = 8) -> str:
         return ""
     c = d["constantes"]
     hpd = c["horasPorDia"]
+    # o tempo dos dois problemas que sao do prumo, escrito com o numero da corrida ("30 min", "1 h")
+    escritos = {k: tempo(c[k], hpd) for k in ("minutosPorLigacaoProibida", "minutosPorTipoComDependenciasDemais") if k in c}
+    padrao = divida.CONSTANTES_PADRAO
+    trocados = [k for k in padrao if k in c and c[k] != padrao[k]]
+    trocou = (" <b>Este repositório trocou no <code>.prumo.yml</code>:</b> " + "; ".join(
+        f"{_e(_NOME_DA_CONSTANTE[k])} {_lim(c[k])} (o de partida é {_lim(padrao[k])})" for k in trocados) + "."
+        if trocados else "")
     if d["nota"] is None:
         return ("<div class='cartao largo'><h3>Dívida técnica</h3><p class='vazio'>Sem linhas lógicas para medir: "
                 "não há custo de reescrever com que comparar a dívida.</p></div>")
     linhas = "".join(
-        f"<tr><td class='arq-nome'>{_e(_NOME_DO_PROBLEMA[p['problema']][0])}<div class='det'>{_e(_NOME_DO_PROBLEMA[p['problema']][1])}</div></td>"
+        f"<tr><td class='arq-nome'>{_e(_NOME_DO_PROBLEMA[p['problema']][0])}"
+        f"<div class='det'>{_e(_NOME_DO_PROBLEMA[p['problema']][1].format(**escritos))}</div></td>"
         f"<td class='num'>{_n(p['itens'])}</td><td class='num'>{_e(tempo(p['minutos'], hpd))}</td>"
         f"<td class='num'>{_n(100 * p['minutos'] / d['minutos'], 0) if d['minutos'] else '0'}%</td></tr>"
         for p in sorted(d["porProblema"], key=lambda p: -p["minutos"]) if p["itens"])
@@ -640,7 +653,7 @@ def divida_html(doc: dict, quantos: int = 8) -> str:
             f"<p>O modelo e as fórmulas de tempo vêm das regras padrão do NDepend. Dois tempos são do prumo: os da dependência proibida "
             f"e do tipo com dependências demais. <b>Esta não é a nota que o NDepend daria:</b> o prumo marca mais coisa do que as regras dele "
             f"(método a partir de complexidade 16, e não 18; a partir de 6 parâmetros, e não 8), então a dívida aqui sai maior. "
-            f"Código gerado por ferramenta fica fora da dívida e do custo.</p></details></div>")
+            f"Código gerado por ferramenta fica fora da dívida e do custo.{trocou}</p></details></div>")
 
 
 def linha_de_base_html(doc: dict) -> str:

@@ -32,13 +32,16 @@ def _namespace_de(nome_do_tipo: str) -> str:
 
 def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = frozenset(),
              limiares: Mapping[str, float] | None = None, camadas: Mapping[str, Mapping] | None = None,
-             proibido: Sequence[tuple[str, str] | Mapping] = (), exigir_camadas: bool = True) -> dict:
+             proibido: Sequence[tuple[str, str] | Mapping] = (), exigir_camadas: bool = True,
+             constantes_da_divida: Mapping[str, float] | None = None) -> dict:
     """Calcula o documento de arquitetura. Funcao pura: a mesma estrutura da sempre o mesmo documento.
 
     `camadas` e a declaracao do `.prumo.yml` (`camada -> {"assemblies": [...], "namespaces": [...]}`). Com ela,
     cada tipo sai com a sua camada e o documento traz as dependencias entre camadas. Levanta
     `camadas.ErroDeCamadas` se a declaracao nao bater com o produto; com `exigir_camadas=False` (o commit
     base, lido com as camadas da branch) nao levanta.
+
+    `constantes_da_divida` troca os numeros da conta da divida (`divida.CONSTANTES_PADRAO`).
 
     `proibido` e a lista de dependencias que o `.prumo.yml` proibe: o par (camada de, camada para), ou o mapa
     com `de`, `para` e `exceto` quando a regra tem excecao. Cada uma vira uma linha em `regrasDeCamada`, com as
@@ -167,7 +170,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
         "ciclos": {"namespaces": ciclos_ns, "tipos": ciclos_tipo},
         "naoCobre": list(estrutura.get("naoCobre", [])),
         "avisos": list(estrutura.get("avisos", [])),
-    })
+    }, dict(constantes_da_divida or {}))
 
 
 def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fora: set, nivel, rank: float,

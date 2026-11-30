@@ -318,3 +318,23 @@ def test_relatorio_sem_base_diz_o_motivo_e_que_nada_foi_comparado():
     assert RA.linha_de_base_html({}) == ""                                     # documento gravado antes da linha de base
     doc = {**analise.analisar(ESTRUTURA), "linhaDeBase": {"estado": "semBase", "motivo": "x"}}
     assert "Sem linha de base" in RA.secao(doc)
+
+
+def test_a_base_e_medida_com_os_mesmos_numeros_da_divida_da_branch(produto, tmp_path, monkeypatch):
+    monkeypatch.setattr(E, "estrutura_da_base", lambda alvo, perfil, base: ({"estrutura": ESTRUTURA, "assembliesDeTeste": []}, "cache", "", 0.0))
+    perfil = {**PERFIL, "arquitetura": {**PERFIL["arquitetura"], "divida": {"horas_por_dia": 6, "minutos_por_ligacao_proibida": 45}}}
+    saida = tmp_path / "saida"
+    assert E.executar(produto, perfil, saida, Base(commit="b" * 40, ramo="main")).estado is Estado.OK
+    doc = json.loads((saida / "arquitetura.json").read_text(encoding="utf-8"))
+    base = json.loads((saida / "arquitetura-base.json").read_text(encoding="utf-8"))
+    assert doc["divida"]["constantes"] == base["divida"]["constantes"]
+    assert (doc["divida"]["constantes"]["horasPorDia"], doc["divida"]["constantes"]["minutosPorLigacaoProibida"]) == (6, 45)
+    assert doc["divida"] == base["divida"]                              # a mesma estrutura, a mesma conta
+
+
+def test_numero_da_divida_invalido_no_perfil_falha_antes_do_build(tmp_path, monkeypatch):
+    (tmp_path / "P.sln").write_text("", encoding="utf-8")
+    monkeypatch.setattr(nucleo, "tem_executavel", lambda nome: True)
+    monkeypatch.setattr(nucleo, "rodar", lambda *a, **k: (_ for _ in ()).throw(AssertionError("nao pode rodar")))
+    r = E.executar(tmp_path, {"dotnet": {"solution": "P.sln"}, "arquitetura": {"divida": {"horas_por_dia": 30}}}, tmp_path / "saida")
+    assert r.estado is Estado.FALHOU and "horas_por_dia nao pode passar de 24" in r.mensagem

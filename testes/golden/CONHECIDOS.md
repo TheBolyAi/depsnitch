@@ -700,3 +700,18 @@ abaixo de 20%, D abaixo de 50%, E com 50% ou mais. Código gerado por ferramenta
 **O que não pode mudar:** nenhum número que já existia, a comparação e o gate `G3`. A dívida não entra em gate.
 
 Nesta entrega os tempos **não** são trocáveis pelo `.prumo.yml`, e não há tendência.
+
+### Números da dívida declarados no `.prumo.yml` (2026-11-30, AB#10913, ADR-0027)
+
+Escrito antes do código. Formato aprovado pelo Daniel em 30/11. Era a parte que tinha ficado de fora do AB#10912.
+
+| o quê | antes | depois |
+|---|---|---|
+| `.prumo.yml`, bloco `arquitetura` | `limiares`, `camadas`, `proibido` | também `divida`, com quatro chaves opcionais: `dias_por_mil_linhas`, `horas_por_dia`, `minutos_por_ligacao_proibida`, `minutos_por_tipo_com_dependencias_demais` |
+| `arquitetura.json`, `divida.constantes` | sempre os números de partida | os números da corrida |
+| relatório, cartão "Dívida técnica" | "30 min por ligação" e "1 h por tipo" escritos no texto | os números da corrida, e uma frase quando o repositório trocou algum |
+| chave desconhecida, valor que não é número maior que zero, ou `horas_por_dia` acima de 24 | — | erro de configuração |
+
+As fórmulas que vêm das regras do NDepend, o tempo por ciclo e o tempo por classe base continuam fixos.
+
+**O que não pode mudar:** sem o bloco, a dívida sai idêntica.

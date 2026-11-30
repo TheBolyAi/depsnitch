@@ -16,7 +16,7 @@ import math
 import yaml
 
 from . import gates
-from .arquitetura import metricas
+from .arquitetura import divida, metricas
 
 ARQUIVO = ".prumo.yml"
 
@@ -38,6 +38,15 @@ LIMIARES_DE_ARQUITETURA = {
 }
 # Metrica que tem teto: limiar acima dele nunca seria passado, e so pode ser engano.
 TETO_DO_LIMIAR = {"distancia": 1, "lcom": 1, "lcom_hs": 2}
+
+# Numeros da conta da divida que o `.prumo.yml` pode trocar (ADR-0027): a chave no arquivo e a chave no
+# `arquitetura.json`. As formulas que vem das regras do NDepend nao estao aqui: ficam fixas.
+NUMEROS_DA_DIVIDA = {
+    "dias_por_mil_linhas": "diasPorMilLinhas",
+    "horas_por_dia": "horasPorDia",
+    "minutos_por_ligacao_proibida": "minutosPorLigacaoProibida",
+    "minutos_por_tipo_com_dependencias_demais": "minutosPorTipoComDependenciasDemais",
+}
 
 EXEMPLO = """\
 dotnet:
@@ -110,11 +119,12 @@ def erros_de_arquitetura(dados: dict) -> list[str]:
     if bloco is None:
         return []
     if not isinstance(bloco, dict):
-        return ["arquitetura tem de ser um mapa, com as chaves limiares, camadas e proibido"]
+        return ["arquitetura tem de ser um mapa, com as chaves limiares, camadas, proibido e divida"]
     problemas = []
-    sobrando = sorted(str(k) for k in bloco if k not in ("limiares", "camadas", "proibido"))
+    sobrando = sorted(str(k) for k in bloco if k not in ("limiares", "camadas", "proibido", "divida"))
     if sobrando:
-        problemas.append(f"chaves desconhecidas em arquitetura: {', '.join(sobrando)} (aceitas: limiares, camadas, proibido)")
+        problemas.append(f"chaves desconhecidas em arquitetura: {', '.join(sobrando)} (aceitas: limiares, camadas, proibido, divida)")
+    problemas += _erros_de_divida(bloco.get("divida"))
     problemas += _erros_de_camadas(bloco.get("camadas"))
     problemas += _erros_de_proibido(bloco.get("proibido"), bloco.get("camadas"))
     limiares = bloco.get("limiares")
@@ -297,3 +307,35 @@ def proibido_de_arquitetura(perfil: dict) -> list[dict]:
                     if all(e["tipo"] != ja["tipo"] for ja in linha["exceto"]):
                         linha["exceto"].append({"tipo": e["tipo"], "motivo": e["motivo"].strip()})
     return list(regras.values())
+
+
+def _erros_de_divida(bloco) -> list[str]:
+    """O que esta errado em `arquitetura.divida`: os numeros da conta da divida tecnica."""
+    if bloco is None:
+        return []
+    if not isinstance(bloco, dict):
+        return ["arquitetura.divida tem de ser um mapa de nome para numero"]
+    problemas = []
+    desconhecidas = sorted(str(k) for k in bloco if k not in NUMEROS_DA_DIVIDA)
+    if desconhecidas:
+        problemas.append(f"chaves desconhecidas em arquitetura.divida: {', '.join(desconhecidas)} "
+                         f"(aceitas: {', '.join(NUMEROS_DA_DIVIDA)})")
+    for chave in NUMEROS_DA_DIVIDA:
+        if chave not in bloco:
+            continue
+        valor = bloco[chave]
+        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor) or valor <= 0:
+            problemas.append(f"arquitetura.divida.{chave} tem de ser um numero maior que zero (veio {valor!r})")
+        elif chave == "horas_por_dia" and valor > 24:
+            problemas.append(f"arquitetura.divida.horas_por_dia nao pode passar de 24 (veio {valor!r})")
+    return problemas
+
+
+def divida_de_arquitetura(perfil: dict) -> dict[str, float]:
+    """Os numeros da conta da divida, com as chaves do `arquitetura.json`: os de partida, trocados pelos que o
+    perfil declara. Levanta ErroDeConfiguracao se o bloco estiver errado."""
+    problemas = erros_de_arquitetura(perfil)
+    if problemas:
+        raise ErroDeConfiguracao("; ".join(problemas))
+    declarados = (perfil.get("arquitetura") or {}).get("divida") or {}
+    return {**divida.CONSTANTES_PADRAO, **{NUMEROS_DA_DIVIDA[k]: v for k, v in declarados.items()}}

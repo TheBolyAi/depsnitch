@@ -250,6 +250,7 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
         limiares = configuracao.limiares_de_arquitetura(perfil)
         camadas = configuracao.camadas_de_arquitetura(perfil)
         proibido = configuracao.proibido_de_arquitetura(perfil)
+        numeros_da_divida = configuracao.divida_de_arquitetura(perfil)
     except configuracao.ErroDeConfiguracao as exc:
         return Resultado(NOME, CATEGORIA, Estado.FALHOU, mensagem=f"perfil invalido: {exc}"[:400])
 
@@ -262,7 +263,8 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
 
     # 4. metricas
     try:
-        doc = analise.analisar(estrutura, frozenset(de_teste), limiares, camadas, proibido)
+        doc = analise.analisar(estrutura, frozenset(de_teste), limiares, camadas, proibido,
+                               constantes_da_divida=numeros_da_divida)
     except ErroDeCamadas as exc:
         # Sem saber em que camada cada tipo esta, o documento sairia sem as camadas que o dev pediu: e falha,
         # nao "ok" com um pedaco faltando. O estrutura.json fica na pasta para ele ver os nomes certos.
@@ -284,7 +286,7 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
             doc["linhaDeBase"] = {"estado": "semBase", "commit": base.commit, "ramo": base.ramo, "motivo": motivo}
         else:
             doc_base = analise.analisar(dados["estrutura"], frozenset(dados["assembliesDeTeste"]), limiares, camadas, proibido,
-                                        exigir_camadas=False)
+                                        exigir_camadas=False, constantes_da_divida=numeros_da_divida)
             arq_base.write_text(json.dumps(doc_base, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
             artefatos.append(arq_base)
             doc["linhaDeBase"] = {"estado": "comBase", "commit": base.commit, "ramo": base.ramo, "origem": origem}
