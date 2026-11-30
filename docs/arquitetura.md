@@ -182,6 +182,71 @@ Cada regra quebrada vira um achado de severidade média (`dependencia-proibida`)
 
 Ciclo entre **tipos** de um mesmo namespace é comum e muitas vezes aceitável (entidades com navegação nos dois sentidos). Ciclo entre **namespaces** é o que cobra o preço: é ele que vira aviso no relatório.
 
+## Linha de base
+
+A linha de base responde a uma pergunta: **o que esta branch mudou na arquitetura?** Para responder, o prumo precisa saber como o produto estava antes da branch.
+
+**Você não precisa fazer nada.** O prumo descobre sozinho o commit em que a sua branch saiu da principal, lê o produto nesse commit e guarda o que leu em cache, na sua máquina.
+
+### O que acontece numa corrida
+
+1. O prumo acha a **branch principal**: a que o remoto aponta (`origin/HEAD`). Se o repositório não diz, ele usa a primeira que existir entre `origin/main`, `origin/master`, `main` e `master`.
+2. Acha o **commit base**: o ponto em que a sua branch saiu da principal (`git merge-base`).
+3. Lê o produto nesse commit, numa cópia à parte: compila e roda o extrator, como faz com o seu commit.
+4. Guarda o resultado em cache. Nas próximas corridas com a mesma base, o passo 3 não se repete.
+5. Calcula a arquitetura da base **com as camadas, as regras e os limiares da sua branch**, e grava em `arquitetura-base.json`, ao lado do `arquitetura.json`.
+
+O passo 5 é o que torna a comparação justa: se você apertou um limiar ou criou uma regra na branch, a base é medida com a mesma régua.
+
+Hoje o prumo **grava** as duas arquiteturas lado a lado. A comparação automática (o que piorou) e o bloqueio por ela são os próximos passos.
+
+### O que você vê
+
+No terminal e no relatório, aba **Arquitetura**, logo abaixo dos números:
+
+| você vê | o que quer dizer |
+|---|---|
+| `Linha de base: commit 40a630c093a4, de onde esta branch saiu de origin/main (lida agora...)` | a base foi lida nesta corrida. A corrida demora mais, uma vez |
+| `Linha de base: commit 40a630c093a4 ... (lida do cache desta máquina)` | a base veio do cache. Sem custo |
+| `Sem linha de base: o commit analisado ja esta em origin/main` | você rodou na própria branch principal. Não há branch para comparar; é o esperado |
+| `Sem linha de base: nao achei a branch principal do repositorio` | o repositório não tem `origin/HEAD`, `main` nem `master` |
+| `Sem linha de base: o commit base ... nao tem a solution ...` | a solution foi criada ou renomeada na branch |
+| `Sem linha de base: nao consegui ler o commit base ...` | a base não compila, ou o extrator falhou nela. O motivo vem junto |
+
+**Sem linha de base não é erro.** A análise do seu commit sai inteira, e o relatório diz que nada foi comparado. O prumo nunca finge que comparou.
+
+No `arquitetura.json`, o campo `linhaDeBase` traz o mesmo: `estado` (`comBase` ou `semBase`) e, conforme o caso, `commit`, `ramo`, `origem` (`cache` ou `calculada`) ou `motivo`.
+
+### Quanto custa
+
+A primeira corrida de cada commit base paga um build a mais. Num produto de mil tipos, medido: 47 segundos na primeira corrida, 20 nas seguintes.
+
+### Onde fica o cache, e como apagar
+
+| sistema | pasta |
+|---|---|
+| Windows | `%LOCALAPPDATA%\prumo\linhas-de-base` |
+| Linux e macOS | `~/.cache/prumo/linhas-de-base` (ou `$XDG_CACHE_HOME/prumo/linhas-de-base`) |
+| qualquer um | a pasta que estiver na variável de ambiente `PRUMO_CACHE` |
+
+Há um arquivo por commit base. Ele guarda o que o extrator leu daquele commit: nomes de tipos, métodos e dependências, com caminhos relativos ao repositório. Não guarda código-fonte.
+
+**Apagar é sempre seguro.** A próxima corrida lê a base de novo. Apague a pasta se quiser liberar espaço: cada arquivo tem alguns megabytes.
+
+```powershell
+Remove-Item -Recurse "$env:LOCALAPPDATA\prumo\linhas-de-base"
+```
+
+O cache vale para o mesmo commit base, a mesma solution e a mesma versão do extrator do prumo. Mudou qualquer um dos três, a base é lida de novo. Mudar o `.prumo.yml` **não** invalida o cache: o que fica guardado são os fatos do commit, e as regras são aplicadas na hora.
+
+### Perguntas comuns
+
+**Minha branch está atrás da principal. A base é a ponta da principal?** Não. É o commit de onde a sua branch saiu. O que outras pessoas mergearam depois não entra na comparação, e não vira "culpa" da sua branch.
+
+**Fiz `git fetch` e a principal andou. Muda alguma coisa?** Só se você fizer merge ou rebase. A base é o ponto de saída da sua branch.
+
+**Preciso estar conectado?** Não. O prumo usa o que já está no seu repositório local.
+
 ## O que esta etapa não vê
 
 Está escrito também no `naoCobre` de cada `arquitetura.json`.
@@ -206,6 +271,9 @@ Está escrito também no `naoCobre` de cada `arquitetura.json`.
 | `saida incoerente do extrator` | o arquivo lido não é o desta corrida | rode de novo; se repetir, é defeito do prumo |
 
 ## Para quem mantém o prumo
+
+- Linha de base: `prumo/linha_de_base.py` (qual é o commit base, chave e pasta do cache) e `prumo/etapa_estrutura.py` (`ler_produto`, `estrutura_da_base`). Decisões: ADR-0005 e ADR-0022.
+
 
 | peça | onde | o que faz |
 |---|---|---|

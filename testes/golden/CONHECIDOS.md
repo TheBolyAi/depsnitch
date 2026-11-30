@@ -552,3 +552,26 @@ motivo obrigatório (e não atributo no código do produto).
 - Regra cujas únicas ligações estão em exceção sai **cumprida**, sem achado.
 
 **O que não pode mudar:** regra sem `exceto` dá o mesmo resultado de antes, só com os campos novos vazios.
+
+### Linha de base de arquitetura (2026-11-30, AB#10907, ADR-0022)
+
+Escrito antes do código. Escolha do Daniel em 30/11: o prumo calcula a linha de base sozinho, no commit em que a
+branch saiu da principal, e guarda em cache na máquina (e não um arquivo commitado no repositório do produto).
+
+| o quê | antes | depois |
+|---|---|---|
+| etapa `estrutura` numa branch | lê só o commit analisado | lê também o commit base (build e extrator numa cópia à parte), uma vez por base |
+| pasta da corrida | `estrutura.json` e `arquitetura.json` | também `arquitetura-base.json`, quando há base: a arquitetura do commit base, com as camadas, regras e limiares **da branch** |
+| `arquitetura.json` | sem o campo | `linhaDeBase`: `estado` (`comBase` ou `semBase`), e `commit`, `ramo` e `origem` (`cache` ou `calculada`) ou `motivo` |
+| mensagem da etapa e relatório | sem linha de base | dizem o commit base e de onde veio, ou por que não há base |
+| máquina do dev | — | cache em `%LOCALAPPDATA%\prumo\linhas-de-base` (Windows) ou `~/.cache/prumo/linhas-de-base`; `PRUMO_CACHE` troca a pasta |
+
+- Sem base (corrida no commit da branch principal, base sem a solution, base que não compila, repositório sem branch
+  principal): `estado: semBase` com o motivo. **Não falha a etapa**, e nunca diz que comparou.
+- Na base, camada que não pega tipo nenhum **não é erro**: o projeto pode ter nascido na branch.
+- **Nada é comparado nesta entrega.** O que piorou, e o gate, são as seguintes.
+
+**O que não pode mudar:** nenhum número do `arquitetura.json` do commit analisado. Só entra `linhaDeBase`.
+
+**Dívida anotada:** o `envelope.json` continua gravando `linhaDeBase: semBase` (item 3 da V1, parado). Os dois
+passam a discordar até o envelope ser retomado.

@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import brutos, configuracao, envelope, etapa_estrutura, ferramentas, gates, proveniencia, relatorio
+from . import brutos, configuracao, envelope, etapa_estrutura, ferramentas, gates, linha_de_base, proveniencia, relatorio
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel,
                      permitir_no_ambiente, repositorio_local)
 
@@ -88,6 +88,7 @@ class Corrida:
     ref: str
     repo: str                 # URL para os links do relatorio, sem credencial
     relatorios: Path          # onde a pasta da corrida e o HTML sao gravados
+    base: linha_de_base.Base = linha_de_base.Base()   # o commit com que a corrida se compara
 
 
 def _corrida_por_perfil(args) -> Corrida:
@@ -103,8 +104,9 @@ def _corrida_por_perfil(args) -> Corrida:
         alvo, commit = clonar_limpo(p["repo"]["url"], ref)
     except RuntimeError as exc:
         _erro(f"[prumo] {exc}")
+    # O clone por URL traz `origin/HEAD`: a branch principal e a do remoto.
     return Corrida(args.perfil, p, alvo, commit, ref, gates.url_sem_credencial(p["repo"]["url"]),
-                   Path(args.saida) if args.saida else RAIZ / "relatorios")
+                   Path(args.saida) if args.saida else RAIZ / "relatorios", linha_de_base.descobrir(alvo, commit))
 
 
 def _corrida_do_repositorio(args) -> Corrida:
@@ -131,9 +133,12 @@ def _corrida_do_repositorio(args) -> Corrida:
         apagar_arvore(alvo.parent)
         _erro(f"[prumo] {exc}")
     rotulo = str(perfil.get("nome") or local.raiz.name)
+    # A base e procurada no repositorio do dev, e nao na copia: e la que `origin/HEAD` aponta para a branch
+    # principal. Na copia, `origin` e a pasta do dev, e `origin/HEAD` seria a branch em que ele esta.
     return Corrida(rotulo, perfil, alvo, local.commit, local.branch or "(sem branch)",
                    gates.url_sem_credencial(local.origem),
-                   Path(args.saida) if args.saida else Path.home() / "prumo" / "relatorios")
+                   Path(args.saida) if args.saida else Path.home() / "prumo" / "relatorios",
+                   linha_de_base.descobrir(local.raiz, local.commit))
 
 
 def cmd_executar(args) -> int:
@@ -181,7 +186,8 @@ def cmd_executar(args) -> int:
     for etapa in (e for e in etapas if e in COM_ARTEFATO):
         print(f"[prumo] {etapa}...", end="", flush=True)
         try:
-            r = COM_ARTEFATO[etapa](alvo, p, saida_artefatos)
+            extra = {"base": c.base} if etapa == "estrutura" else {}
+            r = COM_ARTEFATO[etapa](alvo, p, saida_artefatos, **extra)
         except Exception as exc:  # noqa: BLE001 — nenhuma ferramenta pode derrubar a corrida
             r = Resultado(etapa, etapa, Estado.FALHOU, mensagem=f"excecao nao tratada: {exc}")
         resultados.append(r)

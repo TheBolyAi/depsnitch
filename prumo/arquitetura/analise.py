@@ -32,12 +32,13 @@ def _namespace_de(nome_do_tipo: str) -> str:
 
 def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = frozenset(),
              limiares: Mapping[str, float] | None = None, camadas: Mapping[str, Mapping] | None = None,
-             proibido: Sequence[tuple[str, str] | Mapping] = ()) -> dict:
+             proibido: Sequence[tuple[str, str] | Mapping] = (), exigir_camadas: bool = True) -> dict:
     """Calcula o documento de arquitetura. Funcao pura: a mesma estrutura da sempre o mesmo documento.
 
     `camadas` e a declaracao do `.prumo.yml` (`camada -> {"assemblies": [...], "namespaces": [...]}`). Com ela,
     cada tipo sai com a sua camada e o documento traz as dependencias entre camadas. Levanta
-    `camadas.ErroDeCamadas` se a declaracao nao bater com o produto.
+    `camadas.ErroDeCamadas` se a declaracao nao bater com o produto; com `exigir_camadas=False` (o commit
+    base, lido com as camadas da branch) nao levanta.
 
     `proibido` e a lista de dependencias que o `.prumo.yml` proibe: o par (camada de, camada para), ou o mapa
     com `de`, `para` e `exceto` quando a regra tem excecao. Cada uma vira uma linha em `regrasDeCamada`, com as
@@ -114,7 +115,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
         a["nivel"] = nivel_asm[a["nome"]]
 
     # ---- camadas: o que o time declarou, por cima do que o codigo e
-    camada_de = regua_de_camadas.classificar(tipo_info, camadas or {})
+    camada_de = regua_de_camadas.classificar(tipo_info, camadas or {}, exigir_camadas)
     for t in tipos:
         t["camada"] = camada_de[t["nome"]]
     linhas_de_camada, dep_camadas = _camadas(camadas or {}, camada_de, usa_dentro)

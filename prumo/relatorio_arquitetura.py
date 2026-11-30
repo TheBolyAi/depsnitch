@@ -493,6 +493,19 @@ def com_namespace_global_nomeado(doc: dict) -> dict:
     }
 
 
+def linha_de_base_html(doc: dict) -> str:
+    """Uma linha dizendo com que commit a corrida se compara, ou por que nao ha comparacao."""
+    lb = doc.get("linhaDeBase")
+    if not lb:
+        return ""
+    if lb.get("estado") == "comBase":
+        origem = "lida do cache desta máquina" if lb.get("origem") == "cache" else "lida agora, e guardada em cache para as próximas corridas"
+        return (f"<p class='arq-nota'><b>Linha de base:</b> commit <code>{_e(lb['commit'][:12])}</code>, de onde esta branch saiu de "
+                f"<code>{_e(lb.get('ramo'))}</code> ({origem}). A arquitetura desse commit, com as regras desta branch, está em "
+                "<code>arquitetura-base.json</code>.</p>")
+    return f"<p class='arq-nota'><b>Sem linha de base:</b> {_e(lb.get('motivo'))}. Nada nesta aba foi comparado com outro commit.</p>"
+
+
 def secao(doc: dict | None) -> str:
     """O conteudo da aba Arquitetura. Sem documento, nada: a etapa nao rodou e o aviso do relatorio ja diz."""
     if not doc:
@@ -516,7 +529,7 @@ def secao(doc: dict | None) -> str:
     fora = (f"<p class='arq-nota'>Fora das métricas, por serem de teste: {_e(', '.join(r['assembliesDeTesteIgnorados']))}.</p>"
             if r.get("assembliesDeTesteIgnorados") else "")
     return f"""<div class='arq'>
-<div class='arq-nums'>{numeros}</div>{fora}
+<div class='arq-nums'>{numeros}</div>{fora}{linha_de_base_html(doc)}
 <div class='cartao largo'><h3>Equilíbrio dos pacotes</h3>
 <p class='cartao-sub'>Cada ponto é um pacote, e o tamanho é o número de tipos. Perto da linha tracejada está o equilíbrio. No canto de baixo,
 à esquerda, fica o que é concreto e muito usado: mudar ali atinge o resto. No de cima, à direita, o que é abstrato e ninguém usa.</p>

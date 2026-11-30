@@ -14,12 +14,14 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import configuracao, nucleo
+from . import configuracao, linha_de_base, nucleo
 from .arquitetura import analise
 from .arquitetura.camadas import ErroDeCamadas
 from .ferramentas import prova_roslyn
+from .linha_de_base import Base
 from .nucleo import Achado, Estado, Resultado, Severidade
 
 NOME = "prumo-estrutura"
@@ -99,28 +101,34 @@ def achados_da_analise(doc: dict) -> list[Achado]:
     return achados
 
 
-def executar(alvo: Path, perfil: dict, saida: Path) -> Resultado:
-    cfg = perfil.get("dotnet", {})
-    sln = cfg.get("solution")
-    if not nucleo.tem_executavel("dotnet") or not sln or not (alvo / sln).exists():
-        return Resultado(NOME, CATEGORIA, Estado.PULADA, mensagem="perfil sem dotnet.solution valido")
-    solution = alvo / sln
-    gasto = 0.0
-    try:
-        # antes do build: limiar errado no perfil nao pode custar meia hora para so entao aparecer
-        limiares = configuracao.limiares_de_arquitetura(perfil)
-        camadas = configuracao.camadas_de_arquitetura(perfil)
-        proibido = configuracao.proibido_de_arquitetura(perfil)
-    except configuracao.ErroDeConfiguracao as exc:
-        return Resultado(NOME, CATEGORIA, Estado.FALHOU, mensagem=f"perfil invalido: {exc}"[:400])
+@dataclass
+class Leitura:
+    """O que a leitura de um commit devolve: a estrutura, ou o motivo de nao ter lido."""
+    estrutura: dict | None = None
+    de_teste: set[str] = field(default_factory=set)
+    sem_dll: list[str] = field(default_factory=list)
+    projetos: int = 0
+    gasto: float = 0.0
+    estado: Estado = Estado.OK
+    motivo: str = ""
 
-    def falhou(motivo: str, estado: Estado = Estado.FALHOU) -> Resultado:
-        return Resultado(NOME, CATEGORIA, estado, gasto, motivo[:400])
+
+def ler_produto(alvo: Path, perfil: dict, arq_estrutura: Path) -> Leitura:
+    """Compila a solution em `alvo`, acha os assemblies e roda o extrator, gravando em `arq_estrutura`.
+
+    Serve ao commit analisado e ao commit base: a leitura e a mesma, so muda a pasta.
+    """
+    solution = alvo / perfil["dotnet"]["solution"]
+    r = Leitura()
+
+    def falhou(motivo: str, estado: Estado = Estado.FALHOU) -> Leitura:
+        r.estado, r.motivo, r.estrutura = estado, motivo[:400], None
+        return r
 
     # 1. build. Incremental de proposito: se outra etapa ja compilou, isto custa segundos.
     b = nucleo.rodar(["dotnet", "build", str(solution), "--nologo"], cwd=alvo,
                      timeout=perfil.get("timeouts", {}).get("estrutura", 2700))
-    gasto += b.duracao_s
+    r.gasto += b.duracao_s
     if b.expirou:
         return falhou("o build estourou o tempo", Estado.TIMEOUT)
     falta = prova_roslyn(b.codigo, b.out, alvo)
@@ -129,37 +137,38 @@ def executar(alvo: Path, perfil: dict, saida: Path) -> Resultado:
 
     # 2. onde esta a DLL de cada projeto
     lista = nucleo.rodar(["dotnet", "sln", str(solution), "list"], cwd=alvo, timeout=120)
-    gasto += lista.duracao_s
+    r.gasto += lista.duracao_s
     projetos = projetos_da_solution(lista.out) if lista.codigo == 0 else []
+    r.projetos = len(projetos)
     if not projetos:
         return falhou(f"sem prova de leitura: 'dotnet sln list' nao devolveu nenhum projeto (rc={lista.codigo})")
-    dlls, de_teste, sem_dll = [], set(), []
+    dlls = []
     for rel in projetos:
         caminho = (solution.parent / rel.replace("\\", "/")).resolve()
         props, duracao = _propriedades_do_projeto(caminho, alvo)
-        gasto += duracao
+        r.gasto += duracao
         dll = Path(props.get("TargetPath", "")) if props.get("TargetPath") else None
         if dll is None or not dll.exists():
-            sem_dll.append(rel.replace("\\", "/"))
+            r.sem_dll.append(rel.replace("\\", "/"))
             continue
         dlls.append(dll)
         if props.get("IsTestProject", "").lower() == "true":
-            de_teste.add(props.get("AssemblyName") or dll.stem)
+            r.de_teste.add(props.get("AssemblyName") or dll.stem)
     if not dlls:
         return falhou("sem prova de leitura: nenhum projeto da solution tem assembly compilado")
 
     # 3. extrator
     extrator, motivo, duracao = compilar_extrator()
-    gasto += duracao
+    r.gasto += duracao
     if extrator is None:
         return falhou(motivo, Estado.INDISPONIVEL)
-    saida.mkdir(parents=True, exist_ok=True)
-    arq_lista, arq_estrutura, arq_analise = saida / "estrutura-entrada.txt", saida / "estrutura.json", saida / "arquitetura.json"
+    arq_estrutura.parent.mkdir(parents=True, exist_ok=True)
+    arq_lista = arq_estrutura.with_name(arq_estrutura.stem + "-entrada.txt")
     arq_lista.write_text("\n".join(str(d) for d in dlls) + "\n", encoding="utf-8")
     arq_estrutura.unlink(missing_ok=True)
     x = nucleo.rodar(["dotnet", str(extrator), "--raiz", str(alvo), "--saida", str(arq_estrutura), "--lista", str(arq_lista)],
                      cwd=alvo, timeout=1800)
-    gasto += x.duracao_s
+    r.gasto += x.duracao_s
     arq_lista.unlink(missing_ok=True)
     if x.expirou:
         return falhou("o extrator estourou o tempo", Estado.TIMEOUT)
@@ -167,6 +176,85 @@ def executar(alvo: Path, perfil: dict, saida: Path) -> Resultado:
     falta = prova_do_extrator(x.codigo, x.out, estrutura)
     if falta:
         return falhou(f"{falta}. {(x.err or '').strip()[-200:]}".strip())
+    r.estrutura = estrutura
+    return r
+
+
+def _cache_valido(dados: dict) -> str:
+    """Motivo de recusar o que veio do cache da linha de base, ou "" se serve."""
+    estrutura = dados.get("estrutura")
+    if not isinstance(estrutura, dict) or estrutura.get("esquema") != analise.ESQUEMA_DA_ESTRUTURA:
+        return "sem estrutura no esquema esperado"
+    if not estrutura.get("assemblies") or not isinstance(dados.get("assembliesDeTeste"), list):
+        return "incompleto"
+    return ""
+
+
+def estrutura_da_base(alvo: Path, perfil: dict, base: Base) -> tuple[dict | None, str, str, float]:
+    """A estrutura do commit base: do cache, ou lida agora numa copia a parte do repositorio.
+
+    Devolve (dados, origem, motivo, segundos). `dados` e `{"estrutura", "assembliesDeTeste"}`; `origem` e
+    "cache" ou "calculada"; sem dados, `motivo` diz por que. Nunca levanta: sem linha de base a corrida segue.
+
+    So entra no cache a leitura COMPLETA. Base com projeto sem assembly compilado daria uma comparacao em
+    que o tipo "apareceu" na branch sem ter aparecido.
+    """
+    sln = perfil["dotnet"]["solution"]
+    chave = linha_de_base.chave(base.commit, sln, linha_de_base.versao_do_leitor(PROJETO_DO_EXTRATOR))
+    dados = linha_de_base.ler(chave, _cache_valido)
+    if dados is not None:
+        return dados, "cache", "", 0.0
+
+    copia = alvo.parent / "base"
+    gasto = 0.0
+    try:
+        if not nucleo.apagar_arvore(copia):
+            return None, "", "nao consegui limpar a pasta da copia do commit base", gasto
+        nucleo.rodar(["git", "worktree", "prune"], cwd=alvo, timeout=60)
+        w = nucleo.rodar(["git", "worktree", "add", "--detach", "--force", str(copia), base.commit], cwd=alvo, timeout=600)
+        gasto += w.duracao_s
+        if w.codigo != 0:
+            return None, "", f"nao consegui copiar o commit base {base.commit[:12]}: {(w.err or '').strip()[:200]}", gasto
+        if not (copia / sln).exists():
+            return None, "", f"o commit base {base.commit[:12]} nao tem a solution {sln}", gasto
+        leitura = ler_produto(copia, perfil, alvo.parent / "base-estrutura.json")
+        gasto += leitura.gasto
+        if leitura.estrutura is None:
+            return None, "", f"nao consegui ler o commit base {base.commit[:12]}: {leitura.motivo}"[:300], gasto
+        if leitura.sem_dll:
+            return None, "", (f"leitura incompleta do commit base {base.commit[:12]}: sem assembly compilado em "
+                              f"{', '.join(leitura.sem_dll)}")[:300], gasto
+        dados = {"commit": base.commit, "solution": sln, "estrutura": leitura.estrutura,
+                 "assembliesDeTeste": sorted(leitura.de_teste)}
+        linha_de_base.gravar(chave, dados)
+        return dados, "calculada", "", gasto
+    finally:
+        nucleo.apagar_arvore(copia)
+        (alvo.parent / "base-estrutura.json").unlink(missing_ok=True)
+        nucleo.rodar(["git", "worktree", "prune"], cwd=alvo, timeout=60)
+
+
+def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) -> Resultado:
+    """`base` e o commit com que a corrida se compara (`linha_de_base.descobrir`). Sem ela, ou se a leitura
+    dela falhar, a analise do commit sai inteira e o documento diz "sem linha de base", com o motivo."""
+    cfg = perfil.get("dotnet", {})
+    sln = cfg.get("solution")
+    if not nucleo.tem_executavel("dotnet") or not sln or not (alvo / sln).exists():
+        return Resultado(NOME, CATEGORIA, Estado.PULADA, mensagem="perfil sem dotnet.solution valido")
+    try:
+        # antes do build: limiar errado no perfil nao pode custar meia hora para so entao aparecer
+        limiares = configuracao.limiares_de_arquitetura(perfil)
+        camadas = configuracao.camadas_de_arquitetura(perfil)
+        proibido = configuracao.proibido_de_arquitetura(perfil)
+    except configuracao.ErroDeConfiguracao as exc:
+        return Resultado(NOME, CATEGORIA, Estado.FALHOU, mensagem=f"perfil invalido: {exc}"[:400])
+
+    arq_estrutura, arq_analise, arq_base = saida / "estrutura.json", saida / "arquitetura.json", saida / "arquitetura-base.json"
+    leitura = ler_produto(alvo, perfil, arq_estrutura)
+    gasto = leitura.gasto
+    if leitura.estrutura is None:
+        return Resultado(NOME, CATEGORIA, leitura.estado, gasto, leitura.motivo)
+    estrutura, de_teste, sem_dll = leitura.estrutura, leitura.de_teste, leitura.sem_dll
 
     # 4. metricas
     try:
@@ -176,20 +264,42 @@ def executar(alvo: Path, perfil: dict, saida: Path) -> Resultado:
         # nao "ok" com um pedaco faltando. O estrutura.json fica na pasta para ele ver os nomes certos.
         return Resultado(NOME, CATEGORIA, Estado.FALHOU, gasto, str(exc)[:400], artefatos=[arq_estrutura])
     doc["naoCobre"] += [f"projeto sem assembly compilado: {p}" for p in sem_dll]
+
+    # 5. linha de base: o mesmo calculo, com as mesmas regras, sobre o que o commit base tinha
+    saida.mkdir(parents=True, exist_ok=True)
+    artefatos = [arq_estrutura, arq_analise]
+    arq_base.unlink(missing_ok=True)
+    if not base:
+        doc["linhaDeBase"] = {"estado": "semBase", "motivo": (base.motivo if base is not None else "") or
+                              "esta corrida nao recebeu um commit base"}
+    else:
+        dados, origem, motivo, duracao = estrutura_da_base(alvo, perfil, base)
+        gasto += duracao
+        if dados is None:
+            doc["linhaDeBase"] = {"estado": "semBase", "commit": base.commit, "ramo": base.ramo, "motivo": motivo}
+        else:
+            doc_base = analise.analisar(dados["estrutura"], frozenset(dados["assembliesDeTeste"]), limiares, camadas, proibido,
+                                        exigir_camadas=False)
+            arq_base.write_text(json.dumps(doc_base, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+            artefatos.append(arq_base)
+            doc["linhaDeBase"] = {"estado": "comBase", "commit": base.commit, "ramo": base.ramo, "origem": origem}
     arq_analise.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 
     lidos = len(estrutura["assemblies"])
-    nota = f"{lidos} de {len(projetos)} projeto(s) lido(s)"
+    nota = f"{lidos} de {leitura.projetos} projeto(s) lido(s)"
     if de_teste:
         nota += f"; {len(de_teste)} de teste fora das metricas"
     if doc["resumo"]["assembliesSemPdb"]:
         nota += f"; sem PDB: {', '.join(doc['resumo']['assembliesSemPdb'])}"
+    lb = doc["linhaDeBase"]
+    nota += (f"; linha de base {lb['commit'][:12]} de {lb['ramo']} ({'do cache' if lb['origem'] == 'cache' else 'lida agora'})"
+             if lb["estado"] == "comBase" else f"; sem linha de base: {lb['motivo']}")
     if sem_dll:
         # Projeto que nao foi lido e leitura incompleta: nao pode sair como "ok".
         return Resultado(NOME, CATEGORIA, Estado.FALHOU, gasto,
                          f"{nota}. Sem assembly compilado: {', '.join(sem_dll)}"[:400],
-                         achados_da_analise(doc), [arq_estrutura, arq_analise])
-    return Resultado(NOME, CATEGORIA, Estado.OK, gasto, nota, achados_da_analise(doc), [arq_estrutura, arq_analise])
+                         achados_da_analise(doc), artefatos)
+    return Resultado(NOME, CATEGORIA, Estado.OK, gasto, nota[:400], achados_da_analise(doc), artefatos)
 
 
 def _propriedades_do_projeto(projeto: Path, alvo: Path) -> tuple[dict[str, str], float]:

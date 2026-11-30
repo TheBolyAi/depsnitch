@@ -45,7 +45,7 @@ def _lista(nomes: list[str]) -> str:
     return ", ".join(nomes[:MOSTRAR]) + (f" e mais {resto}" if resto > 0 else "")
 
 
-def classificar(tipos: Mapping[str, Mapping], declaradas: Mapping[str, Mapping]) -> dict[str, str | None]:
+def classificar(tipos: Mapping[str, Mapping], declaradas: Mapping[str, Mapping], exigir: bool = True) -> dict[str, str | None]:
     """A camada de cada tipo, ou `None` para o que nenhuma camada pegou.
 
     `tipos` e `nome -> {"assembly": ..., "namespace": ...}`; `declaradas` e `camada -> {"assemblies": [...],
@@ -54,6 +54,10 @@ def classificar(tipos: Mapping[str, Mapping], declaradas: Mapping[str, Mapping])
     - um tipo cai em duas camadas: a regra sobre ele ficaria dependendo da ordem do arquivo;
     - uma camada nao pega tipo nenhum: quase sempre e nome digitado errado, e uma regra sobre camada vazia
       passaria sempre, sem proteger nada.
+
+    Com `exigir=False` nada disso e erro: o tipo em duas camadas fica na primeira, e a camada vazia fica vazia.
+    E para o commit BASE, lido com as camadas da branch: la o projeto de uma camada pode ainda nao existir, e a
+    declaracao ja foi conferida contra o commit analisado.
     """
     camada_de: dict[str, str | None] = {}
     em_duas: dict[tuple[str, str], list[str]] = {}
@@ -75,7 +79,7 @@ def classificar(tipos: Mapping[str, Mapping], declaradas: Mapping[str, Mapping])
         assemblies = sorted({t["assembly"] for t in tipos.values()})
         problemas.append(f"camada(s) sem nenhum tipo: {', '.join(vazias)}. Confira os nomes; "
                          f"os assemblies do produto sao {_lista(assemblies)}")
-    if problemas:
+    if problemas and exigir:
         raise ErroDeCamadas("camadas do .prumo.yml nao batem com o produto: " + "; ".join(problemas))
     return camada_de
 
