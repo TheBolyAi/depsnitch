@@ -110,12 +110,13 @@ def erros_de_arquitetura(dados: dict) -> list[str]:
     if bloco is None:
         return []
     if not isinstance(bloco, dict):
-        return ["arquitetura tem de ser um mapa, com as chaves limiares e camadas"]
+        return ["arquitetura tem de ser um mapa, com as chaves limiares, camadas e proibido"]
     problemas = []
-    sobrando = sorted(str(k) for k in bloco if k not in ("limiares", "camadas"))
+    sobrando = sorted(str(k) for k in bloco if k not in ("limiares", "camadas", "proibido"))
     if sobrando:
-        problemas.append(f"chaves desconhecidas em arquitetura: {', '.join(sobrando)} (aceitas: limiares, camadas)")
+        problemas.append(f"chaves desconhecidas em arquitetura: {', '.join(sobrando)} (aceitas: limiares, camadas, proibido)")
     problemas += _erros_de_camadas(bloco.get("camadas"))
+    problemas += _erros_de_proibido(bloco.get("proibido"), bloco.get("camadas"))
     limiares = bloco.get("limiares")
     if limiares is None:
         return problemas
@@ -204,3 +205,60 @@ def camadas_de_arquitetura(perfil: dict) -> dict[str, dict[str, list[str]]]:
     declaradas = (perfil.get("arquitetura") or {}).get("camadas") or {}
     return {nome: {"assemblies": list(c.get("assemblies") or []), "namespaces": list(c.get("namespaces") or [])}
             for nome, c in declaradas.items()}
+
+
+def _nomes(valor) -> list[str] | None:
+    """`de` e `para` aceitam um nome ou uma lista de nomes. Devolve a lista, ou None se nao for nem um nem outro."""
+    if isinstance(valor, str) and valor.strip():
+        return [valor]
+    if isinstance(valor, list) and valor and all(isinstance(x, str) and x.strip() for x in valor):
+        return list(valor)
+    return None
+
+
+def _erros_de_proibido(proibido, camadas) -> list[str]:
+    """O que esta errado em `arquitetura.proibido`: a lista de dependencias que o time proibe entre camadas."""
+    if proibido is None:
+        return []
+    if not isinstance(proibido, list):
+        return ["arquitetura.proibido tem de ser uma lista de regras, cada uma com de e para"]
+    declaradas = list(camadas) if isinstance(camadas, dict) else []
+    problemas = []
+    for i, regra in enumerate(proibido, 1):
+        onde = f"arquitetura.proibido, regra {i}"
+        if not isinstance(regra, dict):
+            problemas.append(f"{onde}: tem de ser um mapa com de e para")
+            continue
+        sobrando = sorted(str(k) for k in regra if k not in ("de", "para"))
+        if sobrando:
+            problemas.append(f"{onde}: chaves desconhecidas: {', '.join(sobrando)} (aceitas: de, para)")
+        de, para = _nomes(regra.get("de")), _nomes(regra.get("para"))
+        if de is None or para is None:
+            problemas.append(f"{onde}: de e para sao obrigatorios, cada um com o nome de uma camada ou uma lista de nomes")
+            continue
+        fora = sorted({c for c in de + para if c not in declaradas})
+        if fora:
+            # Regra sobre camada que nao existe passaria sempre, sem proteger nada.
+            problemas.append(f"{onde}: camada nao declarada em arquitetura.camadas: {', '.join(fora)} "
+                             f"(declaradas: {', '.join(declaradas) or 'nenhuma'})")
+        iguais = sorted(set(de) & set(para))
+        if iguais:
+            problemas.append(f"{onde}: {', '.join(iguais)} aparece em de e em para. "
+                             "Regra e entre camadas diferentes; dentro da mesma camada tudo e permitido")
+    return problemas
+
+
+def proibido_de_arquitetura(perfil: dict) -> list[tuple[str, str]]:
+    """As dependencias proibidas, um par (camada de, camada para) por regra, na ordem do arquivo e sem repeticao.
+    Regra com lista em `de` ou `para` vira um par para cada combinacao. Levanta ErroDeConfiguracao se o bloco
+    estiver errado."""
+    problemas = erros_de_arquitetura(perfil)
+    if problemas:
+        raise ErroDeConfiguracao("; ".join(problemas))
+    pares: list[tuple[str, str]] = []
+    for regra in (perfil.get("arquitetura") or {}).get("proibido") or []:
+        for de in _nomes(regra["de"]):
+            for para in _nomes(regra["para"]):
+                if (de, para) not in pares:
+                    pares.append((de, para))
+    return pares

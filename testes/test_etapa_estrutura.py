@@ -125,3 +125,16 @@ def test_camada_com_formato_errado_no_perfil_falha_antes_do_build(monkeypatch, t
     perfil = {"dotnet": {"solution": "P.sln"}, "arquitetura": {"camadas": {"dominio": {"assemblies": ["Loja.*"]}}}}
     r = E.executar(tmp_path, perfil, tmp_path / "saida")
     assert r.estado is Estado.FALHOU and "Assembly e pelo nome exato" in r.mensagem
+
+
+# ------------------------------------------------------------------ dependencia proibida (AB#10905, ADR-0020)
+def test_regra_quebrada_vira_achado_e_regra_cumprida_nao():
+    camadas = {"dominio": {"assemblies": [], "namespaces": ["Fx.Nucleo.Dominio"]},
+               "servicos": {"assemblies": [], "namespaces": ["Fx.Nucleo.Servicos"]}}
+    doc = analise.analisar(ESTRUTURA, camadas=camadas, proibido=[("servicos", "dominio"), ("dominio", "servicos")])
+    achados = [a for a in E.achados_da_analise(doc) if a.regra == "dependencia-proibida"]
+    assert len(achados) == 1 and achados[0].severidade.value == "media"
+    n = doc["regrasDeCamada"][0]["violacoes"]
+    assert achados[0].titulo == f"Dependencia proibida: a camada servicos usa a camada dominio em {n} ligacao(oes)"
+    assert doc["regrasDeCamada"][0]["ligacoes"][0]["de"] in achados[0].detalhe
+    assert [a.regra for a in E.achados_da_analise(analise.analisar(ESTRUTURA))] == ["estrutura-lida", "ciclo-de-namespace"]

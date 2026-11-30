@@ -1,6 +1,8 @@
 # Camadas: como declarar as do seu produto
 
-Este guia é para o dev do produto. Em dez minutos você declara as camadas do seu repositório, e o prumo passa a mostrar quanto cada uma depende das outras.
+Este guia é para o dev do produto. Em dez minutos você declara as camadas do seu repositório, e o prumo passa a mostrar quanto cada uma depende das outras. Com mais cinco, você escreve as dependências que o time proíbe, e o prumo aponta cada lugar que as quebra.
+
+São duas partes, nesta ordem: **declarar as camadas** e depois **proibir uma dependência**.
 
 Vale para .NET 6 ou mais novo, com a etapa `estrutura` ligada (ver [`arquitetura.md`](arquitetura.md), "Como ligar").
 
@@ -14,7 +16,7 @@ O prumo já lê o seu binário e sabe quem usa quem. O que ele não sabe é **o 
 - uma dependência no sentido errado aparece com número, em vez de aparecer num code review três meses depois;
 - o combinado deixa de ser opinião: está escrito no repositório, versionado, e muda por merge request como o resto do código.
 
-**O que esta versão faz e o que ainda não faz.** Hoje o prumo **mostra** as dependências entre camadas. Ele ainda **não reprova** nada por causa delas. A regra de "dependência proibida" é o próximo passo, e ela precisa das camadas que você vai declarar aqui.
+**O que esta versão faz e o que ainda não faz.** O prumo **mostra** as dependências entre camadas e **aponta** as que quebram uma regra sua. Ele ainda **não reprova** a corrida por causa delas: o bloqueio de merge por arquitetura é um passo futuro.
 
 ## Passo a passo
 
@@ -150,7 +152,121 @@ Os mesmos dados estão no `arquitetura.json` da corrida:
 | cada item de `tipos` | o campo `camada`, com o nome da camada ou vazio (`null`) |
 | `resumo` | `camadas` (quantas) e `tiposSemCamada` |
 
-Para achar **quais** tipos fazem uma ligação que você não esperava, procure no `arquitetura.json` os tipos com `"camada": "aplicacao"` e veja em `estrutura.json` de quem cada um depende. Uma lista pronta com os tipos de cada ligação vem junto com a regra de dependência proibida.
+Para saber **quais** tipos fazem uma ligação que você não esperava, proíba essa dependência (próxima seção): o prumo passa a listar cada ligação, com arquivo e linha.
+
+## Proibir uma dependência
+
+Com as camadas declaradas, você pode escrever o combinado do time como regra: "esta camada não pode usar aquela".
+
+### Por que escrever a regra
+
+A tabela de camadas mostra números, mas não sabe quais deles são problema. `aplicacao` usar `infra` em 1 ligação é um desvio ou é o desenho? Só o time sabe. A regra é onde o time diz.
+
+Com a regra escrita:
+
+- o prumo confere a cada corrida e aponta **o tipo e o arquivo** que quebram o combinado;
+- uma ligação nova no sentido errado aparece no dia em que foi criada, quando custa minutos para desfazer;
+- quem chega no time lê o desenho no `.prumo.yml`, em vez de descobrir por tentativa e erro no code review.
+
+Você escreve **só o que quer barrar**. O que não estiver na lista continua permitido. Por isso dá para começar com uma regra só, a mais importante, e ir acrescentando.
+
+### Passo a passo
+
+**1. Olhe a tabela de camadas do último relatório** e escolha uma dependência que não deveria existir. Comece pela mais clara. A mais comum de todas: o domínio não depende de ninguém.
+
+**2. Acrescente o bloco `proibido`** no `.prumo.yml`, no mesmo nível de `camadas`:
+
+```yaml
+arquitetura:
+  camadas:
+    dominio:
+      assemblies: [Loja.Dominio]
+    aplicacao:
+      assemblies: [Loja.Aplicacao]
+    infra:
+      assemblies: [Loja.Infra]
+    api:
+      assemblies: [Loja.Api]
+  proibido:
+    - de: dominio
+      para: [aplicacao, infra, api]     # o domínio não conhece ninguém
+    - de: aplicacao
+      para: infra                       # a aplicação fala com interfaces, não com o banco
+```
+
+Como ler uma regra: **`de` não pode usar `para`**.
+
+| você escreve | o que quer dizer |
+|---|---|
+| `de: aplicacao` e `para: infra` | nenhum tipo de `aplicacao` pode usar um tipo de `infra` |
+| `para: [aplicacao, infra, api]` | vale para cada camada da lista. É o mesmo que escrever três regras |
+| `de: [api, aplicacao]` | vale para cada camada da lista |
+
+- A regra tem **sentido**. Proibir `aplicacao` de usar `infra` não proíbe `infra` de usar `aplicacao`. Se quiser os dois, escreva as duas.
+- Os nomes em `de` e `para` têm de ser camadas que você declarou em `camadas`, escritos igual.
+- "Usar" é qualquer referência que fica no binário: herdar, ter um campo, receber por parâmetro, chamar um método, dar `new`.
+
+**3. Faça commit e rode**, como antes:
+
+```powershell
+git add .prumo.yml
+git commit -m "chore: proibe a aplicacao de depender da infraestrutura"
+python -m prumo executar --so estrutura
+```
+
+**4. Leia o resultado.** No relatório, aba **Arquitetura**, cartão **Camadas**, parte "Dependências proibidas". Cada regra aparece com um de dois estados:
+
+| estado | o que quer dizer |
+|---|---|
+| **cumprida** | o prumo conferiu e não achou nenhuma ligação. A regra aparece mesmo assim, para você saber que ela foi conferida |
+| **quebrada** em N ligações | existem N lugares onde um tipo de `de` usa um tipo de `para`. Clique em "Ver as ligações" |
+
+Exemplo de uma regra quebrada:
+
+```
+aplicacao não pode usar infra: quebrada em 1 ligação(ões).
+  Loja.Aplicacao.FechamentoDePedido usa Loja.Infra.Dados.LojaContext
+  src/Loja.Aplicacao/FechamentoDePedido.cs:28
+```
+
+A linha diz tudo o que você precisa para agir: **quem** usa (`FechamentoDePedido`), **o que** ele usa (`LojaContext`) e **onde está** o tipo que usa (arquivo e linha em que ele é declarado). Abra o arquivo e procure o nome do tipo usado.
+
+Cada regra quebrada também vira um achado da etapa `estrutura`, de severidade média, na lista de achados do relatório.
+
+### A regra quebrou. E agora?
+
+**A corrida não é reprovada.** Hoje a regra quebrada aparece no relatório e nos achados, e o prumo segue. O bloqueio de merge por regra de arquitetura é um passo futuro.
+
+O que fazer com cada ligação:
+
+| situação | o que fazer |
+|---|---|
+| é um desvio de verdade | corrija. O caminho mais comum: criar uma interface na camada que usa (ou no domínio), implementar na outra, e injetar |
+| são muitas, de código antigo | não tente zerar de uma vez. Mantenha a regra, use a lista como fila de trabalho e não deixe o número subir |
+| a ligação é legítima | veja o caso do ponto de montagem, logo abaixo |
+
+**O caso do ponto de montagem.** Quase todo produto tem uma classe que registra a injeção de dependência (`Program`, `Startup`, `DependencyInjectionConfig`). Ela **precisa** conhecer a infraestrutura: é ali que `IRepositorio` vira `RepositorioSql`. Se essa classe está na camada `api`, a regra "`api` não usa `infra`" vai apontar todas as linhas dela.
+
+Hoje não existe um jeito de marcar exceção. O que dá para fazer agora é tirar o ponto de montagem da camada, declarando a `api` só pelos namespaces que são API de verdade:
+
+```yaml
+    api:
+      namespaces: ["Loja.Api.Controllers.*", "Loja.Api.Filtros.*"]
+```
+
+Assim a classe de configuração fica sem camada, e as ligações dela deixam de contar.
+
+### No `arquitetura.json`
+
+| onde | o que tem |
+|---|---|
+| `regrasDeCamada` | uma linha por regra: `de`, `para`, `violacoes` (quantas ligações quebram), `ligacoes` (a lista) e `ligacoesDeGerados` |
+| cada item de `ligacoes` | `de` (o tipo que usa), `para` (o tipo usado), `arquivo` e `linha` do tipo que usa |
+| `resumo` | `regrasDeCamada` (quantas regras), `regrasQuebradas` e `ligacoesProibidas` (o total de ligações) |
+
+Uma regra com lista (`para: [a, b]`) vira uma linha para cada par.
+
+`ligacoesDeGerados` conta as ligações que saem de código gerado por ferramenta (cliente de serviço, por exemplo). Elas **não** entram em `violacoes`: ninguém escreveu aquele código, e não há o que corrigir nele.
 
 ## Deu erro
 
@@ -166,6 +282,10 @@ O prumo prefere parar a seguir com uma declaração que não bate. A mensagem di
 | `'Loja.*' tem '*'. Assembly e pelo nome exato` | `*` em nome de assembly | escreva o nome inteiro, ou troque por `namespaces` |
 | `'Loja.*.Dominio' tem '*' fora do lugar` | `*` no meio do nome | o `.*` só vale no fim: `Loja.Dominio.*` |
 | `o assembly 'Loja.Nucleo' esta em duas camadas: dominio e aplicacao` | o mesmo assembly foi posto em duas camadas | deixe em uma só |
+| `arquitetura.proibido, regra 2: camada nao declarada em arquitetura.camadas: infraestrutura (declaradas: dominio, aplicacao, infra, api)` | a regra cita uma camada que não existe, quase sempre por nome diferente do declarado | use um dos nomes que a mensagem lista |
+| `arquitetura.proibido, regra 1: de e para sao obrigatorios` | faltou `de` ou `para`, ou um deles está vazio | cada regra precisa dos dois |
+| `arquitetura.proibido, regra 1: api aparece em de e em para` | a mesma camada dos dois lados | regra é entre camadas diferentes; dentro de uma camada tudo é permitido |
+| `arquitetura.proibido tem de ser uma lista de regras` | faltou o `-` antes de `de:` | cada regra começa com `- de:` |
 
 ### Erros que só aparecem depois de ler o produto (a etapa `estrutura` sai **falhou**)
 
@@ -176,7 +296,7 @@ Estes o prumo só descobre depois de compilar e ler o binário. A mensagem apare
 | `camada(s) sem nenhum tipo: dominio. Confira os nomes; os assemblies do produto sao ...` | nenhum tipo casou com a camada. Quase sempre é nome digitado errado | compare com a lista de assemblies que a própria mensagem traz |
 | `12 tipo(s) estao nas camadas 'dominio' e 'tudo' ao mesmo tempo: ...` | duas camadas pegam os mesmos tipos. Comum quando uma é por assembly e a outra por um namespace que mora dentro dele | aperte o padrão de uma das duas. A mensagem lista os primeiros tipos |
 
-Por que camada vazia é erro, e não aviso: uma regra sobre uma camada vazia passaria sempre, e você acharia que está protegido sem estar.
+Por que camada vazia é erro, e não aviso: uma regra sobre uma camada vazia passaria sempre, e você acharia que está protegido sem estar. Pelo mesmo motivo, regra que cita camada não declarada é erro.
 
 Por que tipo em duas camadas é erro: a camada dele dependeria da ordem das linhas do arquivo, e ninguém lembra disso seis meses depois.
 
@@ -184,7 +304,7 @@ Por que tipo em duas camadas é erro: a camada dele dependeria da ordem das linh
 
 **Preciso pôr todos os tipos em alguma camada?** Não. O que ficar de fora é contado e mostrado, e as dependências dele não entram na tabela.
 
-**Posso ter camadas que não são "em pilha"?** Pode. O prumo não assume ordem nenhuma entre as camadas; ele só conta quem usa quem. A ordem em que você declara é a ordem em que elas aparecem no relatório.
+**Posso ter camadas que não são "em pilha"?** Pode. O prumo não assume ordem nenhuma entre as camadas; ele só conta quem usa quem, e só reclama do que você proibiu. A ordem em que você declara é a ordem em que elas aparecem no relatório.
 
 **Código gerado (cliente de serviço, scaffold) entra?** Entra, na camada em que estiver. Outros tipos dependem dele, então ele faz parte do desenho.
 
@@ -192,12 +312,20 @@ Por que tipo em duas camadas é erro: a camada dele dependeria da ordem das linh
 
 **E os "níveis" que o relatório já mostrava?** São coisas diferentes. Nível é o que o prumo mede sozinho no código como ele está. Camada é o que **você diz** que o código deveria ser. A comparação entre os dois é que revela o desvio.
 
+**Posso dizer o que é permitido, em vez do que é proibido?** Não. A lista é só do que é proibido. Num código que já existe, uma lista de "permitidos" nasceria com dezenas de violações no primeiro dia; a de "proibidos" deixa adotar uma regra por vez.
+
+**A regra quebrada reprova o meu merge?** Hoje não. Ela aparece no relatório e nos achados.
+
+**Tenho uma ligação que é legítima. Como marco exceção?** Ainda não há como. Veja "O caso do ponto de montagem", acima, para o contorno.
+
 **Mudei o nome de um projeto e a corrida falhou.** É o erro "camada sem nenhum tipo". Atualize o nome no `.prumo.yml` no mesmo merge request da renomeação.
 
 ## Para quem mantém o prumo
 
 - Leitura e validação do formato: `prumo/configuracao.py` (`_erros_de_camadas`, `camadas_de_arquitetura`).
-- Classificação dos tipos e os dois erros que dependem do produto: `prumo/arquitetura/camadas.py`.
+- Classificação dos tipos, os dois erros que dependem do produto e a conferência das regras: `prumo/arquitetura/camadas.py` (`classificar`, `conferir`).
+- Leitura e validação das regras: `prumo/configuracao.py` (`_erros_de_proibido`, `proibido_de_arquitetura`).
 - Linhas de camada e dependências: `prumo/arquitetura/analise.py` (`_camadas`).
-- Cartão do relatório: `prumo/relatorio_arquitetura.py` (`camadas_html`).
-- Decisão: ADR-0019, nas notas do projeto.
+- Cartão do relatório: `prumo/relatorio_arquitetura.py` (`camadas_html`, `regras_de_camada_html`).
+- Achado por regra quebrada: `prumo/etapa_estrutura.py` (`achados_da_analise`).
+- Decisões: ADR-0019 (camadas) e ADR-0020 (dependência proibida), nas notas do projeto.

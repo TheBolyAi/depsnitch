@@ -10,7 +10,7 @@ entrasse na conta, todo assembly pareceria mais estavel do que e.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from . import camadas as regua_de_camadas
 from . import grafo, metricas
@@ -31,12 +31,16 @@ def _namespace_de(nome_do_tipo: str) -> str:
 
 
 def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = frozenset(),
-             limiares: Mapping[str, float] | None = None, camadas: Mapping[str, Mapping] | None = None) -> dict:
+             limiares: Mapping[str, float] | None = None, camadas: Mapping[str, Mapping] | None = None,
+             proibido: Sequence[tuple[str, str]] = ()) -> dict:
     """Calcula o documento de arquitetura. Funcao pura: a mesma estrutura da sempre o mesmo documento.
 
     `camadas` e a declaracao do `.prumo.yml` (`camada -> {"assemblies": [...], "namespaces": [...]}`). Com ela,
     cada tipo sai com a sua camada e o documento traz as dependencias entre camadas. Levanta
     `camadas.ErroDeCamadas` se a declaracao nao bater com o produto.
+
+    `proibido` e a lista de pares (camada de, camada para) que o `.prumo.yml` proibe. Cada par vira uma linha
+    em `regrasDeCamada`, com as ligacoes entre tipos que o quebram.
 
     `limiares` troca os de partida (`metricas.LIMIARES_PADRAO`), chave a chave: o que nao vier fica no de
     partida. Os cinco numeros usados saem no documento, em `limiares`, para o relatorio dizer com que regua
@@ -113,6 +117,10 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
     for t in tipos:
         t["camada"] = camada_de[t["nome"]]
     linhas_de_camada, dep_camadas = _camadas(camadas or {}, camada_de, usa_dentro)
+    fora = sorted({c for par in proibido for c in par} - set(camadas or {}))
+    if fora:
+        raise ValueError(f"regra de dependencia proibida cita camada nao declarada: {', '.join(fora)}")
+    regras = regua_de_camadas.conferir(proibido, camada_de, usa_dentro, tipo_info)
 
     ciclos_ns = grafo.ciclos(grafo_ns)
     ciclos_tipo = grafo.ciclos(usa_dentro)
@@ -130,6 +138,9 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
             "camadas": len(linhas_de_camada),
             # Sem camada declarada a pergunta nao se aplica: `None`, e nao "todos os tipos estao sem camada".
             "tiposSemCamada": sum(1 for c in camada_de.values() if c is None) if camadas else None,
+            "regrasDeCamada": len(regras),
+            "regrasQuebradas": sum(1 for r in regras if r["violacoes"]),
+            "ligacoesProibidas": sum(r["violacoes"] for r in regras),
             "metodos": sum(t["metodos"] for t in tipos),
             "metodosAcimaDoLimiar": sum(1 for m in metodos if not m["gerado"]),
             "pontosDeSequencia": sum(t["pontosDeSequencia"] for t in tipos),
@@ -143,6 +154,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
         "assemblies": assemblies,
         "namespaces": namespaces,
         "camadas": linhas_de_camada,
+        "regrasDeCamada": regras,
         "tipos": tipos,
         "metodos": metodos,
         "dependencias": {"assemblies": dep_assemblies, "namespaces": dep_namespaces, "camadas": dep_camadas},

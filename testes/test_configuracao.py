@@ -240,3 +240,37 @@ def test_camadas_e_limiares_convivem_no_mesmo_bloco():
 def test_camadas_com_formato_errado_dizem_o_que_esta_errado(bloco, trecho):
     with pytest.raises(C.ErroDeConfiguracao, match=trecho.replace(".", r"\.")):
         C.ler(MINIMO + "arquitetura:\n  " + bloco, ETAPAS)
+
+
+# ------------------------------------------------------------------ dependencia proibida (AB#10905, ADR-0020)
+def test_sem_o_bloco_nao_ha_regra():
+    assert C.proibido_de_arquitetura(C.ler(MINIMO, ETAPAS)) == []
+    assert C.proibido_de_arquitetura(C.ler(MINIMO + CAMADAS, ETAPAS)) == []
+    assert C.proibido_de_arquitetura(C.ler(MINIMO + CAMADAS + "  proibido: []\n", ETAPAS)) == []
+
+
+def test_regra_com_lista_vira_um_par_por_combinacao_sem_repetir():
+    perfil = C.ler(MINIMO + CAMADAS + "  proibido:\n    - de: dominio\n      para: [api, infra]\n"
+                                      "    - de: [api, dominio]\n      para: infra\n", ETAPAS)
+    assert C.proibido_de_arquitetura(perfil) == [("dominio", "api"), ("dominio", "infra"), ("api", "infra")]
+
+
+@pytest.mark.parametrize("bloco, trecho", [
+    ("proibido:\n    de: dominio\n    para: api\n", "arquitetura.proibido tem de ser uma lista de regras"),
+    ("proibido: [dominio]\n", "arquitetura.proibido, regra 1: tem de ser um mapa com de e para"),
+    ("proibido:\n    - de: dominio\n", "regra 1: de e para sao obrigatorios"),
+    ("proibido:\n    - de: dominio\n      para: []\n", "de e para sao obrigatorios"),
+    ("proibido:\n    - de: dominio\n      para: api\n      motivo: x\n", "regra 1: chaves desconhecidas: motivo"),
+    # camada com nome errado: a regra passaria sempre, sem proteger nada
+    ("proibido:\n    - de: dominio\n      para: api\n    - de: dominio\n      para: infraestrutura\n",
+     "regra 2: camada nao declarada em arquitetura.camadas: infraestrutura \\(declaradas: dominio, api, infra\\)"),
+    ("proibido:\n    - de: [dominio, api]\n      para: [infra, api]\n", "regra 1: api aparece em de e em para"),
+])
+def test_regra_com_formato_errado_diz_qual_regra_e_o_que_esta_errado(bloco, trecho):
+    with pytest.raises(C.ErroDeConfiguracao, match=trecho.replace(".", r"\.")):
+        C.ler(MINIMO + CAMADAS + "  " + bloco, ETAPAS)
+
+
+def test_regra_sem_nenhuma_camada_declarada_e_erro():
+    with pytest.raises(C.ErroDeConfiguracao, match=r"camada nao declarada.*\(declaradas: nenhuma\)"):
+        C.ler(MINIMO + "arquitetura:\n  proibido:\n    - de: dominio\n      para: infra\n", ETAPAS)

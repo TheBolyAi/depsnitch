@@ -78,3 +78,31 @@ def classificar(tipos: Mapping[str, Mapping], declaradas: Mapping[str, Mapping])
     if problemas:
         raise ErroDeCamadas("camadas do .prumo.yml nao batem com o produto: " + "; ".join(problemas))
     return camada_de
+
+
+def conferir(proibido, camada_de: Mapping[str, str | None], usa: Mapping[str, set[str]], tipos: Mapping[str, Mapping]) -> list[dict]:
+    """Confere cada regra de dependencia proibida e devolve uma linha por regra, na ordem do arquivo.
+
+    `proibido` e a lista de pares (de, para), ja validada. A linha de uma regra cumprida sai com zero
+    violacoes: regra conferida nao some.
+
+    Violacao e uma ligacao entre tipos: um tipo da camada `de` que usa um tipo da camada `para`. A ligacao
+    que sai de tipo gerado por ferramenta nao conta (ninguem escreveu aquele codigo, e nao ha o que corrigir
+    nele); ela e so contada em `ligacoesDeGerados`, para o numero nao sumir.
+    """
+    linhas = []
+    for de, para in proibido:
+        ligacoes, de_gerados = [], 0
+        for origem in sorted(usa):
+            if camada_de.get(origem) != de:
+                continue
+            for destino in sorted(usa[origem]):
+                if camada_de.get(destino) != para:
+                    continue
+                if tipos[origem].get("gerado"):
+                    de_gerados += 1
+                else:
+                    ligacoes.append({"de": origem, "para": destino,
+                                     "arquivo": tipos[origem].get("arquivo"), "linha": tipos[origem].get("linha")})
+        linhas.append({"de": de, "para": para, "violacoes": len(ligacoes), "ligacoesDeGerados": de_gerados, "ligacoes": ligacoes})
+    return linhas

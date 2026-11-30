@@ -55,6 +55,10 @@ arquitetura:
   #     assemblies: [<Produto>.Dominio]
   #   api:
   #     namespaces: ["<Produto>.Api.*"]
+  # Opcional. O que uma camada nao pode usar. Regra quebrada vira achado e lista no relatorio; nao reprova.
+  # proibido:
+  #   - de: dominio
+  #     para: [api]
 
 timeouts:
   segredos: 1800

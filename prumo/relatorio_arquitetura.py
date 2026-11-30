@@ -371,6 +371,38 @@ def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15, limiares: 
             f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>método</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div></div>")
 
 
+def regras_de_camada_html(doc: dict, quantas_ligacoes: int = 10) -> str:
+    """As regras de dependencia proibida, dentro do cartao das camadas: cumprida ou quebrada, e o que quebra."""
+    regras = doc.get("regrasDeCamada")
+    if regras is None:
+        return ""
+    if not regras:
+        return ("<h4>Dependências proibidas</h4><p class='vazio'>Nenhuma regra declarada. Com as camadas acima, este repositório já pode "
+                "dizer o que uma camada não pode usar: <code>docs/camadas.md</code>, \"Proibir uma dependência\".</p>")
+    blocos = []
+    for r in regras:
+        titulo = f"<b>{_e(r['de'])}</b> não pode usar <b>{_e(r['para'])}</b>"
+        gerados = (f" Fora da conta: {_n(r['ligacoesDeGerados'])} ligação(ões) que saem de tipo gerado por ferramenta."
+                   if r.get("ligacoesDeGerados") else "")
+        if not r["violacoes"]:
+            blocos.append(f"<li>{titulo}: <span class='arq-ok'>cumprida</span>, nenhuma ligação.{gerados}</li>")
+            continue
+        itens = "".join(
+            f"<li><span class='arq-nome'>{_e(l['de'])}</span> usa <span class='arq-nome'>{_e(l['para'])}</span>"
+            + (f"<div class='det'>{_e(l['arquivo'])}:{l['linha']}</div>" if l.get("arquivo") else "") + "</li>"
+            for l in r["ligacoes"][:quantas_ligacoes])
+        resto = (f"<p class='arq-nota'>Aparecem as {quantas_ligacoes} primeiras; as outras estão em <code>arquitetura.json</code>, "
+                 "campo <code>regrasDeCamada</code>.</p>" if r["violacoes"] > quantas_ligacoes else "")
+        blocos.append(f"<li>{titulo}: <span class='arq-selo arq-erro'>quebrada</span> em <b>{_n(r['violacoes'])} ligação(ões)</b>.{gerados}"
+                      f"<details class='arq-det'><summary>Ver as ligações</summary><ul>{itens}</ul>{resto}</details></li>")
+    quebradas = sum(1 for r in regras if r["violacoes"])
+    resumo = (f"<b>{_n(quebradas)} de {_n(len(regras))} regra(s) quebrada(s).</b>" if quebradas
+              else f"<b>As {_n(len(regras))} regra(s) estão cumpridas.</b>")
+    return (f"<h4>Dependências proibidas</h4><p class='cartao-sub'>{resumo} São as regras que este repositório declarou. "
+            "Regra quebrada aparece aqui e nos achados da etapa; não reprova a corrida.</p>"
+            f"<ul class='arq-regras'>{''.join(blocos)}</ul>")
+
+
 def camadas_html(doc: dict) -> str:
     """O cartao das camadas declaradas no `.prumo.yml`: o tamanho de cada uma e quem usa quem.
 
@@ -405,9 +437,9 @@ def camadas_html(doc: dict) -> str:
             "<p class='arq-nota'>Todos os tipos do produto estão em alguma camada.</p>")
     return (f"<div class='cartao largo'><h3>Camadas</h3>"
             f"<p class='cartao-sub'>São as camadas que este repositório declarou no <code>.prumo.yml</code>. O número entre parênteses é "
-            f"quantas ligações entre tipos existem de uma camada para a outra. Esta lista só mostra: ainda não há regra que reprove.</p>"
+            f"quantas ligações entre tipos existem de uma camada para a outra.</p>"
             f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>camada</th><th class='num'>tipos</th>"
-            f"<th>usa</th><th>é usada por</th></tr></thead><tbody>{linhas}</tbody></table></div>{nota}</div>")
+            f"<th>usa</th><th>é usada por</th></tr></thead><tbody>{linhas}</tbody></table></div>{nota}{regras_de_camada_html(doc)}</div>")
 
 
 def ciclos_html(doc: dict) -> str:
@@ -497,6 +529,7 @@ Em vermelho e com <b>↺</b>, o que está num ciclo. Passe o mouse num bloco par
 CSS = r"""
 .arq h3{margin:0 0 4px;font-size:1rem}.arq h4{margin:14px 0 4px;font-size:.85rem;color:var(--texto-sutil);font-weight:600}
 .arq-acima{color:var(--erro,#b3261e)}
+.arq-regras{margin:.4rem 0 0;padding-left:1.2rem}.arq-regras>li{margin:.35rem 0}.arq-ok{color:var(--texto-sutil)}
 .arq-nums{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .arq-num{background:var(--superficie);border:1px solid var(--borda);border-radius:var(--r2);padding:10px 16px;min-width:120px}
 .arq-num b{display:block;font-size:1.5rem;font-variant-numeric:tabular-nums}.arq-num span{font-size:.78rem;color:var(--texto-sutil)}

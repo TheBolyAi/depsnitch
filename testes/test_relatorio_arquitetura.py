@@ -273,7 +273,7 @@ def test_cartao_de_camadas_mostra_tamanho_quem_usa_quem_e_os_tipos_sem_camada():
     assert "<b>app</b><div class='det'>assembly Fx.App</div>" in html
     assert f"dominio ({peso[('servicos', 'dominio')]})" in html
     assert f"<b>{doc['resumo']['tiposSemCamada']} tipo(s) sem camada</b>, de {doc['resumo']['tipos']}" in html
-    assert "ainda não há regra que reprove" in html
+    assert "Nenhuma regra declarada" in html and "Proibir uma dependência" in html     # camadas sem regra: diz como criar
     assert html in RA.secao(doc)
 
 
@@ -288,3 +288,36 @@ def test_com_todos_os_tipos_em_camada_o_relatorio_diz_isso():
 def test_documento_gravado_antes_das_camadas_nao_ganha_o_cartao():
     antigo = {k: v for k, v in DOC.items() if k != "camadas"}
     assert RA.camadas_html(antigo) == "" and "<h3>Camadas</h3>" not in RA.secao(antigo)
+
+
+# ------------------------------------------------------------------ dependencia proibida (AB#10905, ADR-0020)
+def test_regras_no_relatorio_mostram_a_quebrada_com_as_ligacoes_e_a_cumprida():
+    doc = analise.analisar(ESTRUTURA, camadas=FX_CAMADAS, proibido=[("servicos", "dominio"), ("dominio", "servicos")])
+    html = RA.camadas_html(doc)
+    quebrada = doc["regrasDeCamada"][0]
+    assert "<b>1 de 2 regra(s) quebrada(s).</b>" in html
+    assert f"<b>servicos</b> não pode usar <b>dominio</b>: <span class='arq-selo arq-erro'>quebrada</span> em <b>{quebrada['violacoes']} ligação(ões)</b>" in html
+    assert "<b>dominio</b> não pode usar <b>servicos</b>: <span class='arq-ok'>cumprida</span>" in html
+    primeira = quebrada["ligacoes"][0]
+    assert f"{primeira['de']}</span> usa <span class='arq-nome'>{primeira['para']}" in html
+    assert f"{primeira['arquivo']}:{primeira['linha']}" in html
+    assert "não reprova a corrida" in html
+
+
+def test_todas_as_regras_cumpridas_o_relatorio_diz_isso():
+    doc = analise.analisar(ESTRUTURA, camadas=FX_CAMADAS, proibido=[("dominio", "servicos"), ("dominio", "app")])
+    assert "<b>As 2 regra(s) estão cumpridas.</b>" in RA.camadas_html(doc)
+
+
+def test_muitas_ligacoes_mostram_as_dez_primeiras_e_dizem_onde_esta_o_resto():
+    regra = {"de": "api", "para": "infra", "violacoes": 12, "ligacoesDeGerados": 3,
+             "ligacoes": [{"de": f"A.T{i:02}", "para": "I.Repo", "arquivo": "src/A.cs", "linha": i} for i in range(12)]}
+    html = RA.regras_de_camada_html({"regrasDeCamada": [regra]})
+    assert "A.T09" in html and "A.T10" not in html and "Aparecem as 10 primeiras" in html
+    assert "Fora da conta: 3 ligação(ões) que saem de tipo gerado" in html
+
+
+def test_documento_gravado_antes_das_regras_nao_ganha_a_secao():
+    doc = analise.analisar(ESTRUTURA, camadas=FX_CAMADAS)
+    antigo = {k: v for k, v in doc.items() if k != "regrasDeCamada"}
+    assert "Dependências proibidas" not in RA.camadas_html(antigo) and "<h3>Camadas</h3>" in RA.camadas_html(antigo)

@@ -700,3 +700,54 @@ def test_mensagem_de_erro_com_muitos_tipos_mostra_cinco_e_conta_o_resto():
     tipos = {f"N.T{i}": {"assembly": "A", "namespace": "N"} for i in range(8)}
     with pytest.raises(CAM.ErroDeCamadas, match=r"8 tipo\(s\) estao nas camadas 'x' e 'y'.*N\.T4 e mais 3"):
         CAM.classificar(tipos, {"x": {"assemblies": ["A"]}, "y": {"namespaces": ["N"]}})
+
+
+# ------------------------------------------------------------------ dependencia proibida (AB#10905, ADR-0020)
+def test_sem_regra_o_documento_so_ganha_os_campos_vazios():
+    assert DOC["regrasDeCamada"] == []
+    assert (DOC["resumo"]["regrasDeCamada"], DOC["resumo"]["regrasQuebradas"], DOC["resumo"]["ligacoesProibidas"]) == (0, 0, 0)
+
+
+def test_regra_quebrada_lista_as_ligacoes_e_regra_cumprida_aparece_com_zero():
+    """Na fixture, servicos usa dominio e dominio nao usa servicos."""
+    doc = analise.analisar(ESTRUTURA, camadas=FX_CAMADAS, proibido=[("servicos", "dominio"), ("dominio", "servicos")])
+    quebrada, cumprida = doc["regrasDeCamada"]
+    peso = {(d["de"], d["para"]): d["tipos"] for d in doc["dependencias"]["camadas"]}
+    assert (quebrada["de"], quebrada["para"]) == ("servicos", "dominio")
+    assert quebrada["violacoes"] == peso[("servicos", "dominio")] == len(quebrada["ligacoes"]) > 0
+    camada = {t["nome"]: t["camada"] for t in doc["tipos"]}
+    for l in quebrada["ligacoes"]:
+        assert camada[l["de"]] == "servicos" and camada[l["para"]] == "dominio"
+        assert l["arquivo"] == TIPO[l["de"]]["arquivo"] and l["linha"] == TIPO[l["de"]]["linha"]
+    assert cumprida == {"de": "dominio", "para": "servicos", "violacoes": 0, "ligacoesDeGerados": 0, "ligacoes": []}
+    assert (doc["resumo"]["regrasDeCamada"], doc["resumo"]["regrasQuebradas"]) == (2, 1)
+    assert doc["resumo"]["ligacoesProibidas"] == quebrada["violacoes"]
+    # a regra nao muda mais nada no documento
+    sem = analise.analisar(ESTRUTURA, camadas=FX_CAMADAS)
+    for chave in ("camadas", "tipos", "dependencias", "metodos", "ciclos", "namespaces", "assemblies"):
+        assert doc[chave] == sem[chave]
+
+
+def test_ligacao_que_sai_de_tipo_gerado_nao_e_violacao_mas_e_contada():
+    tipos = {"A.Servico": {"gerado": False, "arquivo": "src/Servico.cs", "linha": 9},
+             "A.ClienteGerado": {"gerado": True, "arquivo": "src/Reference.cs", "linha": 1},
+             "I.Repositorio": {"gerado": False, "arquivo": "src/Repo.cs", "linha": 3},
+             "I.Fila": {"gerado": False, "arquivo": "src/Fila.cs", "linha": 5}}
+    camada_de = {"A.Servico": "aplicacao", "A.ClienteGerado": "aplicacao", "I.Repositorio": "infra", "I.Fila": "infra"}
+    usa = {"A.Servico": {"I.Repositorio", "I.Fila"}, "A.ClienteGerado": {"I.Fila"}, "I.Repositorio": {"A.Servico"}, "I.Fila": set()}
+    (regra,) = CAM.conferir([("aplicacao", "infra")], camada_de, usa, tipos)
+    assert regra["violacoes"] == 2 and regra["ligacoesDeGerados"] == 1
+    assert regra["ligacoes"] == [
+        {"de": "A.Servico", "para": "I.Fila", "arquivo": "src/Servico.cs", "linha": 9},
+        {"de": "A.Servico", "para": "I.Repositorio", "arquivo": "src/Servico.cs", "linha": 9}]
+
+
+def test_a_regra_tem_sentido_o_inverso_nao_e_violacao():
+    tipos = {"A.X": {"gerado": False}, "I.Y": {"gerado": False}}
+    (regra,) = CAM.conferir([("aplicacao", "infra")], {"A.X": "aplicacao", "I.Y": "infra"}, {"A.X": set(), "I.Y": {"A.X"}}, tipos)
+    assert regra["violacoes"] == 0
+
+
+def test_regra_sobre_camada_que_a_analise_nao_recebeu_e_recusada():
+    with pytest.raises(ValueError, match="cita camada nao declarada: infra"):
+        analise.analisar(ESTRUTURA, camadas=FX_CAMADAS, proibido=[("dominio", "infra")])

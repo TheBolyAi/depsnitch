@@ -65,7 +65,8 @@ def prova_do_extrator(codigo: int, out: str, estrutura) -> str:
 
 
 def achados_da_analise(doc: dict) -> list[Achado]:
-    """O que a analise tem a dizer sem linha de base: o resumo e os ciclos entre namespaces."""
+    """O que a analise tem a dizer sem linha de base: o resumo, os ciclos entre namespaces e as regras de
+    camada quebradas."""
     r = doc["resumo"]
     achados = [Achado(
         NOME, CATEGORIA, Severidade.INFO,
@@ -83,6 +84,18 @@ def achados_da_analise(doc: dict) -> list[Achado]:
             detalhe=("Estes namespaces dependem uns dos outros em circulo: nenhum pode ser entendido, testado ou "
                      "movido sem os outros. Lista completa: " + ", ".join(ciclo))[:900],
         ))
+    for regra in doc.get("regrasDeCamada", []):
+        if not regra["violacoes"]:
+            continue
+        exemplos = "; ".join(f"{l['de']} usa {l['para']}" for l in regra["ligacoes"][:3])
+        achados.append(Achado(
+            NOME, CATEGORIA, Severidade.MEDIA,
+            f"Dependencia proibida: a camada {regra['de']} usa a camada {regra['para']} em {regra['violacoes']} ligacao(oes)",
+            regra="dependencia-proibida",
+            detalhe=(f"O .prumo.yml deste repositorio proibe {regra['de']} de depender de {regra['para']}. "
+                     f"Exemplos: {exemplos}{'...' if regra['violacoes'] > 3 else ''}. "
+                     "A lista inteira esta em arquitetura.json, campo regrasDeCamada.")[:900],
+        ))
     return achados
 
 
@@ -97,6 +110,7 @@ def executar(alvo: Path, perfil: dict, saida: Path) -> Resultado:
         # antes do build: limiar errado no perfil nao pode custar meia hora para so entao aparecer
         limiares = configuracao.limiares_de_arquitetura(perfil)
         camadas = configuracao.camadas_de_arquitetura(perfil)
+        proibido = configuracao.proibido_de_arquitetura(perfil)
     except configuracao.ErroDeConfiguracao as exc:
         return Resultado(NOME, CATEGORIA, Estado.FALHOU, mensagem=f"perfil invalido: {exc}"[:400])
 
@@ -156,7 +170,7 @@ def executar(alvo: Path, perfil: dict, saida: Path) -> Resultado:
 
     # 4. metricas
     try:
-        doc = analise.analisar(estrutura, frozenset(de_teste), limiares, camadas)
+        doc = analise.analisar(estrutura, frozenset(de_teste), limiares, camadas, proibido)
     except ErroDeCamadas as exc:
         # Sem saber em que camada cada tipo esta, o documento sairia sem as camadas que o dev pediu: e falha,
         # nao "ok" com um pedaco faltando. O estrutura.json fica na pasta para ele ver os nomes certos.

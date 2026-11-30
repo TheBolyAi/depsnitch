@@ -38,7 +38,7 @@ No relatório HTML, a aba **Arquitetura** mostra, nesta ordem:
 2. **Matriz de dependência entre namespaces:** cada linha usa as colunas marcadas. Num código em camadas tudo fica abaixo da diagonal; célula vermelha com `↺` é dependência para trás, parte de um ciclo.
 3. **Grafo de dependência:** quem usa à esquerda, quem é usado à direita. Entre assemblies sempre; entre namespaces só até 30, porque acima disso vira um novelo e a matriz mostra o mesmo.
 4. **Ciclos** e três listas de **tipos que merecem olhar**: os mais usados, os que mais dependem de outros e os que juntam coisas que não conversam.
-5. **Camadas:** as que o repositório declarou no `.prumo.yml`, com o tamanho de cada uma e quem usa quem. Sem declaração, uma linha dizendo como declarar. Guia: [`camadas.md`](camadas.md).
+5. **Camadas:** as que o repositório declarou no `.prumo.yml`, com o tamanho de cada uma e quem usa quem, e as **dependências proibidas**: cada regra, cumprida ou quebrada, com as ligações que a quebram. Sem declaração, uma linha dizendo como declarar. Guia: [`camadas.md`](camadas.md).
 6. **Tipos acima do limiar:** os que passam de algum limiar de herança, dependências ou coesão, com o número que passou em destaque.
 7. **Métodos que merecem olhar:** os que passam de algum limiar de complexidade, tamanho ou número de parâmetros, com o número que passou em destaque.
 
@@ -170,8 +170,10 @@ Nível é o que o prumo mede sozinho. Camada é o que o time declara: "isto é d
 | `camadas` | uma linha por camada declarada: `nome`, `assemblies` e `namespaces` (como foi definida), `tipos`, `usa` e `usadaPor` |
 | `dependencias.camadas` | `de`, `para` e `tipos`: quantas ligações entre tipos existem de uma camada para outra |
 | `resumo.camadas`, `resumo.tiposSemCamada` | quantas camadas, e quantos tipos nenhuma delas pegou. `tiposSemCamada` é vazio (`null`) quando nada foi declarado |
+| `regrasDeCamada` | uma linha por dependência proibida em `arquitetura.proibido`: `de`, `para`, `violacoes`, `ligacoes` (tipo que usa, tipo usado, arquivo e linha) e `ligacoesDeGerados` |
+| `resumo.regrasDeCamada`, `resumo.regrasQuebradas`, `resumo.ligacoesProibidas` | quantas regras, quantas quebradas, e o total de ligações que quebram |
 
-Hoje isso só mostra; não reprova. O passo a passo para o dev, com exemplos e a correção de cada erro, está em [`camadas.md`](camadas.md).
+Cada regra quebrada vira um achado de severidade média (`dependencia-proibida`), ao lado do de ciclo entre namespaces. Nada disso reprova a corrida. O passo a passo para o dev, com exemplos e a correção de cada erro, está em [`camadas.md`](camadas.md).
 
 ### Ciclos
 

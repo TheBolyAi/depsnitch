@@ -511,3 +511,24 @@ nenhuma fica de fora e é contado.
 **O que não pode mudar:** nenhuma métrica, lista ou ciclo. Sem o bloco `camadas`, só entram os campos novos, vazios.
 
 Nesta entrega **não há regra**: o prumo só mostra as dependências entre camadas. A dependência proibida é a entrega seguinte.
+
+### Dependência proibida entre camadas (2026-11-30, AB#10905, ADR-0020)
+
+Escrito antes do código. Formato escolhido pelo Daniel em 30/11: lista do que é proibido (`de`/`para`), e não do
+que é permitido.
+
+| o quê | antes | depois |
+|---|---|---|
+| `.prumo.yml`, bloco `arquitetura` | `limiares` e `camadas` | também `proibido`: lista de regras, cada uma com `de` e `para` (um nome de camada ou uma lista) |
+| `arquitetura.json` | sem regras | `regrasDeCamada`: uma linha por par de camadas proibido, com `violacoes` (quantas ligações quebram a regra) e `ligacoes` (quais) |
+| `arquitetura.json`, `resumo` | sem os campos | `regrasDeCamada`, `regrasQuebradas` e `ligacoesProibidas` |
+| relatório, cartão "Camadas" | só as camadas | também as regras: cumprida ou quebrada, e as ligações que quebram |
+| etapa `estrutura`, achados | resumo e ciclos de namespace | mais um achado de severidade média por regra quebrada (`dependencia-proibida`) |
+| regra que cita camada não declarada, ou com `de` igual a `para` | — | erro de configuração; a corrida não começa |
+
+- Regra cumprida **aparece**, com zero violações: regra que foi conferida não pode ser confundida com regra que não rodou.
+- Ligação que sai de tipo gerado por ferramenta não conta como violação (ninguém escreveu aquele código); a regra traz
+  quantas são, em `ligacoesDeGerados`.
+- **Não reprova a corrida.** Os gates de hoje (G1 e G2) não olham achado de arquitetura.
+
+**O que não pode mudar:** sem o bloco `proibido`, tudo igual, só com os campos novos vazios.
