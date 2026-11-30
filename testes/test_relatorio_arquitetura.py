@@ -177,3 +177,28 @@ def test_metodos_que_merecem_olhar_destaca_o_numero_que_passou_e_omite_os_gerado
 def test_sem_metodo_acima_do_limiar_o_relatorio_diz_isso():
     assert "Nenhum método passa dos limiares" in RA.metodos_que_merecem_olhar([])
     assert "Métodos que merecem olhar" in RA.secao(DOC)
+
+
+# ------------------------------------------------------------------ limiares da corrida (AB#10892, ADR-0018)
+def test_o_relatorio_diz_o_limiar_que_a_corrida_usou():
+    metodo = _metodo_de_lista("N.Grande", "Enrolado(System.Int32)", ["complexidadeDeFonte"])
+    de_partida = RA.metodos_que_merecem_olhar([metodo])
+    assert "complexidade de fonte acima de 15" in de_partida and "São os limiares do NDepend" in de_partida
+
+    trocado = RA.metodos_que_merecem_olhar([metodo], limiares={"complexidadeDeFonte": 10, "linhasLogicas": 30})
+    assert "complexidade de fonte acima de 10" in trocado and "mais de 30 linhas lógicas" in trocado
+    assert "complexidade no binário acima de 20" in trocado           # o que nao foi trocado segue o de partida
+    assert "acima de 10,5" in RA.metodos_que_merecem_olhar([metodo], limiares={"complexidadeDeFonte": 10.5})
+    assert "declarou no <code>.prumo.yml</code>" in trocado and "os do NDepend são 15, 20, 20 e 5" in trocado
+
+
+def test_documento_gravado_antes_dos_limiares_ainda_vira_relatorio():
+    antigo = {k: v for k, v in DOC.items() if k != "limiares"}
+    assert RA.secao(antigo) == HTML
+
+
+def test_limiar_de_distancia_aparece_no_desenho_e_na_tabela():
+    doc = analise.analisar(ESTRUTURA, limiares={"distancia": 0.5})
+    html = RA.secao(doc)
+    assert "acima de 0,5 merece olhar" in html and "acima de 0,7 merece olhar" in HTML
+    assert html.count("arq-selo arq-") > HTML.count("arq-selo arq-")   # Fx.Nucleo.Dominio saiu do equilibrio

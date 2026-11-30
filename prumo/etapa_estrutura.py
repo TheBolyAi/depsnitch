@@ -16,7 +16,7 @@ import json
 import re
 from pathlib import Path
 
-from . import nucleo
+from . import configuracao, nucleo
 from .arquitetura import analise
 from .ferramentas import prova_roslyn
 from .nucleo import Achado, Estado, Resultado, Severidade
@@ -92,6 +92,11 @@ def executar(alvo: Path, perfil: dict, saida: Path) -> Resultado:
         return Resultado(NOME, CATEGORIA, Estado.PULADA, mensagem="perfil sem dotnet.solution valido")
     solution = alvo / sln
     gasto = 0.0
+    try:
+        # antes do build: limiar errado no perfil nao pode custar meia hora para so entao aparecer
+        limiares = configuracao.limiares_de_arquitetura(perfil)
+    except configuracao.ErroDeConfiguracao as exc:
+        return Resultado(NOME, CATEGORIA, Estado.FALHOU, mensagem=f"perfil invalido: {exc}"[:400])
 
     def falhou(motivo: str, estado: Estado = Estado.FALHOU) -> Resultado:
         return Resultado(NOME, CATEGORIA, estado, gasto, motivo[:400])
@@ -148,7 +153,7 @@ def executar(alvo: Path, perfil: dict, saida: Path) -> Resultado:
         return falhou(f"{falta}. {(x.err or '').strip()[-200:]}".strip())
 
     # 4. metricas
-    doc = analise.analisar(estrutura, frozenset(de_teste))
+    doc = analise.analisar(estrutura, frozenset(de_teste), limiares)
     doc["naoCobre"] += [f"projeto sem assembly compilado: {p}" for p in sem_dll]
     arq_analise.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 

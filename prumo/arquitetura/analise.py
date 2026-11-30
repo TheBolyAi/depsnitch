@@ -10,6 +10,7 @@ entrasse na conta, todo assembly pareceria mais estavel do que e.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import Mapping
 
 from . import grafo, metricas
 
@@ -28,8 +29,18 @@ def _namespace_de(nome_do_tipo: str) -> str:
     return externo.rsplit(".", 1)[0] if "." in externo else ""
 
 
-def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = frozenset()) -> dict:
-    """Calcula o documento de arquitetura. Funcao pura: a mesma estrutura da sempre o mesmo documento."""
+def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = frozenset(),
+             limiares: Mapping[str, float] | None = None) -> dict:
+    """Calcula o documento de arquitetura. Funcao pura: a mesma estrutura da sempre o mesmo documento.
+
+    `limiares` troca os de partida (`metricas.LIMIARES_PADRAO`), chave a chave: o que nao vier fica no de
+    partida. Os cinco numeros usados saem no documento, em `limiares`, para o relatorio dizer com que regua
+    a lista foi feita.
+    """
+    desconhecidos = sorted(set(limiares or {}) - set(metricas.LIMIARES_PADRAO))
+    if desconhecidos:
+        raise ValueError(f"limiar desconhecido: {', '.join(desconhecidos)}")
+    limiares = {**metricas.LIMIARES_PADRAO, **(limiares or {})}
     if estrutura.get("esquema") != ESQUEMA_DA_ESTRUTURA:
         raise ValueError(f"esquema de estrutura desconhecido: {estrutura.get('esquema')!r} (esperado {ESQUEMA_DA_ESTRUTURA})")
 
@@ -79,9 +90,10 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
 
     # ---- pacotes (assembly e namespace): a mesma conta, mudando so o agrupamento
     assemblies, dep_assemblies, grafo_asm, _ = _pacotes(tipo_info, usa_dentro, usa_fora, usado_por, asm_de,
-                                                        terceiro=lambda par: par[1])
+                                                        terceiro=lambda par: par[1], limiar=limiares["distancia"])
     namespaces, dep_namespaces, grafo_ns, fora_ns = _pacotes(tipo_info, usa_dentro, usa_fora, usado_por, ns_de,
-                                                             terceiro=lambda par: _namespace_de(par[0]))
+                                                             terceiro=lambda par: _namespace_de(par[0]),
+                                                             limiar=limiares["distancia"])
     for n in namespaces:
         n["assemblies"] = sorted({asm_de[t] for t in tipo_info if ns_de[t] == n["nome"]})
     nivel_ns = grafo.niveis(grafo_ns, {n: bool(fora_ns[n]) for n in grafo_ns})
@@ -93,10 +105,11 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
 
     ciclos_ns = grafo.ciclos(grafo_ns)
     ciclos_tipo = grafo.ciclos(usa_dentro)
-    metodos = _metodos_acima_do_limiar(tipo_info)
+    metodos = _metodos_acima_do_limiar(tipo_info, limiares)
 
     return {
         "esquema": ESQUEMA,
+        "limiares": limiares,
         "resumo": {
             "assemblies": len(assemblies),
             "namespaces": len(namespaces),
@@ -192,8 +205,8 @@ def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fo
     }
 
 
-def _metodos_acima_do_limiar(tipo_info: dict[str, dict]) -> list[dict]:
-    """Os metodos que passam de algum limiar do NDepend, com os quatro numeros de cada um.
+def _metodos_acima_do_limiar(tipo_info: dict[str, dict], limiares: Mapping[str, float]) -> list[dict]:
+    """Os metodos que passam de algum limiar da corrida, com os quatro numeros de cada um.
 
     So esses entram no `arquitetura.json`: os numeros de TODOS os metodos ja estao no `estrutura.json`, e um
     produto medio tem dezenas de milhares. Membro que o compilador escreveu fica de fora. Metodo de tipo gerado
@@ -208,7 +221,7 @@ def _metodos_acima_do_limiar(tipo_info: dict[str, dict]) -> list[dict]:
                 continue
             fonte = m.get("complexidadeDeFonte")
             il = metricas.complexidade_il(m["desviosIl"])
-            acima = metricas.acima_do_limiar(fonte, il, m["pontosDeSequencia"], m["parametros"])
+            acima = metricas.acima_do_limiar(fonte, il, m["pontosDeSequencia"], m["parametros"], limiares)
             if acima:
                 linhas.append({
                     "tipo": nome_do_tipo,
@@ -227,7 +240,7 @@ def _metodos_acima_do_limiar(tipo_info: dict[str, dict]) -> list[dict]:
     return linhas
 
 
-def _pacotes(tipo_info, usa_dentro, usa_fora, usado_por, grupo_de: dict[str, str], terceiro):
+def _pacotes(tipo_info, usa_dentro, usa_fora, usado_por, grupo_de: dict[str, str], terceiro, limiar: float):
     """Metricas de pacote para um agrupamento de tipos (por assembly ou por namespace).
 
     Definicoes do NDepend para assembly, aplicadas igual ao namespace:
@@ -285,10 +298,10 @@ def _pacotes(tipo_info, usa_dentro, usa_fora, usado_por, grupo_de: dict[str, str
             "instabilidade": _r(i),
             "abstracao": _r(a),
             "distancia": _r(metricas.distancia(a, i)),
-            "zona": metricas.zona(a, i),
+            "zona": metricas.zona(a, i, limiar),
             "instabilidadeNoProduto": _r(i_produto),
             "distanciaNoProduto": _r(metricas.distancia(a, i_produto)),
-            "zonaNoProduto": metricas.zona(a, i_produto),
+            "zonaNoProduto": metricas.zona(a, i_produto, limiar),
             "coesaoRelacional": _r(metricas.coesao_relacional(relacoes, len(dentro))),
             "usa": sorted(grafo_pacotes[g]),
             "usadoPor": [],

@@ -86,6 +86,8 @@ Há também `instabilidade`, `distancia` e `zona` sem o sufixo. São os mesmos c
 
 O campo `metodos` do `arquitetura.json` lista só os métodos que passam de algum limiar. Os números de todos os métodos estão no `estrutura.json`.
 
+Os limiares abaixo são os de partida. Para usar outros, veja "Trocar os limiares", mais abaixo.
+
 | campo | o que é | limiar |
 |---|---|---|
 | `complexidadeDeFonte` | 1 + o número de desvios escritos no método | acima de 15 |
@@ -102,6 +104,40 @@ O campo `metodos` do `arquitetura.json` lista só os métodos que passam de algu
 Lambda e função local contam no método que os contém.
 
 **Vazio (`null`)** quer dizer "não registrada", nunca zero: construtor que a classe não declara, método sem corpo, membro que o compilador escreveu, código que não é C#, ou build sem PDB.
+
+### Trocar os limiares
+
+Os limiares de partida são os do NDepend. O repositório do produto pode trocar cinco deles no `.prumo.yml`:
+
+```yaml
+arquitetura:
+  limiares:
+    complexidade_de_fonte: 10    # padrão 15
+    complexidade_il: 20          # padrão 20
+    linhas_logicas: 30           # padrão 20
+    parametros: 5                # padrão 5
+    distancia: 0.7               # padrão 0.7; vai de 0 a 1
+```
+
+Passo a passo:
+
+1. Abra o `.prumo.yml` na raiz do repositório do produto.
+2. Acrescente o bloco `arquitetura`, só com os limiares que quer trocar. Os outros ficam no padrão.
+3. Faça commit. O prumo lê o arquivo do commit analisado, não o que está só no disco.
+4. Rode o prumo. Na aba Arquitetura, a lista "Métodos que merecem olhar" diz os números usados e avisa que não são os do NDepend.
+
+O que muda e o que não muda:
+
+- **Muda** quais métodos entram em `metodos` e em que zona cada pacote cai (`zona` e `zonaNoProduto`).
+- **Não muda** nenhuma métrica: a complexidade, a distância e os outros números são os mesmos com qualquer limiar.
+- **Não reprova a corrida.** Limiar serve para escolher onde olhar; a etapa continua sendo de aviso.
+- Passar do limiar é ser **maior** que ele. Com `complexidade_de_fonte: 10`, o método com 10 não entra; o com 11 entra.
+
+O `arquitetura.json` grava em `limiares` os cinco números da corrida, declarados ou não, com os nomes dos campos do próprio JSON (`complexidadeDeFonte`, `complexidadeIl`, `linhasLogicas`, `parametros`, `distancia`).
+
+Nome de limiar errado, ou valor que não é número maior que zero, é erro de configuração: o prumo para com código 3 e diz qual chave corrigir. Com `--perfil` (forma antiga), a etapa `estrutura` sai **falhou** com o mesmo motivo, antes do build.
+
+Os limiares por tipo (profundidade de herança, dependências do tipo, LCOM) ainda não podem ser trocados: o prumo ainda não tem lista que os use.
 
 ### Ciclos
 

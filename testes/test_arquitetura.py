@@ -496,3 +496,43 @@ def test_profundidade_de_heranca_do_que_ja_estava_na_fixture():
     assert TIPO[D + "IRepositorio`1"]["profundidadeDeHeranca"] is None  # interface: nao se aplica
     assert TIPO[D + "Estado"]["profundidadeDeHeranca"] is None          # enum: nao se aplica
     assert not ESTRUTURA["avisos"]                                      # toda classe base foi achada
+
+
+# ------------------------------------------------------------------ limiares da corrida (AB#10892, ADR-0018)
+def test_limiar_por_metodo_trocado_vale_no_lugar_do_de_partida():
+    limiares = {**metricas.LIMIARES_PADRAO, "complexidadeDeFonte": 10, "parametros": 2}
+    assert metricas.acima_do_limiar(10, 1, 1, 2, limiares) == []                  # no limiar nao passa
+    assert metricas.acima_do_limiar(11, 1, 1, 3, limiares) == ["complexidadeDeFonte", "parametros"]
+    assert metricas.acima_do_limiar(11, 1, 1, 3) == []                            # pelos de partida, nada
+
+
+def test_sem_limiar_declarado_o_documento_e_o_de_antes_mais_a_regua_usada():
+    assert DOC["limiares"] == {"complexidadeDeFonte": 15, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5, "distancia": 0.7}
+    assert analise.analisar(ESTRUTURA, limiares={}) == DOC
+    assert analise.analisar(ESTRUTURA, limiares=dict(metricas.LIMIARES_PADRAO)) == DOC
+
+
+def test_limiar_de_complexidade_mais_baixo_poe_mais_metodo_na_lista():
+    """Fx.Exe/Complexidade.cs tem um metodo por expressao da lista, com o valor esperado no nome: nenhum passa de 15."""
+    doc = analise.analisar(ESTRUTURA, limiares={"complexidadeDeFonte": 3})
+    assert doc["limiares"]["complexidadeDeFonte"] == 3 and doc["limiares"]["parametros"] == 5
+    assert doc["metodos"] and all(m["complexidadeDeFonte"] > 3 and m["acima"] == ["complexidadeDeFonte"] for m in doc["metodos"])
+    assert {m["nome"].split("(")[0] for m in doc["metodos"]} >= {"Switch4", "Continue4"}
+    assert doc["resumo"]["metodosAcimaDoLimiar"] == len(doc["metodos"])
+    # so a lista de metodos muda: tipos, pacotes e ciclos nao dependem deste limiar
+    for chave in ("assemblies", "namespaces", "tipos", "dependencias", "ciclos"):
+        assert doc[chave] == DOC[chave]
+
+
+def test_limiar_de_distancia_muda_a_zona_e_nao_a_distancia():
+    """Na fixture, Fx.Nucleo.Dominio esta a 0,6 do equilibrio (dentro do produto) e Fx.Nucleo.Ciclo.Ida a 0,5."""
+    assert NS["Fx.Nucleo.Dominio"]["distanciaNoProduto"] == 0.6 and NS["Fx.Nucleo.Dominio"]["zonaNoProduto"] == "equilibrio"
+    ns = {n["nome"]: n for n in analise.analisar(ESTRUTURA, limiares={"distancia": 0.5})["namespaces"]}
+    assert ns["Fx.Nucleo.Dominio"]["distanciaNoProduto"] == 0.6
+    assert ns["Fx.Nucleo.Dominio"]["zonaNoProduto"] in ("dor", "inutilidade")
+    assert ns["Fx.Nucleo.Ciclo.Ida"]["zonaNoProduto"] == "equilibrio"            # exatamente no limiar: nao passa
+
+
+def test_limiar_com_nome_que_a_analise_nao_conhece_e_recusado():
+    with pytest.raises(ValueError, match="limiar desconhecido: complexidade_de_fonte"):
+        analise.analisar(ESTRUTURA, limiares={"complexidade_de_fonte": 3})

@@ -96,3 +96,18 @@ def test_extrator_de_verdade_reproduz_a_estrutura_gravada():
         nucleo.apagar_arvore(trabalho)
     gravado = (FIXTURE / "estrutura.json").read_bytes().replace(b"\r\n", b"\n")
     assert novo == gravado, "a estrutura da fixture mudou: rode python -m testes.gravar_estrutura e explique no commit"
+
+
+# ------------------------------------------------------------------ limiares no perfil (AB#10892, ADR-0018)
+def test_limiar_invalido_no_perfil_falha_antes_do_build(monkeypatch, tmp_path):
+    (tmp_path / "P.sln").write_text("", encoding="utf-8")
+    monkeypatch.setattr(nucleo, "tem_executavel", lambda nome: True)
+
+    def nao_pode_rodar(*args, **kwargs):
+        raise AssertionError("o build nao pode comecar com o perfil invalido")
+    monkeypatch.setattr(nucleo, "rodar", nao_pode_rodar)
+
+    perfil = {"dotnet": {"solution": "P.sln"}, "arquitetura": {"limiares": {"complexidade": 10}}}
+    r = E.executar(tmp_path, perfil, tmp_path / "saida")
+    assert r.estado is Estado.FALHOU
+    assert r.mensagem.startswith("perfil invalido: limiares desconhecidos em arquitetura.limiares: complexidade")

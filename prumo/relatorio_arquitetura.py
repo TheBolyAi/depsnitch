@@ -34,6 +34,11 @@ def _n(v, casas: int = 2) -> str:
     return f"{v:.{casas}f}".replace(".", ",") if isinstance(v, float) else str(v)
 
 
+def _lim(v) -> str:
+    """Limiar escrito em frase: so as casas que ele tem (0,7 e nao 0,70; 15 e nao 15,00)."""
+    return f"{v:g}".replace(".", ",")
+
+
 def _curto(nome: str, limite: int = 34) -> str:
     """Nome longo de namespace cortado pelo comeco: o fim e a parte que distingue um do outro."""
     return nome if len(nome) <= limite else "…" + nome[-(limite - 1):]
@@ -43,7 +48,7 @@ _ZONA = {"dor": ("erro", "zona da dor"), "inutilidade": ("aviso", "zona da inuti
 
 
 # ------------------------------------------------------------------ abstracao por instabilidade
-def grafico_abstracao_instabilidade(pacotes: list[dict], titulo: str) -> str:
+def grafico_abstracao_instabilidade(pacotes: list[dict], titulo: str, limiar: float = metricas.LIMIAR_DISTANCIA) -> str:
     """Um ponto por pacote: instabilidade (no produto) na horizontal, abstracao na vertical."""
     lado, margem = 300, 44
     def x(i): return margem + i * lado
@@ -86,7 +91,7 @@ def grafico_abstracao_instabilidade(pacotes: list[dict], titulo: str) -> str:
             marcas.append(f"<text class='arq-rot' x='{x(i) + (raio + 4 if a_direita else -raio - 4):.1f}' y='{y(a) + 4:.1f}' "
                           f"text-anchor='{'start' if a_direita else 'end'}'>{_e(_curto(p['nome'], 28))}</text>")
 
-    d = metricas.LIMIAR_DISTANCIA
+    d = limiar
     svg = (
         f"<svg class='arq-svg' viewBox='0 0 {lado + 2 * margem} {lado + 2 * margem}' role='img' "
         f"aria-label='{_e(titulo)}: abstração por instabilidade. Os mesmos números estão na tabela abaixo.'>"
@@ -107,7 +112,7 @@ def grafico_abstracao_instabilidade(pacotes: list[dict], titulo: str) -> str:
     return f"<figure class='arq-fig'><figcaption>{_e(titulo)}</figcaption>{svg}{nota}</figure>"
 
 
-def tabela_de_pacotes(pacotes: list[dict], rotulo: str) -> str:
+def tabela_de_pacotes(pacotes: list[dict], rotulo: str, limiar: float = metricas.LIMIAR_DISTANCIA) -> str:
     linhas = []
     for p in sorted(pacotes, key=lambda p: (-(p["distanciaNoProduto"] or -1), p["nome"])):
         classe, zona = _ZONA[p["zonaNoProduto"]]
@@ -124,7 +129,7 @@ def tabela_de_pacotes(pacotes: list[dict], rotulo: str) -> str:
             "<th class='num' title='tipos do produto, de fora dele, que ele usa'>Ce</th>"
             "<th class='num' title='Ce / (Ca + Ce): 0 estável, 1 instável'>instab.</th>"
             "<th class='num' title='interfaces e classes abstratas sobre o total de tipos'>abstr.</th>"
-            "<th class='num' title='distância do equilíbrio; acima de 0,7 merece olhar'>dist.</th><th>zona</th>"
+            f"<th class='num' title='distância do equilíbrio; acima de {_lim(limiar)} merece olhar'>dist.</th><th>zona</th>"
             "<th class='num' title='camada; vazio quando está num ciclo ou depende de um'>nível</th></tr></thead>"
             f"<tbody>{''.join(linhas)}</tbody></table></div></details>")
 
@@ -284,8 +289,21 @@ def tipos_que_merecem_olhar(tipos: list[dict], quantos: int = 8) -> str:
     ]) + "</div>"
 
 
-def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15) -> str:
-    """Os metodos que passam de algum limiar do NDepend, sem os de tipo gerado por ferramenta."""
+def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15, limiares: dict | None = None) -> str:
+    """Os metodos que passam de algum limiar da corrida, sem os de tipo gerado por ferramenta.
+
+    `limiares` e o do documento. Sem ele (arquivo gravado antes do ADR-0018), valem os de partida, que eram
+    os unicos que existiam.
+    """
+    lim = {**metricas.LIMIARES_PADRAO, **(limiares or {})}
+    por_metodo = ("complexidadeDeFonte", "complexidadeIl", "linhasLogicas", "parametros")
+    if all(lim[c] == metricas.LIMIARES_PADRAO[c] for c in por_metodo):
+        origem = "São os limiares do NDepend: servem para escolher onde olhar primeiro, não como sentença."
+    else:
+        origem = ("São os limiares que este repositório declarou no <code>.prumo.yml</code>; os do NDepend são "
+                  + ", ".join(_lim(metricas.LIMIARES_PADRAO[c]) for c in por_metodo[:-1])
+                  + f" e {_lim(metricas.LIMIARES_PADRAO[por_metodo[-1]])}, na mesma ordem. "
+                  "Servem para escolher onde olhar primeiro, não como sentença.")
     escritos = [m for m in metodos if not m.get("gerado")]
     if not escritos:
         return ("<div class='cartao largo'><h3>Métodos que merecem olhar</h3>"
@@ -306,9 +324,9 @@ def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15) -> str:
     resto = (f" Aparecem os {quantos} primeiros; a lista inteira está em <code>arquitetura.json</code>, campo <code>metodos</code>."
              if len(escritos) > quantos else "")
     return (f"<div class='cartao largo'><h3>Métodos que merecem olhar</h3>"
-            f"<p class='cartao-sub'><b>{_n(len(escritos))} método(s)</b> passam de algum limiar: complexidade de fonte acima de 15, "
-            f"complexidade no binário acima de 20, mais de 20 linhas lógicas ou mais de 5 parâmetros. O número que passou está em "
-            f"destaque. São os limiares do NDepend: servem para escolher onde olhar primeiro, não como sentença.{resto}</p>"
+            f"<p class='cartao-sub'><b>{_n(len(escritos))} método(s)</b> passam de algum limiar: complexidade de fonte acima de {_lim(lim['complexidadeDeFonte'])}, "
+            f"complexidade no binário acima de {_lim(lim['complexidadeIl'])}, mais de {_lim(lim['linhasLogicas'])} linhas lógicas ou "
+            f"mais de {_lim(lim['parametros'])} parâmetros. O número que passou está em destaque. {origem}{resto}</p>"
             f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>método</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div></div>")
 
 
@@ -361,6 +379,8 @@ def secao(doc: dict | None) -> str:
     doc = com_namespace_global_nomeado(doc)
     r = doc["resumo"]
     asm, ns = doc["assemblies"], doc["namespaces"]
+    limiares = {**metricas.LIMIARES_PADRAO, **(doc.get("limiares") or {})}
+    d = limiares["distancia"]
     numeros = "".join(f"<div class='arq-num'><b>{_e(v)}</b><span>{_e(rot)}</span></div>" for v, rot in [
         (r["assemblies"], "assemblies"), (r["namespaces"], "namespaces"), (r["tipos"], "tipos"),
         (r["pontosDeSequencia"], "linhas lógicas"), (r["ciclosDeNamespace"], "ciclos entre namespaces")])
@@ -379,15 +399,15 @@ def secao(doc: dict | None) -> str:
 <div class='cartao largo'><h3>Equilíbrio dos pacotes</h3>
 <p class='cartao-sub'>Cada ponto é um pacote, e o tamanho é o número de tipos. Perto da linha tracejada está o equilíbrio. No canto de baixo,
 à esquerda, fica o que é concreto e muito usado: mudar ali atinge o resto. No de cima, à direita, o que é abstrato e ninguém usa.</p>
-<div class='arq-par'>{grafico_abstracao_instabilidade(asm, "Assemblies")}{grafico_abstracao_instabilidade(ns, "Namespaces")}</div>
-{tabela_de_pacotes(asm, "assemblies")}{tabela_de_pacotes(ns, "namespaces")}</div>
+<div class='arq-par'>{grafico_abstracao_instabilidade(asm, "Assemblies", d)}{grafico_abstracao_instabilidade(ns, "Namespaces", d)}</div>
+{tabela_de_pacotes(asm, "assemblies", d)}{tabela_de_pacotes(ns, "namespaces", d)}</div>
 <div class='cartao largo'><h3>Matriz de dependência entre namespaces</h3>{matriz_de_dependencia(ns, doc["dependencias"]["namespaces"])}</div>
 <div class='cartao largo'><h3>Grafo de dependência</h3>
 <p class='cartao-sub'>Quem <b>usa</b> fica à esquerda; quem <b>é usado</b>, à direita. A linha engrossa com o número de tipos envolvidos.
 Em vermelho e com <b>↺</b>, o que está num ciclo. Passe o mouse num bloco para destacar as ligações dele.</p><h4>Entre assemblies</h4>{grafo_asm}{grafo_ns}</div>
 <div class='cartao largo'><h3>Ciclos</h3>{ciclos_html(doc)}</div>
 {tipos_que_merecem_olhar(doc["tipos"])}
-{metodos_que_merecem_olhar(doc.get("metodos", []))}
+{metodos_que_merecem_olhar(doc.get("metodos", []), limiares=limiares)}
 <details class='arq-det'><summary>O que esta análise não vê</summary><ul>{nao_cobre}</ul></details>
 </div>"""
 

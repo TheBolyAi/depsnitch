@@ -11,14 +11,27 @@ para as etapas nao precisarem saber de onde a configuracao veio.
 """
 from __future__ import annotations
 
+import math
+
 import yaml
 
 from . import gates
+from .arquitetura import metricas
 
 ARQUIVO = ".prumo.yml"
 
 # O que roda quando o `.prumo.yml` nao lista etapas: tudo o que a V1 faz para .NET (docs/v1/01-escopo.md).
 ETAPAS_PADRAO = ("segredos", "dependencias", "dependencias-dotnet", "sast-dotnet", "testes", "sbom", "estrutura")
+
+# Limiares de arquitetura que o `.prumo.yml` pode trocar (ADR-0018): a chave no arquivo e a chave no
+# `arquitetura.json`. No arquivo o nome segue o resto dele (`test_projects`); no JSON, o resto do JSON.
+LIMIARES_DE_ARQUITETURA = {
+    "complexidade_de_fonte": "complexidadeDeFonte",
+    "complexidade_il": "complexidadeIl",
+    "linhas_logicas": "linhasLogicas",
+    "parametros": "parametros",
+    "distancia": "distancia",
+}
 
 EXEMPLO = """\
 dotnet:
@@ -73,8 +86,59 @@ def _problemas(dados: dict, etapas_conhecidas) -> list[str]:
             if desconhecidas:
                 # Etapa desconhecida ignorada em silencio seria verificacao que nao rodou sem ninguem saber.
                 problemas.append(f"etapas desconhecidas: {', '.join(desconhecidas)} (aceitas: {', '.join(sorted(etapas_conhecidas))})")
+    problemas += erros_de_arquitetura(dados)
     if dados.get("politica") is not None and not isinstance(dados["politica"], dict):
         problemas.append("politica tem de ser um mapa com modo e regras")
     else:
         problemas += gates.erros_de_politica(dados)
     return problemas
+
+
+def erros_de_arquitetura(dados: dict) -> list[str]:
+    """O que esta errado no bloco `arquitetura` do perfil. Lista vazia: o bloco esta certo, ou nao existe.
+
+    Chave desconhecida e erro, e nao aviso: limiar com nome errado que fosse ignorado deixaria o dev achando
+    que apertou a regua, com a lista saindo pela de partida.
+    """
+    bloco = dados.get("arquitetura")
+    if bloco is None:
+        return []
+    if not isinstance(bloco, dict):
+        return ["arquitetura tem de ser um mapa (hoje so com a chave limiares)"]
+    problemas = []
+    sobrando = sorted(str(k) for k in bloco if k != "limiares")
+    if sobrando:
+        problemas.append(f"chaves desconhecidas em arquitetura: {', '.join(sobrando)} (aceita: limiares)")
+    limiares = bloco.get("limiares")
+    if limiares is None:
+        return problemas
+    if not isinstance(limiares, dict):
+        return problemas + ["arquitetura.limiares tem de ser um mapa de limiar para numero"]
+    desconhecidos = sorted(str(k) for k in limiares if k not in LIMIARES_DE_ARQUITETURA)
+    if desconhecidos:
+        problemas.append(f"limiares desconhecidos em arquitetura.limiares: {', '.join(desconhecidos)} "
+                         f"(aceitos: {', '.join(LIMIARES_DE_ARQUITETURA)})")
+    for chave in LIMIARES_DE_ARQUITETURA:
+        if chave not in limiares:
+            continue
+        valor = limiares[chave]
+        # `true` e numero para o Python (vale 1); num limiar e engano de digitacao.
+        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor) or valor <= 0:
+            problemas.append(f"arquitetura.limiares.{chave} tem de ser um numero maior que zero (veio {valor!r})")
+        elif chave == "distancia" and valor > 1:
+            problemas.append(f"arquitetura.limiares.distancia vai de 0 a 1 (veio {valor!r}): "
+                             "a distancia de um pacote nunca passa de 1")
+    return problemas
+
+
+def limiares_de_arquitetura(perfil: dict) -> dict[str, float]:
+    """Os limiares de arquitetura da corrida, com as chaves do `arquitetura.json`: os de partida, trocados
+    pelos que o perfil declara. Levanta ErroDeConfiguracao se o bloco estiver errado.
+
+    A etapa chama isto mesmo depois do `ler`, porque o perfil de `perfis/` (forma antiga) nao passa por la.
+    """
+    problemas = erros_de_arquitetura(perfil)
+    if problemas:
+        raise ErroDeConfiguracao("; ".join(problemas))
+    declarados = (perfil.get("arquitetura") or {}).get("limiares") or {}
+    return {**metricas.LIMIARES_PADRAO, **{LIMIARES_DE_ARQUITETURA[k]: v for k, v in declarados.items()}}

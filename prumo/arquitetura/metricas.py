@@ -26,6 +26,17 @@ LIMIAR_LINHAS_LOGICAS = 20          # "NbLinesOfCode > 20" (grave acima de 40)
 LIMIAR_PARAMETROS = 5               # "NbParameters > 5" (grave acima de 8)
 LIMIAR_PROFUNDIDADE_DE_HERANCA = 6  # "DIT >= 6": a partir de 6 ja avisa (aqui o limiar entra na conta)
 
+# Os limiares que o repositorio do produto pode trocar no `.prumo.yml` (ADR-0018), com o valor de partida.
+# As chaves sao as do `arquitetura.json`. So entra aqui limiar que alguma lista ou desenho usa de verdade:
+# os de tipo (heranca, dependencias, LCOM) ficam de fora ate existir a lista que os consome.
+LIMIARES_PADRAO: dict[str, float] = {
+    "complexidadeDeFonte": LIMIAR_COMPLEXIDADE_DE_FONTE,
+    "complexidadeIl": LIMIAR_COMPLEXIDADE_IL,
+    "linhasLogicas": LIMIAR_LINHAS_LOGICAS,
+    "parametros": LIMIAR_PARAMETROS,
+    "distancia": LIMIAR_DISTANCIA,
+}
+
 
 def instabilidade(ca: int, ce: int) -> float | None:
     """I = Ce / (Ce + Ca). De 0 (estavel: muitos dependem dele, ele depende de poucos) a 1 (instavel).
@@ -135,14 +146,16 @@ def complexidade_il(desvios: int) -> int:
     return 1 + desvios
 
 
-def acima_do_limiar(complexidade_de_fonte: int | None, complexidade_il: int, linhas_logicas: int, parametros: int) -> list[str]:
+def acima_do_limiar(complexidade_de_fonte: int | None, complexidade_il: int, linhas_logicas: int, parametros: int,
+                    limiares: Mapping[str, float] = LIMIARES_PADRAO) -> list[str]:
     """Em quais dos quatro limiares por metodo o metodo passa. Lista vazia: nada a olhar.
 
     `None` na complexidade de fonte quer dizer "nao registrada", e nao passa de limiar nenhum.
+    Passar e ser MAIOR que o limiar: o metodo que esta exatamente nele nao entra.
     """
-    return [nome for nome, valor, limiar in (
-        ("complexidadeDeFonte", complexidade_de_fonte, LIMIAR_COMPLEXIDADE_DE_FONTE),
-        ("complexidadeIl", complexidade_il, LIMIAR_COMPLEXIDADE_IL),
-        ("linhasLogicas", linhas_logicas, LIMIAR_LINHAS_LOGICAS),
-        ("parametros", parametros, LIMIAR_PARAMETROS),
-    ) if valor is not None and valor > limiar]
+    return [nome for nome, valor in (
+        ("complexidadeDeFonte", complexidade_de_fonte),
+        ("complexidadeIl", complexidade_il),
+        ("linhasLogicas", linhas_logicas),
+        ("parametros", parametros),
+    ) if valor is not None and valor > limiares[nome]]

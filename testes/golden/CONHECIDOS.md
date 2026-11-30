@@ -449,3 +449,22 @@ A cadeia passa por tipos de fora do produto (`Exception`, `ControllerBase`). O e
 pasta do build e nas pastas do runtime do .NET em que ele mesmo está rodando.
 
 A fixture `arq` ganha `Fx.Exe/Heranca.cs`, com cinco tipos e o valor esperado no nome. Total: 23 tipos. Os números de `Fx.Nucleo` e `Fx.App` não mudam.
+
+### Limiares declarados no `.prumo.yml` (2026-11-30, AB#10892, ADR-0018)
+
+Escrito antes do código. Os limiares das métricas de arquitetura deixam de ser fixos: o repositório do produto
+pode declarar os seus em `arquitetura.limiares`. Quem não declara fica com os de hoje, os do NDepend.
+
+| o quê | antes | depois |
+|---|---|---|
+| `.prumo.yml` | sem bloco `arquitetura` | `arquitetura.limiares`, com cinco chaves opcionais: `complexidade_de_fonte`, `complexidade_il`, `linhas_logicas`, `parametros`, `distancia` |
+| `arquitetura.json` | não dizia com que limiar foi calculado | `limiares`: os cinco números usados na corrida, declarados ou não |
+| `arquitetura.json`, `metodos` e as zonas dos pacotes | sempre pelos limiares do NDepend | pelos limiares da corrida |
+| relatório, aba Arquitetura | os números 15, 20, 20, 5 e 0,7 escritos no texto | os números da corrida, e uma frase dizendo quando não são os do NDepend |
+| chave desconhecida, ou valor que não é número maior que zero | — | erro de configuração; a corrida não começa |
+
+**O que não pode mudar:** sem o bloco, `metodos`, `resumo`, as zonas e todo o resto do `arquitetura.json` saem
+iguais aos de antes. A única diferença é a chave `limiares`, que passa a existir.
+
+Ficam fixos nesta entrega os limiares por tipo (profundidade de herança, dependências do tipo, LCOM e LCOM HS):
+o prumo ainda não tem lista que os use, e chave aceita sem efeito seria promessa falsa.

@@ -101,6 +101,14 @@ politica:                     # sem o bloco = modo relatório (sem gates)
   modo: portao                # "relatorio" ou "portao"
   regras: [G1, G2]            # nomes fixos; outro nome = perfil inválido (código 3)
 
+arquitetura:                  # opcional; só para a etapa "estrutura"
+  limiares:                   # cada chave é opcional; abaixo, o padrão de cada uma (os do NDepend)
+    complexidade_de_fonte: 15
+    complexidade_il: 20
+    linhas_logicas: 20
+    parametros: 5
+    distancia: 0.7            # de 0 a 1
+
 timeouts:                     # segundos; padrões abaixo
   segredos: 1800
   dependencias: 1800
@@ -115,7 +123,8 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 - pôr `sast` (semgrep) num repositório sem TypeScript: ele lê 0 arquivos e aparece "executou, 0";
 - pôr regra de C# (`p/csharp` ou qualquer nome com `csharp`) em `sast.regras`: a etapa sai **falhou** sem rodar. O semgrep gratuito não lê C# 12 ou mais novo (ADR-0015); o C# é da etapa `sast-dotnet`;
 - esquecer um projeto de teste em `test_projects`: o G1 fica NÃO EXECUTADO ("Projeto de teste fora do perfil");
-- apontar `solution` para um `.csproj` só: build, Roslyn e SBOM cobrem só aquele projeto.
+- apontar `solution` para um `.csproj` só: build, Roslyn e SBOM cobrem só aquele projeto;
+- errar o nome de um limiar em `arquitetura.limiares` (por exemplo `complexidade`): o perfil é inválido (código 3). O prumo não ignora limiar que não conhece. Como usar: `docs/arquitetura.md`, "Trocar os limiares".
 
 ## 4. Etapas
 

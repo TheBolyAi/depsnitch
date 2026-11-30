@@ -140,3 +140,46 @@ def test_a_copia_funciona_com_head_solto(repo, tmp_path):
     assert local.branch == "" and local.commit == primeiro
     alvo = N.clonar_commit(repo, local.commit, tmp_path / "copia")
     assert (alvo / "a.txt").read_text(encoding="utf-8") == "commitado\n"
+
+
+# ------------------------------------------------------------------ limiares de arquitetura (AB#10892, ADR-0018)
+def test_sem_o_bloco_valem_os_limiares_de_partida():
+    perfil = C.ler(MINIMO, ETAPAS)
+    assert C.limiares_de_arquitetura(perfil) == {
+        "complexidadeDeFonte": 15, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5, "distancia": 0.7}
+
+
+def test_limiar_declarado_troca_so_o_dele():
+    perfil = C.ler(MINIMO + "arquitetura:\n  limiares:\n    complexidade_de_fonte: 10\n    distancia: 0.5\n", ETAPAS)
+    assert C.limiares_de_arquitetura(perfil) == {
+        "complexidadeDeFonte": 10, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5, "distancia": 0.5}
+
+
+def test_bloco_vazio_e_o_mesmo_que_nao_ter_bloco():
+    for bloco in ("arquitetura:\n", "arquitetura:\n  limiares:\n", "arquitetura:\n  limiares: {}\n"):
+        assert C.limiares_de_arquitetura(C.ler(MINIMO + bloco, ETAPAS))["complexidadeDeFonte"] == 15
+
+
+@pytest.mark.parametrize("bloco, trecho", [
+    ("arquitetura: limiares\n", "arquitetura tem de ser um mapa"),
+    ("arquitetura:\n  limiares: [15]\n", "arquitetura.limiares tem de ser um mapa"),
+    ("arquitetura:\n  camadas: {}\n", "chaves desconhecidas em arquitetura: camadas"),
+    # nome errado nao pode ser ignorado: o dev acharia que apertou a regua
+    ("arquitetura:\n  limiares:\n    complexidade: 10\n", "limiares desconhecidos em arquitetura.limiares: complexidade "),
+    # limiar de tipo ainda nao tem lista que o use: nao e aceito sem efeito
+    ("arquitetura:\n  limiares:\n    lcom: 0.9\n", "limiares desconhecidos em arquitetura.limiares: lcom"),
+    ("arquitetura:\n  limiares:\n    parametros: 0\n", "arquitetura.limiares.parametros tem de ser um numero maior que zero"),
+    ("arquitetura:\n  limiares:\n    parametros: -3\n", "numero maior que zero"),
+    ("arquitetura:\n  limiares:\n    parametros: cinco\n", "numero maior que zero"),
+    ("arquitetura:\n  limiares:\n    parametros: true\n", "numero maior que zero"),
+    ("arquitetura:\n  limiares:\n    parametros: .nan\n", "numero maior que zero"),
+    ("arquitetura:\n  limiares:\n    parametros:\n", "numero maior que zero"),
+    ("arquitetura:\n  limiares:\n    distancia: 1.5\n", "distancia vai de 0 a 1"),
+])
+def test_bloco_de_arquitetura_invalido_diz_o_que_esta_errado(bloco, trecho):
+    with pytest.raises(C.ErroDeConfiguracao, match=trecho.replace(".", r"\.")):
+        C.ler(MINIMO + bloco, ETAPAS)
+    # o perfil de `perfis/` nao passa pelo `ler`: a funcao que a etapa chama acusa o mesmo erro
+    import yaml
+    with pytest.raises(C.ErroDeConfiguracao, match=trecho.replace(".", r"\.")):
+        C.limiares_de_arquitetura(yaml.safe_load(MINIMO + bloco))

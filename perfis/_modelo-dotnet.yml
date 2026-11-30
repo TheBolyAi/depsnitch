@@ -35,6 +35,16 @@ politica:
   modo: portao
   regras: [G1, G2]
 
+# Opcional. Limiares da etapa "estrutura": o que passa deles entra nas listas do relatorio. Nao reprova.
+# Abaixo, o padrao de cada um (os do NDepend). Apague as linhas que nao for trocar. Ver docs/arquitetura.md.
+arquitetura:
+  limiares:
+    complexidade_de_fonte: 15
+    complexidade_il: 20
+    linhas_logicas: 20
+    parametros: 5
+    distancia: 0.7
+
 timeouts:
   segredos: 1800
   dependencias: 1800
