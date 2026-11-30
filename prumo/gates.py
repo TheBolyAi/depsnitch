@@ -1,4 +1,4 @@
-"""Veredito dos gates G1 e G2 e codigo de saida (ADR-0013).
+"""Veredito dos gates G1, G2 e G3 e codigo de saida (ADR-0013; o G3 e do ADR-0024).
 
 Funcoes puras: recebem o perfil, os Resultados, o inventario do clone e o .gitleaksignore ja lidos.
 Nada aqui roda processo nem le disco, para que cada linha da tabela do veredito vire um teste.
@@ -21,7 +21,8 @@ REPROVADO = "REPROVADO"
 NAO_EXECUTADO = "NAO EXECUTADO"
 NAO_SE_APLICA = "NAO SE APLICA"
 
-REGRAS_CONHECIDAS = ("G1", "G2")
+REGRAS_CONHECIDAS = ("G1", "G2", "G3")
+MOSTRAR_NO_GATE = 10   # quantas ligacoes o cartao do G3 lista antes do "e mais N"
 MODOS = ("relatorio", "portao")
 
 # Regras de achado da etapa `testes` (ferramentas.build_e_testes) que decidem o G1.
@@ -72,6 +73,11 @@ def erros_de_politica(perfil: dict) -> list[str]:
         erros.append(f"politica.regras desconhecidas: {desconhecidas} (aceitas: {', '.join(REGRAS_CONHECIDAS)})")
     if modo == "portao" and not regras:
         erros.append("politica.modo = portao sem nenhuma regra")
+    arquitetura = perfil.get("arquitetura")
+    if "G3" in regras and not (isinstance(arquitetura, dict) and arquitetura.get("proibido")):
+        # Gate sem regra para conferir passaria sempre: e engano de configuracao, nao gate aprovado.
+        erros.append("politica.regras tem G3, mas arquitetura.proibido nao declara nenhuma dependencia proibida: "
+                     "o G3 nao teria o que conferir")
     return erros
 
 
@@ -212,8 +218,77 @@ def avaliar_g1(perfil: dict, resultados: list[Resultado], inventario: dict) -> G
     return Gate("G1", PASSOU, "build ok e testes verdes com TRX: " + "; ".join(verdes)[:250])
 
 
+def renomeacoes(regra: dict) -> tuple[list[dict], list[tuple[dict, dict]]]:
+    """Separa as ligacoes novas de uma regra em (novas de verdade, renomeacoes).
+
+    Renomear um tipo que ja quebrava a regra aparece na comparacao como uma ligacao nova e uma corrigida,
+    porque para o binario o tipo com outro nome e outro tipo. Barrar o merge por isso seria punir quem so
+    arrumou um nome. Entao a ligacao nova que tem, NA MESMA REGRA, uma corrigida com o MESMO TIPO USADO e
+    tratada como renomeacao: nao reprova, e o gate diz que tratou assim.
+
+    Cada corrigida cobre uma nova so. Tres novas e uma corrigida para o mesmo tipo usado dao uma renomeacao e
+    duas novas de verdade.
+    """
+    livres: dict[str, list[dict]] = {}
+    for c in regra.get("corrigidas", []):
+        livres.setdefault(c["para"], []).append(c)
+    de_verdade, renomeadas = [], []
+    for l in regra.get("ligacoes", []):
+        if l.get("estado") != "nova":
+            continue
+        fila = livres.get(l["para"])
+        if fila:
+            renomeadas.append((fila.pop(0), l))
+        else:
+            de_verdade.append(l)
+    return de_verdade, renomeadas
+
+
+def avaliar_g3(resultados: list[Resultado], arquitetura: dict | None) -> Gate:
+    """Dependencia proibida nova (ADR-0024). `arquitetura` e o `arquitetura.json` da corrida, ja lido.
+
+    Reprova o que a branch criou, e so isso: a violacao que ja estava no commit base nao e culpa de quem
+    chegou depois. Sem comparacao nao ha como saber o que e novo, e o gate fica NAO EXECUTADO.
+    """
+    r = _primeiro(resultados, "arquitetura")
+    if r is None:
+        return Gate("G3", NAO_EXECUTADO, "a etapa estrutura nao rodou nesta corrida")
+    if r.estado is not Estado.OK:
+        return Gate("G3", NAO_EXECUTADO, f"estrutura {r.estado.value}: {r.mensagem or 'sem motivo'}"[:300])
+    if not isinstance(arquitetura, dict) or "regrasDeCamada" not in arquitetura:
+        return Gate("G3", NAO_EXECUTADO, "a etapa estrutura nao gravou o arquitetura.json com as regras de camada")
+    regras = arquitetura["regrasDeCamada"]
+    if not regras:
+        return Gate("G3", NAO_EXECUTADO, "nenhuma dependencia proibida declarada: o G3 nao teve o que conferir")
+    if (arquitetura.get("comparacao") or {}).get("estado") != "comparado":
+        motivo = (arquitetura.get("linhaDeBase") or {}).get("motivo") or "a corrida nao comparou com o commit base"
+        return Gate("G3", NAO_EXECUTADO, f"sem linha de base: {motivo}"[:300])
+
+    novas, renomeadas = [], []
+    for regra in regras:
+        de_verdade, pares = renomeacoes(regra)
+        novas += [(regra, l) for l in de_verdade]
+        renomeadas += [(regra, antes, agora) for antes, agora in pares]
+    detalhes = [f"NOVA: {l['de']} usa {l['para']} (regra {regra['de']} -> {regra['para']})"
+                + (f" em {l['arquivo']}:{l['linha']}" if l.get("arquivo") else "") for regra, l in novas[:MOSTRAR_NO_GATE]]
+    if len(novas) > MOSTRAR_NO_GATE:
+        detalhes.append(f"e mais {len(novas) - MOSTRAR_NO_GATE} ligacao(oes) nova(s); a lista inteira esta no arquitetura.json")
+    detalhes += [f"tratada como renomeacao, nao reprova: {antes['de']} virou {agora['de']} (os dois usam {agora['para']})"
+                 for _, antes, agora in renomeadas[:MOSTRAR_NO_GATE]]
+    if len(renomeadas) > MOSTRAR_NO_GATE:
+        detalhes.append(f"e mais {len(renomeadas) - MOSTRAR_NO_GATE} renomeacao(oes)")
+
+    comp = arquitetura["comparacao"]
+    base = ((arquitetura.get("linhaDeBase") or {}).get("commit") or "")[:12]
+    if novas:
+        return Gate("G3", REPROVADO, f"{len(novas)} ligacao(oes) proibida(s) nova(s) nesta branch, em relacao ao commit base {base}", detalhes)
+    return Gate("G3", PASSOU,
+                f"{len(regras)} regra(s) conferida(s) contra o commit base {base}: nenhuma ligacao proibida nova "
+                f"({comp['ligacoesExistentes']} ja existia(m), {comp['ligacoesCorrigidas']} corrigida(s))", detalhes)
+
+
 def avaliar(perfil: dict, resultados: list[Resultado], inventario: dict, ignore: Ignore,
-            alteradas: list[str] | None, hoje: date) -> Veredito:
+            alteradas: list[str] | None, hoje: date, arquitetura: dict | None = None) -> Veredito:
     modo, regras = politica(perfil)
     etapas_gate = set()
     gates: list[Gate] = []
@@ -224,6 +299,9 @@ def avaliar(perfil: dict, resultados: list[Resultado], inventario: dict, ignore:
         if "G2" in regras:
             gates.append(avaliar_g2(resultados, ignore, alteradas, hoje))
             etapas_gate.add("segredos")
+        if "G3" in regras:
+            gates.append(avaliar_g3(resultados, arquitetura))
+            etapas_gate.add("arquitetura")
     incompletas = [f"{r.ferramenta} ({r.estado.value})" for r in resultados
                    if r.categoria not in etapas_gate and r.estado is not Estado.OK]
     codigo = codigo_de_saida(gates, incompletas)

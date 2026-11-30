@@ -18,7 +18,7 @@ Tudo aqui foi conferido contra o código da `main` em 2026-11-12 (`1a6866f`). As
 | `prumo/__main__.py` | CLI, laço das etapas, código de saída |
 | `prumo/nucleo.py` | modelo (`Achado`, `Resultado`, `Estado`, `Severidade`), execução de processo, clone |
 | `prumo/ferramentas.py` | uma função por ferramenta; prova de execução; inventário do clone |
-| `prumo/gates.py` | política, G1, G2, baseline, código de saída. Só funções puras |
+| `prumo/gates.py` | política, G1, G2, G3, baseline, código de saída. Só funções puras |
 | `prumo/relatorio.py` | o painel HTML |
 
 Estados de uma etapa: `ok`, `falhou`, `indisponivel`, `timeout`, `pulada`. Severidades: `critica`, `alta`, `media`, `baixa`, `info`.
@@ -99,7 +99,7 @@ sast:                         # só para a etapa "sast" (semgrep), só front (AD
 
 politica:                     # sem o bloco = modo relatório (sem gates)
   modo: portao                # "relatorio" ou "portao"
-  regras: [G1, G2]            # nomes fixos; outro nome = perfil inválido (código 3)
+  regras: [G1, G2]            # nomes fixos (G1, G2, G3); outro nome = perfil inválido (código 3)
 
 arquitetura:                  # opcional; só para a etapa "estrutura"
   limiares:                   # cada chave é opcional; abaixo, o padrão de cada uma (os do NDepend)
@@ -194,6 +194,21 @@ Projeto de teste, para o prumo, é um `.csproj` que referencia `Microsoft.NET.Te
 3. o código de saída é coerente: 0 com lista vazia e `no leaks found`, ou 1 com N itens e `leaks found: N`.
 
 Isso existe porque o gitleaks já respondeu "0 achados" com a imagem inexistente e numa pasta sem `.git`.
+
+### G3: dependência proibida nova
+
+Decisão: ADR-0024. Olha as regras de `arquitetura.proibido` e a comparação com o commit base. Guia do dev: `docs/camadas.md`, "Barrar o merge: o gate G3".
+
+| estado | quando |
+|---|---|
+| **REPROVADO** | a branch criou ao menos uma ligação que quebra uma regra de dependência proibida e que não existia no commit base |
+| **NÃO EXECUTADO** | a etapa `estrutura` não rodou ou não terminou ok; não há linha de base (commit na própria branch principal, base que não compila, repositório sem branch principal); o `arquitetura.json` não tem as regras |
+| **PASSOU** | as regras foram conferidas contra o commit base e a branch não criou nenhuma ligação proibida. Violação que já existia não reprova |
+
+- **Renomeação não reprova.** A ligação nova que tem, na mesma regra, uma corrigida com o mesmo tipo usado é tratada como renomeação; o cartão do gate diz quais.
+- `G3` em `politica.regras` sem nenhuma regra em `arquitetura.proibido` é perfil inválido (código 3).
+- Com `G3` ligado, a etapa `estrutura` deixa de ser só aviso: se ela não termina ok, o gate fica NÃO EXECUTADO (código 4), e não "aviso incompleto" (código 2).
+- O `G3` não olha ciclo entre namespaces nem limiar de métrica.
 
 ### Código de saída
 

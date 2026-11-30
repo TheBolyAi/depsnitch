@@ -1,6 +1,6 @@
 # Análise de arquitetura (etapa `estrutura`)
 
-A etapa `estrutura` lê o produto **já compilado** e responde três perguntas: quem depende de quem, onde há ciclo e quais partes estão amarradas demais. Ela é de aviso: não entra em nenhum gate.
+A etapa `estrutura` lê o produto **já compilado** e responde três perguntas: quem depende de quem, onde há ciclo e quais partes estão amarradas demais. Sozinha ela é de aviso. Ela só entra em gate se o repositório ligar o `G3`, que reprova a dependência proibida que a branch cria ([`camadas.md`](camadas.md)).
 
 Vale só para .NET 6 ou mais novo.
 
@@ -198,7 +198,7 @@ A linha de base responde a uma pergunta: **o que esta branch mudou na arquitetur
 
 O passo 5 é o que torna a comparação justa: se você apertou um limiar ou criou uma regra na branch, a base é medida com a mesma régua.
 
-Com as duas arquiteturas lado a lado, o prumo **compara** as regras de dependência proibida: cada ligação que quebra uma regra sai marcada como nova (a branch criou) ou existente (a branch herdou), e o que saiu aparece como corrigido. Como ler isso está em [`camadas.md`](camadas.md), "O que a sua branch mudou". Ciclos e limiares ainda não são comparados, e nada disso reprova a corrida ainda.
+Com as duas arquiteturas lado a lado, o prumo **compara** as regras de dependência proibida: cada ligação que quebra uma regra sai marcada como nova (a branch criou) ou existente (a branch herdou), e o que saiu aparece como corrigido. Como ler isso está em [`camadas.md`](camadas.md), "O que a sua branch mudou". Ciclos e limiares ainda não são comparados. Para a ligação nova reprovar a corrida, o repositório liga o gate `G3` ([`camadas.md`](camadas.md), "Barrar o merge: o gate G3").
 
 ### O que você vê
 

@@ -2,7 +2,7 @@
 
 Este guia é para o dev do produto. Em dez minutos você declara as camadas do seu repositório, e o prumo passa a mostrar quanto cada uma depende das outras. Com mais cinco, você escreve as dependências que o time proíbe, e o prumo aponta cada lugar que as quebra.
 
-São duas partes, nesta ordem: **declarar as camadas** e depois **proibir uma dependência**. Dentro da segunda está como **abrir uma exceção** para o tipo que precisa quebrar a regra.
+São três partes, nesta ordem: **declarar as camadas**, **proibir uma dependência** e **barrar o merge** com o gate `G3`. Dentro da segunda está como **abrir uma exceção** para o tipo que precisa quebrar a regra.
 
 Vale para .NET 6 ou mais novo, com a etapa `estrutura` ligada (ver [`arquitetura.md`](arquitetura.md), "Como ligar").
 
@@ -16,7 +16,7 @@ O prumo já lê o seu binário e sabe quem usa quem. O que ele não sabe é **o 
 - uma dependência no sentido errado aparece com número, em vez de aparecer num code review três meses depois;
 - o combinado deixa de ser opinião: está escrito no repositório, versionado, e muda por merge request como o resto do código.
 
-**O que esta versão faz e o que ainda não faz.** O prumo **mostra** as dependências entre camadas e **aponta** as que quebram uma regra sua. Ele ainda **não reprova** a corrida por causa delas: o bloqueio de merge por arquitetura é um passo futuro.
+**O que esta versão faz.** O prumo **mostra** as dependências entre camadas, **aponta** as que quebram uma regra sua e, se você ligar o gate `G3`, **reprova** a corrida da branch que cria uma nova. Sem o gate, ele só mostra.
 
 ## Passo a passo
 
@@ -270,7 +270,7 @@ As novas vêm primeiro. Se a frase for "Nenhuma é desta branch: todas já exist
 - **Mover o tipo de arquivo ou de pasta**, sem mudar o namespace, não cria ligação nova.
 - **Criar a regra na própria branch** não torna tudo novo. A base é medida com as regras da sua branch: o que já quebrava a regra antes sai como existente.
 
-**A corrida ainda não é reprovada**, nem pelas novas. O bloqueio do merge pelo que a branch piorou é o próximo passo.
+**Marcar não é reprovar.** Para a corrida ser reprovada pelas novas, ligue o gate `G3` (mais abaixo neste guia).
 
 No `arquitetura.json`:
 
@@ -282,7 +282,7 @@ No `arquitetura.json`:
 
 ### A regra quebrou. E agora?
 
-**A corrida não é reprovada.** Hoje a regra quebrada aparece no relatório e nos achados, e o prumo segue. O bloqueio de merge por regra de arquitetura é um passo futuro.
+**Sem o gate `G3`, a corrida não é reprovada:** a regra quebrada aparece no relatório e nos achados, e o prumo segue. Com o gate ligado, reprova a ligação que a branch criou; veja "Barrar o merge: o gate G3".
 
 O que fazer com cada ligação:
 
@@ -369,6 +369,98 @@ A conta fecha: `violacoes` + `ligacoesEmExcecao` + `ligacoesDeGerados` é o tota
 
 `ligacoesDeGerados` conta as ligações que saem de código gerado por ferramenta (cliente de serviço, por exemplo). Elas **não** entram em `violacoes`: ninguém escreveu aquele código, e não há o que corrigir nele.
 
+## Barrar o merge: o gate G3
+
+Até aqui o prumo mostra. Com o gate `G3` ele **barra**: a corrida sai reprovada quando a branch cria uma dependência proibida.
+
+### Por que ligar
+
+Relatório que ninguém é obrigado a ler vira ruído em poucas semanas. O gate transforma o combinado em algo que o merge request não atravessa.
+
+O `G3` foi desenhado para ser ligado num produto que **já tem** violações:
+
+- ele reprova só o que **a branch criou**;
+- o que já existia no commit base não reprova ninguém, por pior que seja;
+- então dá para ligar hoje, sem zerar a dívida antes, e a dívida para de crescer a partir de agora.
+
+### Passo a passo
+
+**1. Tenha as camadas e ao menos uma regra** em `arquitetura.proibido` (as duas partes anteriores deste guia). Sem regra, o prumo recusa o arquivo: um gate sem o que conferir passaria sempre.
+
+**2. Confira que a etapa `estrutura` roda.** Se o seu `.prumo.yml` não tem a chave `etapas`, ela já roda. Se tem, `estrutura` precisa estar na lista.
+
+**3. Ponha `G3` na política:**
+
+```yaml
+politica:
+  modo: portao
+  regras: [G1, G2, G3]
+```
+
+Se você ainda não usa gate nenhum, pode começar só com `regras: [G3]`.
+
+**4. Faça commit e rode numa branch**, não na principal:
+
+```powershell
+git add .prumo.yml
+git commit -m "chore: liga o gate de arquitetura"
+python -m prumo executar
+```
+
+**5. Leia o veredito** no fim do terminal e no topo do relatório:
+
+```
+[prumo] G3: REPROVADO - 1 ligacao(oes) proibida(s) nova(s) nesta branch, em relacao ao commit base 1a2b3c4d5e6f
+[prumo] veredito: NAO MERGEAR: reprovado (codigo 1)
+```
+
+### O que cada estado quer dizer, e o que fazer
+
+| estado | quando | o que fazer |
+|---|---|---|
+| **PASSOU** | a branch não criou nenhuma ligação proibida. Pode haver violação antiga; ela não conta | nada. O motivo diz quantas já existiam e quantas a branch corrigiu |
+| **REPROVADO** (código 1) | a branch criou ao menos uma ligação proibida | o cartão do gate lista cada uma, com arquivo e linha. Desfaça a dependência, ou declare a exceção com o motivo, e rode de novo |
+| **NÃO EXECUTADO** (código 4) | o prumo não conseguiu comparar | leia o motivo no cartão. A tabela abaixo traz os casos |
+
+Motivos de **NÃO EXECUTADO**:
+
+| o motivo diz | o que aconteceu | o que fazer |
+|---|---|---|
+| `sem linha de base: o commit analisado ja esta em origin/main` | você rodou na própria branch principal | rode na sua branch. Na principal não há o que comparar |
+| `sem linha de base: nao consegui ler o commit base ...` | o commit de onde a branch saiu não compila | atualize a branch com a principal (merge ou rebase), para a base ser um commit que compila |
+| `sem linha de base: nao achei a branch principal` | o repositório não tem `origin/HEAD`, `main` nem `master` | rode `git remote set-head origin -a` |
+| `a etapa estrutura nao rodou nesta corrida` | `estrutura` não está em `etapas`, ou você usou `--so` com outra etapa | ponha `estrutura` na lista, ou rode sem `--so` |
+| `estrutura falhou: ...` | o build quebrou, ou as camadas não batem com o produto | corrija o que a mensagem diz |
+
+**Não executado nunca vira aprovado.** Se o prumo não conseguiu comparar, ele não sabe se a branch piorou, e diz isso.
+
+### Renomear não reprova
+
+Renomear um tipo que já quebrava a regra aparece na comparação como uma ligação nova e uma corrigida: para o binário, o tipo com outro nome é outro tipo. Reprovar por isso seria punir quem só arrumou um nome.
+
+Por isso o gate casa as duas: a ligação nova que tem, **na mesma regra**, uma corrigida com **o mesmo tipo usado** é tratada como renomeação. O gate passa e avisa:
+
+```
+tratada como renomeacao, nao reprova: Loja.Aplicacao.Fechamento virou Loja.Aplicacao.FechamentoDePedido
+(os dois usam Loja.Infra.Dados.LojaContext)
+```
+
+Cada corrigida cobre uma nova só. E o tipo usado tem de ser o mesmo: tirar a ligação com `LojaContext` não dá o direito de criar uma com `FilaDeMensagens`.
+
+### Perguntas comuns
+
+**Liguei o G3 e tenho 200 violações antigas. Vou ser reprovado?** Não. Só pelas que a sua branch criar.
+
+**Corrigi uma violação antiga. Aparece?** Aparece: o motivo do gate conta as corrigidas, e o relatório lista cada uma.
+
+**Criei a regra e liguei o gate na mesma branch. Reprova tudo?** Não. A base é medida com a regra da sua branch: o que já quebrava antes é existente, não novo.
+
+**Preciso mesmo de uma ligação que quebra a regra.** Declare a exceção, com o motivo ("Abrir uma exceção", acima). Ela entra no mesmo merge request, e o revisor vê.
+
+**Posso deixar o G3 desligado e só olhar o relatório?** Pode. Sem `G3` em `politica.regras`, nada muda: a regra quebrada continua aparecendo como achado.
+
+**O gate olha ciclo entre namespaces ou limiar de complexidade?** Ainda não. Hoje ele olha só dependência proibida.
+
 ## Deu erro
 
 O prumo prefere parar a seguir com uma declaração que não bate. A mensagem diz o que corrigir.
@@ -387,6 +479,7 @@ O prumo prefere parar a seguir com uma declaração que não bate. A mensagem di
 | `arquitetura.proibido, regra 1: de e para sao obrigatorios` | faltou `de` ou `para`, ou um deles está vazio | cada regra precisa dos dois |
 | `arquitetura.proibido, regra 1: api aparece em de e em para` | a mesma camada dos dois lados | regra é entre camadas diferentes; dentro de uma camada tudo é permitido |
 | `arquitetura.proibido tem de ser uma lista de regras` | faltou o `-` antes de `de:` | cada regra começa com `- de:` |
+| `politica.regras tem G3, mas arquitetura.proibido nao declara nenhuma dependencia proibida` | o gate foi ligado sem nenhuma regra | declare ao menos uma regra em `proibido`, ou tire o `G3` |
 | `arquitetura.proibido, regra 1, excecao 1: falta motivo` | a exceção está sem `motivo`, ou com ele vazio | escreva por que aquele tipo pode quebrar a regra |
 | `regra 1, excecao 1: falta tipo` | a exceção está sem `tipo` | ponha o nome completo do tipo que usa |
 | `'Loja.Api.*' tem '*'. Excecao e para um tipo, pelo nome completo` | `*` no nome do tipo | uma exceção por tipo; se são muitos, reveja a regra |
@@ -420,7 +513,7 @@ Por que tipo em duas camadas é erro: a camada dele dependeria da ordem das linh
 
 **Posso dizer o que é permitido, em vez do que é proibido?** Não. A lista é só do que é proibido. Num código que já existe, uma lista de "permitidos" nasceria com dezenas de violações no primeiro dia; a de "proibidos" deixa adotar uma regra por vez.
 
-**A regra quebrada reprova o meu merge?** Hoje não. Ela aparece no relatório e nos achados, com a marca de **nova** no que a sua branch criou.
+**A regra quebrada reprova o meu merge?** Só se o repositório ligou o gate `G3`, e só pelo que a sua branch criou. Sem o gate, ela aparece no relatório e nos achados, com a marca de **nova**.
 
 **Herdei cinquenta violações. Vou ser cobrado por elas?** Não. O prumo separa o que a sua branch criou do que já existia. Veja "O que a sua branch mudou".
 
@@ -441,4 +534,5 @@ Por que tipo em duas camadas é erro: a camada dele dependeria da ordem das linh
 - Cartão do relatório: `prumo/relatorio_arquitetura.py` (`camadas_html`, `regras_de_camada_html`).
 - Achado por regra quebrada: `prumo/etapa_estrutura.py` (`achados_da_analise`).
 - Comparação com a linha de base (nova, existente, corrigida): `prumo/arquitetura/comparacao.py`.
-- Decisões: ADR-0019 (camadas), ADR-0020 (dependência proibida) ADR-0021 (exceção), ADR-0022 (linha de base) e ADR-0023 (comparação), nas notas do projeto.
+- Gate `G3` e a regra da renomeação: `prumo/gates.py` (`avaliar_g3`, `renomeacoes`).
+- Decisões: ADR-0019 (camadas), ADR-0020 (dependência proibida) ADR-0021 (exceção), ADR-0022 (linha de base), ADR-0023 (comparação) e ADR-0024 (gate G3), nas notas do projeto.

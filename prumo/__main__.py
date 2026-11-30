@@ -258,7 +258,7 @@ def avaliar_corrida(perfil: dict, resultados: list[Resultado], alvo: Path, hoje:
     except Exception:  # noqa: BLE001 — sem comparacao vira aviso, nunca derruba o veredito
         alteradas = None
     return gates.avaliar(perfil, resultados, ferramentas.inventario(alvo), gates.ler_gitleaksignore(texto),
-                         alteradas, hoje or date.today())
+                         alteradas, hoje or date.today(), _arquitetura_da_corrida(resultados))
 
 
 def cmd_gancho(args) -> int:

@@ -598,3 +598,21 @@ dependência proibida e que não existia na base. Ciclo novo e limiar ficam para
 **O que não pode mudar:** `violacoes`, a lista de ligações e todos os outros números. Só entram os campos novos.
 
 Limite conhecido: renomear um tipo que quebra uma regra dá uma ligação `nova` e uma `corrigida`.
+
+### Gate G3: dependência proibida nova reprova (2026-11-30, AB#10909, ADR-0024)
+
+Escrito antes do código. Formato escolhido pelo Daniel em 30/11: um gate novo, `G3`, ligado em `politica.regras`
+como o `G1` e o `G2`.
+
+| o quê | antes | depois |
+|---|---|---|
+| `politica.regras` | aceita `G1` e `G2` | aceita também `G3` |
+| veredito com `G3` | — | **REPROVADO** (código 1) quando a branch cria ao menos uma ligação proibida nova |
+| | | **PASSOU** quando não cria nenhuma, mesmo com violações que já existiam |
+| | | **NÃO EXECUTADO** (código 4) sem linha de base, sem a etapa `estrutura`, ou com a etapa falhada |
+| ligação nova com uma corrigida na mesma regra e o mesmo tipo usado | contava como nova | o gate trata como renomeação: não reprova, e avisa |
+| `G3` na política sem nenhuma regra em `arquitetura.proibido` | — | erro de configuração (código 3) |
+| etapa `estrutura` com `G3` ligado | etapa "de aviso": se não termina ok, vira aviso incompleto (código 2) | é etapa de gate: quem decide é o `G3` |
+
+**O que não pode mudar:** sem `G3` em `politica.regras`, o veredito, a frase e o código de saída são os de antes. A regra
+quebrada continua sendo achado de severidade média.
