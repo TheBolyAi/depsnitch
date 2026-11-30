@@ -206,8 +206,8 @@ No terminal e no relatório, aba **Arquitetura**, logo abaixo dos números:
 
 | você vê | o que quer dizer |
 |---|---|
-| `Linha de base: commit 40a630c093a4, de onde esta branch saiu de origin/main (lida agora...)` | a base foi lida nesta corrida. A corrida demora mais, uma vez |
-| `Linha de base: commit 40a630c093a4 ... (lida do cache desta máquina)` | a base veio do cache. Sem custo |
+| `Linha de base: commit 1a2b3c4d5e6f, de onde esta branch saiu de origin/main (lida agora...)` | a base foi lida nesta corrida. A corrida demora mais, uma vez |
+| `Linha de base: commit 1a2b3c4d5e6f ... (lida do cache desta máquina)` | a base veio do cache. Sem custo |
 | `Sem linha de base: o commit analisado ja esta em origin/main` | você rodou na própria branch principal. Não há branch para comparar; é o esperado |
 | `Sem linha de base: nao achei a branch principal do repositorio` | o repositório não tem `origin/HEAD`, `main` nem `master` |
 | `Sem linha de base: o commit base ... nao tem a solution ...` | a solution foi criada ou renomeada na branch |
