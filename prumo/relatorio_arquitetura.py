@@ -371,6 +371,18 @@ def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15, limiares: 
             f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>método</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div></div>")
 
 
+def _corrigidas_html(regra: dict) -> str:
+    """As ligacoes que estavam no commit base e nao estao mais: o que a branch consertou nesta regra."""
+    corrigidas = regra.get("corrigidas") or []
+    if not corrigidas:
+        return ""
+    itens = "".join(f"<li><span class='arq-nome'>{_e(c['de'])}</span> usava <span class='arq-nome'>{_e(c['para'])}</span></li>"
+                    for c in corrigidas[:10])
+    resto = f"<li>e mais {_n(len(corrigidas) - 10)}</li>" if len(corrigidas) > 10 else ""
+    return (f"<details class='arq-det'><summary>Corrigidas nesta branch: {_n(len(corrigidas))}</summary>"
+            f"<ul>{itens}{resto}</ul></details>")
+
+
 def regras_de_camada_html(doc: dict, quantas_ligacoes: int = 10) -> str:
     """As regras de dependencia proibida, dentro do cartao das camadas: cumprida ou quebrada, e o que quebra."""
     regras = doc.get("regrasDeCamada")
@@ -394,20 +406,36 @@ def regras_de_camada_html(doc: dict, quantas_ligacoes: int = 10) -> str:
         if not r["violacoes"]:
             quanto = (f"{_n(r['ligacoesEmExcecao'])} ligação(ões), todas em exceção." if r.get("ligacoesEmExcecao")
                       else "nenhuma ligação.")
-            blocos.append(f"<li>{titulo}: <span class='arq-ok'>cumprida</span>, {quanto}{gerados}</li>")
+            blocos.append(f"<li>{titulo}: <span class='arq-ok'>cumprida</span>, {quanto}{gerados}{_corrigidas_html(r)}</li>")
             continue
+        comparada = "novas" in r
+        # as novas primeiro: sao as que esta branch criou, e as que o dev pode desfazer agora
+        ordenadas = sorted(r["ligacoes"], key=lambda l: l.get("estado") != "nova") if comparada else r["ligacoes"]
         itens = "".join(
-            f"<li><span class='arq-nome'>{_e(l['de'])}</span> usa <span class='arq-nome'>{_e(l['para'])}</span>"
+            "<li>" + ("<span class='arq-selo arq-erro'>nova</span> " if l.get("estado") == "nova" else "")
+            + f"<span class='arq-nome'>{_e(l['de'])}</span> usa <span class='arq-nome'>{_e(l['para'])}</span>"
             + (f"<div class='det'>{_e(l['arquivo'])}:{l['linha']}</div>" if l.get("arquivo") else "") + "</li>"
-            for l in r["ligacoes"][:quantas_ligacoes])
+            for l in ordenadas[:quantas_ligacoes])
+        if comparada:
+            ja = r["violacoes"] - r["novas"]
+            gerados = (f" <b>{_n(r['novas'])} nova(s) nesta branch</b>, {_n(ja)} já existia(m)." if r["novas"]
+                       else " Nenhuma é desta branch: todas já existiam.") + gerados
         resto = (f"<p class='arq-nota'>Aparecem as {quantas_ligacoes} primeiras; as outras estão em <code>arquitetura.json</code>, "
                  "campo <code>regrasDeCamada</code>.</p>" if r["violacoes"] > quantas_ligacoes else "")
         blocos.append(f"<li>{titulo}: <span class='arq-selo arq-erro'>quebrada</span> em <b>{_n(r['violacoes'])} ligação(ões)</b>.{gerados}"
-                      f"<details class='arq-det'><summary>Ver as ligações</summary><ul>{itens}</ul>{resto}</details></li>")
+                      f"<details class='arq-det'><summary>Ver as ligações</summary><ul>{itens}</ul>{resto}</details>{_corrigidas_html(r)}</li>")
     quebradas = sum(1 for r in regras if r["violacoes"])
     resumo = (f"<b>{_n(quebradas)} de {_n(len(regras))} regra(s) quebrada(s).</b>" if quebradas
               else f"<b>As {_n(len(regras))} regra(s) estão cumpridas.</b>")
-    return (f"<h4>Dependências proibidas</h4><p class='cartao-sub'>{resumo} São as regras que este repositório declarou. "
+    comp = doc.get("comparacao") or {}
+    if comp.get("estado") == "comparado":
+        mudou = (f" <b>Esta branch criou {_n(comp['ligacoesNovas'])} ligação(ões) proibida(s) e corrigiu {_n(comp['ligacoesCorrigidas'])}.</b> "
+                 f"Outras {_n(comp['ligacoesExistentes'])} já existiam no commit base.")
+    elif comp.get("estado") == "semBase":
+        mudou = " Sem linha de base, não dá para dizer quais ligações são desta branch e quais já existiam."
+    else:
+        mudou = ""
+    return (f"<h4>Dependências proibidas</h4><p class='cartao-sub'>{resumo}{mudou} São as regras que este repositório declarou. "
             "Regra quebrada aparece aqui e nos achados da etapa; não reprova a corrida.</p>"
             f"<ul class='arq-regras'>{''.join(blocos)}</ul>")
 

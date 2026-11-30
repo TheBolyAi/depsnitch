@@ -575,3 +575,26 @@ branch saiu da principal, e guarda em cache na máquina (e não um arquivo commi
 
 **Dívida anotada:** o `envelope.json` continua gravando `linhaDeBase: semBase` (item 3 da V1, parado). Os dois
 passam a discordar até o envelope ser retomado.
+
+### Comparação com a linha de base: dependência proibida nova e corrigida (2026-11-30, AB#10908, ADR-0023)
+
+Escrito antes do código. Definição do Daniel em 30/11: piorou quando existe uma ligação que quebra uma regra de
+dependência proibida e que não existia na base. Ciclo novo e limiar ficam para depois.
+
+| o quê | antes | depois |
+|---|---|---|
+| `arquitetura.json`, cada ligação de `regrasDeCamada` | `de`, `para`, `arquivo`, `linha` | com linha de base, também `estado`: `nova` ou `existente` |
+| `arquitetura.json`, cada regra | `violacoes`, `ligacoes`, exceções | com linha de base, também `novas` (quantas) e `corrigidas` (a lista do que estava na base e saiu) |
+| `arquitetura.json` | sem o campo | `comparacao`: `estado` (`comparado` ou `semBase`) e, quando comparado, `ligacoesNovas`, `ligacoesExistentes` e `ligacoesCorrigidas` |
+| relatório, "Dependências proibidas" | cumprida ou quebrada | por regra, quantas ligações são novas e quantas já existiam; as novas primeiro e marcadas; as corrigidas listadas |
+| achado `dependencia-proibida` | "em N ligacao(oes)" | com linha de base, diz também quantas são novas nesta branch |
+
+- Identidade da ligação: o par (tipo que usa, tipo usado). Arquivo e linha não entram.
+- Sem linha de base, **nenhuma** ligação ganha `estado`, a regra não ganha `novas` nem `corrigidas`, e o relatório diz que
+  não foi possível dizer o que é novo.
+- Tipo usado que é gerado por ferramenta entra na identidade sem o nome: o nome pode mudar de um build para o outro.
+- **Não reprova a corrida.** O gate é a entrega seguinte.
+
+**O que não pode mudar:** `violacoes`, a lista de ligações e todos os outros números. Só entram os campos novos.
+
+Limite conhecido: renomear um tipo que quebra uma regra dá uma ligação `nova` e uma `corrigida`.

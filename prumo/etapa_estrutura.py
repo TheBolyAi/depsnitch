@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import configuracao, linha_de_base, nucleo
-from .arquitetura import analise
+from .arquitetura import analise, comparacao
 from .arquitetura.camadas import ErroDeCamadas
 from .ferramentas import prova_roslyn
 from .linha_de_base import Base
@@ -90,9 +90,10 @@ def achados_da_analise(doc: dict) -> list[Achado]:
         if not regra["violacoes"]:
             continue
         exemplos = "; ".join(f"{l['de']} usa {l['para']}" for l in regra["ligacoes"][:3])
+        novas = f", {regra['novas']} nova(s) nesta branch" if "novas" in regra else ""
         achados.append(Achado(
             NOME, CATEGORIA, Severidade.MEDIA,
-            f"Dependencia proibida: a camada {regra['de']} usa a camada {regra['para']} em {regra['violacoes']} ligacao(oes)",
+            f"Dependencia proibida: a camada {regra['de']} usa a camada {regra['para']} em {regra['violacoes']} ligacao(oes){novas}",
             regra="dependencia-proibida",
             detalhe=(f"O .prumo.yml deste repositorio proibe {regra['de']} de depender de {regra['para']}. "
                      f"Exemplos: {exemplos}{'...' if regra['violacoes'] > 3 else ''}. "
@@ -269,6 +270,7 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
     saida.mkdir(parents=True, exist_ok=True)
     artefatos = [arq_estrutura, arq_analise]
     arq_base.unlink(missing_ok=True)
+    doc_base = None
     if not base:
         doc["linhaDeBase"] = {"estado": "semBase", "motivo": (base.motivo if base is not None else "") or
                               "esta corrida nao recebeu um commit base"}
@@ -283,6 +285,7 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
             arq_base.write_text(json.dumps(doc_base, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
             artefatos.append(arq_base)
             doc["linhaDeBase"] = {"estado": "comBase", "commit": base.commit, "ramo": base.ramo, "origem": origem}
+    comparacao.comparar(doc, doc_base)    # sem base, marca "semBase" e nao marca ligacao nenhuma
     arq_analise.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 
     lidos = len(estrutura["assemblies"])

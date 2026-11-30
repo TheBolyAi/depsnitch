@@ -197,6 +197,8 @@ def test_sem_base_a_analise_sai_inteira_e_diz_por_que_nao_comparou(produto, tmp_
     doc = json.loads((saida / "arquitetura.json").read_text(encoding="utf-8"))
     assert r.estado is Estado.OK and not (saida / "arquitetura-base.json").exists()
     assert doc["linhaDeBase"] == {"estado": "semBase", "motivo": "o commit analisado ja esta em main: nao ha branch para comparar"}
+    assert doc["comparacao"] == {"estado": "semBase"}
+    assert all("estado" not in l for r in doc["regrasDeCamada"] for l in r["ligacoes"])   # sem base, nada e "novo" nem "existente"
     assert "sem linha de base: o commit analisado ja esta em main" in r.mensagem
     assert [a.name for a in r.artefatos] == ["estrutura.json", "arquitetura.json"]
     # quem chama a etapa sem dizer a base (um teste, uma ferramenta) tambem recebe a analise, sem base
@@ -221,7 +223,16 @@ def test_com_base_a_arquitetura_dela_e_gravada_com_as_regras_da_branch(produto, 
     # o commit analisado sai igual ao de uma corrida sem base, a menos do campo novo
     sem = analise.analisar(ESTRUTURA, camadas=doc and E.configuracao.camadas_de_arquitetura(PERFIL),
                            proibido=E.configuracao.proibido_de_arquitetura(PERFIL))
-    assert {k: v for k, v in doc.items() if k != "linhaDeBase"} == sem
+    from prumo.arquitetura import comparacao
+    assert {k: v for k, v in doc.items() if k != "linhaDeBase"} == comparacao.comparar(sem, base)
+    # e a comparacao so acrescenta campos: tirando-os, e o documento de uma corrida sem base
+    puro = analise.analisar(ESTRUTURA, camadas=E.configuracao.camadas_de_arquitetura(PERFIL),
+                            proibido=E.configuracao.proibido_de_arquitetura(PERFIL))
+    for r in doc["regrasDeCamada"]:
+        r.pop("novas"), r.pop("corrigidas")
+        for l in r["ligacoes"]:
+            l.pop("estado")
+    assert {k: v for k, v in doc.items() if k not in ("linhaDeBase", "comparacao")} == puro
 
 
 def test_base_que_nao_deu_para_ler_nao_falha_a_etapa(produto, tmp_path, monkeypatch):

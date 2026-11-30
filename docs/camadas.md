@@ -233,6 +233,53 @@ A linha diz tudo o que você precisa para agir: **quem** usa (`FechamentoDePedid
 
 Cada regra quebrada também vira um achado da etapa `estrutura`, de severidade média, na lista de achados do relatório.
 
+### O que a sua branch mudou
+
+Num produto que já existe, a lista de uma regra quebrada mistura duas coisas: o que **você** acabou de criar e o que **já estava lá** quando você chegou. Só a primeira é sua para resolver agora.
+
+O prumo separa as duas sozinho. Ele compara a sua branch com o commit de onde ela saiu da principal (a linha de base; ver [`arquitetura.md`](arquitetura.md), "Linha de base") e marca cada ligação:
+
+| marca | o que quer dizer | o que fazer |
+|---|---|---|
+| **nova** | a ligação não existia no commit base. Foi esta branch que criou | desfaça antes de abrir o merge request, ou declare a exceção, com o motivo |
+| *(sem marca)* existente | já existia no commit base. A branch herdou | nada agora. É dívida antiga, e não é culpa desta branch |
+| **corrigida** | existia no commit base e não existe mais | nada. É o que a branch consertou; aparece para ser visto |
+
+Você não precisa fazer nada para ligar a comparação. Ela acontece sempre que o prumo consegue achar o commit base.
+
+**Como aparece no relatório**, na parte "Dependências proibidas":
+
+```
+1 de 1 regra(s) quebrada(s). Esta branch criou 1 ligação(ões) proibida(s) e corrigiu 0.
+Outras 1 já existiam no commit base.
+
+aplicacao não pode usar infra: quebrada em 2 ligação(ões). 1 nova(s) nesta branch, 1 já existia(m).
+  [nova] Loja.Aplicacao.RelatorioDeVendas usa Loja.Infra.Dados.LojaContext
+         src/Loja.Aplicacao/RelatorioDeVendas.cs:12
+         Loja.Aplicacao.FechamentoDePedido usa Loja.Infra.Dados.LojaContext
+         src/Loja.Aplicacao/FechamentoDePedido.cs:28
+```
+
+As novas vêm primeiro. Se a frase for "Nenhuma é desta branch: todas já existiam", a sua branch não piorou nada naquela regra.
+
+**Quando não há comparação.** Se o relatório disser "Sem linha de base, não dá para dizer quais ligações são desta branch", nenhuma ligação sai marcada. Acontece, por exemplo, quando você roda na própria branch principal. O prumo prefere não marcar a dizer que tudo é novo (culparia a branch pelo que ela herdou) ou que nada é novo (esconderia o que ela criou).
+
+**Três coisas que podem surpreender:**
+
+- **Renomear um tipo** que quebra uma regra dá uma ligação nova e uma corrigida. Para o binário, o tipo com outro nome é outro tipo. O total de violações não muda.
+- **Mover o tipo de arquivo ou de pasta**, sem mudar o namespace, não cria ligação nova.
+- **Criar a regra na própria branch** não torna tudo novo. A base é medida com as regras da sua branch: o que já quebrava a regra antes sai como existente.
+
+**A corrida ainda não é reprovada**, nem pelas novas. O bloqueio do merge pelo que a branch piorou é o próximo passo.
+
+No `arquitetura.json`:
+
+| onde | o que tem |
+|---|---|
+| cada item de `ligacoes` | `estado`: `nova` ou `existente`. O campo não existe quando não houve comparação |
+| cada linha de `regrasDeCamada` | `novas` (quantas) e `corrigidas` (a lista, com `de` e `para`) |
+| `comparacao` | `estado` (`comparado` ou `semBase`) e os totais: `ligacoesNovas`, `ligacoesExistentes`, `ligacoesCorrigidas` |
+
 ### A regra quebrou. E agora?
 
 **A corrida não é reprovada.** Hoje a regra quebrada aparece no relatório e nos achados, e o prumo segue. O bloqueio de merge por regra de arquitetura é um passo futuro.
@@ -242,7 +289,7 @@ O que fazer com cada ligação:
 | situação | o que fazer |
 |---|---|
 | é um desvio de verdade | corrija. O caminho mais comum: criar uma interface na camada que usa (ou no domínio), implementar na outra, e injetar |
-| são muitas, de código antigo | não tente zerar de uma vez. Mantenha a regra, use a lista como fila de trabalho e não deixe o número subir |
+| são muitas, de código antigo | não tente zerar de uma vez. Mantenha a regra e use a lista como fila de trabalho. O prumo marca como **nova** a que cada branch cria, então dá para não deixar o número subir |
 | a ligação é legítima | declare uma exceção, com o motivo. Veja "Abrir uma exceção", logo abaixo |
 
 ### Abrir uma exceção
@@ -373,7 +420,9 @@ Por que tipo em duas camadas é erro: a camada dele dependeria da ordem das linh
 
 **Posso dizer o que é permitido, em vez do que é proibido?** Não. A lista é só do que é proibido. Num código que já existe, uma lista de "permitidos" nasceria com dezenas de violações no primeiro dia; a de "proibidos" deixa adotar uma regra por vez.
 
-**A regra quebrada reprova o meu merge?** Hoje não. Ela aparece no relatório e nos achados.
+**A regra quebrada reprova o meu merge?** Hoje não. Ela aparece no relatório e nos achados, com a marca de **nova** no que a sua branch criou.
+
+**Herdei cinquenta violações. Vou ser cobrado por elas?** Não. O prumo separa o que a sua branch criou do que já existia. Veja "O que a sua branch mudou".
 
 **Tenho uma ligação que é legítima. Como marco exceção?** Com `exceto` dentro da regra, e o motivo. Veja "Abrir uma exceção", acima.
 
@@ -391,4 +440,5 @@ Por que tipo em duas camadas é erro: a camada dele dependeria da ordem das linh
 - Linhas de camada e dependências: `prumo/arquitetura/analise.py` (`_camadas`).
 - Cartão do relatório: `prumo/relatorio_arquitetura.py` (`camadas_html`, `regras_de_camada_html`).
 - Achado por regra quebrada: `prumo/etapa_estrutura.py` (`achados_da_analise`).
-- Decisões: ADR-0019 (camadas), ADR-0020 (dependência proibida) e ADR-0021 (exceção), nas notas do projeto.
+- Comparação com a linha de base (nova, existente, corrigida): `prumo/arquitetura/comparacao.py`.
+- Decisões: ADR-0019 (camadas), ADR-0020 (dependência proibida) ADR-0021 (exceção), ADR-0022 (linha de base) e ADR-0023 (comparação), nas notas do projeto.

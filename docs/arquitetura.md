@@ -198,7 +198,7 @@ A linha de base responde a uma pergunta: **o que esta branch mudou na arquitetur
 
 O passo 5 é o que torna a comparação justa: se você apertou um limiar ou criou uma regra na branch, a base é medida com a mesma régua.
 
-Hoje o prumo **grava** as duas arquiteturas lado a lado. A comparação automática (o que piorou) e o bloqueio por ela são os próximos passos.
+Com as duas arquiteturas lado a lado, o prumo **compara** as regras de dependência proibida: cada ligação que quebra uma regra sai marcada como nova (a branch criou) ou existente (a branch herdou), e o que saiu aparece como corrigido. Como ler isso está em [`camadas.md`](camadas.md), "O que a sua branch mudou". Ciclos e limiares ainda não são comparados, e nada disso reprova a corrida ainda.
 
 ### O que você vê
 
@@ -215,7 +215,7 @@ No terminal e no relatório, aba **Arquitetura**, logo abaixo dos números:
 
 **Sem linha de base não é erro.** A análise do seu commit sai inteira, e o relatório diz que nada foi comparado. O prumo nunca finge que comparou.
 
-No `arquitetura.json`, o campo `linhaDeBase` traz o mesmo: `estado` (`comBase` ou `semBase`) e, conforme o caso, `commit`, `ramo`, `origem` (`cache` ou `calculada`) ou `motivo`.
+No `arquitetura.json`, o campo `comparacao` diz se houve comparação (`comparado` ou `semBase`) e os totais de ligações novas, existentes e corrigidas. O campo `linhaDeBase` traz o resto: `estado` (`comBase` ou `semBase`) e, conforme o caso, `commit`, `ramo`, `origem` (`cache` ou `calculada`) ou `motivo`.
 
 ### Quanto custa
 
