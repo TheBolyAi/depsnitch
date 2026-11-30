@@ -735,3 +735,25 @@ Escrito antes do código. Escolha do Daniel em 30/11: o histórico fica num arqu
 - O ponto não tem usuário, máquina nem caminho.
 
 **O que não pode mudar:** nenhum número, nem o veredito. A tendência não entra em gate.
+
+### Leitura da aba Arquitetura: layout, gráficos e textos (2026-11-30, AB#10918, ADR-0029)
+
+Pedido do Daniel em 30/11. **Escrito depois do código, e não antes:** a mudança foi feita olhando capturas de tela, uma
+volta por vez, e a lista do que mudaria só ficou clara no fim. Fica registrado como exceção à regra da casa.
+
+Só a apresentação muda. Nenhum número, e nada no `arquitetura.json`.
+
+| o quê | antes | depois |
+|---|---|---|
+| aba Arquitetura | uma coluna de cartões, na ordem em que foram sendo criados | cinco seções com título e uma frase de para que servem, e um índice no topo |
+| o que a branch mudou | espalhado em três cartões diferentes | um bloco no topo, com os três números e ✓ ou ✕ |
+| números do topo (assemblies, namespaces, tipos, linhas) | cinco quadros | uma linha de texto: são contexto, não destaque |
+| cartão da dívida | quadros de tamanhos diferentes; tabela com a porcentagem; maiores devedores recolhidos | quadros numa grade; a nota com faixa de cor e rótulo; barra da parte de cada problema; os maiores devedores à vista, ao lado, com nome curto |
+| tendência | desenho pequeno, sem eixo | eixo com três marcas, área, datas, o último ponto com o valor escrito, legenda; a tabela recolhe quando passa de quatro pontos |
+| equilíbrio dos pacotes | dois desenhos soltos | dois painéis do mesmo tamanho, com legenda |
+| matriz de dependência | ocupava a altura inteira (64 linhas no piloto) | cabe numa caixa de 560 px que rola, com os números das colunas fixos |
+| listas de tipos | nome quebrando letra por letra em coluna estreita | o nome fica com a largura que sobra; os números não quebram |
+| janela estreita | não conferida | conferida a 520 px: tudo empilha, e a barra da dívida some para sobrar texto |
+
+O HTML das funções mudou em três pontos que os testes não fixavam: os cinco quadros do topo deixaram de existir, os
+maiores devedores saíram de um `details`, e a tabela da tendência entrou num `details`.

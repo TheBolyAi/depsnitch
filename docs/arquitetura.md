@@ -32,16 +32,23 @@ Na pasta da corrida, `relatorios\<produto>-<data>-<hora>\`:
 | `estrutura.json` | os fatos lidos do binário: tipos, membros e quem usa quem |
 | `arquitetura.json` | as métricas por assembly, namespace e tipo, as dependências entre eles e os ciclos |
 
-No relatório HTML, a aba **Arquitetura** mostra, nesta ordem:
+No relatório HTML, a aba **Arquitetura** tem cinco seções. No topo da aba há um índice: clique no nome de uma seção para ir até ela.
 
-0. **Dívida técnica:** uma nota de A a E, a razão de dívida e quanto tempo levaria para corrigir tudo o que a aba aponta. Ver "Dívida técnica", mais abaixo. Logo depois, a **Tendência**: a razão de dívida ao longo dos pontos que o repositório registrou. Ver "Tendência".
-1. **Equilíbrio dos pacotes:** um ponto por assembly e por namespace, com a instabilidade na horizontal e a abstração na vertical. Os pontos em vermelho estão na zona da dor. Passe o mouse para ver os números; a tabela logo abaixo traz todos.
-2. **Matriz de dependência entre namespaces:** cada linha usa as colunas marcadas. Num código em camadas tudo fica abaixo da diagonal; célula vermelha com `↺` é dependência para trás, parte de um ciclo.
-3. **Grafo de dependência:** quem usa à esquerda, quem é usado à direita. Entre assemblies sempre; entre namespaces só até 30, porque acima disso vira um novelo e a matriz mostra o mesmo.
-4. **Ciclos** e três listas de **tipos que merecem olhar**: os mais usados, os que mais dependem de outros e os que juntam coisas que não conversam.
-5. **Camadas:** as que o repositório declarou no `.prumo.yml`, com o tamanho de cada uma e quem usa quem, e as **dependências proibidas**: cada regra, cumprida ou quebrada, com as ligações que a quebram. Sem declaração, uma linha dizendo como declarar. Guia: [`camadas.md`](camadas.md).
-6. **Tipos acima do limiar:** os que passam de algum limiar de herança, dependências ou coesão, com o número que passou em destaque.
-7. **Métodos que merecem olhar:** os que passam de algum limiar de complexidade, tamanho ou número de parâmetros, com o número que passou em destaque.
+| seção | o que responde | o que tem |
+|---|---|---|
+| **Esta branch** | o que a minha branch mudou? | três números: ligações proibidas novas, namespaces que entraram em ciclo, métodos e tipos que passaram de um limiar. Cada um com ✓ ou ✕. É o que o gate `G3` olha. Sem comparação, o motivo |
+| **Dívida e tendência** | quanto custaria corrigir tudo, e para onde isso vai? | a nota de A a E, a razão de dívida, a divisão por tipo de problema e os que mais devem; depois, a razão de dívida ao longo do histórico. Ver "Dívida técnica" e "Tendência" |
+| **Camadas e regras** | o código segue o desenho combinado? | as camadas que o repositório declarou, quem usa quem, e cada dependência proibida: cumprida ou quebrada, com as ligações que a quebram. Guia: [`camadas.md`](camadas.md) |
+| **Estrutura** | quem depende de quem? | o equilíbrio dos pacotes (um ponto por assembly e por namespace), a matriz de dependência entre namespaces, o grafo entre assemblies e os ciclos |
+| **Onde mexer** | por onde eu começo? | os tipos mais usados, os que mais dependem de outros, os que juntam coisas que não conversam, e os tipos e métodos acima de um limiar. Quem passou do limiar nesta branch vem primeiro |
+
+Como ler cada desenho:
+
+- **Equilíbrio dos pacotes:** instabilidade na horizontal, abstração na vertical. Os pontos em vermelho estão na zona da dor. Passe o mouse para ver o nome e os números; a tabela logo abaixo traz todos.
+- **Matriz de dependência:** cada linha usa as colunas marcadas. Num código em camadas tudo fica abaixo da diagonal; célula vermelha com `↺` é dependência para trás, parte de um ciclo. A matriz rola dentro da própria caixa, com os números das colunas fixos no topo.
+- **Grafo de dependência:** quem usa à esquerda, quem é usado à direita. Entre assemblies sempre; entre namespaces só até 30, porque acima disso vira um novelo e a matriz mostra o mesmo.
+
+Nenhum estado depende só da cor: todo vermelho, laranja ou verde vem com um rótulo, um sinal (✓, ✕, ↺) ou uma forma diferente.
 
 Os desenhos são SVG dentro do próprio arquivo: abrem sem internet e acompanham o tema claro ou escuro.
 

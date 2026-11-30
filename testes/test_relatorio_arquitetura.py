@@ -353,3 +353,108 @@ def test_documento_gravado_antes_das_excecoes_ainda_mostra_as_regras():
     antiga = {k: v for k, v in _regra(1, []).items() if k not in ("excecoes", "ligacoesEmExcecao")}
     html = RA.regras_de_camada_html({"regrasDeCamada": [antiga, {**antiga, "violacoes": 0, "ligacoes": []}]})
     assert "quebrada" in html and "cumprida</span>, nenhuma ligação." in html and "Exceção" not in html
+
+
+# ------------------------------------------------------------------ leitura da aba (AB#10918, ADR-0029)
+import pytest   # noqa: E402
+
+from prumo.arquitetura import comparacao as _CP   # noqa: E402
+
+
+def _comparado(agora, antes):
+    return _CP.comparar(agora, antes)
+
+
+def _doc_minimo(regras=(), ciclos=(), metodos=(), tipos=()):
+    return {"regrasDeCamada": [dict(r) for r in regras], "tipos": [dict(t) for t in tipos], "metodos": [dict(m) for m in metodos],
+            "ciclos": {"namespaces": [list(c) for c in ciclos], "tipos": []}}
+
+
+def _regra_min(ligacoes):
+    return {"de": "aplicacao", "para": "infra", "violacoes": len(ligacoes), "ligacoesDeGerados": 0, "ligacoesEmExcecao": 0,
+            "excecoes": [], "ligacoes": [{"de": a, "para": b, "arquivo": "src/A.cs", "linha": 1} for a, b in ligacoes]}
+
+
+def test_a_aba_tem_indice_e_cada_secao_tem_titulo_e_frase():
+    html = RA.secao(DOC)
+    for sid, titulo in [("divida", "Dívida e tendência"), ("camadas", "Camadas e regras"), ("estrutura", "Estrutura"), ("onde", "Onde mexer")]:
+        assert f"<a href='#arq-{sid}' data-arq-ir='arq-{sid}'>{titulo}</a>" in html
+        assert f"<section class='arq-sec' id='arq-{sid}'><header class='arq-sec-cab'><p class='arq-sec-tit'>{titulo}</p>" in html
+    assert html.count("class='arq-sec-guia'") == html.count("<section class='arq-sec'")
+    assert html.index("id='arq-divida'") < html.index("id='arq-camadas'") < html.index("id='arq-estrutura'") < html.index("id='arq-onde'")
+
+
+def test_secao_sem_conteudo_nao_aparece_nem_no_indice():
+    """Documento sem comparacao e sem linha de base nao tem o que dizer em "Esta branch"."""
+    assert "arq-branch" not in RA.secao(DOC) and "Esta branch" not in RA.secao(DOC)
+    com = {**DOC, "linhaDeBase": {"estado": "semBase", "motivo": "o commit analisado ja esta em main"}}
+    assert "<a href='#arq-branch' data-arq-ir='arq-branch'>Esta branch</a>" in RA.secao(com)
+
+
+def test_os_numeros_de_tamanho_viram_uma_linha_de_contexto():
+    html = RA.secao(DOC)
+    assert "<p class='arq-contexto'><b>3</b> assemblies · <b>8</b> namespaces · <b>23</b> tipos" in html
+
+
+def test_o_bloco_da_branch_soma_os_tres_e_diz_que_piorou():
+    agora = _doc_minimo([_regra_min([("A.Antigo", "I.Repo"), ("A.Novo", "I.Repo")])], ciclos=[("Loja.A", "Loja.B")])
+    antes = _doc_minimo([_regra_min([("A.Antigo", "I.Repo")])])
+    doc = {**_comparado(agora, antes), "linhaDeBase": {"estado": "comBase", "commit": "b" * 40, "ramo": "main", "origem": "cache"}}
+    html = RA.branch_html(doc)
+    assert "<b>Esta branch piorou a arquitetura em 3 ponto(s).</b>" in html
+    assert "<b>1</b><span>ligação(ões) proibida(s) nova(s)</span>" in html
+    assert "<b>2</b><span>namespace(s) que entraram em ciclo</span>" in html
+    assert "<b>0</b><span>método(s) ou tipo(s) que passaram de um limiar</span>" in html
+    assert html.count("arq-n-erro") == 2 and html.count("arq-n-ok") == 1            # dois pioraram, um nao
+    assert html.count("✕") == 2 and html.count("✓") == 1                            # o estado nao depende so da cor
+    assert "Linha de base:" in html
+
+
+def test_o_bloco_da_branch_que_nao_piorou_diz_isso():
+    regra = _regra_min([("A.Antigo", "I.Repo")])
+    doc = _comparado(_doc_minimo([regra]), _doc_minimo([regra]))
+    html = RA.branch_html(doc)
+    assert "<b>Esta branch não piorou a arquitetura.</b>" in html and "arq-n-erro" not in html and html.count("✓") == 3
+
+
+def test_o_bloco_da_branch_conta_como_o_gate_renomeacao_nao_e_ligacao_nova():
+    doc = _comparado(_doc_minimo([_regra_min([("A.NomeNovo", "I.Repo")])]), _doc_minimo([_regra_min([("A.NomeVelho", "I.Repo")])]))
+    html = RA.branch_html(doc)
+    assert "<b>0</b><span>ligação(ões) proibida(s) nova(s)</span><small>0 corrigida(s), 1 renomeação(ões)</small>" in html
+    assert "não piorou a arquitetura" in html
+
+
+def test_o_bloco_da_branch_sem_comparacao_mostra_so_o_motivo():
+    doc = {**_CP.comparar(_doc_minimo([_regra_min([("A.X", "I.Repo")])]), None),
+           "linhaDeBase": {"estado": "semBase", "motivo": "o commit analisado ja esta em main: nao ha branch para comparar"}}
+    html = RA.branch_html(doc)
+    assert "Sem linha de base:" in html and "arq-nums" not in html
+    assert RA.branch_html(_doc_minimo()) == ""                                  # sem comparacao e sem linha de base: nada a dizer
+
+
+@pytest.mark.parametrize("nome, curto", [
+    ("Loja.Infra.Dados.LojaContext.OnModelCreating(Microsoft.EntityFrameworkCore.ModelBuilder)", "LojaContext.OnModelCreating(…)"),
+    ("Loja.Modelos.Chamada..ctor(System.String,System.Int32)", "Chamada, construtor"),
+    ("Loja.Modelos.Chamada..cctor()", "Chamada, construtor estático"),
+    ("Loja.Pedidos.Fechar()", "Pedidos.Fechar()"),
+    ("Loja.Dominio.Pedido", "Dominio.Pedido"),
+    ("Program (Loja.Api)", "Program (Loja.Api)"),                        # o assembly que desempata o nome nao e parametro
+    ("Loja.Worker (Loja.Servico).Rodar(System.Int32)", "Worker.Rodar(…)"),
+    ("Solto", "Solto"),
+])
+def test_nome_curto_para_lista_estreita(nome, curto):
+    assert RA._nome_de_lista(nome) == curto
+
+
+def test_a_nota_tem_cor_e_rotulo():
+    from prumo.arquitetura import divida as _D
+    base = {"metodos": [], "tipos": [{"nome": "Loja.X", "gerado": False, "pontosDeSequencia": 1000, "acima": []}]}
+    limpo = RA.divida_html(_D.calcular(dict(base)))
+    assert "arq-heroi arq-n-ok'><b>A</b><span>nota, de A a E</span>" in limpo
+    ruim = RA.divida_html(_D.calcular({**base, "ciclos": {"namespaces": [["A", "B"]] * 40, "tipos": []}}))
+    assert "arq-heroi arq-n-erro'><b>E</b><span>nota, de A a E</span>" in ruim      # 4.800 min sobre 8.640: 55,6%
+
+
+def test_a_matriz_fica_numa_caixa_com_cabecalho_fixo_e_a_tendencia_tem_eixo():
+    assert "class='arq-rolagem arq-dsm-caixa'" in HTML and ".arq-dsm thead th{position:sticky" in RA.CSS
+    assert RA._teto_redondo(2.7) == 5 and RA._teto_redondo(13.7) == 20 and RA._teto_redondo(0.4) == 0.5 and RA._teto_redondo(0) == 1

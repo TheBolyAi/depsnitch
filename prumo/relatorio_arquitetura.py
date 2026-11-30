@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import html
 import math
+import re
 
+from . import gates
 from .arquitetura import divida, grafo, metricas
 
 LIMITE_DO_GRAFO = 30      # acima disto o grafo de namespaces vira novelo; a matriz e a vista que escala
@@ -37,6 +39,25 @@ def _n(v, casas: int = 2) -> str:
 def _lim(v) -> str:
     """Limiar escrito em frase: so as casas que ele tem (0,7 e nao 0,70; 15 e nao 15,00)."""
     return f"{v:g}".replace(".", ",")
+
+
+def _nome_de_lista(nome: str) -> str:
+    """Nome de tipo ou de metodo para uma lista estreita: so o fim, que e o que identifica.
+
+    "Loja.Infra.Dados.LojaContext.OnModelCreating(Microsoft.EntityFrameworkCore.ModelBuilder)" vira
+    "LojaContext.OnModelCreating(…)". O nome inteiro continua no `title`, para o passar do mouse.
+    """
+    # "Program (AnalyzerService)": o assembly entre parenteses desempata tipo de nome repetido, e nao e parametro.
+    # O parentese dos parametros de um metodo vem colado no nome; o do assembly vem depois de um espaco.
+    sem_assembly = re.sub(r" \([^()]*\)", "", nome)
+    assembly = nome[len(sem_assembly):] if nome.startswith(sem_assembly) else ""
+    antes, abre, _ = sem_assembly.partition("(")
+    partes = antes.split(".")
+    # construtor: o nome do metodo e ".ctor", e o split deixa um pedaco vazio antes dele
+    if len(partes) >= 3 and partes[-2] == "" and partes[-1] in ("ctor", "cctor"):
+        return f"{partes[-3]}, construtor" + (" estático" if partes[-1] == "cctor" else "")
+    parametros = "" if not abre else ("()" if sem_assembly.endswith("()") else "(…)")
+    return ".".join(partes[-2:]) + parametros + assembly
 
 
 def _curto(nome: str, limite: int = 34) -> str:
@@ -105,7 +126,7 @@ def grafico_abstracao_instabilidade(pacotes: list[dict], titulo: str, limiar: fl
         + "".join(f"<text class='arq-eixo' x='{x(v):.0f}' y='{y(0) + 16}' text-anchor='middle'>{_n(float(v), 1)}</text>"
                   f"<text class='arq-eixo' x='{x(0) - 8}' y='{y(v) + 4:.0f}' text-anchor='end'>{_n(float(v), 1)}</text>" for v in (0, 0.5, 1))
         + f"<text class='arq-eixo-nome' x='{x(0.5)}' y='{y(0) + 34}' text-anchor='middle'>instabilidade no produto →</text>"
-        f"<text class='arq-eixo-nome' transform='translate({x(0) - 30},{y(0.5)}) rotate(-90)' text-anchor='middle'>abstração →</text>"
+        f"<text class='arq-eixo-nome' transform='translate({x(0) - 36},{y(0.5)}) rotate(-90)' text-anchor='middle'>abstração →</text>"
         + "".join(marcas) + "</svg>")
     nota = (f"<p class='arq-nota'>{fora} sem ponto: nada no produto usa nem é usado por ele(s), então não há instabilidade a medir.</p>"
             if fora else "")
@@ -172,7 +193,8 @@ def matriz_de_dependencia(pacotes: list[dict], dependencias: list[dict]) -> str:
         "para trás e só existe dentro de um ciclo.</p>"
         "<p class='arq-legenda'><span class='arq-chave arq-f1'></span>poucos tipos <span class='arq-chave arq-f4'></span>muitos "
         "<span class='arq-chave arq-tras'></span>↺ para trás (ciclo)</p>"
-        f"<div class='arq-rolagem'><table class='arq-dsm'><thead><tr><th></th>{cab}</tr></thead><tbody>{''.join(linhas)}</tbody></table></div>")
+        f"<div class='arq-rolagem arq-dsm-caixa'><table class='arq-dsm'><thead><tr><th class='arq-canto'></th>{cab}</tr></thead>"
+        f"<tbody>{''.join(linhas)}</tbody></table></div>")
 
 
 # ------------------------------------------------------------------ grafo de dependencia
@@ -621,10 +643,13 @@ def divida_html(doc: dict, quantos: int = 8) -> str:
         f"<tr><td class='arq-nome'>{_e(_NOME_DO_PROBLEMA[p['problema']][0])}"
         f"<div class='det'>{_e(_NOME_DO_PROBLEMA[p['problema']][1].format(**escritos))}</div></td>"
         f"<td class='num'>{_n(p['itens'])}</td><td class='num'>{_e(tempo(p['minutos'], hpd))}</td>"
-        f"<td class='num'>{_n(100 * p['minutos'] / d['minutos'], 0) if d['minutos'] else '0'}%</td></tr>"
+        f"<td class='arq-parte'><div class='arq-parte-in'><div class='rk-trilho'><span class='rk-barra f-dado' "
+        f"style='width:{max(100 * p['minutos'] / d['minutos'], 1.5) if d['minutos'] else 0:.1f}%' "
+        f"data-dica='{_e(_NOME_DO_PROBLEMA[p['problema']][0])}: {_e(tempo(p['minutos'], hpd))}'></span></div>"
+        f"<span class='num'>{_n(100 * p['minutos'] / d['minutos'], 0) if d['minutos'] else '0'}%</span></div></td></tr>"
         for p in sorted(d["porProblema"], key=lambda p: -p["minutos"]) if p["itens"])
     tabela = (f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>problema</th><th class='num'>quantos</th>"
-              f"<th class='num'>tempo</th><th class='num'>da dívida</th></tr></thead><tbody>{linhas}</tbody></table></div>"
+              f"<th class='num'>tempo</th><th>parte da dívida</th></tr></thead><tbody>{linhas}</tbody></table></div>"
               if linhas else "<p class='vazio'>Nenhum problema com dívida: nada do que o prumo mede passa do combinado.</p>")
 
     devedores = sorted(
@@ -632,19 +657,22 @@ def divida_html(doc: dict, quantos: int = 8) -> str:
         + [(t["nome"], t) for t in doc.get("tipos", []) if t.get("dividaMinutos")],
         key=lambda par: (-par[1]["dividaMinutos"], par[0]))
     maiores = "".join(
-        f"<li><span class='arq-nome'>{_e(_curto(nome, 90))}</span>: {_e(tempo(item['dividaMinutos'], hpd))}"
-        + (f"<div class='det'>{_e(item['arquivo'])}:{item['linha']}</div>" if item.get("arquivo") else "") + "</li>"
+        f"<li><div class='arq-dev-nome'><span class='arq-nome' title='{_e(nome)}'>{_e(_nome_de_lista(nome))}</span>"
+        + (f"<div class='det'>{_e(item['arquivo'])}:{item['linha']}</div>" if item.get("arquivo") else "") + "</div>"
+        f"<span class='arq-dev-tempo'>{_e(tempo(item['dividaMinutos'], hpd))}</span></li>"
         for nome, item in devedores[:quantos])
-    onde = (f"<details class='arq-det'><summary>Onde está a maior parte: os {min(quantos, len(devedores))} que mais devem, "
-            f"de {_n(len(devedores))}</summary><ul>{maiores}</ul></details>" if devedores else "")
+    onde = (f"<div class='arq-lado'><h4>Onde está a maior parte: os {min(quantos, len(devedores))} que mais devem, "
+            f"de {_n(len(devedores))}</h4><ol class='arq-devedores'>{maiores}</ol></div>" if devedores else "")
 
+    cor_da_nota = {"A": "ok", "B": "ok", "C": "aviso", "D": "erro", "E": "erro"}[d["nota"]]
     return (f"<div class='cartao largo'><h3>Dívida técnica</h3>"
-            f"<div class='arq-nums'><div class='arq-num'><b>{_e(d['nota'])}</b><span>nota, de A a E</span></div>"
+            f"<p class='cartao-sub'>Nota <b>{_e(d['nota'])}</b>: {_FRASE_DA_NOTA[d['nota']]}. É uma estimativa para comparar o produto com ele mesmo "
+            f"ao longo do tempo, não uma medida exata.</p>"
+            f"<div class='arq-nums'><div class='arq-num arq-heroi arq-n-{cor_da_nota}'><b>{_e(d['nota'])}</b><span>nota, de A a E</span></div>"
             f"<div class='arq-num'><b>{_n(100 * d['razao'], 1)}%</b><span>razão de dívida</span></div>"
             f"<div class='arq-num'><b>{_e(tempo(d['minutos'], hpd))}</b><span>para corrigir tudo</span></div>"
             f"<div class='arq-num'><b>{_e(tempo(d['custoDeReescreverMinutos'], hpd))}</b><span>para reescrever o produto</span></div></div>"
-            f"<p class='cartao-sub'>Nota <b>{_e(d['nota'])}</b>: {_FRASE_DA_NOTA[d['nota']]}. É uma estimativa para comparar o produto com ele mesmo "
-            f"ao longo do tempo, não uma medida exata.</p>{tabela}{onde}"
+            f"<div class='arq-duas'><div>{tabela}</div>{onde}</div>"
             f"<details class='arq-det'><summary>Como a conta é feita</summary>"
             f"<p><b>Dívida</b> é a soma do tempo estimado para corrigir cada problema da tabela. <b>Custo de reescrever</b> são "
             f"{_n(d['linhasLogicas'])} linhas lógicas a {_n(c['diasPorMilLinhas'])} dias de trabalho por mil linhas, com dia de {_n(hpd)} horas. "
@@ -654,6 +682,14 @@ def divida_html(doc: dict, quantos: int = 8) -> str:
             f"e do tipo com dependências demais. <b>Esta não é a nota que o NDepend daria:</b> o prumo marca mais coisa do que as regras dele "
             f"(método a partir de complexidade 16, e não 18; a partir de 6 parâmetros, e não 8), então a dívida aqui sai maior. "
             f"Código gerado por ferramenta fica fora da dívida e do custo.{trocou}</p></details></div>")
+
+
+def _teto_redondo(v: float) -> float:
+    """O primeiro numero "redondo" (1, 2, 2,5, 5 ou 10 vezes uma potencia de dez) que nao fica abaixo de `v`."""
+    if v <= 0:
+        return 1.0
+    potencia = 10 ** math.floor(math.log10(v))
+    return next(m * potencia for m in (1, 2, 2.5, 5, 10) if m * potencia >= v - 1e-12)
 
 
 def tendencia_html(doc: dict) -> str:
@@ -683,26 +719,40 @@ def tendencia_html(doc: dict) -> str:
     com_razao = [p for p in serie if p.get("razao") is not None]
     desenho = ""
     if len(com_razao) >= 2:
-        largura, altura, margem = 640, 180, 34
+        larg, alt, esq, dir_, topo, base = 760, 250, 52, 70, 18, 40
         maior = max(p["razao"] for p in com_razao) or 0.01
-        teto = maior * 1.15
+        teto = _teto_redondo(100 * maior * 1.2) / 100       # o eixo fecha num numero redondo, com folga em cima
 
-        def x(i): return margem + i * (largura - 2 * margem) / (len(com_razao) - 1)
-        def y(v): return altura - margem - v / teto * (altura - 2 * margem)
+        def x(i): return esq + i * (larg - esq - dir_) / (len(com_razao) - 1)
+        def y(v): return alt - base - v / teto * (alt - topo - base)
+        def dia(p): return f"{p['data'][8:10]}/{p['data'][5:7]}/{p['data'][2:4]}"
+        grade = "".join(
+            f"<line class='arq-grade-l' x1='{esq}' y1='{y(v):.1f}' x2='{larg - dir_}' y2='{y(v):.1f}'/>"
+            f"<text class='arq-eixo' x='{esq - 8}' y='{y(v) + 4:.1f}' text-anchor='end'>{_lim(round(100 * v, 2))}%</text>"
+            for v in (0, teto / 2, teto))
         linha = " ".join(f"{x(i):.1f},{y(p['razao']):.1f}" for i, p in enumerate(com_razao))
+        area = f"{x(0):.1f},{y(0):.1f} {linha} {x(len(com_razao) - 1):.1f},{y(0):.1f}"
         marcas = "".join(
             f"<circle class='arq-ponto{' arq-aviso' if p['outraRegua'] else ''}{' arq-atual' if p['estaCorrida'] else ''}' "
-            f"cx='{x(i):.1f}' cy='{y(p['razao']):.1f}' r='{5 if p['estaCorrida'] else 4}'>"
-            f"<title>{_e(p['data'][:10])} · {_e(p['commit'][:8])} · nota {_e(p['nota'])} · {_n(100 * p['razao'], 1)}%"
-            f"{' · régua diferente' if p['outraRegua'] else ''}{' · esta corrida' if p['estaCorrida'] else ''}</title></circle>"
+            f"cx='{x(i):.1f}' cy='{y(p['razao']):.1f}' r='{5.5 if p['estaCorrida'] else 4.5}' tabindex='0' "
+            f"data-dica='{_e(dia(p))} · commit {_e(p['commit'][:8])} · nota {_e(p['nota'])} · razão {_n(100 * p['razao'], 1)}%"
+            f"{' · régua diferente' if p['outraRegua'] else ''}{' · esta corrida' if p['estaCorrida'] else ''}' "
+            f"aria-label='{_e(dia(p))}, nota {_e(p['nota'])}, razão de dívida {_n(100 * p['razao'], 1)}%'/>"
             for i, p in enumerate(com_razao))
-        desenho = (f"<svg class='arq-svg' viewBox='0 0 {largura} {altura}' role='img' aria-label='Razão de dívida ao longo dos "
-                   f"pontos do histórico. Os mesmos números estão na tabela abaixo.'>"
-                   f"<line class='arq-quadro' x1='{margem}' y1='{altura - margem}' x2='{largura - margem}' y2='{altura - margem}'/>"
-                   f"<polyline class='arq-serie' points='{linha}'/>{marcas}"
-                   f"<text class='arq-eixo' x='{margem}' y='{y(maior) - 8:.0f}' text-anchor='start'>{_n(100 * maior, 1)}%</text>"
-                   f"<text class='arq-eixo' x='{margem}' y='{altura - 10}' text-anchor='start'>{_e(com_razao[0]['data'][:10])}</text>"
-                   f"<text class='arq-eixo' x='{largura - margem}' y='{altura - 10}' text-anchor='end'>esta corrida</text></svg>")
+        # datas no eixo: todas quando sao poucas; so a primeira e a ultima quando sao muitas
+        quais = range(len(com_razao)) if len(com_razao) <= 8 else (0, len(com_razao) - 1)
+        datas = "".join(
+            f"<text class='arq-eixo' x='{x(i):.1f}' y='{alt - base + 18}' text-anchor='middle'>"
+            f"{'esta corrida' if com_razao[i]['estaCorrida'] else _e(dia(com_razao[i]))}</text>" for i in quais)
+        ultimo = com_razao[-1]
+        desenho = (f"<svg class='arq-svg arq-tendencia' viewBox='0 0 {larg} {alt}' role='img' aria-label='Razão de dívida ao longo dos "
+                   f"pontos do histórico. Os mesmos números estão na tabela abaixo.'>{grade}"
+                   f"<polygon class='arq-area' points='{area}'/><polyline class='arq-serie' points='{linha}'/>{marcas}{datas}"
+                   f"<text class='arq-rot-fim' x='{x(len(com_razao) - 1) + 12:.1f}' y='{y(ultimo['razao']) + 4:.1f}'>"
+                   f"{_n(100 * ultimo['razao'], 1)}%</text></svg>"
+                   "<p class='arq-legenda'><span class='arq-bola'></span>ponto registrado "
+                   "<span class='arq-bola arq-bola-atual'></span>esta corrida "
+                   "<span class='arq-bola arq-bola-outra'></span>medido com outra régua</p>")
 
     # ---- a frase: do primeiro ponto comparavel ate agora
     comparaveis = [p for p in pontos if not p["outraRegua"] and p.get("razao") is not None]
@@ -730,10 +780,49 @@ def tendencia_html(doc: dict) -> str:
 
     cab = "".join(f"<th class='num'>{rot}</th>" for rot in ("nota", "razão", "dívida", "linhas lógicas", "ciclos", "métodos acima",
                                                              "tipos acima", "ligações proibidas"))
-    tabela = (f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>ponto</th>{cab}</tr></thead>"
-              f"<tbody>{''.join(linha_da_tabela(p) for p in reversed(serie))}</tbody></table></div>")
+    tabela = (f"<details class='arq-det'{' open' if len(serie) <= 4 else ''}><summary>Os {_n(len(serie))} pontos em tabela</summary>"
+              f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>ponto</th>{cab}</tr></thead>"
+              f"<tbody>{''.join(linha_da_tabela(p) for p in reversed(serie))}</tbody></table></div></details>")
     return (f"<div class='cartao largo'><h3>Tendência</h3><p class='cartao-sub'>{frase}{aviso} São {_n(len(pontos))} ponto(s) do "
             f"<code>{arquivo}</code> deste repositório, mais esta corrida.</p>{desenho}{tabela}</div>")
+
+
+def branch_html(doc: dict) -> str:
+    """O bloco do topo: o que esta branch mudou em relacao ao commit base, nas tres coisas que o gate G3 olha.
+
+    Cada numero vem com um sinal (✓ ou ✕) e um rotulo: o estado nunca depende so da cor. As ligacoes novas ja
+    descontam as tratadas como renomeacao, para o numero ser o mesmo que o gate usa.
+    """
+    comp = doc.get("comparacao") or {}
+    base = linha_de_base_html(doc)
+    if comp.get("estado") != "comparado" or "metodosQueCruzaramLimiar" not in comp:
+        return (f"<div class='cartao largo'><h3>O que esta branch mudou</h3>{base}</div>" if base else "")
+    novas = renomeadas = 0
+    for regra in doc.get("regrasDeCamada", []):
+        de_verdade, pares = gates.renomeacoes(regra)
+        novas, renomeadas = novas + len(de_verdade), renomeadas + len(pares)
+    entraram, sairam = len(comp["namespacesQueEntraramEmCiclo"]), len(comp["namespacesQueSairamDeCiclo"])
+    cruzaram = comp["metodosQueCruzaramLimiar"] + comp["tiposQueCruzaramLimiar"]
+    pioraram = comp["metodosQuePioraram"] + comp["tiposQuePioraram"]
+    sairam_do_limiar = comp["metodosQueSairamDoLimiar"] + comp["tiposQueSairamDoLimiar"]
+
+    def quadro(n: int, rotulo: str, extra: str) -> str:
+        estado, sinal, dito = ("erro", "✕", "piorou") if n else ("ok", "✓", "sem mudança para pior")
+        return (f"<div class='arq-num arq-n-{estado}'><span class='arq-sinal' aria-hidden='true'>{sinal}</span>"
+                f"<b>{_n(n)}</b><span>{rotulo}</span><small>{extra}</small><span class='arq-so-leitor'>{dito}</span></div>")
+
+    quadros = (
+        quadro(novas, "ligação(ões) proibida(s) nova(s)",
+               f"{_n(comp['ligacoesCorrigidas'] - renomeadas)} corrigida(s)" + (f", {_n(renomeadas)} renomeação(ões)" if renomeadas else ""))
+        + quadro(entraram, "namespace(s) que entraram em ciclo", f"{_n(sairam)} saiu(íram) de ciclo")
+        + quadro(cruzaram, "método(s) ou tipo(s) que passaram de um limiar",
+                 f"{_n(pioraram)} já acima piorou(aram), {_n(sairam_do_limiar)} saiu(íram)"))
+    total = novas + entraram + cruzaram
+    frase = (f"<b>Esta branch piorou a arquitetura em {_n(total)} ponto(s).</b> Com o gate G3 ligado, a corrida é reprovada. "
+             "Cada ponto está marcado mais abaixo, na seção dele." if total else
+             "<b>Esta branch não piorou a arquitetura.</b> O que aparece mais abaixo já existia no commit base.")
+    return (f"<div class='cartao largo'><h3>O que esta branch mudou</h3><p class='cartao-sub'>{frase}</p>"
+            f"<div class='arq-nums'>{quadros}</div>{base}</div>")
 
 
 def linha_de_base_html(doc: dict) -> str:
@@ -758,9 +847,6 @@ def secao(doc: dict | None) -> str:
     asm, ns = doc["assemblies"], doc["namespaces"]
     limiares = {**metricas.LIMIARES_PADRAO, **(doc.get("limiares") or {})}
     d = limiares["distancia"]
-    numeros = "".join(f"<div class='arq-num'><b>{_e(v)}</b><span>{_e(rot)}</span></div>" for v, rot in [
-        (r["assemblies"], "assemblies"), (r["namespaces"], "namespaces"), (r["tipos"], "tipos"),
-        (r["pontosDeSequencia"], "linhas lógicas"), (r["ciclosDeNamespace"], "ciclos entre namespaces")])
     grafo_asm = grafo_de_dependencia(asm, doc["dependencias"]["assemblies"]) if len(asm) > 1 else \
         "<p class='vazio'>Um assembly só: não há dependência entre assemblies a desenhar.</p>"
     if 1 < len(ns) <= LIMITE_DO_GRAFO:
@@ -771,60 +857,126 @@ def secao(doc: dict | None) -> str:
     nao_cobre = "".join(f"<li>{_e(x)}</li>" for x in doc.get("naoCobre", []))
     fora = (f"<p class='arq-nota'>Fora das métricas, por serem de teste: {_e(', '.join(r['assembliesDeTesteIgnorados']))}.</p>"
             if r.get("assembliesDeTesteIgnorados") else "")
-    return f"""<div class='arq'>
-<div class='arq-nums'>{numeros}</div>{fora}{linha_de_base_html(doc)}
-{divida_html(doc)}
-{tendencia_html(doc)}
-<div class='cartao largo'><h3>Equilíbrio dos pacotes</h3>
+    tamanho = (f"<p class='arq-contexto'><b>{_n(r['assemblies'])}</b> assemblies · <b>{_n(r['namespaces'])}</b> namespaces · "
+               f"<b>{_n(r['tipos'])}</b> tipos · <b>{_n(r['pontosDeSequencia'])}</b> linhas lógicas</p>")
+
+    secoes = [
+        ("branch", "Esta branch", "A comparação com o commit de onde a branch saiu. É o que o gate G3 olha.",
+         branch_html(doc)),
+        ("divida", "Dívida e tendência", "Quanto custaria corrigir tudo o que esta aba aponta, e para onde esse número está indo.",
+         divida_html(doc) + tendencia_html(doc)),
+        ("camadas", "Camadas e regras", "O desenho que o time declarou no .prumo.yml, e o que o código faz de diferente.",
+         camadas_html(doc)),
+        ("estrutura", "Estrutura", "Quem depende de quem: o equilíbrio de cada pacote, as dependências entre namespaces e os ciclos.",
+         f"""<div class='cartao largo'><h3>Equilíbrio dos pacotes</h3>
 <p class='cartao-sub'>Cada ponto é um pacote, e o tamanho é o número de tipos. Perto da linha tracejada está o equilíbrio. No canto de baixo,
 à esquerda, fica o que é concreto e muito usado: mudar ali atinge o resto. No de cima, à direita, o que é abstrato e ninguém usa.</p>
+<p class='arq-legenda'><span class='arq-bola'></span>em equilíbrio <span class='arq-bola arq-bola-erro'></span>zona da dor
+<span class='arq-bola arq-bola-aviso'></span>zona da inutilidade · passe o mouse num ponto para ver o nome e os números</p>
 <div class='arq-par'>{grafico_abstracao_instabilidade(asm, "Assemblies", d)}{grafico_abstracao_instabilidade(ns, "Namespaces", d)}</div>
 {tabela_de_pacotes(asm, "assemblies", d)}{tabela_de_pacotes(ns, "namespaces", d)}</div>
 <div class='cartao largo'><h3>Matriz de dependência entre namespaces</h3>{matriz_de_dependencia(ns, doc["dependencias"]["namespaces"])}</div>
 <div class='cartao largo'><h3>Grafo de dependência</h3>
 <p class='cartao-sub'>Quem <b>usa</b> fica à esquerda; quem <b>é usado</b>, à direita. A linha engrossa com o número de tipos envolvidos.
 Em vermelho e com <b>↺</b>, o que está num ciclo. Passe o mouse num bloco para destacar as ligações dele.</p><h4>Entre assemblies</h4>{grafo_asm}{grafo_ns}</div>
-{camadas_html(doc)}
-<div class='cartao largo'><h3>Ciclos</h3>{ciclos_html(doc)}</div>
-{tipos_que_merecem_olhar(doc["tipos"], limiar_de_dependencias=limiares["dependenciasDoTipo"])}
-{tipos_acima_do_limiar(doc["tipos"], limiares=limiares)}
-{metodos_que_merecem_olhar(doc.get("metodos", []), limiares=limiares)}
+<div class='cartao largo'><h3>Ciclos</h3>{ciclos_html(doc)}</div>"""),
+        ("onde", "Onde mexer", "Os tipos e os métodos que mais pedem atenção. Quem passou de um limiar nesta branch vem primeiro.",
+         tipos_que_merecem_olhar(doc["tipos"], limiar_de_dependencias=limiares["dependenciasDoTipo"])
+         + tipos_acima_do_limiar(doc["tipos"], limiares=limiares)
+         + metodos_que_merecem_olhar(doc.get("metodos", []), limiares=limiares)),
+    ]
+    presentes = [(sid, titulo, guia, corpo) for sid, titulo, guia, corpo in secoes if corpo.strip()]
+    indice = "".join(f"<a href='#arq-{sid}' data-arq-ir='arq-{sid}'>{_e(titulo)}</a>" for sid, titulo, _, _ in presentes)
+    blocos = "".join(
+        f"<section class='arq-sec' id='arq-{sid}'><header class='arq-sec-cab'><p class='arq-sec-tit'>{_e(titulo)}</p>"
+        f"<p class='arq-sec-guia'>{_e(guia)}</p></header>{corpo}</section>" for sid, titulo, guia, corpo in presentes)
+    return f"""<div class='arq'>
+<nav class='arq-indice' aria-label='seções da aba Arquitetura'>{indice}</nav>
+{tamanho}{fora}
+{blocos}
 <details class='arq-det'><summary>O que esta análise não vê</summary><ul>{nao_cobre}</ul></details>
 </div>"""
 
 
 CSS = r"""
-.arq h3{margin:0 0 4px;font-size:1rem}.arq h4{margin:14px 0 4px;font-size:.85rem;color:var(--texto-sutil);font-weight:600}
+.arq h3{margin:0 0 4px;font-size:1.05rem;font-weight:700}
+.arq h4{margin:16px 0 6px;font-size:.84rem;color:var(--texto-sutil);font-weight:600}
+.arq .cartao.largo{margin-bottom:16px}.arq .cartao-sub{max-width:92ch}
+.arq-indice{position:sticky;top:46px;z-index:3;display:flex;flex-wrap:wrap;gap:6px;background:var(--fundo);padding:10px 0}
+.arq-indice a{font-size:.82rem;font-weight:600;text-decoration:none;color:var(--texto-sutil);border:1px solid var(--borda);
+background:var(--superficie);border-radius:999px;padding:5px 12px}
+.arq-indice a:hover,.arq-indice a:focus-visible{color:var(--texto);border-color:var(--texto-sutil)}
+.arq-contexto{margin:4px 0 0;font-size:.88rem;color:var(--texto-sutil)}.arq-contexto b{color:var(--texto);font-variant-numeric:tabular-nums}
+.arq-sec{margin-top:36px;scroll-margin-top:104px}.arq-sec:first-of-type{margin-top:20px}
+.arq-sec-cab{margin:0 0 12px;padding-left:12px;border-left:3px solid var(--marca)}
+.arq-sec-tit{margin:0;font-size:1.2rem;font-weight:700;line-height:1.25}
+.arq-sec-guia{margin:2px 0 0;font-size:.88rem;color:var(--texto-sutil);max-width:80ch}
+.arq-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:12px 0 4px}
+.arq-num{position:relative;background:var(--fundo);border:1px solid var(--borda);border-radius:var(--r2);padding:14px 16px;min-width:0}
+.arq-num b{display:block;font-size:1.7rem;font-weight:700;line-height:1.15}
+.arq-num>span:not(.arq-sinal):not(.arq-so-leitor){display:block;font-size:.82rem;color:var(--texto-sutil);margin-top:2px;padding-right:20px}
+.arq-num small{display:block;font-size:.76rem;color:var(--texto-sutil);margin-top:8px;padding-top:8px;border-top:1px solid var(--borda)}
+.arq-heroi b{font-size:2.6rem}
+.arq-n-ok{border-left:4px solid var(--ok)}.arq-n-aviso{border-left:4px solid var(--aviso)}.arq-n-erro{border-left:4px solid var(--erro)}
+.arq-sinal{position:absolute;right:12px;top:12px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+font-size:.78rem;font-weight:700;color:var(--superficie)}
+.arq-n-ok .arq-sinal{background:var(--ok)}.arq-n-erro .arq-sinal{background:var(--erro)}
+.arq-so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.arq-duas{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px;align-items:start;margin-top:16px}
+.arq-duas>div:only-child{grid-column:1/-1}.arq-lado h4{margin-top:6px}
+.arq-devedores{margin:0;padding:0;list-style:none}
+.arq-devedores li{display:flex;gap:12px;justify-content:space-between;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--borda);font-size:.85rem}
+.arq-devedores li:last-child{border-bottom:none}
+.arq-dev-nome{min-width:0;overflow-wrap:anywhere}.arq-dev-nome .arq-nome{font-weight:600}.arq-dev-tempo{flex:none;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.arq-parte{min-width:170px;vertical-align:middle}.arq-parte-in{display:grid;grid-template-columns:1fr 3em;gap:10px;align-items:center}
+.f-dado{background:var(--primaria)}
 .arq-acima{color:var(--erro,#b3261e)}
-.arq-serie{fill:none;stroke:var(--primaria);stroke-width:2}.arq-ponto.arq-atual{stroke:var(--texto);stroke-width:2}
-.arq-excecoes{margin:.2rem 0;padding-left:1.1rem;list-style:none}.arq-regras{margin:.4rem 0 0;padding-left:1.2rem}.arq-regras>li{margin:.35rem 0}.arq-ok{color:var(--texto-sutil)}
-.arq-nums{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
-.arq-num{background:var(--superficie);border:1px solid var(--borda);border-radius:var(--r2);padding:10px 16px;min-width:120px}
-.arq-num b{display:block;font-size:1.5rem;font-variant-numeric:tabular-nums}.arq-num span{font-size:.78rem;color:var(--texto-sutil)}
-.arq-par{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
-.arq-fig{margin:0}.arq-fig figcaption{font-weight:600;font-size:.85rem;margin-bottom:2px}
-.arq-svg{width:100%;max-width:460px;height:auto;display:block;font-family:var(--fonte)}
+.arq-excecoes{margin:.2rem 0;padding-left:1.1rem;list-style:none}.arq-regras{margin:.4rem 0 0;padding-left:1.2rem}.arq-regras>li{margin:.5rem 0}
+.arq-ok{color:var(--ok);font-weight:600}
+.arq-par{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;align-items:stretch;margin-top:8px}
+.arq-fig{margin:0;border:1px solid var(--borda);border-radius:var(--r2);padding:12px 12px 8px;background:var(--fundo)}
+.arq-fig figcaption{font-weight:600;font-size:.88rem;margin-bottom:4px}
+.arq-svg{width:100%;max-width:440px;height:auto;display:block;margin:0 auto;font-family:var(--fonte)}
+.arq-tendencia{max-width:860px;margin:4px 0 0}
 .arq-grafo{display:block;font-family:var(--fonte)}
-.arq-quadro{fill:none;stroke:var(--borda)}
+.arq-quadro{fill:none;stroke:var(--borda)}.arq-grade-l{stroke:var(--borda);stroke-width:1}
 .arq-principal{stroke:var(--texto-sutil);stroke-width:1.5;stroke-dasharray:5 4}
-.arq-zona{opacity:.14}.arq-zona.arq-erro{fill:var(--erro)}.arq-zona.arq-aviso{fill:var(--aviso)}
+.arq-zona{opacity:.1}.arq-zona.arq-erro{fill:var(--erro)}.arq-zona.arq-aviso{fill:var(--aviso)}
 .arq-zona-rot,.arq-eixo,.arq-eixo-nome{fill:var(--texto-sutil);font-size:11px}.arq-rot{fill:var(--texto);font-size:11px}
-.arq-ponto{fill:var(--primaria);stroke:var(--superficie);stroke-width:2;opacity:.9}
-.arq-ponto.arq-erro{fill:var(--erro)}.arq-ponto.arq-aviso{fill:var(--aviso)}.arq-ponto:hover{opacity:1;stroke:var(--texto)}
-.arq-nota{font-size:.82rem;color:var(--texto-sutil);margin:6px 0}
-.arq-det{margin-top:10px}.arq-det summary{cursor:pointer;font-size:.85rem;color:var(--primaria)}
+.arq-area{fill:var(--primaria);opacity:.1}
+.arq-serie{fill:none;stroke:var(--primaria);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.arq-rot-fim{fill:var(--texto);font-size:12px;font-weight:700}
+.arq-ponto{fill:var(--primaria);stroke:var(--superficie);stroke-width:2;opacity:.92}
+.arq-ponto.arq-erro{fill:var(--erro)}.arq-ponto.arq-aviso{fill:var(--aviso)}
+.arq-tendencia .arq-ponto.arq-aviso{fill:var(--superficie);stroke:var(--aviso);stroke-width:2.5}
+.arq-tendencia .arq-ponto.arq-atual{stroke:var(--texto);stroke-width:2}
+.arq-ponto:hover,.arq-ponto:focus{opacity:1;stroke:var(--texto);outline:none}
+.arq-nota{font-size:.84rem;color:var(--texto-sutil);margin:10px 0 0;max-width:92ch}
+.arq-det{margin-top:12px}.arq-det summary{cursor:pointer;font-size:.86rem;font-weight:600;color:var(--primaria)}
+.arq-det[open]>summary{margin-bottom:8px}
 .arq-rolagem{overflow:auto;max-width:100%}
-.arq-tab{width:100%;border-collapse:collapse;font-size:.85rem}.arq-nome{max-width:420px;overflow-wrap:break-word}.arq-tab th.num{white-space:nowrap}
-.arq-selo{display:inline-block;border-radius:999px;padding:1px 8px;font-size:.72rem;font-weight:600;white-space:nowrap}
+.arq-tab{width:100%;border-collapse:collapse;font-size:.86rem}.arq-tab td,.arq-tab th{padding:8px 10px}
+.arq-nome{max-width:440px;overflow-wrap:break-word}.arq-tab td.arq-nome{min-width:150px}.arq-tab th.num,.arq-tab td.num{white-space:nowrap;width:1%}
+.arq-tab .det{overflow-wrap:anywhere}
+.arq-selo{display:inline-block;border-radius:999px;padding:1px 8px;font-size:.72rem;font-weight:700;white-space:nowrap;
+background:var(--chip-neutro-fundo);color:var(--chip-neutro-texto)}
 .arq-selo.arq-erro{background:var(--chip-perigo-fundo);color:var(--chip-perigo-texto)}
 .arq-selo.arq-aviso{background:var(--chip-aviso-fundo);color:var(--chip-aviso-texto)}
-.arq-legenda{font-size:.78rem;color:var(--texto-sutil);margin:4px 0 8px}
+.arq-legenda{font-size:.8rem;color:var(--texto-sutil);margin:6px 0 8px}
 .arq-chave{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin:0 4px 0 10px}
+.arq-bola{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--primaria);margin:0 6px 0 14px;vertical-align:-1px}
+.arq-legenda .arq-bola:first-child{margin-left:0}
+.arq-bola-erro{background:var(--erro)}.arq-bola-aviso{background:var(--aviso)}
+.arq-bola-atual{box-shadow:0 0 0 2px var(--texto)}
+.arq-bola-outra{background:var(--superficie);box-shadow:inset 0 0 0 2.5px var(--aviso)}
+.arq-dsm-caixa{max-height:560px;border:1px solid var(--borda);border-radius:var(--r2);padding:0 6px 6px 0}
 .arq-dsm{width:auto;border-collapse:separate;border-spacing:2px;font-size:.72rem;font-variant-numeric:tabular-nums}
 .arq-dsm td{width:26px;min-width:26px;height:24px;padding:0;text-align:center;vertical-align:middle;border:none;border-radius:3px;background:var(--trilho)}
 .arq-dsm th{padding:0 6px;border:none;text-transform:none;letter-spacing:0;font-size:.72rem;white-space:nowrap}
+.arq-dsm thead th{position:sticky;top:0;z-index:2;background:var(--superficie);height:28px}
 .arq-dsm .arq-col{text-align:center;color:var(--texto-sutil);font-weight:400}
 .arq-dsm .arq-lin{text-align:left;font-weight:400;color:var(--texto);position:sticky;left:0;background:var(--superficie);z-index:1}
+.arq-dsm thead .arq-canto{left:0;z-index:3}
 .arq-idx{display:inline-block;min-width:20px;color:var(--texto-sutil)}
 .arq-dsm td.arq-diag{background:var(--borda)}
 .arq-f1{background:color-mix(in srgb,var(--primaria) 22%,var(--superficie))!important}
@@ -839,13 +991,24 @@ CSS = r"""
 .arq-grafo.foco .arq-aresta,.arq-grafo.foco .arq-no{opacity:.12}
 .arq-grafo.foco .arq-aresta.liga{opacity:1;stroke:var(--primaria)}.arq-grafo.foco .arq-aresta.liga.arq-erro{stroke:var(--erro)}
 .arq-grafo.foco .arq-no.liga{opacity:1}
-.arq-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:12px}
-.arq-ciclos{margin:0;padding-left:18px}.arq-ciclos li{margin:4px 0;overflow-wrap:anywhere}
+.arq-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:16px}
+.arq-grade .arq-nome{overflow-wrap:anywhere;min-width:150px}
+.arq-grade .arq-tab th{text-transform:none;letter-spacing:0;font-size:.78rem}.arq-grade .arq-tab td,.arq-grade .arq-tab th{padding:8px 6px}
+.arq-ciclos{margin:0;padding-left:18px}.arq-ciclos li{margin:6px 0;overflow-wrap:anywhere}
+@media (max-width:900px){.arq-duas{grid-template-columns:1fr}.arq-indice{position:static}}
+@media (max-width:700px){.arq-parte .rk-trilho{display:none}.arq-parte{min-width:0}.arq-parte-in{grid-template-columns:1fr}.arq-nums{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}.arq-heroi b{font-size:2.1rem}}
+@media print{.arq-indice{display:none}.arq-dsm-caixa{max-height:none}}
 """
 
-# Destaque das ligacoes de um bloco do grafo, no mouse e no teclado. Sem script, o grafo continua legivel.
+# O indice da aba rola ate a secao sem mexer no endereco (que e da aba). E o destaque das ligacoes de um bloco do
+# grafo, no mouse e no teclado. Sem script, o indice sao links comuns e o grafo continua legivel.
 JS = r"""
 (function(){
+document.addEventListener('click',function(ev){
+  var a=ev.target.closest('[data-arq-ir]');if(!a)return;
+  var alvo=document.getElementById(a.getAttribute('data-arq-ir'));
+  if(alvo){ev.preventDefault();alvo.scrollIntoView({behavior:'smooth',block:'start'})}
+});
 [].forEach.call(document.querySelectorAll('.arq-grafo'),function(svg){
   function foco(no){
     var nome=no&&no.getAttribute('data-no');svg.classList.toggle('foco',!!nome);
