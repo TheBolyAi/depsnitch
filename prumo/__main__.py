@@ -260,7 +260,8 @@ def cmd_executar(args) -> int:
                          datetime.now().astimezone(), duracao, clone_s, alvo),
         list(zip(feitas, resultados)), veredito, versoes, envelope.artefatos_da_pasta(saida_artefatos),
         relatorio_testes.do_envelope(resumo_dos_testes))
-    relatorio_do_envelope.gerar(da_corrida, destino, _arquitetura_da_corrida(resultados), resumo_dos_testes)
+    relatorio_do_envelope.gerar(da_corrida, destino, _arquitetura_da_corrida(resultados), resumo_dos_testes,
+                                relatorio_do_envelope.sbom_da_pasta(saida_artefatos))
     codigo = veredito.codigo
     json_da_corrida = None
     try:

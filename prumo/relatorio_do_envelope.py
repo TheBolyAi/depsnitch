@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
-from . import gates, relatorio, relatorio_testes
+from . import gates, relatorio, relatorio_sbom, relatorio_testes
 from .nucleo import Achado, Alcance, Estado, Resultado, Severidade
 
 SEM_REGRA = "sem-regra"
@@ -116,20 +116,35 @@ def ler(envelope: dict) -> Leitura:
                    [(v["nome"], v["versao"]) for v in envelope.get("versoes") or []])
 
 
-def gerar(envelope: dict, destino: Path, arquitetura: dict | None = None, testes: dict | None = None) -> Path:
+def gerar(envelope: dict, destino: Path, arquitetura: dict | None = None, testes: dict | None = None,
+          sbom: dict | None = None) -> Path:
     """Grava o relatorio de um envelope. `arquitetura` e o `arquitetura.json` da mesma corrida, se houver.
 
     `testes` e o resumo do `junit.xml` da corrida. Sem ele, o que o envelope traz no bloco `testes` (os totais
     por projeto) e o que aparece: sem os mais lentos nem os pulados, que so o `junit.xml` tem.
+
+    `sbom` e o resumo do `sbom-dotnet.json` da corrida (`relatorio_sbom.resumo_do_sbom`), se houver.
     """
     l = ler(envelope)
     if testes is None and (envelope.get("testes") or {}).get("projetos"):
         testes = {"projetos": envelope["testes"]["projetos"], "lentos": [], "pulados": []}
     return relatorio.gerar(l.perfil, l.ref, l.commit, l.resultados, destino, l.duracao_s, veredito=l.veredito,
-                           repo=l.repositorio, proveniencia=l.versoes or None, arquitetura=arquitetura, testes=testes)
+                           repo=l.repositorio, proveniencia=l.versoes or None, arquitetura=arquitetura, testes=testes, sbom=sbom)
 
 
 ARQUIVO_DOS_TESTES = "junit.xml"
+ARQUIVO_DO_SBOM = "sbom-dotnet.json"
+
+
+def sbom_da_pasta(pasta: Path) -> dict | None:
+    """O resumo do inventario de uma corrida guardada, do SBOM dela. None se nao ha, ou se nao e legivel."""
+    arq = pasta / ARQUIVO_DO_SBOM
+    if not arq.is_file():
+        return None
+    try:
+        return relatorio_sbom.resumo_do_sbom(json.loads(arq.read_text(encoding="utf-8-sig")))
+    except (OSError, ValueError):
+        return None
 
 
 def testes_da_pasta(pasta: Path) -> dict | None:
@@ -196,4 +211,4 @@ def refazer(pasta: Path, destino: Path | None = None) -> tuple[Path, dict, str]:
     nao e tocado.
     """
     dados, arquitetura, aviso = ler_pasta(pasta)
-    return gerar(dados, destino or pasta / ARQUIVO_DO_RELATORIO, arquitetura, testes_da_pasta(pasta)), dados, aviso
+    return gerar(dados, destino or pasta / ARQUIVO_DO_RELATORIO, arquitetura, testes_da_pasta(pasta), sbom_da_pasta(pasta)), dados, aviso

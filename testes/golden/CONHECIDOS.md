@@ -1076,3 +1076,13 @@ Os cenários gravados não têm TRX, então os golden não mudam.
 Teste com nome parecido com caminho de pasta fazia a marca `<caminho local>` entrar crua no TRX de `brutos/`, e o arquivo deixava
 de ser XML válido (2 de 3 no produto real). Agora, em `.trx` e `.xml`, a marca entra como `&lt;caminho local&gt;`. O `junit.xml`
 não era afetado: ele é montado antes da limpeza.
+
+### Aba de SBOM com o inventário (2026-12-01, AB#10947)
+
+Visto num produto real: a corrida guardava a licença de 207 componentes e quem depende de quem; a aba mostrava só os 9 sem licença.
+
+| o quê | antes | depois |
+|---|---|---|
+| aba "SBOM e licenças" | só a lista de achados da ferramenta | antes dela, o cartão "Inventário de componentes": números, licenças em barras, tabela com busca e "de onde vem" |
+
+Nenhum arquivo da corrida muda: o cartão é desenhado do `sbom-dotnet.json` que já era gravado. Os cenários gravados não têm SBOM, então os golden não mudam.
