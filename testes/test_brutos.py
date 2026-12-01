@@ -151,3 +151,22 @@ def test_trx_real_sai_sem_o_nome_da_corrida_nem_a_pasta_de_deploy():
     assert '<TestRun id="07bf8fea" name="" runUser=""' in limpo and 'runDeploymentRoot=""' in limpo
     assert '<TestSettings name="default"' in limpo                    # so o name da corrida e apagado
     assert 'testName="Soma"' in limpo and 'outcome="Passed"' in limpo
+
+
+def test_trx_com_nome_de_teste_parecido_com_caminho_continua_um_xml_que_abre():
+    """Visto num produto real em 01/12/2026: dois dos tres TRX guardados nao abriam mais (AB#10946)."""
+    import xml.etree.ElementTree as ET
+    assert brutos._MARCA == CAMINHO_LOCAL
+    trx = ('<?xml version="1.0" encoding="utf-8"?>\n<TestRun id="1"><Results>'
+           '<UnitTestResult testName="Loja.Testes.Url(url: &quot;file:///C:/Users/fulano/x.txt&quot;)" outcome="Passed" />'
+           '<UnitTestResult testName="Loja.Testes.Fim(entrada: &quot;termina com \\\\servidor\\pasta\\arquivo.txt&quot;)" outcome="Passed" />'
+           '</Results></TestRun>')
+    limpo = brutos.limpar(brutos.Bruto("testes-0.trx", trx, 0), Limpador(CLONE))
+    assert "fulano" not in limpo and "&lt;caminho local&gt;" in limpo and CAMINHO_LOCAL not in limpo
+    nomes = [n.get("testName") for n in ET.fromstring(limpo.encode("utf-8")).iter("UnitTestResult")]
+    assert len(nomes) == 2 and all(CAMINHO_LOCAL in n for n in nomes)          # lido de volta, a marca e a de sempre
+
+
+def test_log_de_texto_continua_com_a_marca_de_sempre():
+    limpo = brutos.limpar(brutos.Bruto("build.log", "erro em C:/Users/fulano/proj/a.cs", 1), Limpador(CLONE))
+    assert CAMINHO_LOCAL in limpo and "&lt;" not in limpo

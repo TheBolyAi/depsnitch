@@ -24,6 +24,10 @@ from .nucleo import decodificar
 PASTA = "brutos"
 INDICE = "indice.json"
 REDIGIDO = "REDACTED"
+# A marca do `envelope.Limpador` (o envelope importa este modulo, e nao o contrario; um teste confere que e a mesma).
+_MARCA = "<caminho local>"
+_MARCA_EM_XML = "&lt;caminho local&gt;"
+_XML = (".trx", ".xml")
 
 
 @dataclass
@@ -91,6 +95,10 @@ def limpar(b: Bruto, limpa) -> str:
             # Era para ser JSON com campo pessoal e nao deu para ler: sem saber onde esta o campo, nao grava.
             return "(resposta ilegivel: nao foi gravada, porque pode trazer dado pessoal)\n"
     texto = _ATRIBUTO_PESSOAL.sub(lambda m: f'{m[1]}=""', limpa.texto(b.texto))
+    if b.nome.endswith(_XML):
+        # A marca que entra no lugar do caminho tem "<" e ">": dentro de um XML ela quebraria o arquivo (visto num
+        # produto real em 01/12/2026: teste com nome parecido com caminho, e o TRX guardado nao abria mais).
+        texto = texto.replace(_MARCA, _MARCA_EM_XML)
     return _NOME_DA_CORRIDA.sub(r"\1\2", texto)
 
 
