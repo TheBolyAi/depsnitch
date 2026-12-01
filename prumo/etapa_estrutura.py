@@ -310,7 +310,8 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
         return Resultado(NOME, CATEGORIA, Estado.FALHOU, gasto,
                          f"{nota}. Sem assembly compilado: {', '.join(sem_dll)}"[:400],
                          achados_da_analise(doc), artefatos)
-    return Resultado(NOME, CATEGORIA, Estado.OK, gasto, nota[:400], achados_da_analise(doc), artefatos)
+    return Resultado(NOME, CATEGORIA, Estado.OK, gasto, nota[:400], achados_da_analise(doc), artefatos,
+                     alcance=nucleo.Alcance("assemblies", lidos, leitura.projetos))
 
 
 def _texto_do_historico(alvo: Path) -> str | None:

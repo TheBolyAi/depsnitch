@@ -49,7 +49,7 @@ Toda etapa que não está `ok` traz o campo `motivo`.
 
 ## Regras do formato
 
-- **`null` quer dizer "não registrado", nunca zero.** Em `etapas[].alcance`, os campos `elegiveis` e `analisados` ainda saem `null`: as etapas dizem quanto leram em texto (campo `nota`), não em número.
+- **`null` quer dizer "não registrado", nunca zero.** Em `etapas[].alcance`, `analisados` é quanto a etapa leu e `elegiveis` é quanto devia ler. Onde a ferramenta não dá o número, o campo sai `null`; o prumo não estima. O que devia ter sido lido e não foi vem em `lacunas`, e reunido em `resumo.lacunasDeAlcance`. Tabela por etapa e o que fazer: [`alcance.md`](alcance.md).
 - **Nenhum dado pessoal.** Autor e data de commit, nome da máquina e caminho de pasta local não entram. Caminho de arquivo é sempre relativo à raiz do repositório.
 - **Segredo nunca aparece.** O achado de segredo traz a regra, o arquivo, a linha e o commit. O valor, não.
 - **Cada achado tem uma identidade**, em `partialFingerprints["prumo/v1"]`. Ela não usa o número da linha, então o mesmo achado continua o mesmo quando o arquivo é editado acima dele.
@@ -93,7 +93,6 @@ Só entra a resposta principal de cada etapa. Comando auxiliar (`dotnet restore`
 
 ## O que ainda não está no arquivo
 
-- O número de arquivos, projetos ou commits que cada etapa leu (`alcance.elegiveis` e `alcance.analisados`).
 - O bloco `testes`, com os totais por projeto. Hoje sai `null`; os testes aparecem como achados da etapa `testes`.
 - A comparação com a branch principal (`corrida.linhaDeBase`).
 

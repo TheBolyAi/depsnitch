@@ -11,9 +11,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import brutos, suporte_dotnet
+from . import alcance, brutos, suporte_dotnet
 from .nucleo import (
     Achado,
+    Alcance,
     Estado,
     Resultado,
     Severidade,
@@ -81,7 +82,9 @@ def segredos(alvo: Path, perfil: dict) -> Resultado:
         )
         for d in dados
     ]
-    return Resultado("gitleaks", "segredos", Estado.OK, s.duracao_s, _nota_gitleaks(s.err), achados)
+    lidos = re.search(r"(\d+) commits scanned", _ANSI.sub("", s.err))
+    return Resultado("gitleaks", "segredos", Estado.OK, s.duracao_s, _nota_gitleaks(s.err), achados,
+                     alcance=Alcance("commits", int(lidos[1]) if lidos else None))
 
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -162,7 +165,8 @@ def dependencias_osv(alvo: Path, perfil: dict) -> Resultado:
                 )
     lidos = [a.replace("/alvo/", "") for a in _osv_arquivos_lidos(s.err)]
     nota = f"{len(lidos)} arquivo(s) de dependencia lido(s): {', '.join(lidos)}"
-    return Resultado("osv-scanner", "dependencias", Estado.OK, s.duracao_s, nota, achados)
+    return Resultado("osv-scanner", "dependencias", Estado.OK, s.duracao_s, nota, achados,
+                     alcance=Alcance("arquivos de dependencia", len(lidos), lidos=tuple(lidos)))
 
 
 # "Scanned <arq> file and found N packages" (lockfile) e "Scanned <arq> as <formato> SBOM and found ...".
@@ -271,7 +275,7 @@ def dependencias_dotnet(alvo: Path, perfil: dict) -> Resultado:
     avisos, ilegiveis, desconhecidas = suporte_dotnet.conferir(alvo, _csprojs(alvo))
     falta = suporte_dotnet.observacao(ilegiveis, desconhecidas)
     return Resultado("dotnet-vulnerable", "dependencias", Estado.OK, s.duracao_s, f"{nota}. {falta}" if falta else nota,
-                     achados + avisos)
+                     achados + avisos, alcance=alcance.de_projetos(projetos, alcance.projetos_da_solution(caminho)))
 
 
 _LINHA_DO_DOTNET_LIST = re.compile(r"^>\s+(?P<pacote>\S+)\s+(?P<versoes>.+?)\s+\S+\s+(?P<url>https?://\S+)$")
@@ -443,7 +447,8 @@ def sast(alvo: Path, perfil: dict) -> Resultado:
         return Resultado("semgrep", "sast", Estado.FALHOU, s.duracao_s, (
             f"{cs_cegos} arquivo(s) .cs lido(s) so em parte: o semgrep gratuito nao le C# 12 ou mais novo "
             f"(ADR-0015). Restrinja sast.caminho/regras ao front; o C# e da etapa sast-dotnet. {nota}"), achados)
-    return Resultado("semgrep", "sast", Estado.OK, s.duracao_s, nota, achados)
+    return Resultado("semgrep", "sast", Estado.OK, s.duracao_s, nota, achados,
+                     alcance=Alcance("arquivos", len(caminhos.get("scanned") or []), falhas_parse=erros_parse))
 
 
 def prova_semgrep(codigo: int, err: str, dados) -> str:
@@ -564,7 +569,8 @@ def sast_dotnet(alvo: Path, perfil: dict) -> Resultado:
         "AnalysisMode=All liga TUDO, inclusive estilo e microperformance — ordene pela severidade, "
         "nao pelo total."
     )
-    return Resultado("roslyn", "sast", Estado.OK, s.duracao_s, nota, achados)
+    return Resultado("roslyn", "sast", Estado.OK, s.duracao_s, nota, achados,
+                     alcance=alcance.de_projetos(alcance.projetos_compilados(s.out), alcance.projetos_da_solution(alvo / sln)))
 
 
 _SAIDA_DE_PROJETO = re.compile(r"^\s*\S.* -> .+\.(dll|exe)\s*$", re.IGNORECASE)
@@ -686,7 +692,8 @@ def sbom_dotnet(alvo: Path, perfil: dict, saida: Path) -> Resultado:
         )
         for nome, lic in copyleft
     ]
-    return Resultado("cyclonedx-dotnet", "sbom", Estado.OK, s.duracao_s, achados=achados, artefatos=[arq])
+    return Resultado("cyclonedx-dotnet", "sbom", Estado.OK, s.duracao_s, achados=achados, artefatos=[arq],
+                     alcance=Alcance("componentes", len(componentes)))
 
 
 # --------------------------------------------------------------------------- build e testes
@@ -779,8 +786,10 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
     estado = Estado.OK
     if any(a.regra in ("teste-nao-executou", "zero-testes", "teste-ausente-no-clone") for a in achados):
         estado = Estado.FALHOU
+    executaram = [a.arquivo for a in achados if a.regra in ("teste-verde", "teste-vermelho")]
     return Resultado("dotnet-test", "testes", estado, gasto,
-                     "" if estado is Estado.OK else "nem todo projeto de teste provou execucao", achados)
+                     "" if estado is Estado.OK else "nem todo projeto de teste provou execucao", achados,
+                     alcance=Alcance("projetos de teste", len(executaram), len(projetos), tuple(executaram), tuple(projetos)))
 
 
 def _achado_teste(proj: str, t, trx: Path) -> Achado:

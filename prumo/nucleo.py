@@ -61,6 +61,25 @@ class Achado:
 
 
 @dataclass
+class Alcance:
+    """Quanto a etapa leu, e quanto devia ler, na unidade dela (ADR-0038). None = a ferramenta nao da o numero.
+
+    `esperados` e `lidos` sao os nomes, quando a etapa os tem: e deles que sai a lacuna com nome.
+    """
+    unidade: str
+    analisados: int | None = None
+    elegiveis: int | None = None
+    lidos: tuple[str, ...] = ()
+    esperados: tuple[str, ...] = ()
+    falhas_parse: int | None = None
+
+    def faltam(self) -> list[str]:
+        """Os esperados que nao foram lidos, na ordem em que eram esperados. Nome de projeto nao diferencia maiuscula."""
+        lidos = {n.casefold() for n in self.lidos}
+        return [n for n in self.esperados if n.casefold() not in lidos]
+
+
+@dataclass
 class Resultado:
     ferramenta: str
     categoria: str
@@ -69,6 +88,7 @@ class Resultado:
     mensagem: str = ""
     achados: list[Achado] = field(default_factory=list)
     artefatos: list[Path] = field(default_factory=list)
+    alcance: Alcance | None = None
 
     @property
     def resumo_severidade(self) -> dict[str, int]:

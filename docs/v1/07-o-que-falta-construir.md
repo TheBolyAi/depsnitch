@@ -24,7 +24,7 @@ Tudo na `main`, salvo onde diz "aguardando merge".
 
 ## Falta, em ordem
 
-O item 3 está pela metade e **parado desde 26/11**, por decisão de rumo: a trilha de arquitetura passou na frente. Faltam nele os números de alcance de cada etapa e o HTML gerado a partir do JSON.
+O item 3 foi retomado em 30/11, depois da trilha de arquitetura. Os números de alcance de cada etapa estão prontos (AB#10928, aguardando merge; ver [como ler](../alcance.md)). Falta o HTML gerado a partir do JSON.
 
 | # | O quê | Tamanho | Depende de fora? | Card |
 |---|---|---|---|---|

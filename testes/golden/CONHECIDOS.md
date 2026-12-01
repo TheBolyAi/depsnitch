@@ -880,3 +880,28 @@ Medido no piloto: 72 achados sem rede e 72 pela rede, idênticos.
 
 **O que não pode mudar:** os achados e o veredito, com ou sem a base. **Os testes não dependem da base de quem roda:**
 `PRUMO_BASES` aponta para uma pasta vazia nos testes da conferência e do doutor.
+
+### Números de alcance de cada etapa (2026-12-01, AB#10928, ADR-0038)
+
+Escrito antes do código. Item 3 da V1, primeira parte. Regra do Daniel (opção A): lacuna aparece, não muda estado
+nem gate.
+
+| o quê | antes | depois |
+|---|---|---|
+| `envelope.json`, `etapas[].alcance.analisados` | sempre `null` | o número, nas 8 etapas |
+| `etapas[].alcance.elegiveis` | sempre `null` | o número em `dependencias-dotnet`, `sast-dotnet`, `testes` e `estrutura`; `null` nas outras |
+| `etapas[].alcance.lacunas` e `resumo.lacunasDeAlcance` | ausente e vazio | uma frase por projeto que devia ter sido lido e não foi |
+| `etapas[].alcance.falhasParse` | ausente | na etapa `sast`, os arquivos que o semgrep leu só em parte |
+| relatório, cabeçalho de cada ferramenta | estado, contagem e tempo | mais "leu N de M projetos" (ou "leu N commits") |
+| relatório, faixa antes dos números | só etapa que não executou | também as lacunas, com nome |
+
+**Onde o denominador fica `null`, e por quê (medido, não estimado):**
+
+- `segredos`: no piloto o gitleaks disse "283 commits scanned"; o git conta 324 commits ao todo e 284 sem os de merge.
+  O gitleaks conta o commit que tem diferença para ler, e não há comando do git que dê o mesmo número.
+- `dependencias`: o osv-scanner diz quais arquivos leu; a lista de nomes de arquivo que ele reconhece não é do prumo.
+- `sast`: o semgrep decide o que é alvo; a saída dá o que ele leu e o que leu só em parte.
+- `sbom`: componente não tem "quanto devia".
+
+**O que não pode mudar:** estado de etapa, veredito, código de saída e achados, com ou sem lacuna. O schema do
+`envelope.json` continua o 1.2.0: os campos já existiam.

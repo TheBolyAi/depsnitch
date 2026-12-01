@@ -25,7 +25,7 @@ from collections import Counter, OrderedDict
 from datetime import datetime
 from pathlib import Path
 
-from . import ajuda, correcao, relatorio_arquitetura
+from . import ajuda, alcance, correcao, relatorio_arquitetura
 from .nucleo import Achado, Estado, Resultado, Severidade
 
 SEVS = ("critica", "alta", "media", "baixa", "info")
@@ -232,6 +232,30 @@ def _grupo_html(chave: str, itens: list[Achado], repo: str, commit: str) -> str:
     )
 
 
+def _alcance_html(r: Resultado) -> str:
+    """Quanto a ferramenta leu e, se leu menos do que devia, o que ficou de fora (ADR-0038). So para etapa que executou."""
+    if r.estado is not Estado.OK:
+        return ""
+    quanto = alcance.frase(r.alcance)
+    if not quanto:
+        return ""
+    faltou = alcance.lacunas(r.alcance)
+    lista = ("<ul class='ferr-lac'>" + "".join(f"<li>{_e(t)}</li>" for t in faltou) + "</ul>") if faltou else ""
+    marca = " <span class='selo e-aviso'>com lacuna</span>" if faltou else ""
+    return f"<p class='ferr-alc'><b>Alcance:</b> {_e(quanto)}.{marca}</p>{lista}"
+
+
+def _lacunas_html(resultados: list[Resultado]) -> str:
+    """A faixa do que devia ter sido lido e nao foi: vem antes dos numeros, como a de leitura incompleta."""
+    itens = [(r.ferramenta, t) for r in resultados if r.estado is Estado.OK for t in alcance.lacunas(r.alcance)]
+    if not itens:
+        return ""
+    linhas = "".join(f"<li><b>{_e(ferramenta)}:</b> {_e(texto)}</li>" for ferramenta, texto in itens)
+    return ("<div class='aviso'><b>Leitura com lacuna.</b> A etapa executou, mas leu menos do que devia:"
+            f"<ul class='aviso-lac'>{linhas}</ul>"
+            "Ausência de achado no que não foi lido <b>não</b> é ausência de problema.</div>")
+
+
 def _secao_ferramenta(r: Resultado, repo: str, commit: str) -> str:
     rot, cls = ROTULO_ESTADO[r.estado]
     cont = _cont_sev(r.achados)
@@ -243,6 +267,7 @@ def _secao_ferramenta(r: Resultado, repo: str, commit: str) -> str:
         f"<header class='ferr-cab'><h3>{_e(r.ferramenta)}</h3><span class='selo e-{cls}'>{rot}</span>"
         f"<span class='ferr-res'>{_e(resumo)} · {len(grupos)} grupo{'s' if len(grupos) != 1 else ''} · {_duracao(r.duracao_s)}</span></header>"
         + (f"<p class='ferr-obs'>{_e(r.mensagem)}</p>" if r.mensagem else "")
+        + _alcance_html(r)
         + _barra_sev(cont) + f"<div class='grupos'>{corpo}</div></section>"
     )
 
@@ -364,6 +389,7 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
         itens = "; ".join(f"<b>{_e(r.ferramenta)}</b> ({_e(r.mensagem or r.estado.value)})" for r in nao_rodou)
         aviso = (f"<div class='aviso'><b>Leitura incompleta.</b> Nem toda ferramenta executou: {itens}. "
                  "Ausência de achado numa categoria que não rodou <b>não</b> é ausência de problema.</div>")
+    aviso += _lacunas_html(resultados)
 
     agora = datetime.now().strftime("%d/%m/%Y %H:%M")
     url_commit = link_arquivo(repo, commit, ".", None).replace("/-/blob/", "/-/commit/").removesuffix("/.") if repo else ""
@@ -513,6 +539,7 @@ td{padding:8px 8px;border-bottom:1px solid var(--borda);vertical-align:top}tr:la
 .ferr-cab{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
 .ferr-res{color:var(--texto-sutil);font-size:.82rem;margin-left:auto}
 .ferr-obs{margin:0 0 8px;font-size:.84rem;color:var(--texto-sutil)}
+.ferr-alc{margin:0 0 8px;font-size:.84rem}.ferr-lac,.aviso-lac{margin:4px 0 8px;padding-left:20px;font-size:.84rem}
 .grupos{margin-top:12px}
 .grp{border:1px solid var(--borda);border-radius:var(--r1);margin-bottom:6px;background:var(--fundo)}
 .grp>summary{display:flex;align-items:center;gap:10px;padding:8px 10px;cursor:pointer;list-style:none}

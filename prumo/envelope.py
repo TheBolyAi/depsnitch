@@ -26,7 +26,7 @@ from urllib.parse import quote
 
 from jsonschema import Draft202012Validator
 
-from . import __version__, ferramentas, gates
+from . import __version__, alcance, ferramentas, gates
 from .nucleo import Achado, Estado, Resultado, Severidade
 
 VERSAO_DO_SCHEMA = "1.2.0"
@@ -232,14 +232,21 @@ def etapa_do_envelope(etapa: str, r: Resultado, limpa: Limpador, versoes: dict[s
         "alcance": None,
     }
     if estado == "ok":
-        # elegiveis e analisados: null = nao registrado. As etapas ainda devolvem a prova de leitura em
-        # texto (a `nota`), nao em numero.
+        # elegiveis e analisados: null = nao registrado, nunca zero. Fica null onde a ferramenta nao da o
+        # numero (ADR-0038); o prumo nao estima.
+        a = r.alcance
         e["alcance"] = {
-            "unidade": d.unidade if d else "nao registrada",
-            "elegiveis": None,
-            "analisados": None,
+            "unidade": d.unidade if d else (a.unidade if a else "nao registrada"),
+            "elegiveis": a.elegiveis if a else None,
+            "analisados": a.analisados if a else None,
             "naoCobre": list(d.nao_cobre if d else _SEM_DESCRITOR),
         }
+        if a and a.falhas_parse is not None:
+            e["alcance"]["falhasParse"] = a.falhas_parse
+        faltou = [limpa.texto(t) for t in alcance.lacunas(a)]
+        if faltou:
+            # O que a etapa devia ter lido e nao leu. Aparece; nao muda o estado dela (decisao de 01/12/2026).
+            e["alcance"]["lacunas"] = faltou
         if nota:
             e["nota"] = nota
     else:
@@ -283,7 +290,8 @@ def resumo(etapas: list[dict], runs: list[dict]) -> dict:
         "completo": not incompletas,
         "etapasOk": sum(1 for e in etapas if e["estado"] == "ok"),
         "etapasIncompletas": incompletas,
-        "lacunasDeAlcance": [],
+        "lacunasDeAlcance": [{"etapa": e["id"], "texto": t} for e in etapas
+                             for t in ((e.get("alcance") or {}).get("lacunas") or [])],
         "porCategoria": por_categoria,
         "porEstadoDeBase": None,
     }
