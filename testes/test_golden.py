@@ -6,6 +6,8 @@ ferramentas. Isso so pode acontecer de proposito, com a diferenca listada antes 
 from __future__ import annotations
 
 import json
+import platform
+import re
 from pathlib import Path
 
 import pytest
@@ -45,4 +47,11 @@ def test_env_vaza_observado_na_gravacao(trabalho):
 def test_gravacao_sem_segredo_nem_dado_pessoal(cenario):
     texto = (Path(__file__).resolve().parent / "gravacoes" / f"{cenario}.json").read_text(encoding="utf-8")
     assert str(Path.home()) not in texto and Path.home().as_posix() not in texto
+    # Sem diferenciar maiuscula: o TRX guarda o caminho do .dll em minusculas, e passou por aqui ate 30/11/2026.
+    # No JSON a barra invertida vem dobrada, por isso a comparacao e feita com o texto ja lido.
+    lido = json.dumps(json.loads(texto), ensure_ascii=False).replace("\\\\", "\\").lower()
+    assert str(Path.home()).lower() not in lido and Path.home().as_posix().lower() not in lido
+    maquina = platform.node().lower()
+    assert not maquina or maquina not in lido, "a gravação tem o nome desta máquina"
+    assert not re.search(r"desktop-[a-z0-9]{7}\b", lido), "a gravação tem um nome de máquina do Windows"
     assert not _TOKEN.search(texto)

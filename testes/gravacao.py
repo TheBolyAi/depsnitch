@@ -144,6 +144,10 @@ class Gravador:
         texto = re.sub(r'runUser="[^"]*"', 'runUser="USUARIO"', texto)
         texto = re.sub(r'name="[^"@]*@[^"]*"', 'name="USUARIO@MAQUINA"', texto)  # nome do TestRun
         texto = re.sub(r'computerName="[^"]*"', 'computerName="MAQUINA"', texto)
+        # `runDeploymentRoot` e "<usuario>_<maquina>_<data>", e `storage` e o caminho do .dll em minusculas, que a
+        # troca do caminho do clone (sensivel a maiusculas) nao pega. Achados em 30/11/2026, ja no repositorio.
+        texto = re.sub(r'runDeploymentRoot="[^"]*"', 'runDeploymentRoot="USUARIO_MAQUINA"', texto)
+        texto = re.sub(r'storage="[^"]*[\\/]([^"\\/]+)"', r'storage="\1"', texto)
         return re.sub(r"<([A-Z][A-Z_]+)>", r"&lt;\1&gt;", texto)
 
     def _tem_executavel(self, nome: str) -> bool:
