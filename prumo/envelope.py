@@ -381,8 +381,12 @@ def artefatos_da_pasta(pasta: Path | None) -> list[str]:
 
 
 def montar(corrida: Corrida, etapas: list[tuple[str, Resultado]], veredito: gates.Veredito,
-           proveniencia: list[tuple[str, str]] | None = None, artefatos: list[str] | None = None) -> dict:
-    """Monta o envelope. Nao valida nem grava: ver `validar` e `gravar`."""
+           proveniencia: list[tuple[str, str]] | None = None, artefatos: list[str] | None = None,
+           testes: dict | None = None) -> dict:
+    """Monta o envelope. Nao valida nem grava: ver `validar` e `gravar`.
+
+    `testes` e o bloco dos testes ja no formato do schema (`relatorio_testes.do_envelope`), ou None.
+    """
     limpa = Limpador(corrida.clone)
     itens = [(nome, limpa.texto(versao)) for nome, versao in (proveniencia or [])]
     versoes = dict(itens)
@@ -418,7 +422,7 @@ def montar(corrida: Corrida, etapas: list[tuple[str, Resultado]], veredito: gate
                             "motivo": "esta versao do prumo ainda nao compara com a branch principal"},
         },
         "etapas": blocos,
-        "testes": None,
+        "testes": testes,
         "pesos": pesos(),
         "resumo": resumo(blocos, runs),
         "politica": politica(veredito, limpa),

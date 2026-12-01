@@ -98,3 +98,27 @@ Num repositório com vários módulos, cada um pode ter o seu `global.json`: uns
 **O `junit.xml` decide se o merge passa?** Não. Quem decide é o veredito do prumo (gate `G1`). O `junit.xml` é só a lista para o GitLab mostrar.
 
 **Um teste aparece como `error` e não como `failure`.** Ele não terminou com "passou" nem com "falhou": estourou o tempo ou foi abortado. O prumo nunca conta como aprovado um teste que não provou que passou.
+
+## Os números dos testes no relatório
+
+A aba **Build e testes** do relatório abre com um cartão **Testes**, feito deste mesmo `junit.xml`:
+
+| o que aparece | para que serve |
+|---|---|
+| cinco números: testes, passaram, falharam, pulados, soma dos tempos | o tamanho da rede de proteção, numa linha |
+| uma linha por projeto de teste | ver qual projeto concentra os testes, as falhas e os pulados |
+| **Falharam**, com a primeira linha da mensagem | só aparece quando há falha |
+| **Os 20 testes mais lentos** (recolhido) | por onde começar quando a etapa de testes demora |
+| **Os testes pulados, por motivo** (recolhido) | teste pulado não reprova, mas não protege ninguém. O motivo é o texto que o próprio teste declarou (o `Skip = "..."` do xUnit, por exemplo) |
+
+Três coisas para não ler errado:
+
+1. **A soma dos tempos é a de cada teste.** Com testes em paralelo, o relógio marca menos; o tempo da etapa está na linha da ferramenta, logo abaixo.
+2. **O motivo do pulado é texto do seu teste.** Se ele cita um servidor ou uma variável de ambiente, isso aparece no relatório. Não escreva segredo em motivo de `Skip`.
+3. **Teste com parâmetros leva os valores no nome.** Nome com mais de 160 caracteres aparece cortado; o inteiro está na dica (passe o mouse) e no `junit.xml`.
+
+No `junit.xml`, o motivo fica em `<skipped message="...">`. Corrida gravada antes desta versão não tem o atributo: o relatório refeito dela mostra os pulados em "sem motivo escrito no resultado".
+
+No `envelope.json`, o bloco `testes` deixa de ser `null` quando a corrida tem testes: traz `projetos`, com `total`, `passaram`, `falharam`, `ignorados`, `duracaoS` e `falhas` de cada um. Os mais lentos e os pulados ficam só no `junit.xml`.
+
+Sem a etapa de testes, não há `junit.xml`, o bloco continua `null` e a aba sai sem o cartão.

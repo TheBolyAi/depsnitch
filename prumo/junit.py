@@ -101,7 +101,9 @@ def suite(lido: dict, nome_reserva: str, limpa) -> ET.Element:
         caso = ET.SubElement(no, "testcase", {"classname": _texto(t["classe"] or lido["nome"] or nome_reserva, limpa),
                                               "name": _texto(t["nome"], limpa), "time": f"{t['segundos']:.3f}"})
         if t["resultado"] == "pulado":
-            ET.SubElement(caso, "skipped")
+            # o motivo (o `Skip = "..."` do teste) vem na mensagem do resultado; sem ele, a marca fica vazia
+            motivo = _texto(t["mensagem"], limpa)[:500]
+            ET.SubElement(caso, "skipped", {"message": motivo} if motivo else {})
         elif t["resultado"] in ("falhou", "erro"):
             filho = ET.SubElement(caso, "failure" if t["resultado"] == "falhou" else "error",
                                   {"message": _texto(t["mensagem"], limpa)[:500]})

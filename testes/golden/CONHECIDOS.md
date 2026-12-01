@@ -1058,3 +1058,21 @@ O extrator dos golden não lê o mapa.
 | mapa, sem comparação | | igual ao de antes |
 
 O extrator dos golden não lê o mapa nem esses campos.
+
+### Aba de testes com os números (2026-12-01, AB#10945)
+
+Visto num produto real: a corrida guardava 6.162 testes, 47 pulados e o tempo de cada um, e a aba dizia só "verde".
+
+| o quê | antes | depois |
+|---|---|---|
+| aba "Build e testes" | só a lista de achados da ferramenta | antes dela, o cartão "Testes": números, tabela por projeto, falhas, mais lentos, pulados por motivo |
+| `envelope.json`, `testes` | sempre `null` | `projetos` preenchido quando há `junit.xml` (formato que o schema 1.3.0 já previa) |
+| `junit.xml`, teste pulado | `<skipped />` | `<skipped message="...">` quando o executor escreveu o motivo |
+
+Os cenários gravados não têm TRX, então os golden não mudam.
+
+### TRX guardado que não abria (2026-12-01, AB#10946)
+
+Teste com nome parecido com caminho de pasta fazia a marca `<caminho local>` entrar crua no TRX de `brutos/`, e o arquivo deixava
+de ser XML válido (2 de 3 no produto real). Agora, em `.trx` e `.xml`, a marca entra como `&lt;caminho local&gt;`. O `junit.xml`
+não era afetado: ele é montado antes da limpeza.

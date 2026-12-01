@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import (bases, brutos, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base, modulo,
+from . import (bases, brutos, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base, modulo, relatorio_testes,
                proveniencia, relatorio, relatorio_do_envelope)
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel,
                      permitir_no_ambiente, repositorio_local)
@@ -247,6 +247,8 @@ def cmd_executar(args) -> int:
         arquivo_junit, trx_ilegiveis = junit.gravar(saida_artefatos, respostas, envelope.Limpador(alvo))
     except Exception as exc:  # noqa: BLE001 - o junit.xml e uma saida a mais: nunca derruba a corrida
         arquivo_junit, trx_ilegiveis = None, [f"erro ao gerar: {exc}"]
+    # Os numeros dos testes saem do junit.xml que acabou de ser gravado: o relatorio e o envelope leem o mesmo arquivo.
+    resumo_dos_testes = relatorio_do_envelope.testes_da_pasta(saida_artefatos) if arquivo_junit else None
 
     duracao = time.monotonic() - inicio
     destino = c.relatorios / f"{c.rotulo}-{carimbo}.html"
@@ -256,8 +258,9 @@ def cmd_executar(args) -> int:
     da_corrida = envelope.montar(
         envelope.Corrida(saida_artefatos.name, c.rotulo, c.repo, c.ref, commit, comecou_em,
                          datetime.now().astimezone(), duracao, clone_s, alvo),
-        list(zip(feitas, resultados)), veredito, versoes, envelope.artefatos_da_pasta(saida_artefatos))
-    relatorio_do_envelope.gerar(da_corrida, destino, _arquitetura_da_corrida(resultados))
+        list(zip(feitas, resultados)), veredito, versoes, envelope.artefatos_da_pasta(saida_artefatos),
+        relatorio_testes.do_envelope(resumo_dos_testes))
+    relatorio_do_envelope.gerar(da_corrida, destino, _arquitetura_da_corrida(resultados), resumo_dos_testes)
     codigo = veredito.codigo
     json_da_corrida = None
     try:

@@ -167,7 +167,7 @@ Só entra a resposta principal de cada etapa. Comando auxiliar (`dotnet restore`
 
 ## O que ainda não está no arquivo
 
-- O bloco `testes`, com os totais por projeto. Hoje sai `null`; os testes aparecem como achados da etapa `testes`.
+- No bloco `testes`: o resultado do build (`build`) e a cobertura (`coberturaCodigo`). Os totais por projeto (`projetos`) já saem quando a corrida tem testes; ver [`junit.md`](junit.md). Sem testes, o bloco é `null`.
 - A comparação com a branch principal (`corrida.linhaDeBase`).
 
 O relatório HTML ainda é montado direto dos resultados das etapas. O passo seguinte é ele ser gerado a partir deste arquivo.

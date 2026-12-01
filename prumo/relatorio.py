@@ -25,7 +25,7 @@ from collections import Counter, OrderedDict
 from datetime import datetime
 from pathlib import Path
 
-from . import ajuda, alcance, correcao, relatorio_arquitetura
+from . import ajuda, alcance, correcao, relatorio_arquitetura, relatorio_testes
 from .nucleo import Achado, Estado, Resultado, Severidade
 
 SEVS = ("critica", "alta", "media", "baixa", "info")
@@ -398,7 +398,9 @@ def _bloco_proveniencia(itens: list[tuple[str, str]] | None) -> str:
 
 def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], destino: Path,
           duracao_total_s: float, veredito=None, repo: str = "",
-          proveniencia: list[tuple[str, str]] | None = None, arquitetura: dict | None = None) -> Path:
+          proveniencia: list[tuple[str, str]] | None = None, arquitetura: dict | None = None,
+          testes: dict | None = None) -> Path:
+    """`testes` e o resumo dos testes da corrida (`relatorio_testes.resumo_do_junit`), se houver."""
     por_cat: dict[str, list[Resultado]] = OrderedDict()
     for r in resultados:
         por_cat.setdefault(r.categoria, []).append(r)
@@ -416,6 +418,8 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
             corpo = _FERRAMENTAS_BARRA + "".join(_secao_ferramenta(r, repo, commit) for r in rs)
             if cid == "arquitetura":
                 corpo = relatorio_arquitetura.secao(arquitetura) + corpo   # os desenhos antes da lista de achados
+            if cid == "testes":
+                corpo = relatorio_testes.secao(testes) + corpo             # os numeros antes da lista de achados
         nav.append(f"<a class='aba' href='#aba-{_e(cid)}' data-aba='{_e(cid)}'>{_e(rotulo)}{cont_txt}</a>")
         paineis.append(f"<section class='painel' id='aba-{_e(cid)}' data-painel='{_e(cid)}'><h2>{_e(rotulo)}</h2>{corpo}</section>")
 
@@ -432,7 +436,7 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
     commit_html = (f"<a href='{_e(url_commit)}' target='_blank' rel='noopener'>{_e(commit)}</a>" if url_commit else _e(commit))
     corpo = f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>prumo · {_e(perfil_nome)} · {_e(commit[:8])}</title><style>{CSS}{relatorio_arquitetura.CSS if arquitetura else ''}</style></head><body>
+<title>prumo · {_e(perfil_nome)} · {_e(commit[:8])}</title><style>{CSS}{relatorio_arquitetura.CSS if arquitetura else ''}{relatorio_testes.CSS if testes else ''}</style></head><body>
 <header class="cab"><div class="cab-in">
 <p class="sobre">prumo · verificação do processo</p>
 <h1>{_e(perfil_nome)}</h1>
