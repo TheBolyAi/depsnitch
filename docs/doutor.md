@@ -66,6 +66,7 @@ Debaixo de cada `falta`, a linha **sem isto não roda** lista as etapas que fica
 | **Extrator de estrutura** | se o extrator do prumo já foi compilado | nada: a primeira corrida da etapa `estrutura` compila (precisa do NuGet uma vez) |
 | **Docker** | o Docker instalado **e respondendo**. Docker Desktop fechado conta como falta | abra o Docker Desktop. Sem ele não rodam `segredos`, `dependencias` e `sast`, e os pacotes vulneráveis ficam sem a versão que corrige |
 | **Imagem do gitleaks, do osv-scanner, do semgrep** | se a imagem de cada etapa em contêiner já está na máquina | nada: a primeira corrida baixa. Para baixar antes, o `docker pull` que a linha mostra |
+| **Base de avisos** | se a base de avisos está na máquina e tem menos de 24 h | nada quebra: a conferência dos pacotes vai pela rede. Para rodar sem rede: `python -m prumo atualizar` ([guia](atualizar.md)) |
 | **`.prumo.yml`** | se existe na raiz do repositório e se é válido. O erro é o mesmo que o `executar` daria | crie ou corrija o arquivo, e commite |
 | **Solution** | se o arquivo de `dotnet.solution` existe | corrija o caminho no `.prumo.yml` |
 | **Alterações não commitadas** | arquivos mudados e não commitados | commite antes de rodar: o prumo analisa o que está commitado |

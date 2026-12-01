@@ -15,7 +15,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import configuracao, etapa_estrutura, ferramentas, nucleo, proveniencia
+from . import bases, configuracao, etapa_estrutura, ferramentas, nucleo, proveniencia
 
 PRONTO, AVISO, FALTA = "pronto", "aviso", "falta"
 PYTHON_MINIMO = (3, 11)            # abaixo disso o prumo nao foi rodado
@@ -117,6 +117,15 @@ def docker() -> list[Item]:
     return itens
 
 
+def base_de_avisos() -> Item:
+    """A base local do OSV (ADR-0037). Ausente ou velha e aviso: a conferencia cai para a rede."""
+    e = bases.estado()
+    if e.fresca():
+        return Item("Base de avisos", PRONTO, bases.descricao(e))
+    return Item("Base de avisos", AVISO, bases.descricao(e), (),
+                "a conferência dos pacotes consulta pela rede. Para rodar sem rede: python -m prumo atualizar")
+
+
 def repositorio(pasta: Path) -> list[Item]:
     """O repositorio da pasta atual: e git? tem `.prumo.yml`? ele e valido? a solution existe?
 
@@ -154,7 +163,7 @@ def conferir(pasta: Path) -> list[Item]:
     itens = [*python(), git()]
     sdk = dotnet()
     tem_dotnet = sdk.estado == PRONTO
-    itens += [sdk, cyclonedx(tem_dotnet), extrator(tem_dotnet), *docker()]
+    itens += [sdk, cyclonedx(tem_dotnet), extrator(tem_dotnet), *docker(), base_de_avisos()]
     if any(i.nome == "git" and i.estado == PRONTO for i in itens):
         itens += repositorio(pasta)
     return itens

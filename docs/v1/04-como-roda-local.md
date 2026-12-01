@@ -2,7 +2,7 @@
 
 Definido em 24/11/2026. Descreve a V1.
 
-**O que já funciona hoje:** o `.prumo.yml`, a análise do que está commitado e os projetos de teste achados sozinhos, com `python -m prumo executar` de dentro do repositório. Desde 30/11 também o `prumo doutor`, na forma de hoje (`python -m prumo doutor`, ver [como usar](../doutor.md)). **O que ainda não:** a imagem, o lançador e `prumo atualizar`. Até lá a máquina ainda precisa de Python, SDK e Docker.
+**O que já funciona hoje:** o `.prumo.yml`, a análise do que está commitado e os projetos de teste achados sozinhos, com `python -m prumo executar` de dentro do repositório. Desde 30/11 também o `prumo doutor`, na forma de hoje (`python -m prumo doutor`, ver [como usar](../doutor.md)). E o `prumo atualizar` (`python -m prumo atualizar`, ver [como usar](../atualizar.md)), com uma diferença de hoje: com a base velha ou ausente, a conferência consulta pela rede e avisa, em vez de não sair "ok". **O que ainda não:** a imagem e o lançador. Até lá a máquina ainda precisa de Python, SDK e Docker.
 
 ## Em uma frase
 

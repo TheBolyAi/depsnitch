@@ -87,6 +87,8 @@ O `dotnet list` diz o pacote e o aviso, mas não a versão que corrige. O prumo 
 
 O que sai da sua máquina nessa consulta: nomes e versões de pacotes públicos do NuGet. Nenhum código, nenhum nome de projeto.
 
+Com a base de avisos guardada na máquina, nem isso sai: a conferência roda sem rede. Ver [`atualizar.md`](atualizar.md).
+
 ## O achado que diz "aviso do OSV, lido do SBOM"
 
 As duas fontes nem sempre concordam. Quando o OSV conhece um aviso que o `dotnet list` não trouxe, o prumo cria um achado para ele, na mesma etapa. A linha fica assim:

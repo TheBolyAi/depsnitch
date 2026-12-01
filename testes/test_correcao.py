@@ -12,6 +12,12 @@ from prumo import relatorio as R
 from prumo.nucleo import Achado, Estado, Resultado, Severidade
 
 
+@pytest.fixture(autouse=True)
+def sem_base_local(tmp_path, monkeypatch):
+    """Os testes nao podem depender da base que a maquina de quem roda tem ou nao tem."""
+    monkeypatch.setenv("PRUMO_BASES", str(tmp_path / "bases-vazias"))
+
+
 def aviso(ident, pacote, *faixas, apelidos=(), eco="NuGet", tipo="ECOSYSTEM"):
     """Um aviso do OSV. Cada faixa e (introduzida, corrigida); corrigida None = sem versao que corrige."""
     eventos = []
@@ -272,7 +278,7 @@ def test_a_consulta_le_o_sbom_da_pasta_da_corrida_com_a_imagem_da_etapa_de_depen
     monkeypatch.setattr(C, "docker_disponivel", lambda: (True, "ok"))
     monkeypatch.setattr(C, "rodar_container", lambda imagem, args, montagem, **kw: chamadas.append((imagem, args, montagem)) or _saida(
         json.dumps({"results": []}), "Scanned /alvo/sbom-dotnet.json as CycloneDX SBOM and found 217 packages", 0))
-    assert C.consultar(tmp_path) == ({"results": []}, "")
+    assert C.consultar(tmp_path) == ({"results": []}, "", "pela rede, porque a base local não existe: rode `prumo atualizar`")
     assert chamadas == [(F.IMG_OSV, ["--format", "json", "--sbom", "/alvo/sbom-dotnet.json"], tmp_path)]
     assert C.IMG_OSV == F.IMG_OSV
 
@@ -287,7 +293,7 @@ def test_consulta_que_nao_prova_que_leu_devolve_o_motivo(tmp_path, monkeypatch, 
     """A mesma regra da etapa de dependencias: sem "Scanned ... and found N packages", nao leu."""
     monkeypatch.setattr(C, "docker_disponivel", lambda: docker)
     monkeypatch.setattr(C, "rodar_container", lambda *a, **kw: saida)
-    assert C.consultar(tmp_path) == (None, motivo)
+    assert C.consultar(tmp_path) == (None, motivo, "")
 
 
 # ------------------------------------------------------------------ aplicar na corrida
@@ -303,12 +309,12 @@ DADOS = osv(("Loja.Json", "12.0.1", [aviso("GHSA-aaaa-bbbb-cccc", "Loja.Json", (
 
 def test_aplicar_enriquece_o_que_o_dotnet_list_listou_e_acrescenta_o_que_so_o_osv_ve(tmp_path, monkeypatch):
     (tmp_path / C.SBOM).write_text("{}", encoding="utf-8")
-    monkeypatch.setattr(C, "consultar", lambda pasta, timeout=600: (DADOS, ""))
+    monkeypatch.setattr(C, "consultar", lambda pasta, timeout=600: (DADOS, "", "sem rede, base local de 30/11/2026 10:00"))
     resultados = _corrida()
     etapa = resultados[1]
     antes = [(a.titulo, a.severidade, a.arquivo, a.regra) for a in etapa.achados]
     obs = C.aplicar(resultados, tmp_path, {})
-    assert obs == ("Conferência no OSV, a partir do SBOM: 1 de 2 achado(s) do dotnet list com versão que corrige. "
+    assert obs == ("Conferência no OSV, a partir do SBOM (sem rede, base local de 30/11/2026 10:00): 1 de 2 achado(s) do dotnet list com versão que corrige. "
                    "1 aviso(s) que o dotnet list não listou entraram como achado, com a regra do aviso.")
     assert etapa.mensagem == "1 projeto(s) conferido(s): Loja.Api. " + obs
     # os dois do dotnet list continuam iguais, na frente; o do osv entra no fim
@@ -322,7 +328,7 @@ def test_sem_sbom_ou_sem_consulta_o_achado_sai_como_hoje_e_a_etapa_diz_o_motivo(
     resultados = _corrida()
     assert C.aplicar(resultados, tmp_path, {}) == "Versão que corrige: não consultada, porque a etapa sbom não rodou nesta corrida."
     (tmp_path / C.SBOM).write_text("{}", encoding="utf-8")
-    monkeypatch.setattr(C, "consultar", lambda pasta, timeout=600: (None, "o Docker não está disponível (daemon parado)"))
+    monkeypatch.setattr(C, "consultar", lambda pasta, timeout=600: (None, "o Docker não está disponível (daemon parado)", ""))
     outra = _corrida()
     assert C.aplicar(outra, tmp_path, {}) == "Conferência no OSV: não foi feita, porque o Docker não está disponível (daemon parado)."
     assert all("corrige" not in a.dados and a.detalhe == "" for r in (resultados[1], outra[1]) for a in r.achados)
@@ -331,16 +337,16 @@ def test_sem_sbom_ou_sem_consulta_o_achado_sai_como_hoje_e_a_etapa_diz_o_motivo(
 
 def test_etapa_sem_achado_tambem_e_conferida_e_ganha_o_que_so_o_osv_ve(tmp_path, monkeypatch):
     (tmp_path / C.SBOM).write_text("{}", encoding="utf-8")
-    monkeypatch.setattr(C, "consultar", lambda pasta, timeout=600: (DADOS, ""))
+    monkeypatch.setattr(C, "consultar", lambda pasta, timeout=600: (DADOS, "", "sem rede, base local de 30/11/2026 10:00"))
     limpa = [Resultado("dotnet-vulnerable", "dependencias", Estado.OK, 1.0, "1 projeto(s) conferido(s): Loja.Api")]
     obs = C.aplicar(limpa, tmp_path, {})
-    assert obs.startswith("Conferência no OSV, a partir do SBOM: 0 de 0 achado(s)") and "2 aviso(s)" in obs
+    assert obs.startswith("Conferência no OSV, a partir do SBOM (sem rede, base local de 30/11/2026 10:00): 0 de 0 achado(s)") and "2 aviso(s)" in obs
     assert [a.regra for a in limpa[0].achados] == ["GHSA-aaaa-bbbb-cccc", "GHSA-mapa-mapa-mapa"]
 
 
 def test_etapa_limpa_e_osv_limpo_nao_ganham_observacao(tmp_path, monkeypatch):
     (tmp_path / C.SBOM).write_text("{}", encoding="utf-8")
-    monkeypatch.setattr(C, "consultar", lambda pasta, timeout=600: ({"results": []}, ""))
+    monkeypatch.setattr(C, "consultar", lambda pasta, timeout=600: ({"results": []}, "", "pela rede"))
     limpa = [Resultado("dotnet-vulnerable", "dependencias", Estado.OK, 1.0, "1 projeto(s) conferido(s): Loja.Api")]
     assert C.aplicar(limpa, tmp_path, {}) == "" and limpa[0].mensagem == "1 projeto(s) conferido(s): Loja.Api" and limpa[0].achados == []
 

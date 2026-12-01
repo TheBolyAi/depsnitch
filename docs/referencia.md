@@ -32,7 +32,10 @@ python -m prumo executar --perfil <nome> [--ref <branch|tag>] [--repo <url|camin
 python -m prumo plano    --perfil <nome>
 python -m prumo gancho   --instalar <caminho do repo>
 python -m prumo doutor   [--repo <pasta>]
+python -m prumo atualizar
 ```
+
+`atualizar` baixa a base de avisos de vulnerabilidade para a máquina (usa rede); com ela a conferência dos pacotes roda sem rede: [`atualizar.md`](atualizar.md).
 
 `doutor` confere se a máquina está pronta e diz o que falta, sem rodar nada: [`doutor.md`](doutor.md).
 

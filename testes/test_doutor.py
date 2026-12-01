@@ -11,6 +11,11 @@ from prumo import doutor as D
 from prumo import ferramentas as F
 
 
+@pytest.fixture(autouse=True)
+def sem_base_local(tmp_path, monkeypatch):
+    monkeypatch.setenv("PRUMO_BASES", str(tmp_path / "bases-vazias"))
+
+
 def saida(out="", codigo=0):
     return SimpleNamespace(out=out, err="", codigo=codigo, expirou=False, duracao_s=0.1)
 

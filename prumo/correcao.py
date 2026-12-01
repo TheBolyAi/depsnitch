@@ -14,8 +14,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import ferramentas
-from .nucleo import Achado, Estado, Resultado, docker_disponivel, ler_json, rodar_container
+from . import bases, ferramentas
+from .nucleo import Achado, Estado, Resultado, docker_disponivel, ler_json, rodar, rodar_container
 
 IMG_OSV = ferramentas.IMG_OSV                      # a mesma da etapa `dependencias`
 SBOM = "sbom-dotnet.json"
@@ -186,21 +186,42 @@ def so_no_osv(achados: list[Achado], dados: dict) -> list[Achado]:
 
 
 # --------------------------------------------------------------------------- a consulta
-def consultar(pasta_do_sbom: Path, timeout: int = 600) -> tuple[dict | None, str]:
-    """Roda o osv-scanner sobre o SBOM da corrida. Devolve (JSON, "") ou (None, motivo)."""
-    ok, motivo = docker_disponivel()
-    if not ok:
-        return None, f"o Docker não está disponível ({motivo})"
-    s = rodar_container(IMG_OSV, ["--format", "json", "--sbom", f"/alvo/{SBOM}"], pasta_do_sbom, timeout=timeout)
+def _ler(s) -> tuple[dict | None, str]:
+    """A resposta do osv-scanner, com a mesma prova de leitura da etapa `dependencias`: JSON com `results` e a
+    linha "Scanned ... and found N packages"."""
     if s.expirou:
         return None, "o osv-scanner passou do tempo"
     dados = ler_json(s.out)
-    # a mesma prova de leitura da etapa `dependencias`: JSON com `results` e a linha "Scanned ... and found N packages"
     if not isinstance(dados, dict) or not isinstance(dados.get("results"), list) or not re.search(
             r"Scanned .+ and found \d+ packages?", s.err or ""):
         linhas = [l.strip() for l in (s.err or "").splitlines() if l.strip()]
         return None, f"o osv-scanner não leu o SBOM (rc={s.codigo}). {linhas[-1] if linhas else ''}".strip()[:300]
     return dados, ""
+
+
+def consultar(pasta_do_sbom: Path, timeout: int = 600) -> tuple[dict | None, str, str]:
+    """Roda o osv-scanner sobre o SBOM da corrida. Devolve (JSON, "", de onde veio) ou (None, motivo, "").
+
+    Com a base local fresca, roda SEM rede (ADR-0037). Base velha, ausente ou que nao funcionou: consulta pela
+    rede, como sempre, e o "de onde veio" diz isso e manda rodar `prumo atualizar`. Aviso nenhum some por causa
+    da base: na duvida, a rede.
+    """
+    ok, motivo = docker_disponivel()
+    if not ok:
+        return None, f"o Docker não está disponível ({motivo})", ""
+    base = bases.estado()
+    porque = bases.descricao(base)
+    if base.fresca():
+        s = rodar(bases.comando_sem_rede(bases.pasta(), pasta_do_sbom, SBOM), timeout=timeout)
+        dados, falha = _ler(s)
+        if dados is not None and set(bases.ECOSSISTEMAS) <= set(bases.carregou(s.err)):
+            return dados, "", f"sem rede, {porque}"
+        porque = f"a base local não funcionou ({falha or 'o osv-scanner não disse que a carregou'})"
+    s = rodar_container(IMG_OSV, ["--format", "json", "--sbom", f"/alvo/{SBOM}"], pasta_do_sbom, timeout=timeout)
+    dados, falha = _ler(s)
+    if dados is None:
+        return None, falha, ""
+    return dados, "", f"pela rede, porque {porque}: rode `prumo atualizar`"
 
 
 def aplicar(resultados: list[Resultado], saida: Path, perfil: dict) -> str:
@@ -218,7 +239,7 @@ def aplicar(resultados: list[Resultado], saida: Path, perfil: dict) -> str:
             return ""
         obs = "Versão que corrige: não consultada, porque a etapa sbom não rodou nesta corrida."
     else:
-        dados, motivo = consultar(saida, perfil.get("timeouts", {}).get("dependencias", 600))
+        dados, motivo, origem = consultar(saida, perfil.get("timeouts", {}).get("dependencias", 600))
         if dados is None:
             obs = f"Conferência no OSV: não foi feita, porque {motivo}."
         else:
@@ -227,8 +248,8 @@ def aplicar(resultados: list[Resultado], saida: Path, perfil: dict) -> str:
             etapa.achados.extend(novos)
             if not achados and not novos:
                 return ""
-            obs = (f"Conferência no OSV, a partir do SBOM: {com_versao} de {len(achados)} achado(s) do dotnet list "
-                   "com versão que corrige.")
+            obs = (f"Conferência no OSV, a partir do SBOM ({origem}): {com_versao} de {len(achados)} achado(s) "
+                   "do dotnet list com versão que corrige.")
             if novos:
                 obs += f" {len(novos)} aviso(s) que o dotnet list não listou entraram como achado, com a regra do aviso."
     etapa.mensagem = f"{etapa.mensagem.rstrip('. ')}. {obs}" if etapa.mensagem else obs

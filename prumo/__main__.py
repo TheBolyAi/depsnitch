@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import (brutos, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base,
+from . import (bases, brutos, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base,
                proveniencia, relatorio)
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel,
                      permitir_no_ambiente, repositorio_local)
@@ -325,6 +325,13 @@ def cmd_gancho(args) -> int:
     return 0
 
 
+def cmd_atualizar(args) -> int:
+    print("[prumo] atualizar: baixando a base de avisos (usa rede)...")
+    deu_certo, o_que = bases.atualizar()
+    print(f"[prumo] atualizar: {o_que}", file=sys.stdout if deu_certo else sys.stderr)
+    return 0 if deu_certo else 1
+
+
 def cmd_doutor(args) -> int:
     itens = doutor.conferir(Path(args.repo or ".").resolve())
     print(doutor.texto(itens))
@@ -349,6 +356,9 @@ def main() -> int:
     b.add_argument("--historico", action="store_true",
                    help="sem --perfil: grava o ponto desta corrida em prumo-historico.json, no repositorio (docs/arquitetura.md)")
     b.set_defaults(fn=cmd_executar)
+
+    e = sub.add_parser("atualizar", help="baixa a base de avisos de vulnerabilidade para a maquina (usa rede)")
+    e.set_defaults(fn=cmd_atualizar)
 
     d = sub.add_parser("doutor", help="confere se a maquina esta pronta para rodar, e diz o que falta")
     d.add_argument("--repo", help="pasta do repositorio a conferir (padrao: a atual)")

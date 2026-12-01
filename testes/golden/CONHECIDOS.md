@@ -864,3 +864,19 @@ Item 4 da V1, segunda parte. A etapa `dependencias-dotnet` passa a conferir a ve
 15/11/2028 a fixture ganha o achado, se ninguém a subir de versão antes. É o comportamento certo, não um defeito.
 
 **O que não pode mudar:** os achados do `dotnet list`, o veredito dos gates.
+
+### Base de avisos local e `prumo atualizar` (2026-11-30, AB#10926, ADR-0037)
+
+Item 6 da V1, no jeito de rodar de hoje. Não muda nenhum golden: a conferência no OSV fica no `__main__`.
+
+| o quê | antes | depois |
+|---|---|---|
+| conferência no OSV, com a base local de menos de 24 h | sempre pela rede | sem rede (`--network none`), com a base montada só para leitura |
+| conferência com a base velha, ausente ou que não funcionou | pela rede | igual, pela rede |
+| observação da etapa `dependencias-dotnet` | "Conferência no OSV, a partir do SBOM: ..." | diz de onde veio: "(sem rede, base local de ...)" ou "(pela rede, porque ...: rode `prumo atualizar`)" |
+| `prumo doutor` | sem a base | linha "Base de avisos" |
+
+Medido no piloto: 72 achados sem rede e 72 pela rede, idênticos.
+
+**O que não pode mudar:** os achados e o veredito, com ou sem a base. **Os testes não dependem da base de quem roda:**
+`PRUMO_BASES` aponta para uma pasta vazia nos testes da conferência e do doutor.
