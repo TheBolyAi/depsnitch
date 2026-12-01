@@ -44,7 +44,7 @@ python -m prumo relatorio <pasta da corrida> [--saida <arquivo.html>]
 
 **Duas formas de rodar.**
 
-- **Sem `--perfil` (a da V1):** o prumo analisa o repositório da pasta atual, ou o de `--repo`. A configuração vem do arquivo `.prumo.yml` na raiz desse repositório. Ele olha **o que está commitado** no commit atual; alteração não commitada fica de fora, com aviso no terminal. O relatório vai para `prumo\relatorios` na pasta do usuário, ou para `--saida`.
+- **Sem `--perfil` (a da V1):** o prumo analisa o repositório da pasta atual, ou o de `--repo`. A configuração vem do arquivo `.prumo.yml` na raiz desse repositório. Num monorepo, vale o `.prumo.yml` da pasta do módulo, e a corrida olha só essa pasta: [`monorepo.md`](monorepo.md). Ele olha **o que está commitado** no commit atual; alteração não commitada fica de fora, com aviso no terminal. O relatório vai para `prumo\relatorios` na pasta do usuário, ou para `--saida`.
 - **Com `--perfil` (a antiga):** a configuração vem de `perfis/<nome>.yml`, no repositório do prumo, e o clone é feito pela URL do perfil. O relatório vai para `relatorios\` do prumo.
 
 O `.prumo.yml` mínimo:

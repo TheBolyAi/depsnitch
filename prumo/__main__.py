@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import (bases, brutos, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base,
+from . import (bases, brutos, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base, modulo,
                proveniencia, relatorio, relatorio_do_envelope)
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel,
                      permitir_no_ambiente, repositorio_local)
@@ -116,8 +116,9 @@ def _corrida_do_repositorio(args) -> Corrida:
     commitado, com a configuracao lida do `.prumo.yml` desse mesmo commit (docs/v1, pagina 4)."""
     if args.ref:
         _erro("[prumo] --ref so vale com --perfil. Sem perfil, o prumo analisa o commit em que o repositorio esta.")
+    pasta = Path(args.repo or ".").resolve()
     try:
-        local = repositorio_local(Path(args.repo or ".").resolve())
+        local = repositorio_local(pasta)
         if local.nao_commitados:
             print(f"[prumo] AVISO: {local.nao_commitados} arquivo(s) com alteracao nao commitada. "
                   "Eles NAO entram na analise: o prumo olha o que esta commitado.", file=sys.stderr)
@@ -127,20 +128,32 @@ def _corrida_do_repositorio(args) -> Corrida:
     except RuntimeError as exc:
         _erro(f"[prumo] {exc}")
 
-    arquivo = alvo / configuracao.ARQUIVO
+    # Monorepo (ADR-0044): vale o `.prumo.yml` mais perto de onde o prumo foi chamado. Procurado na COPIA, que so
+    # tem o que esta commitado: `.prumo.yml` de modulo ainda nao commitado nao existe para o prumo.
+    try:
+        relativa = pasta.relative_to(local.raiz.resolve())
+    except ValueError:
+        relativa = Path(".")
+    mod = modulo.achar(alvo, alvo / relativa)
+    arquivo = alvo / mod / configuracao.ARQUIVO
     try:
         texto = arquivo.read_text(encoding="utf-8") if arquivo.exists() else None
-        perfil = configuracao.ler(texto, frozenset(ferramentas.CATALOGO) | frozenset(COM_ARTEFATO))
+        perfil = modulo.aplicar(configuracao.ler(texto, frozenset(ferramentas.CATALOGO) | frozenset(COM_ARTEFATO)), mod)
     except (configuracao.ErroDeConfiguracao, UnicodeDecodeError) as exc:
+        modulos = modulo.outros(alvo) if texto is None else []
         apagar_arvore(alvo.parent)
-        _erro(f"[prumo] {exc}")
-    rotulo = str(perfil.get("nome") or local.raiz.name)
+        dica = (f"\n[prumo] Este repositorio tem {configuracao.ARQUIVO} em {len(modulos)} pasta(s): {', '.join(modulos)}. "
+                "Entre numa delas, ou passe --repo com o caminho dela: o prumo roda uma vez por modulo.") if modulos else ""
+        _erro(f"[prumo] {exc}{dica}")
+    if mod:
+        print(f"[prumo] modulo {mod}: vale o {configuracao.ARQUIVO} dessa pasta; a corrida olha so o que esta dentro dela.")
+    rotulo = str(perfil.get("nome") or modulo.rotulo(local.raiz.name, mod))
     # A base e procurada no repositorio do dev, e nao na copia: e la que `origin/HEAD` aponta para a branch
     # principal. Na copia, `origin` e a pasta do dev, e `origin/HEAD` seria a branch em que ele esta.
     return Corrida(rotulo, perfil, alvo, local.commit, local.branch or "(sem branch)",
                    gates.url_sem_credencial(local.origem),
                    Path(args.saida) if args.saida else Path.home() / "prumo" / "relatorios",
-                   linha_de_base.descobrir(local.raiz, local.commit), local.raiz)
+                   linha_de_base.descobrir(local.raiz, local.commit), local.raiz / mod)
 
 
 def registrar_no_historico(raiz: Path, arquitetura: dict | None) -> tuple[bool, str]:

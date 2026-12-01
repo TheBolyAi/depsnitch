@@ -293,7 +293,7 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
     comparacao.comparar(doc, doc_base)    # sem base, marca "semBase" e nao marca ligacao nenhuma
 
     # 6. tendencia: o historico que esta commitado no repositorio do produto, mais o ponto desta corrida
-    doc["tendencia"] = historico.tendencia(_texto_do_historico(alvo), doc, *_commit_e_data(alvo))
+    doc["tendencia"] = historico.tendencia(_texto_do_historico(alvo, str(perfil.get("modulo") or "")), doc, *_commit_e_data(alvo))
     arq_analise.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 
     lidos = len(estrutura["assemblies"])
@@ -314,9 +314,9 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
                      alcance=nucleo.Alcance("assemblies", lidos, leitura.projetos))
 
 
-def _texto_do_historico(alvo: Path) -> str | None:
-    """O `prumo-historico.json` do commit analisado, ou None se o repositorio ainda nao tem."""
-    arquivo = alvo / historico.ARQUIVO
+def _texto_do_historico(alvo: Path, modulo: str = "") -> str | None:
+    """O `prumo-historico.json` do commit analisado, ou None se ainda nao ha. Na corrida de um modulo, o da pasta dele."""
+    arquivo = alvo / modulo / historico.ARQUIVO
     try:
         return arquivo.read_text(encoding="utf-8-sig") if arquivo.exists() else None
     except (OSError, UnicodeDecodeError):

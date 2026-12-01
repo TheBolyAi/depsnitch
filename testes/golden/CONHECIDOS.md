@@ -975,3 +975,19 @@ Escrito antes do código. Achado no primeiro produto fora do piloto: os 9 projet
 
 **Os golden não mudam:** a fixture não tem `global.json`, então os comandos dela são os mesmos e as gravações servem.
 **O que não pode mudar:** o comando e o resultado de projeto no executor antigo.
+
+### Monorepo: uma corrida por módulo (2026-12-01, AB#10935, ADR-0044)
+
+Escrito antes do código. Decisão do Daniel (opção B) depois do primeiro teste num monorepo.
+
+| o quê | antes | depois |
+|---|---|---|
+| `.prumo.yml` | só na raiz do repositório | também na pasta de um módulo; vale o mais perto de onde o prumo foi chamado |
+| caminhos do `.prumo.yml` de um módulo | — | relativos à pasta do módulo |
+| corrida de um módulo: projetos de teste | todos os do repositório | só os de dentro da pasta do módulo |
+| corrida de um módulo: segredos, arquivos de dependência, versão do .NET | o repositório inteiro | só o que está dentro da pasta do módulo; o que ficou de fora é dito na observação |
+| nome da corrida de um módulo | o do repositório | `<repositório>-<módulo>` |
+| raiz sem `.prumo.yml`, com módulos | "não existe `.prumo.yml`" | o mesmo erro, com a lista dos módulos |
+
+**Na raiz nada muda** (módulo vazio): mesmos comandos, mesmos achados. Os golden são de repositório com `.prumo.yml`
+na raiz e não mudam.

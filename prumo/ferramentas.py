@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import alcance, brutos, suporte_dotnet
+from . import alcance, brutos, modulo, suporte_dotnet
 from .nucleo import (
     Achado,
     Alcance,
@@ -82,8 +82,18 @@ def segredos(alvo: Path, perfil: dict) -> Resultado:
         )
         for d in dados
     ]
+    nota = _nota_gitleaks(s.err)
+    mod = modulo.do_perfil(perfil)
+    if mod:
+        # O gitleaks le o historico do repositorio inteiro. Na corrida de um modulo ficam os segredos da pasta
+        # dele; os outros sao ditos, para ninguem tomar "nenhum segredo aqui" por "nenhum segredo no repositorio".
+        todos = len(achados)
+        achados = [a for a in achados if modulo.dentro(mod, a.arquivo)]
+        if todos != len(achados):
+            nota += (f"; {todos - len(achados)} segredo(s) em outras pastas do repositorio nao entram na corrida "
+                     f"do modulo {mod}")
     lidos = re.search(r"(\d+) commits scanned", _ANSI.sub("", s.err))
-    return Resultado("gitleaks", "segredos", Estado.OK, s.duracao_s, _nota_gitleaks(s.err), achados,
+    return Resultado("gitleaks", "segredos", Estado.OK, s.duracao_s, nota, achados,
                      alcance=Alcance("commits", int(lidos[1]) if lidos else None))
 
 
@@ -126,7 +136,7 @@ def dependencias_osv(alvo: Path, perfil: dict) -> Resultado:
 
     s = rodar_container(
         IMG_OSV,
-        ["--recursive", "--format", "json", "/alvo"],
+        ["--recursive", "--format", "json", "/alvo" + (f"/{modulo.do_perfil(perfil)}" if modulo.do_perfil(perfil) else "")],
         alvo,
         timeout=perfil.get("timeouts", {}).get("dependencias", 1800),
     )
@@ -272,7 +282,9 @@ def dependencias_dotnet(alvo: Path, perfil: dict) -> Resultado:
     projetos = _projetos_do_dotnet_list(s.out)
     nota = f"{len(projetos)} projeto(s) conferido(s): {', '.join(projetos)}"
     # Versao do .NET fora de suporte e o mesmo assunto: dependencia que nao recebe mais correcao (ADR-0035).
-    avisos, ilegiveis, desconhecidas = suporte_dotnet.conferir(alvo, _csprojs(alvo))
+    mod = modulo.do_perfil(perfil)
+    avisos, ilegiveis, desconhecidas = suporte_dotnet.conferir(
+        alvo, [c for c in _csprojs(alvo) if modulo.dentro(mod, c.relative_to(alvo).as_posix())])
     falta = suporte_dotnet.observacao(ilegiveis, desconhecidas)
     return Resultado("dotnet-vulnerable", "dependencias", Estado.OK, s.duracao_s, f"{nota}. {falta}" if falta else nota,
                      achados + avisos, alcance=alcance.de_projetos(projetos, alcance.projetos_da_solution(caminho)))
@@ -755,7 +767,7 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
 
     # Sem a chave `test_projects`, roda todo projeto de teste que existe no clone (docs/v1, pagina 4): um
     # projeto novo entra sozinho. Com a chave, vale a lista, e o que ficou fora dela e acusado abaixo.
-    no_clone = projetos_de_teste(alvo)
+    no_clone = [p for p in projetos_de_teste(alvo) if modulo.dentro(modulo.do_perfil(perfil), p)]
     declarados = cfg.get("test_projects")
     projetos = list(no_clone) if declarados is None else declarados
     fora = sorted(p for p in no_clone if not any(_mesmo_projeto(p, q) for q in projetos))

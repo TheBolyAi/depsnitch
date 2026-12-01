@@ -15,7 +15,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import bases, configuracao, etapa_estrutura, ferramentas, nucleo, proveniencia
+from . import bases, configuracao, etapa_estrutura, ferramentas, modulo, nucleo, proveniencia
 
 PRONTO, AVISO, FALTA = "pronto", "aviso", "falta"
 PYTHON_MINIMO = (3, 11)            # abaixo disso o prumo nao foi rodado
@@ -136,16 +136,22 @@ def repositorio(pasta: Path) -> list[Item]:
     except RuntimeError:
         return [Item("Repositório", AVISO, f"{pasta} não é um repositório git", (),
                      "rode o prumo doutor de dentro do repositório do produto para conferir o .prumo.yml")]
-    arquivo = local.raiz / configuracao.ARQUIVO
+    mod = modulo.achar(local.raiz, pasta)
+    arquivo = local.raiz / mod / configuracao.ARQUIVO
     if not arquivo.is_file():
+        modulos = modulo.outros(local.raiz)
+        if modulos:
+            return [Item(configuracao.ARQUIVO, FALTA, f"não existe na raiz de {local.raiz.name}, que tem módulos: {', '.join(modulos)}",
+                         ("todas",), "o prumo roda uma vez por módulo: entre na pasta de um deles, ou passe --repo com o caminho dela")]
         return [Item(configuracao.ARQUIVO, FALTA, f"não existe em {local.raiz.name}", ("todas",),
                      "crie o .prumo.yml na raiz do repositório (modelo: perfis/_modelo-dotnet.yml do prumo) e commite")]
     conhecidas = frozenset(ferramentas.CATALOGO) | {"sbom", "estrutura"}
     try:
-        perfil = configuracao.ler(arquivo.read_text(encoding="utf-8"), conhecidas)
+        perfil = modulo.aplicar(configuracao.ler(arquivo.read_text(encoding="utf-8"), conhecidas), mod)
     except (configuracao.ErroDeConfiguracao, UnicodeDecodeError) as exc:
         return [Item(configuracao.ARQUIVO, FALTA, str(exc), ("todas",), "corrija o arquivo e commite")]
-    itens = [Item(configuracao.ARQUIVO, PRONTO, f"válido; etapas: {', '.join(perfil.get('etapas', []))}")]
+    onde = f"do módulo {mod}; " if mod else ""
+    itens = [Item(configuracao.ARQUIVO, PRONTO, f"{onde}válido; etapas: {', '.join(perfil.get('etapas', []))}")]
     sln = (perfil.get("dotnet") or {}).get("solution")
     if sln and not (local.raiz / sln).is_file():
         itens.append(Item("Solution", FALTA, f"{sln} não existe no repositório", ETAPAS_DOTNET,
