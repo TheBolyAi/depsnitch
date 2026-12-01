@@ -207,3 +207,130 @@ def test_o_script_da_pagina_e_javascript_valido(tmp_path):
     arq.write_text(M.JS, encoding="utf-8")
     r = subprocess.run([NODE, "--check", str(arq)], capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr
+
+
+# ------------------------------------------------------------------ o que a branch mudou, no mapa (fatia 3)
+def _base_sem(nomes_de_tipo: set[str], ligacoes: set[tuple[str, str]]) -> dict:
+    """O documento do commit base: o de agora, sem alguns tipos e sem algumas ligacoes."""
+    import copy
+    base = copy.deepcopy(DOC)
+    base["tipos"] = [t for t in base["tipos"] if t["nome"] not in nomes_de_tipo]
+    for t in base["tipos"]:
+        t["usa"] = [u for u in t["usa"] if u not in nomes_de_tipo and (t["nome"], u) not in ligacoes]
+    return base
+
+
+def _comparado(base: dict) -> dict:
+    import copy
+    from prumo.arquitetura import comparacao
+    return comparacao.comparar(copy.deepcopy(DOC), base)
+
+
+def _um_tipo_que_usa_alguem() -> dict:
+    return next(t for t in sorted(DOC["tipos"], key=lambda t: t["nome"]) if t["usa"] and not t["gerado"])
+
+
+def test_tipo_e_ligacao_que_a_base_nao_tinha_saem_marcados_e_contados():
+    t = _um_tipo_que_usa_alguem()
+    outro = next(x for x in DOC["tipos"] if x["nome"] != t["nome"] and not x["gerado"] and x["nome"] not in t["usa"])
+    doc = _comparado(_base_sem({outro["nome"]}, {(t["nome"], t["usa"][0])}))
+    por_nome = {x["nome"]: x for x in doc["tipos"]}
+    assert por_nome[outro["nome"]]["novo"] and por_nome[outro["nome"]]["usaNovo"] == [u for u in outro["usa"]]
+    assert not por_nome[t["nome"]]["novo"] and t["usa"][0] in por_nome[t["nome"]]["usaNovo"]
+    c = doc["comparacao"]
+    assert c["tiposNovos"] == 1 and c["tiposRemovidos"] == 0 and c["ligacoesEntreTiposRemovidas"] == 0
+    assert c["ligacoesEntreTiposNovas"] == sum(len(x["usaNovo"]) for x in doc["tipos"]) >= 1
+
+
+def test_base_igual_nao_marca_nada_e_tipo_que_saiu_conta_como_removido():
+    import copy
+    igual = _comparado(copy.deepcopy(DOC))
+    assert not any(t["novo"] or t["usaNovo"] for t in igual["tipos"])
+    assert (igual["comparacao"]["tiposNovos"], igual["comparacao"]["ligacoesEntreTiposNovas"]) == (0, 0)
+    a_mais = copy.deepcopy(DOC)
+    a_mais["tipos"].append({**_um_tipo_que_usa_alguem(), "nome": "Loja.Antigo.Removido"})
+    c = _comparado(a_mais)["comparacao"]
+    assert c["tiposRemovidos"] == 1 and c["ligacoesEntreTiposRemovidas"] == len(_um_tipo_que_usa_alguem()["usa"])
+
+
+def test_base_calculada_antes_do_campo_usa_nao_e_comparada_e_o_mapa_sai_sem_o_destaque():
+    import copy
+    velha = copy.deepcopy(DOC)
+    for t in velha["tipos"]:
+        del t["usa"]
+    doc = _comparado(velha)
+    assert "tiposNovos" not in doc["comparacao"] and not any("novo" in t for t in doc["tipos"])
+    assert "comp" not in M.dados(doc)
+
+
+def test_sem_base_o_documento_nao_guarda_marca_de_novo():
+    from prumo.arquitetura import comparacao
+    doc = _comparado(_base_sem(set(), set()))
+    comparacao.comparar(doc, None)
+    assert not any("novo" in t or "usaNovo" in t for t in doc["tipos"]) and "comp" not in M.dados(doc)
+
+
+def test_o_dado_do_mapa_leva_o_que_a_branch_mudou():
+    t = _um_tipo_que_usa_alguem()
+    outro = next(x for x in DOC["tipos"] if x["nome"] != t["nome"] and not x["gerado"] and x["nome"] not in t["usa"])
+    doc = _comparado(_base_sem({outro["nome"]}, {(t["nome"], t["usa"][0])}))
+    d = M.dados(doc)
+    tipos = sorted(doc["tipos"], key=lambda x: x["nome"])
+    primeiro = len(d["nos"]) - len(tipos)
+    indice = {x["nome"]: i for i, x in enumerate(tipos)}
+    assert d["comp"]["tiposNovos"] == 1 and d["comp"]["ligacoesNovas"] == doc["comparacao"]["ligacoesEntreTiposNovas"]
+    assert [d["nos"][primeiro + i].get("v", 0) for i in range(len(tipos))] == [int(x["nome"] == outro["nome"]) for x in tipos]
+    par = d["tipos"][indice[t["nome"]]]
+    assert len(par) == 3 and indice[t["usa"][0]] in par[2] and set(par[2]) <= set(par[1])
+    assert all(len(p) == 2 for i, p in enumerate(d["tipos"]) if not tipos[i]["usaNovo"])
+    assert "comp" not in DADOS and all(len(p) == 2 for p in DADOS["tipos"])        # sem comparacao, o dado e o de antes
+
+
+def test_metodo_que_passou_de_limiar_marca_o_tipo_dele_e_namespace_que_entrou_em_ciclo_e_marcado():
+    import copy
+    doc = _comparado(copy.deepcopy(DOC))
+    alvo = _um_tipo_que_usa_alguem()
+    doc["metodos"] = [{"tipo": M.nome_curto(alvo), "assembly": alvo["assembly"], "nome": "Fechar()", "cruzou": ["linhasLogicas"], "piorou": []},
+                      {"tipo": "NaoExiste", "assembly": alvo["assembly"], "nome": "X()", "cruzou": ["linhasLogicas"], "piorou": []}]
+    doc["comparacao"]["namespacesQueEntraramEmCiclo"] = [alvo["namespace"]]
+    d = M.dados(doc)
+    com_l = [n for n in d["nos"] if n.get("l")]
+    assert len(com_l) == 1 and com_l[0]["n"] == M.nome_curto(alvo) and com_l[0]["l"] == 1
+    assert [n["n"] for n in d["nos"] if n.get("c")] == [alvo["namespace"]]
+
+
+SONDA_DA_BRANCH = r"""
+const M=require(process.argv[2]),fs=require('fs');
+const d=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
+const m=M.criar(d),fechado=M.desenhar(m).arestas.map(a=>[a.de,a.para,a.peso,a.novas]);
+d.nos.forEach((n,i)=>{if(n.e!=='t')m.aberto[i]=true});
+const tudo=M.desenhar(m).arestas.map(a=>[a.de,a.para,a.peso,a.novas]);
+console.log(JSON.stringify({fechado:fechado,tudo:tudo,marcas:M.marcas(m),texto:d.nos.map((n,i)=>M.textoDaMarca(m,i))}));
+"""
+
+
+@com_node
+def test_no_desenho_as_ligacoes_novas_somam_o_total_em_qualquer_nivel_e_as_marcas_sobem_ate_o_assembly(tmp_path):
+    t = _um_tipo_que_usa_alguem()
+    outro = next(x for x in DOC["tipos"] if x["nome"] != t["nome"] and not x["gerado"] and x["nome"] not in t["usa"])
+    doc = _comparado(_base_sem({outro["nome"]}, {(t["nome"], t["usa"][0])}))
+    d = M.dados(doc)
+    (tmp_path / "nucleo.js").write_text(M.NUCLEO_JS, encoding="utf-8")
+    (tmp_path / "sonda.js").write_text(SONDA_DA_BRANCH, encoding="utf-8")
+    (tmp_path / "dados.json").write_text(json.dumps(d), encoding="utf-8")
+    r = subprocess.run([NODE, str(tmp_path / "sonda.js"), str(tmp_path / "nucleo.js"), str(tmp_path / "dados.json")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    s = json.loads(r.stdout)
+    assert sum(a[3] for a in s["tudo"]) == d["comp"]["ligacoesNovas"] and all(a[3] <= a[2] for a in s["tudo"] + s["fechado"])
+    asm_de = {x["nome"]: x["assembly"] for x in doc["tipos"]}
+    entre_assemblies = sum(1 for x in doc["tipos"] for u in x["usaNovo"] if asm_de[u] != x["assembly"])
+    assert sum(a[3] for a in s["fechado"]) == entre_assemblies
+    novo = next(i for i, n in enumerate(d["nos"]) if n.get("v"))
+    cadeia, x = [], novo
+    while x >= 0:
+        cadeia.append(x)
+        x = d["nos"][x]["p"]
+    assert len(cadeia) == 3 and all(s["marcas"][i]["v"] == 1 for i in cadeia)
+    assert "＋" in s["texto"][novo] and "＋1" in s["texto"][cadeia[-1]]
+    assert sum(k["v"] for i, k in enumerate(s["marcas"]) if d["nos"][i]["e"] == "a") == 1

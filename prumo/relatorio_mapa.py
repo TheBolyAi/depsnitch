@@ -41,9 +41,13 @@ def dados(doc: dict) -> dict:
       dentro do seu namespace. `p` e o indice do pai (-1 na raiz); `e` a especie (`a` assembly, `n` namespace,
       `t` tipo); `t` o numero de tipos do bloco. No tipo, `n` e o nome sem o namespace, `k` diz o que ele e
       (`c` classe, `i` interface, `e` enum, `s` struct, `d` delegate) e `g` marca o que uma ferramenta gerou.
-    - `tipos`: um par por tipo, `[bloco do tipo, [indices dos tipos que ele usa]]`, na mesma ordem dos blocos de
+    - `tipos`: um item por tipo, `[bloco do tipo, [indices dos tipos que ele usa]]`, na mesma ordem dos blocos de
       tipo. As ligacoes entre blocos sao contadas no navegador a partir daqui, e por isso o numero bate em
       qualquer nivel aberto ou fechado.
+    - `comp` (so quando a corrida foi comparada com o commit base e os dois lados tem as ligacoes entre tipos):
+      os totais do que a branch mudou. Com ele, o tipo novo leva `v`, o tipo que passou de um limiar ou piorou
+      (ele ou um metodo dele) leva `l` com a quantidade, o namespace que entrou em ciclo leva `c`, e cada item
+      de `tipos` ganha um terceiro elemento: os indices, dentre os que ele usa, que sao ligacao nova.
 
     A ordem e sempre a mesma (nome), para o desenho nao depender da ordem da entrada.
     """
@@ -59,17 +63,61 @@ def dados(doc: dict) -> dict:
         conta_grupo[(t["assembly"], t["namespace"])] += 1
     nos = [{"n": a, "p": -1, "e": "a", "t": conta_asm[a]} for a in assemblies] \
         + [{"n": ns, "p": indice_asm[a], "e": "n", "t": conta_grupo[(a, ns)]} for a, ns in grupos]
+    comp = doc.get("comparacao") or {}
+    comparado = comp.get("estado") == "comparado" and "tiposNovos" in comp and all("usaNovo" in t for t in tipos)
+    if comparado:
+        entrou = set(comp.get("namespacesQueEntraramEmCiclo") or [])
+        for no in nos:
+            if no["e"] == "n" and no["n"] in entrou:
+                no["c"] = 1
+    acima = _metodos_que_mudaram(doc, tipos) if comparado else {}
     primeiro_tipo = len(nos)
     for t in tipos:
         no = {"n": nome_curto(t), "p": indice_grupo[(t["assembly"], t["namespace"])], "e": "t", "t": 1,
               "k": ESPECIE.get(t.get("especie"), "c")}
         if t.get("gerado"):
             no["g"] = 1
+        if comparado:
+            if t.get("novo"):
+                no["v"] = 1
+            limiar = (1 if t.get("cruzou") or t.get("piorou") else 0) + acima.get(t["nome"], 0)
+            if limiar:
+                no["l"] = limiar
         nos.append(no)
     indice_tipo = {t["nome"]: i for i, t in enumerate(tipos)}
-    return {"nos": nos,
-            "tipos": [[primeiro_tipo + i, sorted(indice_tipo[u] for u in t["usa"] if u in indice_tipo)]
-                      for i, t in enumerate(tipos)]}
+    pares = []
+    for i, t in enumerate(tipos):
+        par = [primeiro_tipo + i, sorted(indice_tipo[u] for u in t["usa"] if u in indice_tipo)]
+        if comparado and t["usaNovo"]:
+            par.append(sorted(indice_tipo[u] for u in t["usaNovo"] if u in indice_tipo))
+        pares.append(par)
+    saida = {"nos": nos, "tipos": pares}
+    if comparado:
+        saida["comp"] = {"tiposNovos": comp["tiposNovos"], "tiposRemovidos": comp["tiposRemovidos"],
+                         "ligacoesNovas": comp["ligacoesEntreTiposNovas"], "ligacoesRemovidas": comp["ligacoesEntreTiposRemovidas"],
+                         "entraramEmCiclo": len(comp.get("namespacesQueEntraramEmCiclo") or [])}
+    return saida
+
+
+def _metodos_que_mudaram(doc: dict, tipos: list[dict]) -> dict[str, int]:
+    """Por tipo, quantos metodos dele passaram de um limiar ou pioraram nesta branch.
+
+    A lista de metodos traz o tipo so pelo nome simples e o assembly. O metodo so e atribuido quando esse par
+    aponta para UM tipo; com dois tipos de mesmo nome no assembly, fica de fora do mapa (continua na lista
+    "Metodos que merecem olhar", que e a fonte).
+    """
+    donos: dict[tuple[str, str], list[str]] = {}
+    for t in tipos:
+        simples = nome_curto(t).split(" (", 1)[0].rsplit(".", 1)[-1].rsplit("+", 1)[-1]
+        donos.setdefault((t["assembly"], simples), []).append(t["nome"])
+    conta: dict[str, int] = {}
+    for m in doc.get("metodos", []):
+        if not (m.get("cruzou") or m.get("piorou")):
+            continue
+        candidatos = donos.get((m.get("assembly"), str(m.get("tipo", "")).rsplit(".", 1)[-1].rsplit("+", 1)[-1]), [])
+        if len(candidatos) == 1:
+            conta[candidatos[0]] = conta.get(candidatos[0], 0) + 1
+    return conta
 
 
 def html_do_mapa(doc: dict) -> str:
@@ -91,6 +139,7 @@ def html_do_mapa(doc: dict) -> str:
         "<button type='button' class='acao' data-mapa='mais' aria-label='aproximar'>+</button>"
         "<button type='button' class='acao' data-mapa='ajustar'>ajustar à tela</button></span>"
         "<label><input type='checkbox' class='arq-mapa-atalhos'> mostrar atalhos</label>"
+        "<label class='arq-mapa-so-comp' hidden><input type='checkbox' class='arq-mapa-mudou'> destacar o que a branch mudou</label>"
         "<button type='button' class='acao' data-mapa='cheia'>tela cheia</button>"
         "</div>"
         "<p class='arq-legenda arq-mapa-legenda'><span class='arq-chave arq-mapa-c-sel'></span>selecionado"
@@ -98,6 +147,9 @@ def html_do_mapa(doc: dict) -> str:
         "<span class='arq-chave arq-mapa-c-usado'></span>quem o usa"
         "<span class='arq-chave arq-mapa-c-ciclo'></span>os dois (ciclo) "
         "· <b>↺</b> ligação que fecha um ciclo · a seta aponta para quem é usado</p>"
+        "<p class='arq-legenda arq-mapa-legenda arq-mapa-so-comp' hidden><b>Nesta branch:</b> "
+        "<span class='arq-chave arq-mapa-c-novo'></span>bloco ou ligação com novidade · "
+        "<b>＋</b> tipo novo · <b>▲</b> passou de um limiar ou piorou · <b>↺!</b> entrou em ciclo</p>"
         "<div class='arq-mapa-palco'><svg class='arq-mapa-svg' role='group' "
         "aria-label='Mapa de dependência. As mesmas ligações estão na matriz.'></svg></div>"
         "<p class='arq-nota arq-mapa-estado' aria-live='polite'></p>"
@@ -127,6 +179,13 @@ color:var(--texto);min-width:230px}
 .mp-no text{fill:var(--texto);font-size:12px}.mp-no.mp-a>text,.mp-no.mp-aberto>text{font-weight:700}
 .mp-no.mp-t rect{stroke-dasharray:none;stroke-width:1;rx:3}.mp-no.mp-t text{font-size:11.5px}
 .mp-no.mp-k-i text,.mp-no.mp-k-e text{font-style:italic}.mp-no.mp-gerado{opacity:.55}
+.mp-no .mp-marca{fill:var(--aviso);font-size:10.5px;font-weight:700}
+.mp-no.mp-mudou>rect{stroke:var(--aviso);stroke-width:2.2}
+.mp-ar.mp-nova{stroke:var(--aviso);opacity:.9}.mp-seta.mp-nova path{fill:var(--aviso)}
+.arq-mapa-svg.mudou:not(.foco) .mp-ar:not(.mp-nova){opacity:.07}
+.arq-mapa-svg.mudou:not(.foco) .mp-no:not(.mp-mudou):not(.mp-aberto){opacity:.32}
+.arq-mapa-c-novo{background:var(--superficie);box-shadow:inset 0 0 0 2.5px var(--aviso)}
+.js .arq-mapa.comp [hidden].arq-mapa-so-comp{display:flex}.js .arq-mapa.comp p[hidden].arq-mapa-so-comp{display:block}
 .mp-no .mp-abre{fill:var(--texto-sutil);font-size:14px}.mp-no .mp-qt{fill:var(--texto-sutil);font-size:10px}
 .mp-no:focus-visible>rect{stroke-width:3;stroke:var(--texto)}
 .mp-ar{fill:none;stroke:var(--texto-sutil);opacity:.42}.mp-ar.mp-ciclo{stroke:var(--erro);opacity:.8}
@@ -182,17 +241,18 @@ function visivelDe(m,i){
 }
 // ligacoes entre os blocos visiveis; o peso e o numero de ligacoes entre tipos (o mesmo do arquitetura.json)
 function ligacoes(m){
-  var vis=[],i,j,t=m.d.tipos,peso={},u,v,ch,saida=[];
+  var vis=[],i,j,t=m.d.tipos,peso={},novas={},u,v,ch,saida=[],nv;
   for(i=0;i<m.d.nos.length;i++)vis.push(visivelDe(m,i));
   for(i=0;i<t.length;i++){
-    u=vis[t[i][0]];
+    u=vis[t[i][0]];nv=t[i][2];
     for(j=0;j<t[i][1].length;j++){
       v=vis[t[t[i][1][j]][0]];
       if(u===v)continue;
       ch=u+','+v;peso[ch]=(peso[ch]||0)+1;
+      if(nv&&nv.indexOf(t[i][1][j])>=0)novas[ch]=(novas[ch]||0)+1;
     }
   }
-  Object.keys(peso).forEach(function(ch){var p=ch.split(',');saida.push({de:+p[0],para:+p[1],peso:peso[ch]})});
+  Object.keys(peso).forEach(function(ch){var p=ch.split(',');saida.push({de:+p[0],para:+p[1],peso:peso[ch],novas:novas[ch]||0})});
   saida.sort(function(a,b){return a.de-b.de||a.para-b.para});
   return saida;
 }
@@ -229,7 +289,8 @@ function camadas(nos,adj){
   nos.forEach(function(v){cam[v]=memo[comp[v]]});
   return {camada:cam,comp:comp};
 }
-function largura(m,i){var n=m.d.nos[i];return 22+6.9*rotulo(m,i).length+(m.filhos[i].length?16:0)+(n.e==='a'?10:0)}
+function textoDaMarca(m,i){var k=marcas(m)[i],s='';if(k.v)s+=' ＋'+(m.d.nos[i].e==='t'?'':k.v);if(k.l)s+=' ▲'+(k.l>1||m.d.nos[i].e!=='t'?k.l:'');if(k.c)s+=' ↺!'+(m.d.nos[i].e==='n'?'':k.c);return s}
+function largura(m,i){var n=m.d.nos[i];return 22+6.9*rotulo(m,i).length+(m.filhos[i].length?16:0)+(n.e==='a'?10:0)+6.4*textoDaMarca(m,i).length}
 function rotulo(m,i){
   var n=m.d.nos[i],s=n.n;
   // namespace: o fim do nome e o que distingue um do outro; assembly: o comeco
@@ -311,6 +372,14 @@ function arrumar(m,ids,arestas,tam,vao){
   return {w:w,h:h,pos:pos};
 }
 function nome(m,i){return m.d.nos[i].n+'\u0000'+i}
+// o que a branch mudou dentro de cada bloco (ele e tudo o que esta debaixo dele): tipos novos, acima de limiar, namespaces que entraram em ciclo
+function marcas(m){
+  if(m.marcas)return m.marcas;
+  var r=[],i,x,n;for(i=0;i<m.d.nos.length;i++)r.push({v:0,l:0,c:0});
+  for(i=0;i<m.d.nos.length;i++){n=m.d.nos[i];if(!(n.v||n.l||n.c))continue;
+    x=i;while(x>=0){r[x].v+=n.v||0;r[x].l+=n.l||0;r[x].c+=n.c||0;x=m.d.nos[x].p}}
+  return m.marcas=r;
+}
 // o ancestral de `v` que e filho direto de `pai` (-1 = raiz); null se `v` nao esta debaixo de `pai`
 function filhoDe(m,v,pai){var x=v;while(x>=0){if(m.d.nos[x].p===pai)return x;x=m.d.nos[x].p}return null}
 function desenhar(m){
@@ -361,7 +430,7 @@ function caminho(a,b){
   x1=a.x+a.w;x2=b.x+b.w+5;fora=Math.max(x1,x2)+26+Math.min(40,Math.abs(y2-y1)/6);
   return 'M'+f(x1)+','+f(y1)+' C'+f(fora)+','+f(y1)+' '+f(fora)+','+f(y2)+' '+f(x2)+','+f(y2);
 }
-return {criar:criar,desenhar:desenhar,ligacoes:ligacoes,visivelDe:visivelDe,rotulo:rotulo,estaAberto:estaAberto,ALT:ALT,CAB:CAB};
+return {criar:criar,desenhar:desenhar,ligacoes:ligacoes,marcas:marcas,textoDaMarca:textoDaMarca,visivelDe:visivelDe,rotulo:rotulo,estaAberto:estaAberto,ALT:ALT,CAB:CAB};
 })();
 if(typeof module!=='undefined')module.exports=PrumoMapa;
 """
@@ -375,11 +444,20 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
   var m=PrumoMapa.criar(JSON.parse(bruto)),nos=m.d.nos;cx.removeAttribute('data-mapa-dados');
   var svg=cx.querySelector('.arq-mapa-svg'),palco=cx.querySelector('.arq-mapa-palco'),ficha=cx.querySelector('.arq-mapa-ficha');
   var estado=cx.querySelector('.arq-mapa-estado'),busca=cx.querySelector('.arq-mapa-busca');
-  var des=null,sel=null,vista=null,termo='',focoDepois=null,ancora=null;
+  var des=null,sel=null,vista=null,termo='',focoDepois=null,ancora=null,comp=m.d.comp||null;
+  var caixaMudou=cx.querySelector('.arq-mapa-mudou');
+  if(comp){cx.classList.add('comp');
+    caixaMudou.checked=!!(comp.tiposNovos||comp.ligacoesNovas||comp.entraramEmCiclo||PrumoMapa.marcas(m).some(function(k){return k.l}));
+    caixaMudou.addEventListener('change',function(){svg.classList.toggle('mudou',caixaMudou.checked)})}
   var especie={a:'assembly',n:'namespace',t:'tipo'},qual={c:'classe',i:'interface',e:'enum',s:'struct',d:'delegate'};
   function oQueE(n){return n.e==='t'?qual[n.k]||'tipo':especie[n.e]}
   function inteiro(v){var n=nos[v];return n.e==='t'&&n.p>=0?nos[n.p].n+'.'+n.n:n.n}
   function seta(id,cl){return "<marker id='"+id+"' class='mp-seta "+cl+"' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='8' markerHeight='8' markerUnits='userSpaceOnUse' orient='auto'><path d='M0,0 L10,5 L0,10 z'/></marker>"}
+  function oQueMudou(n,k){var p=[];
+    if(k.v)p.push(n.e==='t'?'tipo novo':k.v+' tipo(s) novo(s)');
+    if(k.l)p.push(k.l+' passou(aram) de um limiar ou piorou(aram)'+(n.e==='t'?' (o tipo ou métodos dele)':''));
+    if(k.c)p.push(n.e==='n'?'entrou em ciclo':k.c+' namespace(s) entrou(aram) em ciclo');
+    return p.join(', ')}
   function debaixo(v,pai){var x=v;while(x>=0){if(x===pai)return true;x=nos[x].p}return false}
   function pintar(){
     des=PrumoMapa.desenhar(m);
@@ -397,34 +475,37 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
     var emCiclo={};des.emCiclo.forEach(function(v){emCiclo[v]=1});
     var ordem=Object.keys(des.caixas).map(Number).sort(function(a,b){return a-b});
     function no(v){
-      var c=des.caixas[v],n=nos[v],cl='mp-no mp-'+n.e+(n.k?' mp-k-'+n.k:'')+(n.g?' mp-gerado':'')+(c.aberto?' mp-aberto':'')+(v===sel?' mp-sel':'')+(usa[v]?' mp-usa':'')+(usado[v]?' mp-usado':'')
+      var marca=comp?PrumoMapa.textoDaMarca(m,v):'',k=comp?PrumoMapa.marcas(m)[v]:null;
+      var c=des.caixas[v],n=nos[v],cl='mp-no mp-'+n.e+(n.k?' mp-k-'+n.k:'')+(n.g?' mp-gerado':'')+(c.aberto?' mp-aberto':'')+(marca?' mp-mudou':'')+(v===sel?' mp-sel':'')+(usa[v]?' mp-usa':'')+(usado[v]?' mp-usado':'')
         +(sel!==null&&v!==sel&&debaixo(v,sel)?' mp-dentro':'')+(q&&n.n.toLowerCase().indexOf(q)>=0?' mp-achou':'');
       var tem=m.filhos[v].length>0,rot=PrumoMapa.rotulo(m,v),x=c.x+8;
-      var dica=inteiro(v)+' ('+oQueE(n)+(n.e==='t'?'':', '+n.t+' tipo'+(n.t===1?'':'s'))+(n.g?', gerado por ferramenta':'')+')'+(emCiclo[v]?' · está num ciclo':'');
+      var dica=inteiro(v)+' ('+oQueE(n)+(n.e==='t'?'':', '+n.t+' tipo'+(n.t===1?'':'s'))+(n.g?', gerado por ferramenta':'')+')'+(emCiclo[v]?' · está num ciclo':'')+(marca?' · nesta branch: '+oQueMudou(n,k):'');
       var meio=c.y+(c.aberto?17:c.h/2+4);
       var s="<g class='"+cl+"' data-no='"+v+"' tabindex='0' role='button' aria-label='"+esc(dica)+(tem?(c.aberto?'. Aberto.':'. Fechado.'):'')+"'>"
         +"<rect x='"+c.x+"' y='"+c.y+"' width='"+c.w+"' height='"+c.h+"' rx='6'/>";
       if(tem){s+="<text class='mp-abre' data-abre='1' x='"+x+"' y='"+meio+"'>"+(c.aberto?'▾':'▸')+"</text>";x+=14}
-      s+="<text x='"+x+"' y='"+meio+"'>"+(emCiclo[v]?'↺ ':'')+esc(rot)+"</text><title>"+esc(dica)+"</title></g>";
+      s+="<text x='"+x+"' y='"+meio+"'>"+(emCiclo[v]?'↺ ':'')+esc(rot)+(marca?"<tspan class='mp-marca'>"+esc(marca)+"</tspan>":'')+"</text><title>"+esc(dica)+"</title></g>";
       return s;
     }
     ordem.filter(function(v){return des.caixas[v].aberto}).forEach(function(v){partes.push(no(v))});
     des.arestas.forEach(function(a){
-      var liga=a.sai||a.vem,cl='mp-ar'+(a.ciclo?' mp-ciclo':'')+(a.atalho?' mp-atalho':'')+(liga?' mp-liga':'')+(a.vem?' mp-vem':'');
-      var marca=a.ciclo?'mp-s-c':(a.sai?'mp-s-u':(a.vem?'mp-s-v':'mp-s'));
+      var liga=a.sai||a.vem,cl='mp-ar'+(a.novas?' mp-nova':'')+(a.ciclo?' mp-ciclo':'')+(a.atalho?' mp-atalho':'')+(liga?' mp-liga':'')+(a.vem?' mp-vem':'');
+      var marca=a.ciclo?'mp-s-c':(a.sai?'mp-s-u':(a.vem?'mp-s-v':(a.novas?'mp-s-n':'mp-s')));
       var g=1+2.2*Math.log(1+a.peso)/Math.log(1+maior);
       partes.push("<path class='"+cl+"' d='"+a.d+"' stroke-width='"+g.toFixed(1)+"' marker-end='url(#"+marca+")'><title>"
-        +esc(inteiro(a.de)+' usa '+inteiro(a.para)+': '+a.peso+' ligação(ões) entre tipos'+(a.ciclo?' · parte de um ciclo':'')+(a.atalho?' · atalho: também chega lá por outro caminho':''))+"</title></path>");
+        +esc(inteiro(a.de)+' usa '+inteiro(a.para)+': '+a.peso+' ligação(ões) entre tipos'+(a.novas?(a.novas===a.peso?' · todas novas nesta branch: estes blocos não se ligavam':' · '+a.novas+' nova(s) nesta branch'):'')+(a.ciclo?' · parte de um ciclo':'')+(a.atalho?' · atalho: também chega lá por outro caminho':''))+"</title></path>");
     });
     ordem.filter(function(v){return !des.caixas[v].aberto}).forEach(function(v){partes.push(no(v))});
-    svg.innerHTML="<defs>"+seta('mp-s','')+seta('mp-s-c','mp-ciclo')+seta('mp-s-u','mp-usa')+seta('mp-s-v','mp-usado')+"</defs>"+partes.join('');
-    svg.classList.toggle('foco',sel!==null);svg.classList.toggle('busca',!!q);
+    svg.innerHTML="<defs>"+seta('mp-s','')+seta('mp-s-c','mp-ciclo')+seta('mp-s-u','mp-usa')+seta('mp-s-v','mp-usado')+seta('mp-s-n','mp-nova')+"</defs>"+partes.join('');
+    svg.classList.toggle('foco',sel!==null);svg.classList.toggle('mudou',!!(comp&&caixaMudou.checked));svg.classList.toggle('busca',!!q);
     if(!vista)ajustar();else aplicar();
     var atalhos=des.arestas.filter(function(a){return a.atalho}).length,abertos=ordem.filter(function(v){return des.caixas[v].aberto}).length;
     estado.textContent=ordem.length+' bloco(s) na tela, '+des.arestas.length+' ligação(ões)'
       +(des.semAtalho?' (ligações demais na tela para separar os atalhos: aparecem todas)':'')
       +(atalhos?' ('+atalhos+' são só atalho e ficam escondidas até selecionar um bloco ou marcar "mostrar atalhos")':'')
-      +(abertos?'. '+abertos+' aberto(s).':'.');
+      +(abertos?'. '+abertos+' aberto(s).':'.')
+      +(comp?' Nesta branch, em relação ao commit base: '+comp.tiposNovos+' tipo(s) novo(s), '+comp.tiposRemovidos+' removido(s); '
+        +comp.ligacoesNovas+' ligação(ões) nova(s) entre tipos, '+comp.ligacoesRemovidas+' removida(s). O que foi removido não tem como aparecer no desenho.':'');
     escreverFicha();
     if(focoDepois!==null){var g=svg.querySelector("[data-no='"+focoDepois+"']");if(g)g.focus({preventScroll:true});focoDepois=null}
   }
@@ -432,15 +513,16 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
     if(sel===null){ficha.hidden=true;ficha.innerHTML='';return}
     var n=nos[sel],usa=[],usado=[];
     des.arestas.forEach(function(a){if(a.sai)usa.push(a);if(a.vem)usado.push(a)});
-    function soma(lista,chave){var por={};lista.forEach(function(a){por[a[chave]]=(por[a[chave]]||0)+a.peso});
+    function soma(lista,chave){var por={},nov={};lista.forEach(function(a){por[a[chave]]=(por[a[chave]]||0)+a.peso;nov[a[chave]]=(nov[a[chave]]||0)+a.novas});
       return Object.keys(por).map(Number).sort(function(a,b){return por[b]-por[a]||(nos[a].n<nos[b].n?-1:1)}).map(function(v){
-        return "<li><button type='button' data-ir='"+v+"'>"+esc(inteiro(v))+"</button><span class='num'>"+por[v]+" ligação(ões)</span></li>"}).join('')||"<li class='vazio'>ninguém</li>"}
+        return "<li><button type='button' data-ir='"+v+"'>"+esc(inteiro(v))+"</button><span class='num'>"+por[v]+" ligação(ões)"+(nov[v]?", "+nov[v]+" nova(s)":"")+"</span></li>"}).join('')||"<li class='vazio'>ninguém</li>"}
     var u=soma(usa,'para'),p=soma(usado,'de');
     ficha.innerHTML="<p class='arq-ficha-tit'><b>"+esc(inteiro(sel))+"</b> <span class='arq-selo'>"+oQueE(n)+"</span>"
       +(n.e==='n'?" <span class='arq-selo'>em "+esc(nos[n.p].n)+"</span>":"")+(n.e==='t'?" <span class='arq-selo'>em "+esc(nos[nos[n.p].p].n)+"</span>":"")+(n.g?" <span class='arq-selo'>gerado por ferramenta</span>":"")
       +(n.e==='a'?" <button type='button' class='acao' data-arq-projeto='"+esc(n.n)+"'>ver só este projeto</button>":"")
       +" <button type='button' class='acao' data-mapa='soltar'>soltar</button></p>"
       +(n.e==='t'?"":"<p class='arq-ficha-nums'><b>"+n.t+"</b> tipo"+(n.t===1?'':'s')+(n.e==='a'?" · <b>"+m.filhos[sel].length+"</b> namespace(s)":"")+"</p>")
+      +(comp&&PrumoMapa.textoDaMarca(m,sel)?"<p class='arq-ficha-nums'><b>Nesta branch:</b> "+esc(oQueMudou(n,PrumoMapa.marcas(m)[sel]))+".</p>":"")
       +"<div class='arq-ficha-cols'><div><h4>Usa ("+(u.split('<li>').length-1)+")</h4><ul>"+u+"</ul></div>"
       +"<div><h4>É usado por ("+(p.split('<li>').length-1)+")</h4><ul>"+p+"</ul></div></div>";
     ficha.hidden=false;

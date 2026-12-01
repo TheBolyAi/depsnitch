@@ -57,6 +57,8 @@ def comparar(doc: dict, base: dict | None) -> dict:
         for item in [*doc.get("metodos", []), *doc.get("tipos", [])]:
             item.pop("cruzou", None)
             item.pop("piorou", None)
+            item.pop("novo", None)
+            item.pop("usaNovo", None)
         doc["comparacao"] = {"estado": "semBase"}
         return doc
 
@@ -87,8 +89,51 @@ def comparar(doc: dict, base: dict | None) -> dict:
         existentes += len(r["ligacoes"]) - r["novas"]
         corrigidas += len(r["corrigidas"])
     doc["comparacao"] = {"estado": "comparado", "ligacoesNovas": novas, "ligacoesExistentes": existentes,
-                         "ligacoesCorrigidas": corrigidas, **_ciclos(doc, base), **_limiares(doc, base)}
+                         "ligacoesCorrigidas": corrigidas, **_ciclos(doc, base), **_limiares(doc, base),
+                         **_estrutura(doc, base)}
     return doc
+
+
+def _estrutura(doc: dict, base: dict) -> dict:
+    """Marca os tipos e as ligacoes entre tipos que a branch criou, e devolve os totais (ADR-0046, fatia 3).
+
+    - `novo`: o tipo nao existe no commit base, pelo nome completo. Tipo que mudou de namespace aparece como
+      novo (e conta como removido no lugar antigo): para quem depende dele, e outro endereco;
+    - `usaNovo`: dos tipos que ele usa (`usa`), os que ele nao usava no commit base. Num tipo novo, todos.
+
+    Tipo gerado por ferramenta fica de fora dos dois lados, como nos limiares: o nome dele pode mudar de um
+    build para o outro, e a marca seria ruido. So informa: nenhum gate le estes campos.
+
+    Commit base calculado antes de o documento ter `usa` nao da para comparar: nada e marcado, e os totais
+    nao saem.
+    """
+    tipos, tipos_la = doc.get("tipos", []), base.get("tipos", [])
+    if not tipos or not all("usa" in t for t in tipos) or not all("usa" in t for t in tipos_la):
+        for t in tipos:
+            t.pop("novo", None)
+            t.pop("usaNovo", None)
+        return {}
+    gerados_aqui, gerados_la = _gerados(doc), _gerados(base)
+    usa_la = {t["nome"]: {u for u in t["usa"] if u not in gerados_la} for t in tipos_la if not t.get("gerado")}
+    novos = ligacoes_novas = ligacoes_aqui = 0
+    for t in tipos:
+        if t.get("gerado"):
+            t["novo"], t["usaNovo"] = False, []
+            continue
+        antes = usa_la.get(t["nome"])
+        t["novo"] = antes is None
+        usa = [u for u in t["usa"] if u not in gerados_aqui]
+        t["usaNovo"] = [u for u in usa if antes is None or u not in antes]
+        novos += t["novo"]
+        ligacoes_novas += len(t["usaNovo"])
+        ligacoes_aqui += len(usa)
+    nomes_aqui = {t["nome"] for t in tipos if not t.get("gerado")}
+    ligacoes_la = sum(len(u) for u in usa_la.values())
+    return {"tiposNovos": novos,
+            "tiposRemovidos": sum(1 for n in usa_la if n not in nomes_aqui),
+            "ligacoesEntreTiposNovas": ligacoes_novas,
+            # o que havia, menos o que continua: (o que ha agora) - (o que e novo) e o que continua
+            "ligacoesEntreTiposRemovidas": ligacoes_la - (ligacoes_aqui - ligacoes_novas)}
 
 
 def _em_ciclo(doc: dict) -> set[str]:

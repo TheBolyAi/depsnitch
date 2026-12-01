@@ -1048,3 +1048,13 @@ O extrator dos golden não lê o grafo. Relatório refeito de corrida antiga (se
 | dado embutido no HTML | assemblies e namespaces | mais um bloco por tipo, com o nome sem o namespace (cerca de 230 KB num produto de 2.500 tipos) |
 
 O extrator dos golden não lê o mapa.
+
+### Mapa de dependência, fatia 3: o que a branch mudou (2026-12-01, AB#10943)
+
+| o quê | antes | depois |
+|---|---|---|
+| `arquitetura.json`, com comparação | ciclo, limiar e ligação proibida | mais `novo` e `usaNovo` em cada tipo, e quatro totais em `comparacao` (aditivo; nenhum gate lê) |
+| mapa, com comparação | igual ao de sem comparação | bloco e ligação com novidade em laranja, com marca (`＋`, `▲`, `↺!`); o resto apagado enquanto "destacar o que a branch mudou" estiver marcado |
+| mapa, sem comparação | | igual ao de antes |
+
+O extrator dos golden não lê o mapa nem esses campos.

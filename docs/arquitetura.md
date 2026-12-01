@@ -78,6 +78,7 @@ Como ler:
 - **`↺` no nome e linha vermelha:** o bloco está num ciclo, e a linha é parte dele.
 - **Linha tracejada:** é um **atalho** (quem usa já chega lá por outro caminho). Os atalhos ficam escondidos para o desenho não virar um novelo; aparecem ao selecionar um bloco, ou ao marcar **mostrar atalhos**. A linha embaixo do mapa diz quantos são.
 - **Classe:** o nome aparece sem o namespace, que já está no título da caixa; passe o mouse para ver o nome inteiro e se é classe, interface, enum, struct ou delegate. Interface e enum saem em itálico. Tipo gerado por ferramenta sai apagado.
+- **O que a branch mudou** (só quando a corrida foi comparada com o commit base): o bloco com novidade ganha contorno laranja e uma marca ao lado do nome. `＋` é tipo novo, `▲` é tipo ou método que passou de um limiar ou piorou, `↺!` é namespace que entrou em ciclo. Num bloco fechado, o número ao lado da marca soma o que há dentro dele (`＋53` num assembly: 53 tipos novos). Ligação laranja tem pelo menos uma ligação entre tipos criada pela branch; a dica diz quantas, e avisa quando os dois blocos nem se ligavam antes. Com **destacar o que a branch mudou** marcado (vem marcado quando há novidade), o resto fica apagado. A linha embaixo do mapa traz os totais, inclusive o que foi removido, que não tem como aparecer no desenho.
 - **Blocos soltos embaixo:** não têm ligação com os vizinhos naquele nível.
 - **O mesmo namespace em dois projetos são dois blocos**, um em cada caixa: é assim que o código está dividido.
 - **Nome cortado com `…`:** passe o mouse para ver o nome inteiro. No namespace o corte é no começo, porque o fim do nome é o que distingue um do outro.
@@ -87,7 +88,15 @@ Os números batem com o resto da aba: com tudo fechado, as ligações são as me
 
 Com as classes abertas, a ligação entre duas classes é exatamente o campo `usa` do tipo no `arquitetura.json`. Com mais de 2.500 ligações na tela o mapa deixa de separar os atalhos (a conta ficaria lenta) e mostra todas; a linha embaixo do mapa avisa.
 
-O que o mapa ainda não faz: pintar o que a branch mudou, e descer até método e campo. A primeira é a próxima entrega.
+Sobre o destaque da branch, três coisas para não ler errado:
+
+1. **É informação, não gate.** O G3 continua olhando só dependência proibida, ciclo novo e limiar. Tipo novo e ligação nova não reprovam ninguém.
+2. **Tipo que mudou de namespace aparece como novo** no lugar novo e conta como removido no antigo.
+3. **Tipo gerado por ferramenta fica de fora**, dos dois lados: o nome dele pode mudar de um build para o outro.
+
+No `arquitetura.json`, os campos são `novo` e `usaNovo` em cada tipo, e `tiposNovos`, `tiposRemovidos`, `ligacoesEntreTiposNovas` e `ligacoesEntreTiposRemovidas` em `comparacao`. Se o commit base foi calculado por uma versão do prumo anterior ao campo `usa`, a comparação de estrutura não é feita e o mapa sai sem o destaque; apagar o cache da linha de base resolve.
+
+O que o mapa ainda não faz: descer até método e campo.
 
 **Corrida antiga.** O mapa usa o campo `usa` de cada tipo, que o `arquitetura.json` passou a ter nesta versão. Relatório refeito (`prumo relatorio <pasta>`) de uma corrida gravada antes disso sai com o grafo fixo, sem o mapa. Para ter o mapa, rode a corrida de novo.
 
@@ -188,6 +197,7 @@ Há também `instabilidade`, `distancia` e `zona` sem o sufixo. São os mesmos c
 |---|---|---|
 | `ca` | quantos tipos do produto usam este | alto: é um tipo central; teste e revisão rendem mais aqui |
 | `ce` | quantos tipos este usa | acima de 50: depende de coisas demais |
+| `novo`, `usaNovo` | só com comparação: o tipo não existia no commit base; e, dos que ele usa, os que não usava | informam o mapa de dependência; nenhum gate lê |
 | `usa` | os tipos **do produto** que este usa, pelo `nome` com que aparecem na lista de tipos | é a ligação mais fina do arquivo: as de namespace e de assembly são esta, agrupada. O mapa de dependência nasce daqui |
 | `gruposDeCoesao` | em quantos grupos os métodos se dividem, sem campo nem chamada em comum entre os grupos | 1 é o normal; 2 ou mais: a classe junta coisas que não conversam e pode ser dividida nesses grupos |
 | `lcom`, `lcomHs` | falta de coesão, nas duas fórmulas clássicas | `lcom` acima de 0,8 em classe com mais de 10 campos e 10 métodos. Vazio (`null`): a classe não tem campo declarado, e a conta não se aplica |
