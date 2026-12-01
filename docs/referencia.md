@@ -31,7 +31,10 @@ python -m prumo executar [--repo <pasta>] [--so <etapa>] [--saida <pasta>] [--ma
 python -m prumo executar --perfil <nome> [--ref <branch|tag>] [--repo <url|caminho>] [--so <etapa>] [--manter-clone]
 python -m prumo plano    --perfil <nome>
 python -m prumo gancho   --instalar <caminho do repo>
+python -m prumo doutor   [--repo <pasta>]
 ```
+
+`doutor` confere se a máquina está pronta e diz o que falta, sem rodar nada: [`doutor.md`](doutor.md).
 
 **Duas formas de rodar.**
 

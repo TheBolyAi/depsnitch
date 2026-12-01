@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import (brutos, configuracao, correcao, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base,
+from . import (brutos, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base,
                proveniencia, relatorio)
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel,
                      permitir_no_ambiente, repositorio_local)
@@ -325,6 +325,12 @@ def cmd_gancho(args) -> int:
     return 0
 
 
+def cmd_doutor(args) -> int:
+    itens = doutor.conferir(Path(args.repo or ".").resolve())
+    print(doutor.texto(itens))
+    return doutor.codigo(itens)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(prog="prumo", description="Analise de solucao contra clone limpo.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -343,6 +349,10 @@ def main() -> int:
     b.add_argument("--historico", action="store_true",
                    help="sem --perfil: grava o ponto desta corrida em prumo-historico.json, no repositorio (docs/arquitetura.md)")
     b.set_defaults(fn=cmd_executar)
+
+    d = sub.add_parser("doutor", help="confere se a maquina esta pronta para rodar, e diz o que falta")
+    d.add_argument("--repo", help="pasta do repositorio a conferir (padrao: a atual)")
+    d.set_defaults(fn=cmd_doutor)
 
     c = sub.add_parser("gancho", help="instala o pre-push num repositorio alvo")
     c.add_argument("--instalar", required=True, metavar="CAMINHO")

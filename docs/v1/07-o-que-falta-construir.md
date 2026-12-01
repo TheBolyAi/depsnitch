@@ -31,7 +31,7 @@ O item 3 está pela metade e **parado desde 26/11**, por decisão de rumo: a tri
 | 3 | **JSON da corrida** (`envelope.json`): o HTML gerado a partir do JSON, com "o que não foi olhado" antes dos números | grande | não | AB#10811 |
 | 5 | **Imagem do prumo:** ferramentas como programas dentro dela, SDK e runtimes com versão fixa | grande | registro de imagens | AB#10824 |
 | 6 | **Base de vulnerabilidades local:** `prumo atualizar` e o volume `prumo-bases` | médio | não, mas foi desenhado em cima da imagem (item 5) | AB#10825 |
-| 7 | **Lançador e `prumo doutor`** para a máquina do dev | pequeno | o lançador chama a imagem (item 5); o `prumo doutor` não depende dela | AB#10826 |
+| 7 | **Lançador** para a máquina do dev. O `prumo doutor` já existe, para o jeito de rodar de hoje (AB#10925, aguardando merge) | pequeno | o lançador chama a imagem (item 5) | AB#10826 |
 | 8 | **Piloto local em contêiner:** um produto, com o resultado comparado ao de hoje | pequeno | um dev com Docker Engine no WSL2 ou Podman | AB#10827 |
 | 9 | **Esteira:** modelo de pipeline, instalação do runner, namespace, volume e CronJob | médio | cluster, rede e token do runner | AB#10828 |
 | 10 | **Piloto na esteira:** um produto, primeiro só mostrando, depois barrando | pequeno | as respostas da página 5 | AB#10829 |
