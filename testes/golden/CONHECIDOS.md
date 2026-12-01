@@ -1099,3 +1099,13 @@ Visto num produto real: 15.455 achados de código, 60 deles de segurança, 38% e
 | grupo com mais de 30 ocorrências | todas no HTML | as 30 primeiras; as outras compactadas, a um clique |
 
 Os cenários gravados não têm grupo com mais de 30 ocorrências. Cenário com achado de código ganha o cartão do topo: é diferença esperada no texto, não nos números.
+
+### Aba Dependências por pacote (2026-12-01, AB#10949)
+
+Visto num produto real: 163 achados na aba eram 30 pacotes; um só pacote do front tinha 20 avisos.
+
+| o quê | antes | depois |
+|---|---|---|
+| topo da aba Dependências | a barra de filtro | antes dela, o cartão "Por pacote": números e uma linha por pacote numa versão |
+
+Nenhum achado muda. Cenário com achado de dependência ganha o cartão: diferença esperada no texto, não nos números dos achados.

@@ -28,7 +28,7 @@ from collections import Counter, OrderedDict
 from datetime import datetime
 from pathlib import Path
 
-from . import ajuda, alcance, correcao, relatorio_arquitetura, relatorio_sbom, relatorio_testes
+from . import ajuda, alcance, correcao, relatorio_arquitetura, relatorio_dependencias, relatorio_sbom, relatorio_testes
 from .nucleo import Achado, Estado, Resultado, Severidade
 
 SEVS = ("critica", "alta", "media", "baixa", "info")
@@ -492,6 +492,7 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
     for r in resultados:
         por_cat.setdefault(r.categoria, []).append(r)
     testes_da_corrida = pastas_de_teste(resultados)
+    tem_dependencia = any(a.categoria == "dependencias" for r in resultados for a in r.achados)
     abas = [("geral", "Visão geral", None)] + [(c, ABAS.get(c, c), rs) for c, rs in por_cat.items()]
 
     nav, paineis = [], []
@@ -506,6 +507,8 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
             corpo = _barra_de_ferramentas(cid, bool(testes_da_corrida)) + "".join(_secao_ferramenta(r, repo, commit, testes_da_corrida) for r in rs)
             if cid == "sast":
                 corpo = resumo_do_codigo(rs, testes_da_corrida) + corpo    # o que e seguranca, antes da lista
+            if cid == "dependencias":
+                corpo = relatorio_dependencias.secao(rs) + corpo           # por pacote, antes da lista por aviso
             if cid == "arquitetura":
                 corpo = relatorio_arquitetura.secao(arquitetura) + corpo   # os desenhos antes da lista de achados
             if cid == "testes":
@@ -528,7 +531,7 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
     commit_html = (f"<a href='{_e(url_commit)}' target='_blank' rel='noopener'>{_e(commit)}</a>" if url_commit else _e(commit))
     corpo = f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>prumo · {_e(perfil_nome)} · {_e(commit[:8])}</title><style>{CSS}{relatorio_arquitetura.CSS if arquitetura else ''}{relatorio_testes.CSS if testes else ''}{relatorio_sbom.CSS if sbom else ''}</style></head><body>
+<title>prumo · {_e(perfil_nome)} · {_e(commit[:8])}</title><style>{CSS}{relatorio_arquitetura.CSS if arquitetura else ''}{relatorio_testes.CSS if testes else ''}{relatorio_sbom.CSS if sbom else ''}{relatorio_dependencias.CSS if tem_dependencia else ''}</style></head><body>
 <header class="cab"><div class="cab-in">
 <p class="sobre">prumo · verificação do processo</p>
 <h1>{_e(perfil_nome)}</h1>
@@ -547,7 +550,7 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
 <footer>Relatório de diagnóstico: mostra tudo o que existe hoje, não só o que mudou. Só os gates bloqueiam o merge;
 o resto é aviso. Segredo encontrado não se resolve removendo do código: a credencial precisa ser rotacionada.</footer>
 <div id="dica" role="tooltip" hidden></div>
-<script>{JS}{relatorio_arquitetura.JS if arquitetura else ''}{relatorio_sbom.JS if sbom else ''}</script></body></html>"""
+<script>{JS}{relatorio_arquitetura.JS if arquitetura else ''}{relatorio_sbom.JS if sbom else ''}{relatorio_dependencias.JS if tem_dependencia else ''}</script></body></html>"""
     destino.parent.mkdir(parents=True, exist_ok=True)
     destino.write_text(corpo, encoding="utf-8")
     return destino

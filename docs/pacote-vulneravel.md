@@ -130,3 +130,28 @@ Aviso que o `dotnet list` já listou não aparece duas vezes.
 **O comando mostra `<caminho do .csproj>`.** Ou o achado veio do OSV (ver "O achado que diz 'aviso do OSV, lido do SBOM'"), ou o prumo não achou um `.csproj` com o nome do projeto. Troque pelo caminho do seu `.csproj`.
 
 **A contagem de achados subiu sem eu mexer em nada.** A partir desta versão do prumo, o aviso que só o OSV conhece também vira achado. E a base de avisos cresce todo dia: pacote que ontem estava limpo pode ter aviso hoje.
+
+## A tabela "Por pacote"
+
+**Para que serve.** A lista de achados da aba Dependências é por **aviso**: o mesmo pacote aparece uma vez para cada aviso, e de novo em cada arquivo de dependência. Quem vai corrigir pensa por **pacote**: "o que eu atualizo?". A aba abre com o cartão **Por pacote**, que junta.
+
+**O que aparece.**
+
+| parte | o que diz |
+|---|---|
+| os números | pacotes com aviso; avisos diferentes; pacotes com aviso crítico ou alto; quantos já vêm com a versão para atualizar |
+| uma linha por pacote **numa versão** | quantos avisos diferentes ele tem, o mais grave, a versão para atualizar (quando a corrida conhece) e onde ele está |
+
+O mais grave vem primeiro; no empate, quem tem mais avisos.
+
+**Como ler.**
+
+- **Avisos** conta avisos diferentes. O mesmo aviso em dois arquivos de dependência conta uma vez.
+- **Duas versões do mesmo pacote são duas linhas.** A correção de cada uma pode ser outra, e elas costumam estar em lugares diferentes.
+- **Atualizar para** aparece quando a corrida conhece a versão: hoje, nos pacotes .NET (é a mesma da linha do achado, a maior entre todos os avisos do pacote). Nos pacotes do front a coluna manda abrir os avisos: cada aviso, na lista de baixo, tem o link que diz a partir de que versão está corrigido.
+- **Onde está** mostra o arquivo de dependência (ou "2 arquivos"; passe o mouse para ver quais). "direto" ou "transitivo" só aparece quando a corrida tem essa informação.
+- Achado que não diz de que pacote é fica fora da tabela, e uma linha embaixo diz quantos são.
+
+**Como usar.** Comece pela primeira linha. Atualizar um pacote costuma resolver todos os avisos dele de uma vez: num produto real, um pacote do front tinha 20 avisos. Para achar um pacote ou um aviso, use a busca do cartão.
+
+A tabela não muda achado nem gate: é outra forma de ver a mesma lista.
