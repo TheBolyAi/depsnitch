@@ -182,7 +182,18 @@ def test_dois_avisos_no_mesmo_pacote_o_comando_usa_a_maior_versao():
     assert (um.dados["corrige"], um.dados["atualizarPara"]) == ("1.10.2", "1.11.4")
     assert (dois.dados["corrige"], dois.dados["atualizarPara"]) == ("1.11.4", "1.11.4")
     assert "Outro aviso do mesmo pacote pede a 1.11.4." in um.detalhe and "--version 1.11.4" in um.detalhe
-    assert outro_projeto.dados["atualizarPara"] == "1.10.2"              # la so ha um aviso: a conta e por projeto
+    # no outro projeto o dotnet list so listou um aviso, mas o osv conhece os dois para esta versao: o comando e o mesmo
+    assert (outro_projeto.dados["corrige"], outro_projeto.dados["atualizarPara"]) == ("1.10.2", "1.11.4")
+
+
+def test_o_comando_do_achado_do_dotnet_list_conta_o_aviso_que_so_o_osv_ve():
+    """Medido no piloto em 30/11: o aviso listado corrigia na 15.1.1, e dois que so o osv via pediam a 15.1.4."""
+    a = achado("Loja.Mapa", "12.0.1", "GHSA-aaaa-aaaa-aaaa")
+    tabela = C.tabela_do_osv(osv(("Loja.Mapa", "12.0.1", [aviso("GHSA-aaaa-aaaa-aaaa", "Loja.Mapa", ("0", "15.1.1")),
+                                                          aviso("GHSA-so-no-osv", "Loja.Mapa", ("0", "15.1.4"))])))
+    C.marcar([a], tabela)
+    assert (a.dados["corrige"], a.dados["atualizarPara"]) == ("15.1.1", "15.1.4")
+    assert C.maior_que_corrige(tabela, "loja.mapa", "12.0.1") == "15.1.4" and C.maior_que_corrige(tabela, "Loja.Mapa", "9.9.9") == ""
 
 
 def test_aviso_que_o_osv_nao_conhece_deixa_o_achado_como_estava():
@@ -213,15 +224,42 @@ def test_o_comando_poe_aspas_em_caminho_com_espaco_e_avisa_quando_nao_achou_o_cs
     assert C.comando({**d, "csproj": ""}) == "dotnet add <caminho do .csproj> package Loja.Json --version 13.0.1"
 
 
-def test_o_que_o_osv_viu_e_o_dotnet_list_nao_listou():
-    dados = osv(("Loja.Json", "12.0.1", [aviso("GHSA-aaaa-bbbb-cccc", "Loja.Json", ("0", "13.0.1")),
-                                         aviso("GHSA-so-no-osv", "Loja.Json", ("0", "13.0.2"))]),
+def test_aviso_que_so_o_osv_ve_vira_achado_e_o_que_o_dotnet_list_listou_nao_duplica():
+    """ADR-0033. O do Loja.Banco esta listado pelo apelido: nao entra de novo."""
+    so_osv = aviso("GHSA-so-no-osv", "Loja.Json", ("0", "13.0.2"))
+    so_osv.update(summary="Estouro de pilha ao ler JSON muito aninhado", database_specific={"severity": "HIGH"})
+    dados = osv(("Loja.Json", "12.0.1", [aviso("GHSA-aaaa-bbbb-cccc", "Loja.Json", ("0", "13.0.1")), so_osv]),
                 ("Loja.Banco", "7.0.4", [aviso("GHSA-xxxx-xxxx-xxxx", "Loja.Banco", ("0", "7.0.7"), apelidos=["GHSA-dddd-eeee-ffff"])]),
                 ("Loja.Mapa", "12.0.1", [aviso("GHSA-mapa-mapa-mapa", "Loja.Mapa", ("0", "15.1.1"))]))
     listados = [achado("Loja.Json", "12.0.1", "GHSA-aaaa-bbbb-cccc"), achado("Loja.Banco", "7.0.4", "GHSA-dddd-eeee-ffff")]
-    # o do Loja.Banco esta listado pelo apelido; sobram os dois que o dotnet list nao trouxe, em ordem de pacote
-    assert C.so_no_osv(listados, dados) == ["Loja.Json 12.0.1 (GHSA-so-no-osv)", "Loja.Mapa 12.0.1 (GHSA-mapa-mapa-mapa)"]
+    novos = C.so_no_osv(listados, dados)
+    assert [(a.titulo, a.regra, a.severidade) for a in novos] == [
+        ("Loja.Json 12.0.1 — GHSA-so-no-osv", "GHSA-so-no-osv", Severidade.ALTA),
+        ("Loja.Mapa 12.0.1 — GHSA-mapa-mapa-mapa", "GHSA-mapa-mapa-mapa", Severidade.MEDIA)]      # sem rotulo: media
+    assert all(a.ferramenta == "osv-scanner" and a.categoria == "dependencias" and a.arquivo == "" for a in novos)
+    assert novos[0].dados == {"pacote": "Loja.Json", "versao": "12.0.1", "aviso": "GHSA-so-no-osv", "fonte": "osv",
+                              "corrige": "13.0.2", "atualizarPara": "13.0.2", "resumo": "Estouro de pilha ao ler JSON muito aninhado"}
+    assert novos[0].detalhe == ("Em uso: 12.0.1 (aviso do OSV, lido do SBOM; o dotnet list não listou). Corrige na 13.0.2. "
+                                "Atualizar: dotnet add <caminho do .csproj> package Loja.Json --version 13.0.2 "
+                                "Estouro de pilha ao ler JSON muito aninhado")
     assert C.so_no_osv(listados, {"results": []}) == []
+
+
+def test_o_comando_do_aviso_do_osv_usa_a_maior_versao_entre_todos_os_avisos_do_pacote():
+    """O aviso listado pede a 13.0.5; o que so o osv ve pede a 13.0.2. Um comando so: 13.0.5."""
+    dados = osv(("Loja.Json", "12.0.1", [aviso("GHSA-aaaa-bbbb-cccc", "Loja.Json", ("0", "13.0.5")),
+                                         aviso("GHSA-so-no-osv", "Loja.Json", ("0", "13.0.2"))]))
+    novo, = C.so_no_osv([achado("Loja.Json", "12.0.1", "GHSA-aaaa-bbbb-cccc")], dados)
+    assert (novo.dados["corrige"], novo.dados["atualizarPara"]) == ("13.0.2", "13.0.5")
+    assert "Outro aviso do mesmo pacote pede a 13.0.5." in novo.detalhe
+
+
+def test_aviso_do_osv_sem_versao_corrigida_e_de_outro_ecossistema():
+    sem = osv(("Loja.Velho", "1.0.0", [aviso("GHSA-aaaa-bbbb-cccc", "Loja.Velho", ("0", None))]))
+    novo, = C.so_no_osv([], sem)
+    assert novo.dados["corrige"] == "" and novo.dados["atualizarPara"] == "" and "não publicou versão que corrige" in novo.detalhe
+    sem["results"][0]["packages"][0]["package"]["ecosystem"] = "npm"
+    assert C.so_no_osv([], sem) == []
 
 
 # ------------------------------------------------------------------ a consulta
@@ -263,18 +301,21 @@ DADOS = osv(("Loja.Json", "12.0.1", [aviso("GHSA-aaaa-bbbb-cccc", "Loja.Json", (
             ("Loja.Mapa", "12.0.1", [aviso("GHSA-mapa-mapa-mapa", "Loja.Mapa", ("0", "15.1.1"))]))
 
 
-def test_aplicar_enriquece_sem_mudar_estado_severidade_nem_quantidade(tmp_path, monkeypatch):
+def test_aplicar_enriquece_o_que_o_dotnet_list_listou_e_acrescenta_o_que_so_o_osv_ve(tmp_path, monkeypatch):
     (tmp_path / C.SBOM).write_text("{}", encoding="utf-8")
     monkeypatch.setattr(C, "consultar", lambda pasta, timeout=600: (DADOS, ""))
     resultados = _corrida()
     etapa = resultados[1]
     antes = [(a.titulo, a.severidade, a.arquivo, a.regra) for a in etapa.achados]
     obs = C.aplicar(resultados, tmp_path, {})
-    assert obs == ("Versão que corrige: consultada no OSV a partir do SBOM; 1 de 2 achado(s) com versão corrigida. "
-                   "O OSV tem 1 aviso(s) que o dotnet list não listou: Loja.Mapa 12.0.1 (GHSA-mapa-mapa-mapa).")
+    assert obs == ("Conferência no OSV, a partir do SBOM: 1 de 2 achado(s) do dotnet list com versão que corrige. "
+                   "1 aviso(s) que o dotnet list não listou entraram como achado, com a regra do aviso.")
     assert etapa.mensagem == "1 projeto(s) conferido(s): Loja.Api. " + obs
-    assert etapa.estado is Estado.OK and [(a.titulo, a.severidade, a.arquivo, a.regra) for a in etapa.achados] == antes
+    # os dois do dotnet list continuam iguais, na frente; o do osv entra no fim
+    assert etapa.estado is Estado.OK and [(a.titulo, a.severidade, a.arquivo, a.regra) for a in etapa.achados[:2]] == antes
     assert etapa.achados[0].dados["corrige"] == "13.0.1" and "corrige" not in etapa.achados[1].dados
+    assert [(a.titulo, a.ferramenta) for a in etapa.achados[2:]] == [("Loja.Mapa 12.0.1 — GHSA-mapa-mapa-mapa", "osv-scanner")]
+    assert resultados[0].achados == []                                   # as outras etapas nao sao tocadas
 
 
 def test_sem_sbom_ou_sem_consulta_o_achado_sai_como_hoje_e_a_etapa_diz_o_motivo(tmp_path, monkeypatch):
@@ -283,16 +324,40 @@ def test_sem_sbom_ou_sem_consulta_o_achado_sai_como_hoje_e_a_etapa_diz_o_motivo(
     (tmp_path / C.SBOM).write_text("{}", encoding="utf-8")
     monkeypatch.setattr(C, "consultar", lambda pasta, timeout=600: (None, "o Docker não está disponível (daemon parado)"))
     outra = _corrida()
-    assert C.aplicar(outra, tmp_path, {}) == "Versão que corrige: não consultada, porque o Docker não está disponível (daemon parado)."
+    assert C.aplicar(outra, tmp_path, {}) == "Conferência no OSV: não foi feita, porque o Docker não está disponível (daemon parado)."
     assert all("corrige" not in a.dados and a.detalhe == "" for r in (resultados[1], outra[1]) for a in r.achados)
+    assert len(resultados[1].achados) == len(outra[1].achados) == 2
 
 
-def test_sem_pacote_vulneravel_nao_ha_consulta_nem_observacao(tmp_path, monkeypatch):
+def test_etapa_sem_achado_tambem_e_conferida_e_ganha_o_que_so_o_osv_ve(tmp_path, monkeypatch):
+    (tmp_path / C.SBOM).write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(C, "consultar", lambda pasta, timeout=600: (DADOS, ""))
+    limpa = [Resultado("dotnet-vulnerable", "dependencias", Estado.OK, 1.0, "1 projeto(s) conferido(s): Loja.Api")]
+    obs = C.aplicar(limpa, tmp_path, {})
+    assert obs.startswith("Conferência no OSV, a partir do SBOM: 0 de 0 achado(s)") and "2 aviso(s)" in obs
+    assert [a.regra for a in limpa[0].achados] == ["GHSA-aaaa-bbbb-cccc", "GHSA-mapa-mapa-mapa"]
+
+
+def test_etapa_limpa_e_osv_limpo_nao_ganham_observacao(tmp_path, monkeypatch):
+    (tmp_path / C.SBOM).write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(C, "consultar", lambda pasta, timeout=600: ({"results": []}, ""))
+    limpa = [Resultado("dotnet-vulnerable", "dependencias", Estado.OK, 1.0, "1 projeto(s) conferido(s): Loja.Api")]
+    assert C.aplicar(limpa, tmp_path, {}) == "" and limpa[0].mensagem == "1 projeto(s) conferido(s): Loja.Api" and limpa[0].achados == []
+
+
+def test_etapa_que_nao_executou_ou_que_nao_existe_nao_e_conferida(tmp_path, monkeypatch):
+    """Etapa que falhou nao pode ganhar achado: pareceria que ela leu o produto."""
     monkeypatch.setattr(C, "consultar", lambda *a, **kw: pytest.fail("não era para consultar"))
     (tmp_path / C.SBOM).write_text("{}", encoding="utf-8")
-    limpo = [Resultado("dotnet-vulnerable", "dependencias", Estado.OK, 1.0, "1 projeto(s) conferido(s): Loja.Api")]
-    assert C.aplicar(limpo, tmp_path, {}) == "" and limpo[0].mensagem == "1 projeto(s) conferido(s): Loja.Api"
+    for estado in (Estado.FALHOU, Estado.PULADA, Estado.TIMEOUT):
+        r = [Resultado("dotnet-vulnerable", "dependencias", estado, 1.0, "motivo")]
+        assert C.aplicar(r, tmp_path, {}) == "" and r[0].mensagem == "motivo" and r[0].achados == []
     assert C.aplicar([Resultado("dotnet-test", "testes", Estado.OK)], tmp_path, {}) == ""
+
+
+def test_sem_sbom_e_sem_achado_nao_ha_o_que_dizer(tmp_path):
+    limpa = [Resultado("dotnet-vulnerable", "dependencias", Estado.OK, 1.0, "1 projeto(s) conferido(s): Loja.Api")]
+    assert C.aplicar(limpa, tmp_path, {}) == "" and limpa[0].mensagem == "1 projeto(s) conferido(s): Loja.Api"
 
 
 # ------------------------------------------------------------------ no relatorio
@@ -333,3 +398,16 @@ def test_o_bloco_escapa_o_que_vem_da_ferramenta_e_nao_carrega_recurso_externo():
     html = R._correcao_html(a)
     assert "Loja&lt;b&gt;" in html and "P&lt;script&gt;" in html and "<script" not in html and "a&#x27;b/P.csproj" in html
     assert "http" not in html and "<a " not in html and "<img" not in html
+
+
+def test_o_achado_que_veio_do_osv_diz_de_onde_veio_e_nao_inventa_projeto():
+    so_osv = aviso("GHSA-so-no-osv", "Loja.Json", ("0", "13.0.2"))
+    so_osv["summary"] = "Estouro de pilha <ao> ler JSON"
+    novo, = C.so_no_osv([], osv(("Loja.Json", "12.0.1", [so_osv])))
+    html = R._linha(novo, "", "", False)
+    assert "<b>Loja.Json</b> · em uso <b>12.0.1</b> · aviso do OSV, lido do SBOM" in html and "referência" not in html
+    assert "<code>dotnet add &lt;caminho do .csproj&gt; package Loja.Json --version 13.0.2</code>" in html
+    assert "O <code>dotnet list</code> não listou este aviso." in html and "Estouro de pilha &lt;ao&gt; ler JSON" in html
+    assert "class='det'" not in html
+    grupo = R._grupo_html("GHSA-so-no-osv", [novo], "", "")
+    assert "href='https://github.com/advisories/GHSA-so-no-osv'" in grupo and "class='ajuda'" in grupo     # link do aviso e a ajuda de pacote

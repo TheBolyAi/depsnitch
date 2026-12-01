@@ -820,3 +820,20 @@ mudar nenhum golden, e a suíte confirmou.
 
 **O que não pode mudar:** quantidade, título, severidade, arquivo e regra dos achados; o resultado dos gates; a
 impressão digital do achado no envelope (ela não usa o detalhe).
+
+### Aviso que só o OSV vê vira achado (2026-11-30, AB#10922, ADR-0033)
+
+Decisão do Daniel depois de ver a entrega anterior ("sim, devem"). Muda um item do "não pode mudar" acima: a
+**quantidade** de achados da etapa `dependencias-dotnet`.
+
+| o quê | antes | depois |
+|---|---|---|
+| aviso de NuGet que o OSV vê no SBOM e o `dotnet list` não listou | uma linha na observação da etapa | um achado da etapa, ferramenta `osv-scanner`, regra = identificador do aviso |
+| etapa `dependencias-dotnet` sem achado, com `sbom` na corrida | não era conferida no OSV | é conferida |
+| comando de um achado do `dotnet list` | maior versão entre os avisos listados no projeto | maior versão entre todos os avisos que o OSV conhece para o pacote naquela versão |
+| observação da etapa | "Versão que corrige: consultada..." | "Conferência no OSV, a partir do SBOM: ..." |
+
+Medido no piloto: 61 achados viraram 66. O veredito não muda: nenhum gate lê achado de dependência.
+
+**Continua sem poder mudar:** título, severidade, arquivo e regra dos achados do `dotnet list`; os golden (a
+conferência fica no `__main__`, fora dos cenários).

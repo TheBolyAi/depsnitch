@@ -4,8 +4,8 @@ O `dotnet list package --vulnerable` diz o pacote, a versao em uso e o aviso, ma
 Quem sabe e a base do OSV. O prumo ja gera o SBOM da solution; aqui o osv-scanner le esse SBOM e, de cada
 aviso, sai a versao que corrige.
 
-O osv SO ENRIQUECE os achados do `dotnet list`: nao cria achado, nao muda contagem nem gate. O que ele ve e o
-`dotnet list` nao listou vira observacao da etapa.
+O que o `dotnet list` ja listou, o osv so enriquece. O aviso que o osv ve e o `dotnet list` nao listou vira
+achado da mesma etapa, marcado como vindo do OSV (AB#10922, ADR-0033). Nenhum gate le achado de dependencia.
 
 As funcoes de cima sao puras (sem Docker, sem rede); `aplicar` e a unica que roda ferramenta.
 """
@@ -14,9 +14,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .nucleo import Achado, Resultado, docker_disponivel, ler_json, rodar_container
+from . import ferramentas
+from .nucleo import Achado, Estado, Resultado, docker_disponivel, ler_json, rodar_container
 
-IMG_OSV = "ghcr.io/google/osv-scanner:v1.9.1"      # a mesma da etapa `dependencias`
+IMG_OSV = ferramentas.IMG_OSV                      # a mesma da etapa `dependencias`
 SBOM = "sbom-dotnet.json"
 FERRAMENTA = "dotnet-vulnerable"
 CENTRAL = "Directory.Packages.props"
@@ -111,8 +112,11 @@ def texto(dados: dict) -> str:
     """A correcao em uma frase, para o `envelope.json` e para quem le sem o HTML."""
     if "corrige" not in dados:
         return ""
-    usa = f"Em uso: {dados['versao']} (referência {'direta' if dados.get('direto') else 'transitiva'}"
-    usa += f", projeto {dados['projeto']})." if dados.get("projeto") else ")."
+    if dados.get("fonte") == "osv":
+        usa = f"Em uso: {dados['versao']} (aviso do OSV, lido do SBOM; o dotnet list não listou)."
+    else:
+        usa = f"Em uso: {dados['versao']} (referência {'direta' if dados.get('direto') else 'transitiva'}"
+        usa += f", projeto {dados['projeto']})." if dados.get("projeto") else ")."
     if not dados["corrige"]:
         return usa + " O aviso não publicou versão que corrige."
     frase = usa + f" Corrige na {dados['corrige']}."
@@ -124,11 +128,19 @@ def texto(dados: dict) -> str:
     return frase + f" Atualizar: {comando(dados)}"
 
 
+def maior_que_corrige(tabela: dict, pacote: str, versao: str) -> str:
+    """A maior versao que corrige entre TODOS os avisos que o osv conhece para este pacote nesta versao.
+
+    E a versao do comando: um comando so resolve todos, inclusive o aviso que o `dotnet list` nao listou.
+    """
+    corrigidas = [c for c in tabela.get((pacote.lower(), versao), {}).values() if c]
+    return max(corrigidas, key=ordem) if corrigidas else ""
+
+
 def marcar(achados: list[Achado], tabela: dict) -> tuple[int, int]:
     """Poe a versao que corrige em cada achado do `dotnet list` que o osv conhece. Devolve (com versao, conhecidos).
 
-    Com mais de um aviso no mesmo pacote do mesmo projeto, `atualizarPara` e a maior das versoes que corrigem:
-    um comando so resolve todos.
+    `corrige` e a versao que corrige o aviso do achado; `atualizarPara` e a do comando (ver `maior_que_corrige`).
     """
     conhecidos = []
     for a in achados:
@@ -137,38 +149,40 @@ def marcar(achados: list[Achado], tabela: dict) -> tuple[int, int]:
         if avisos is None or d.get("aviso") not in avisos:
             continue
         d["corrige"] = avisos[d["aviso"]]
-        conhecidos.append(a)
-    maior: dict = {}
-    for a in conhecidos:
-        d = a.dados
-        chave = (d.get("projeto"), d["pacote"].lower(), d["versao"])
-        if d["corrige"] and (chave not in maior or ordem(d["corrige"]) > ordem(maior[chave])):
-            maior[chave] = d["corrige"]
-    for a in conhecidos:
-        d = a.dados
-        d["atualizarPara"] = maior.get((d.get("projeto"), d["pacote"].lower(), d["versao"]), "")
+        d["atualizarPara"] = maior_que_corrige(tabela, d["pacote"], d["versao"]) if d["corrige"] else ""
         a.detalhe = texto(d)
+        conhecidos.append(a)
     return sum(1 for a in conhecidos if a.dados["corrige"]), len(conhecidos)
 
 
-def so_no_osv(achados: list[Achado], dados: dict) -> list[str]:
-    """Avisos de NuGet que o osv viu no SBOM e o `dotnet list` nao listou, como "Pacote versao (aviso)".
+def so_no_osv(achados: list[Achado], dados: dict) -> list[Achado]:
+    """Um achado para cada aviso de NuGet que o osv viu no SBOM e o `dotnet list` nao listou (ADR-0033).
 
-    Um aviso conta como listado se o `dotnet list` o trouxe pelo identificador ou por um apelido dele.
+    Um aviso conta como listado se o `dotnet list` o trouxe pelo identificador ou por um apelido dele: esse nao
+    e duplicado. O SBOM nao diz qual projeto usa o pacote nem se a referencia e direta; o achado nao inventa.
     """
     listados = {((a.dados.get("pacote") or "").lower(), a.dados.get("versao"), a.dados.get("aviso")) for a in achados}
-    fora: dict = {}
+    tabela = tabela_do_osv(dados)
+    novos: dict = {}
     for resultado in (dados or {}).get("results") or []:
         for pacote in resultado.get("packages") or []:
             info = pacote.get("package") or {}
             nome, versao = info.get("name") or "", info.get("version") or ""
-            if (info.get("ecosystem") or "").lower() != "nuget":
+            if (info.get("ecosystem") or "").lower() != "nuget" or not nome:
                 continue
             for aviso in pacote.get("vulnerabilities") or []:
                 nomes = [i for i in [aviso.get("id"), *(aviso.get("aliases") or [])] if i]
-                if nomes and not any((nome.lower(), versao, i) in listados for i in nomes):
-                    fora[(nome.lower(), ordem(versao), nomes[0])] = f"{nome} {versao} ({nomes[0]})"
-    return [fora[k] for k in sorted(fora)]
+                if not nomes or any((nome.lower(), versao, i) in listados for i in nomes):
+                    continue
+                corrige = versao_que_corrige(aviso, nome, versao)
+                d = {"pacote": nome, "versao": versao, "aviso": nomes[0], "fonte": "osv", "corrige": corrige,
+                     "atualizarPara": maior_que_corrige(tabela, nome, versao) if corrige else ""}
+                frase = texto(d)
+                d["resumo"] = (aviso.get("summary") or "").strip()[:300]      # o que o aviso diz, nas palavras dele
+                novos[(nome.lower(), ordem(versao), nomes[0])] = Achado(
+                    "osv-scanner", "dependencias", ferramentas._sev_osv(aviso), f"{nome} {versao} — {nomes[0]}",
+                    regra=nomes[0], detalhe=f"{frase} {d['resumo']}".strip(), dados=d)
+    return [novos[k] for k in sorted(novos)]
 
 
 # --------------------------------------------------------------------------- a consulta
@@ -190,27 +204,32 @@ def consultar(pasta_do_sbom: Path, timeout: int = 600) -> tuple[dict | None, str
 
 
 def aplicar(resultados: list[Resultado], saida: Path, perfil: dict) -> str:
-    """Enriquece os achados do `dotnet list` da corrida. Devolve a observacao (tambem posta na etapa), ou "".
+    """Confere no OSV os pacotes da corrida. Devolve a observacao (tambem posta na etapa), ou "".
 
-    Nunca muda estado, severidade nem quantidade de achados: so `dados`, `detalhe` e a observacao da etapa.
+    O achado do `dotnet list` so ganha `dados` e `detalhe`: titulo, severidade e regra nao mudam. O aviso que so
+    o osv ve entra como achado novo, no fim da lista da mesma etapa. So vale para etapa que executou.
     """
     etapa = next((r for r in resultados if r.ferramenta == FERRAMENTA), None)
-    achados = [a for a in (etapa.achados if etapa else []) if a.dados.get("pacote")]
-    if not achados:
+    if etapa is None or etapa.estado is not Estado.OK:
         return ""
+    achados = [a for a in etapa.achados if a.dados.get("pacote")]
     if not (saida / SBOM).exists():
+        if not achados:
+            return ""
         obs = "Versão que corrige: não consultada, porque a etapa sbom não rodou nesta corrida."
     else:
         dados, motivo = consultar(saida, perfil.get("timeouts", {}).get("dependencias", 600))
         if dados is None:
-            obs = f"Versão que corrige: não consultada, porque {motivo}."
+            obs = f"Conferência no OSV: não foi feita, porque {motivo}."
         else:
             com_versao, _ = marcar(achados, tabela_do_osv(dados))
-            obs = (f"Versão que corrige: consultada no OSV a partir do SBOM; {com_versao} de {len(achados)} "
-                   "achado(s) com versão corrigida.")
-            fora = so_no_osv(achados, dados)
-            if fora:
-                obs += (f" O OSV tem {len(fora)} aviso(s) que o dotnet list não listou: {', '.join(fora[:8])}"
-                        + (f" e mais {len(fora) - 8}" if len(fora) > 8 else "") + ".")
+            novos = so_no_osv(achados, dados)
+            etapa.achados.extend(novos)
+            if not achados and not novos:
+                return ""
+            obs = (f"Conferência no OSV, a partir do SBOM: {com_versao} de {len(achados)} achado(s) do dotnet list "
+                   "com versão que corrige.")
+            if novos:
+                obs += f" {len(novos)} aviso(s) que o dotnet list não listou entraram como achado, com a regra do aviso."
     etapa.mensagem = f"{etapa.mensagem.rstrip('. ')}. {obs}" if etapa.mensagem else obs
     return obs

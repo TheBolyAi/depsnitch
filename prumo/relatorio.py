@@ -162,7 +162,9 @@ def _correcao_html(a: Achado) -> str:
     d = a.dados
     if "corrige" not in d:
         return ""
-    onde = f"referência {'direta' if d.get('direto') else 'transitiva'}" + (f" em {_e(d['projeto'])}" if d.get("projeto") else "")
+    do_osv = d.get("fonte") == "osv"
+    onde = "aviso do OSV, lido do SBOM" if do_osv else (
+        f"referência {'direta' if d.get('direto') else 'transitiva'}" + (f" em {_e(d['projeto'])}" if d.get("projeto") else ""))
     cab = f"<b>{_e(d['pacote'])}</b> · em uso <b>{_e(d['versao'])}</b> · {onde}"
     if not d["corrige"]:
         return f"<div class='corr'><p>{cab}</p><p class='corr-sem'>O aviso não publicou versão que corrige. Abra o aviso e veja a alternativa indicada.</p></div>"
@@ -176,8 +178,15 @@ def _correcao_html(a: Achado) -> str:
     else:
         como = (f"<p class='corr-cmd'><code>{_e(cmd)}</code>"
                 f"<button class='copiar-cmd' type='button' data-copiar=\"{_e(cmd)}\" hidden>copiar</button></p>")
-    nota = "" if d.get("direto") else ("<p class='corr-nota'>Este pacote vem por outro pacote. O comando passa a referenciá-lo direto, "
-                                       "na versão corrigida; se preferir, atualize o pacote que o traz.</p>")
+    if do_osv:
+        nota = ("<p class='corr-nota'>O <code>dotnet list</code> não listou este aviso. O SBOM não diz qual projeto usa o pacote: "
+                "ache com <code>dotnet list package --include-transitive</code> e troque o caminho no comando.</p>"
+                + (f"<p class='corr-nota'>{_e(d['resumo'])}</p>" if d.get("resumo") else ""))
+    elif d.get("direto"):
+        nota = ""
+    else:
+        nota = ("<p class='corr-nota'>Este pacote vem por outro pacote. O comando passa a referenciá-lo direto, "
+                "na versão corrigida; se preferir, atualize o pacote que o traz.</p>")
     return f"<div class='corr'><p>{cab}</p>{corrige}{como}{nota}</div>"
 
 

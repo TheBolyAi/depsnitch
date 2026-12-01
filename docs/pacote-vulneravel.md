@@ -45,7 +45,7 @@ O prumo sempre escolhe a **menor** mudança possível. Exemplo: um aviso corrigi
 
 ### "outro aviso do mesmo pacote pede a ..."
 
-O pacote tem mais de um aviso, e cada um corrige numa versão. O comando já usa a maior: um comando só resolve todos.
+O pacote tem mais de um aviso, e cada um corrige numa versão. O comando já usa a maior, contando também os avisos que só o OSV conhece: um comando só resolve todos.
 
 ### Referência transitiva
 
@@ -76,8 +76,8 @@ O prumo não conseguiu consultar a versão. O motivo está na observação da et
 | a observação diz | o que fazer |
 |---|---|
 | "a etapa sbom não rodou nesta corrida" | ponha `sbom` em `etapas` no `.prumo.yml`, ou rode sem `--so` |
-| "o Docker não está disponível" | abra o Docker Desktop e rode de novo |
-| "o osv-scanner não leu o SBOM" | quase sempre é rede. Rode de novo |
+| "Conferência no OSV: não foi feita, porque o Docker não está disponível" | abra o Docker Desktop e rode de novo |
+| "Conferência no OSV: não foi feita, porque o osv-scanner não leu o SBOM" | quase sempre é rede. Rode de novo |
 
 Sem a consulta, o achado continua lá, com o link do aviso. Abra o aviso, procure "Patched versions" e rode `dotnet add <projeto> package <pacote> --version <versão corrigida>`.
 
@@ -87,16 +87,35 @@ O `dotnet list` diz o pacote e o aviso, mas não a versão que corrige. O prumo 
 
 O que sai da sua máquina nessa consulta: nomes e versões de pacotes públicos do NuGet. Nenhum código, nenhum nome de projeto.
 
-## "O OSV tem N aviso(s) que o dotnet list não listou"
+## O achado que diz "aviso do OSV, lido do SBOM"
 
-As duas fontes nem sempre concordam. Quando o OSV conhece um aviso que o `dotnet list` não trouxe, o prumo **não** cria achado: ele lista o pacote, a versão e o aviso na observação da etapa.
+As duas fontes nem sempre concordam. Quando o OSV conhece um aviso que o `dotnet list` não trouxe, o prumo cria um achado para ele, na mesma etapa. A linha fica assim:
 
-Vale olhar: abra `https://github.com/advisories/<identificador>` e veja se o seu uso é afetado.
+```text
+Loja.Mapa · em uso 12.0.1 · aviso do OSV, lido do SBOM
+Corrige na 15.1.4
+dotnet add <caminho do .csproj> package Loja.Mapa --version 15.1.4     [copiar]
+O dotnet list não listou este aviso. O SBOM não diz qual projeto usa o pacote: ...
+```
+
+**Por que existe.** Um aviso que só uma das fontes conhece continua sendo uma falha publicada. Sem esse achado ele ficaria fora do relatório.
+
+**O que muda para você:**
+
+1. O comando vem com `<caminho do .csproj>`, porque o SBOM é do produto inteiro e não diz qual projeto usa o pacote.
+2. Ache o projeto: `dotnet list package --include-transitive` na raiz, e procure o nome do pacote.
+3. Troque `<caminho do .csproj>` pelo caminho desse projeto e rode. Se o pacote aparece em mais de um projeto, rode em cada um.
+4. Daí em diante é igual: testes, commit, prumo de novo.
+
+O título do grupo é o identificador do aviso, com link. A última linha do achado é o resumo do aviso, nas palavras de quem o publicou (em inglês).
+
+Aviso que o `dotnet list` já listou não aparece duas vezes.
 
 ## O que não muda
 
-- A versão que corrige é uma informação a mais. Ela não cria achado, não muda severidade e não muda o resultado de nenhum gate.
-- Sem Docker, sem rede ou sem a etapa `sbom`, a corrida sai igual a antes: só não tem "Corrige na".
+- A conferência no OSV não muda o resultado de nenhum gate: hoje nenhum gate olha achado de dependência.
+- O achado do `dotnet list` continua com o mesmo título e a mesma severidade. Ele só ganha a versão que corrige e o comando.
+- Sem Docker, sem rede ou sem a etapa `sbom`, a corrida sai igual a antes: sem "Corrige na" e sem os achados do OSV. A observação da etapa diz o motivo.
 
 ## Perguntas comuns
 
@@ -106,4 +125,6 @@ Vale olhar: abra `https://github.com/advisories/<identificador>` e veja se o seu
 
 **Posso ignorar um achado?** Hoje não há lista de exceção para pacote vulnerável. Leve o caso para a Arquitetura.
 
-**O comando mostra `<caminho do .csproj>`.** O prumo não achou um `.csproj` com o nome do projeto. Troque pelo caminho do seu `.csproj`.
+**O comando mostra `<caminho do .csproj>`.** Ou o achado veio do OSV (ver "O achado que diz 'aviso do OSV, lido do SBOM'"), ou o prumo não achou um `.csproj` com o nome do projeto. Troque pelo caminho do seu `.csproj`.
+
+**A contagem de achados subiu sem eu mexer em nada.** A partir desta versão do prumo, o aviso que só o OSV conhece também vira achado. E a base de avisos cresce todo dia: pacote que ontem estava limpo pode ter aviso hoje.
