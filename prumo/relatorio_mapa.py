@@ -1,6 +1,6 @@
 """O mapa de dependencia da aba Arquitetura: um grafo so, navegavel, de caixas aninhadas.
 
-Assembly por fora, namespace por dentro. Abre e fecha com clique, tem zoom, arrastar e busca. Selecionar um bloco
+Assembly por fora, namespace dentro dele, classe dentro do namespace. Abre e fecha com clique, tem zoom, arrastar e busca. Selecionar um bloco
 pinta o que ele usa e quem o usa. E a vista que o arquiteto conhece do NDepend, feita com o que a corrida ja
 guarda: as ligacoes entre tipos do `arquitetura.json` (campo `usa` de cada tipo).
 
@@ -24,15 +24,26 @@ def tem_dado(doc: dict) -> bool:
     return bool(tipos) and all("usa" in t for t in tipos)
 
 
+ESPECIE = {"classe": "c", "interface": "i", "enum": "e", "struct": "s", "delegate": "d"}
+
+
+def nome_curto(tipo: dict) -> str:
+    """O nome do tipo sem o namespace na frente: dentro da caixa do namespace, repetir o namespace so ocupa espaco."""
+    nome, ns = tipo["nome"], tipo["namespace"]
+    return nome[len(ns) + 1:] if ns and nome.startswith(ns + ".") else nome
+
+
 def dados(doc: dict) -> dict:
     """O que o navegador precisa para desenhar, o mais enxuto possivel.
 
-    - `nos`: os blocos. Primeiro os assemblies, depois cada namespace dentro do seu assembly (o mesmo namespace
-      em dois assemblies sao dois blocos: e assim que o codigo esta dividido). `p` e o indice do pai (-1 na raiz),
-      `e` a especie (`a` assembly, `n` namespace), `t` o numero de tipos.
-    - `tipos`: um par por tipo, `[bloco onde mora, [indices dos tipos que ele usa]]`. O nome do tipo nao vai:
-      o mapa para no namespace. As ligacoes entre blocos sao contadas no navegador a partir daqui, e por isso o
-      numero bate em qualquer nivel aberto ou fechado.
+    - `nos`: os blocos, em tres niveis. Primeiro os assemblies, depois cada namespace dentro do seu assembly (o
+      mesmo namespace em dois assemblies sao dois blocos: e assim que o codigo esta dividido), depois cada tipo
+      dentro do seu namespace. `p` e o indice do pai (-1 na raiz); `e` a especie (`a` assembly, `n` namespace,
+      `t` tipo); `t` o numero de tipos do bloco. No tipo, `n` e o nome sem o namespace, `k` diz o que ele e
+      (`c` classe, `i` interface, `e` enum, `s` struct, `d` delegate) e `g` marca o que uma ferramenta gerou.
+    - `tipos`: um par por tipo, `[bloco do tipo, [indices dos tipos que ele usa]]`, na mesma ordem dos blocos de
+      tipo. As ligacoes entre blocos sao contadas no navegador a partir daqui, e por isso o numero bate em
+      qualquer nivel aberto ou fechado.
 
     A ordem e sempre a mesma (nome), para o desenho nao depender da ordem da entrada.
     """
@@ -48,10 +59,17 @@ def dados(doc: dict) -> dict:
         conta_grupo[(t["assembly"], t["namespace"])] += 1
     nos = [{"n": a, "p": -1, "e": "a", "t": conta_asm[a]} for a in assemblies] \
         + [{"n": ns, "p": indice_asm[a], "e": "n", "t": conta_grupo[(a, ns)]} for a, ns in grupos]
+    primeiro_tipo = len(nos)
+    for t in tipos:
+        no = {"n": nome_curto(t), "p": indice_grupo[(t["assembly"], t["namespace"])], "e": "t", "t": 1,
+              "k": ESPECIE.get(t.get("especie"), "c")}
+        if t.get("gerado"):
+            no["g"] = 1
+        nos.append(no)
     indice_tipo = {t["nome"]: i for i, t in enumerate(tipos)}
     return {"nos": nos,
-            "tipos": [[indice_grupo[(t["assembly"], t["namespace"])], sorted(indice_tipo[u] for u in t["usa"] if u in indice_tipo)]
-                      for t in tipos]}
+            "tipos": [[primeiro_tipo + i, sorted(indice_tipo[u] for u in t["usa"] if u in indice_tipo)]
+                      for i, t in enumerate(tipos)]}
 
 
 def html_do_mapa(doc: dict) -> str:
@@ -67,7 +85,7 @@ def html_do_mapa(doc: dict) -> str:
         f"<div class='arq-mapa' hidden data-mapa-dados='{bruto}'>"
         "<div class='arq-mapa-ctl'>"
         "<input type='search' class='arq-mapa-busca' placeholder='achar um bloco pelo nome' aria-label='achar um bloco do mapa pelo nome'>"
-        "<button type='button' class='acao' data-mapa='abrir'>abrir tudo</button>"
+        "<button type='button' class='acao' data-mapa='abrir'>abrir os assemblies</button>"
         "<button type='button' class='acao' data-mapa='fechar'>fechar tudo</button>"
         "<span class='arq-mapa-zoom'><button type='button' class='acao' data-mapa='menos' aria-label='afastar'>−</button>"
         "<button type='button' class='acao' data-mapa='mais' aria-label='aproximar'>+</button>"
@@ -84,8 +102,8 @@ def html_do_mapa(doc: dict) -> str:
         "aria-label='Mapa de dependência. As mesmas ligações estão na matriz.'></svg></div>"
         "<p class='arq-nota arq-mapa-estado' aria-live='polite'></p>"
         "<div class='arq-mapa-ficha' hidden></div>"
-        "<p class='arq-nota'>Clique num bloco para selecionar. Dois cliques (ou o sinal <b>▸</b>) abrem um assembly "
-        "e mostram os namespaces dele. Arraste para mover; <b>Ctrl + rolagem</b> para o zoom. No teclado: Enter seleciona, "
+        "<p class='arq-nota'>Clique num bloco para selecionar. Dois cliques (ou o sinal <b>▸</b>) abrem o bloco: o assembly "
+        "mostra os namespaces, o namespace mostra as classes. Arraste para mover; <b>Ctrl + rolagem</b> para o zoom. No teclado: Enter seleciona, "
         "espaço abre e fecha, Esc solta.</p>"
         "</div>")
 
@@ -107,6 +125,8 @@ color:var(--texto);min-width:230px}
 .mp-no.mp-a rect{stroke:var(--primaria);stroke-width:1.6}
 .mp-no.mp-aberto>rect{fill:color-mix(in srgb,var(--texto-sutil) 6%,var(--fundo));stroke-dasharray:none}
 .mp-no text{fill:var(--texto);font-size:12px}.mp-no.mp-a>text,.mp-no.mp-aberto>text{font-weight:700}
+.mp-no.mp-t rect{stroke-dasharray:none;stroke-width:1;rx:3}.mp-no.mp-t text{font-size:11.5px}
+.mp-no.mp-k-i text,.mp-no.mp-k-e text{font-style:italic}.mp-no.mp-gerado{opacity:.55}
 .mp-no .mp-abre{fill:var(--texto-sutil);font-size:14px}.mp-no .mp-qt{fill:var(--texto-sutil);font-size:10px}
 .mp-no:focus-visible>rect{stroke-width:3;stroke:var(--texto)}
 .mp-ar{fill:none;stroke:var(--texto-sutil);opacity:.42}.mp-ar.mp-ciclo{stroke:var(--erro);opacity:.8}
@@ -145,7 +165,7 @@ overflow-wrap:anywhere}
 # ligacoes com posicao. Roda igual no navegador e no Node (os testes a chamam pelo Node).
 NUCLEO_JS = r"""
 var PrumoMapa=(function(){
-var ALT=28,VAO_V=10,VAO_H=70,VAO_H_DENTRO=38,VAO_SUB=16,MARGEM=14,CAB=26,POR_COLUNA=12,POR_LINHA_SOLTOS=4,LETRAS_A=44,LETRAS_N=28,LARGURA_SEM_DOBRA=1600,PROPORCAO=2;
+var ALT=28,VAO_V=10,VAO_H=70,VAO_H_DENTRO=38,VAO_SUB=16,MARGEM=14,CAB=26,POR_COLUNA=12,POR_LINHA_SOLTOS=4,LETRAS_A=44,LETRAS_N=28,LETRAS_T=30,ALT_T=24,MAX_ATALHO=2500,LARGURA_SEM_DOBRA=1600,PROPORCAO=2;
 function criar(d){
   var filhos=[],raizes=[],i;
   for(i=0;i<d.nos.length;i++)filhos.push([]);
@@ -214,6 +234,7 @@ function rotulo(m,i){
   var n=m.d.nos[i],s=n.n;
   // namespace: o fim do nome e o que distingue um do outro; assembly: o comeco
   if(n.e==='n')return s.length<=LETRAS_N?s:'…'+s.slice(s.length-LETRAS_N+1);
+  if(n.e==='t')return s.length<=LETRAS_T?s:s.slice(0,LETRAS_T-1)+'…';
   return s.length<=LETRAS_A?s:s.slice(0,LETRAS_A-1)+'…';
 }
 // arruma os filhos visiveis de um bloco (ou a raiz): devolve o tamanho e a posicao de cada um, relativa ao bloco
@@ -298,7 +319,7 @@ function desenhar(m){
     var ids=pai<0?m.raizes:m.filhos[pai],tam={};
     ids.forEach(function(v){
       if(estaAberto(m,v)){var r=medir(v);tam[v]={w:Math.max(r.w+2*MARGEM,largura(m,v)),h:r.h+CAB+MARGEM}}
-      else tam[v]={w:largura(m,v),h:ALT};
+      else tam[v]={w:largura(m,v),h:m.d.nos[v].e==='t'?ALT_T:ALT};
     });
     var sub=[];
     ar.forEach(function(a){var x=filhoDe(m,a.de,pai),y=filhoDe(m,a.para,pai);if(x!==null&&y!==null&&x!==y)sub.push({de:x,para:y})});
@@ -324,13 +345,13 @@ function desenhar(m){
   ar.forEach(function(a){
     a.ciclo=comp[a.de]===comp[a.para];
     a.atalho=false;
-    if(a.ciclo)return;
+    if(a.ciclo||ar.length>MAX_ATALHO)return;
     var visto={},fila=adj[a.de].filter(function(b){return b!==a.para}),n;visto[a.de]=1;
     while(fila.length){n=fila.pop();if(n===a.para){a.atalho=true;break}if(visto[n])continue;visto[n]=1;
       adj[n].forEach(function(x){if(!visto[x])fila.push(x)})}
   });
   ar.forEach(function(a){a.d=caminho(caixas[a.de],caixas[a.para])});
-  return {caixas:caixas,arestas:ar,w:raiz.w+2*MARGEM,h:raiz.h+2*MARGEM,emCiclo:nos.filter(function(v){return tamanhoDoComp[comp[v]]>1})};
+  return {caixas:caixas,arestas:ar,semAtalho:ar.length>MAX_ATALHO,w:raiz.w+2*MARGEM,h:raiz.h+2*MARGEM,emCiclo:nos.filter(function(v){return tamanhoDoComp[comp[v]]>1})};
 }
 function f(n){return (Math.round(n*10)/10).toString()}
 function caminho(a,b){
@@ -355,7 +376,9 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
   var svg=cx.querySelector('.arq-mapa-svg'),palco=cx.querySelector('.arq-mapa-palco'),ficha=cx.querySelector('.arq-mapa-ficha');
   var estado=cx.querySelector('.arq-mapa-estado'),busca=cx.querySelector('.arq-mapa-busca');
   var des=null,sel=null,vista=null,termo='',focoDepois=null,ancora=null;
-  var especie={a:'assembly',n:'namespace'};
+  var especie={a:'assembly',n:'namespace',t:'tipo'},qual={c:'classe',i:'interface',e:'enum',s:'struct',d:'delegate'};
+  function oQueE(n){return n.e==='t'?qual[n.k]||'tipo':especie[n.e]}
+  function inteiro(v){var n=nos[v];return n.e==='t'&&n.p>=0?nos[n.p].n+'.'+n.n:n.n}
   function seta(id,cl){return "<marker id='"+id+"' class='mp-seta "+cl+"' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='8' markerHeight='8' markerUnits='userSpaceOnUse' orient='auto'><path d='M0,0 L10,5 L0,10 z'/></marker>"}
   function debaixo(v,pai){var x=v;while(x>=0){if(x===pai)return true;x=nos[x].p}return false}
   function pintar(){
@@ -374,14 +397,15 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
     var emCiclo={};des.emCiclo.forEach(function(v){emCiclo[v]=1});
     var ordem=Object.keys(des.caixas).map(Number).sort(function(a,b){return a-b});
     function no(v){
-      var c=des.caixas[v],n=nos[v],cl='mp-no mp-'+n.e+(c.aberto?' mp-aberto':'')+(v===sel?' mp-sel':'')+(usa[v]?' mp-usa':'')+(usado[v]?' mp-usado':'')
+      var c=des.caixas[v],n=nos[v],cl='mp-no mp-'+n.e+(n.k?' mp-k-'+n.k:'')+(n.g?' mp-gerado':'')+(c.aberto?' mp-aberto':'')+(v===sel?' mp-sel':'')+(usa[v]?' mp-usa':'')+(usado[v]?' mp-usado':'')
         +(sel!==null&&v!==sel&&debaixo(v,sel)?' mp-dentro':'')+(q&&n.n.toLowerCase().indexOf(q)>=0?' mp-achou':'');
       var tem=m.filhos[v].length>0,rot=PrumoMapa.rotulo(m,v),x=c.x+8;
-      var dica=n.n+' ('+especie[n.e]+', '+n.t+' tipo'+(n.t===1?'':'s')+')'+(emCiclo[v]?' · está num ciclo':'');
+      var dica=inteiro(v)+' ('+oQueE(n)+(n.e==='t'?'':', '+n.t+' tipo'+(n.t===1?'':'s'))+(n.g?', gerado por ferramenta':'')+')'+(emCiclo[v]?' · está num ciclo':'');
+      var meio=c.y+(c.aberto?17:c.h/2+4);
       var s="<g class='"+cl+"' data-no='"+v+"' tabindex='0' role='button' aria-label='"+esc(dica)+(tem?(c.aberto?'. Aberto.':'. Fechado.'):'')+"'>"
         +"<rect x='"+c.x+"' y='"+c.y+"' width='"+c.w+"' height='"+c.h+"' rx='6'/>";
-      if(tem){s+="<text class='mp-abre' data-abre='1' x='"+x+"' y='"+(c.y+(c.aberto?17:18))+"'>"+(c.aberto?'▾':'▸')+"</text>";x+=14}
-      s+="<text x='"+x+"' y='"+(c.y+(c.aberto?17:18))+"'>"+(emCiclo[v]?'↺ ':'')+esc(rot)+"</text><title>"+esc(dica)+"</title></g>";
+      if(tem){s+="<text class='mp-abre' data-abre='1' x='"+x+"' y='"+meio+"'>"+(c.aberto?'▾':'▸')+"</text>";x+=14}
+      s+="<text x='"+x+"' y='"+meio+"'>"+(emCiclo[v]?'↺ ':'')+esc(rot)+"</text><title>"+esc(dica)+"</title></g>";
       return s;
     }
     ordem.filter(function(v){return des.caixas[v].aberto}).forEach(function(v){partes.push(no(v))});
@@ -390,7 +414,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
       var marca=a.ciclo?'mp-s-c':(a.sai?'mp-s-u':(a.vem?'mp-s-v':'mp-s'));
       var g=1+2.2*Math.log(1+a.peso)/Math.log(1+maior);
       partes.push("<path class='"+cl+"' d='"+a.d+"' stroke-width='"+g.toFixed(1)+"' marker-end='url(#"+marca+")'><title>"
-        +esc(nos[a.de].n+' usa '+nos[a.para].n+': '+a.peso+' ligação(ões) entre tipos'+(a.ciclo?' · parte de um ciclo':'')+(a.atalho?' · atalho: também chega lá por outro caminho':''))+"</title></path>");
+        +esc(inteiro(a.de)+' usa '+inteiro(a.para)+': '+a.peso+' ligação(ões) entre tipos'+(a.ciclo?' · parte de um ciclo':'')+(a.atalho?' · atalho: também chega lá por outro caminho':''))+"</title></path>");
     });
     ordem.filter(function(v){return !des.caixas[v].aberto}).forEach(function(v){partes.push(no(v))});
     svg.innerHTML="<defs>"+seta('mp-s','')+seta('mp-s-c','mp-ciclo')+seta('mp-s-u','mp-usa')+seta('mp-s-v','mp-usado')+"</defs>"+partes.join('');
@@ -398,6 +422,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
     if(!vista)ajustar();else aplicar();
     var atalhos=des.arestas.filter(function(a){return a.atalho}).length,abertos=ordem.filter(function(v){return des.caixas[v].aberto}).length;
     estado.textContent=ordem.length+' bloco(s) na tela, '+des.arestas.length+' ligação(ões)'
+      +(des.semAtalho?' (ligações demais na tela para separar os atalhos: aparecem todas)':'')
       +(atalhos?' ('+atalhos+' são só atalho e ficam escondidas até selecionar um bloco ou marcar "mostrar atalhos")':'')
       +(abertos?'. '+abertos+' aberto(s).':'.');
     escreverFicha();
@@ -409,13 +434,13 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
     des.arestas.forEach(function(a){if(a.sai)usa.push(a);if(a.vem)usado.push(a)});
     function soma(lista,chave){var por={};lista.forEach(function(a){por[a[chave]]=(por[a[chave]]||0)+a.peso});
       return Object.keys(por).map(Number).sort(function(a,b){return por[b]-por[a]||(nos[a].n<nos[b].n?-1:1)}).map(function(v){
-        return "<li><button type='button' data-ir='"+v+"'>"+esc(nos[v].n)+"</button><span class='num'>"+por[v]+" ligação(ões)</span></li>"}).join('')||"<li class='vazio'>ninguém</li>"}
+        return "<li><button type='button' data-ir='"+v+"'>"+esc(inteiro(v))+"</button><span class='num'>"+por[v]+" ligação(ões)</span></li>"}).join('')||"<li class='vazio'>ninguém</li>"}
     var u=soma(usa,'para'),p=soma(usado,'de');
-    ficha.innerHTML="<p class='arq-ficha-tit'><b>"+esc(n.n)+"</b> <span class='arq-selo'>"+especie[n.e]+"</span>"
-      +(n.p>=0?" <span class='arq-selo'>em "+esc(nos[n.p].n)+"</span>":"")
+    ficha.innerHTML="<p class='arq-ficha-tit'><b>"+esc(inteiro(sel))+"</b> <span class='arq-selo'>"+oQueE(n)+"</span>"
+      +(n.e==='n'?" <span class='arq-selo'>em "+esc(nos[n.p].n)+"</span>":"")+(n.e==='t'?" <span class='arq-selo'>em "+esc(nos[nos[n.p].p].n)+"</span>":"")+(n.g?" <span class='arq-selo'>gerado por ferramenta</span>":"")
       +(n.e==='a'?" <button type='button' class='acao' data-arq-projeto='"+esc(n.n)+"'>ver só este projeto</button>":"")
       +" <button type='button' class='acao' data-mapa='soltar'>soltar</button></p>"
-      +"<p class='arq-ficha-nums'><b>"+n.t+"</b> tipo"+(n.t===1?'':'s')+(m.filhos[sel].length?" · <b>"+m.filhos[sel].length+"</b> namespace(s)":"")+"</p>"
+      +(n.e==='t'?"":"<p class='arq-ficha-nums'><b>"+n.t+"</b> tipo"+(n.t===1?'':'s')+(n.e==='a'?" · <b>"+m.filhos[sel].length+"</b> namespace(s)":"")+"</p>")
       +"<div class='arq-ficha-cols'><div><h4>Usa ("+(u.split('<li>').length-1)+")</h4><ul>"+u+"</ul></div>"
       +"<div><h4>É usado por ("+(p.split('<li>').length-1)+")</h4><ul>"+p+"</ul></div></div>";
     ficha.hidden=false;
@@ -470,7 +495,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
     var b=ev.target.closest('[data-mapa]'),ir=ev.target.closest('[data-ir]');
     if(ir){var v=+ir.getAttribute('data-ir');sel=v;focoDepois=v;pintar();return}
     if(!b)return;var o=b.getAttribute('data-mapa');
-    if(o==='abrir'){nos.forEach(function(n,i){if(m.filhos[i].length)m.aberto[i]=true});vista=null;pintar()}
+    if(o==='abrir'){nos.forEach(function(n,i){if(n.e==='a')m.aberto[i]=true});vista=null;pintar()}
     else if(o==='fechar'){m.aberto={};vista=null;pintar()}
     else if(o==='mais')zoom(1.25);else if(o==='menos')zoom(.8);
     else if(o==='ajustar')ajustar();
@@ -485,7 +510,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
       termo=busca.value.trim();var q=termo.toLowerCase(),achou=[];
       if(q)nos.forEach(function(n,i){if(n.n.toLowerCase().indexOf(q)>=0)achou.push(i)});
       // abre o caminho ate o que foi achado, se nao for coisa demais
-      if(achou.length&&achou.length<=60)achou.forEach(function(i){var x=nos[i].p;while(x>=0){if(!m.aberto[x]){m.aberto[x]=true;vista=null}x=nos[x].p}});
+      if(achou.length&&achou.length<=25)achou.forEach(function(i){var x=nos[i].p;while(x>=0){if(!m.aberto[x]){m.aberto[x]=true;vista=null}x=nos[x].p}});
       pintar();
       if(q)estado.textContent=achou.length+' bloco(s) com "'+termo+'" no nome. '+estado.textContent;
     },180);

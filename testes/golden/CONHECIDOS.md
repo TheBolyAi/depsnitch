@@ -1038,3 +1038,13 @@ namespace e, acima de 30 namespaces, nem era desenhado.
 | `arquitetura.json`, cada tipo | sem a lista do que usa | campo novo `usa` (aditivo) |
 
 O extrator dos golden não lê o grafo. Relatório refeito de corrida antiga (sem `usa`) sai como antes.
+
+### Mapa de dependência, fatia 2: classes dentro do namespace (2026-12-01, AB#10942)
+
+| o quê | antes | depois |
+|---|---|---|
+| namespace no mapa | bloco fechado | abre e mostra as classes dele, com as ligações entre elas e com o resto |
+| botão "abrir tudo" | abria os assemblies (era tudo o que havia) | chama "abrir os assemblies": abrir todas as classes seriam milhares de blocos |
+| dado embutido no HTML | assemblies e namespaces | mais um bloco por tipo, com o nome sem o namespace (cerca de 230 KB num produto de 2.500 tipos) |
+
+O extrator dos golden não lê o mapa.

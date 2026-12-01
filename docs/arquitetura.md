@@ -39,20 +39,20 @@ No relatório HTML, a aba **Arquitetura** tem cinco seções. No topo da aba há
 | **Esta branch** | o que a minha branch mudou? | três números: ligações proibidas novas, namespaces que entraram em ciclo, métodos e tipos que passaram de um limiar. Cada um com ✓ ou ✕. É o que o gate `G3` olha. Sem comparação, o motivo |
 | **Dívida e tendência** | quanto custaria corrigir tudo, e para onde isso vai? | a nota de A a E, a razão de dívida, a divisão por tipo de problema e os que mais devem; depois, a razão de dívida ao longo do histórico. Ver "Dívida técnica" e "Tendência" |
 | **Camadas e regras** | o código segue o desenho combinado? | as camadas que o repositório declarou, quem usa quem, e cada dependência proibida: cumprida ou quebrada, com as ligações que a quebram. Guia: [`camadas.md`](camadas.md) |
-| **Estrutura** | quem depende de quem? | o equilíbrio dos pacotes (um ponto por assembly e por namespace), a matriz de dependência entre namespaces, o mapa de dependência (assemblies e, dentro deles, namespaces) e os ciclos |
+| **Estrutura** | quem depende de quem? | o equilíbrio dos pacotes (um ponto por assembly e por namespace), a matriz de dependência entre namespaces, o mapa de dependência (assemblies, namespaces e classes, um dentro do outro) e os ciclos |
 | **Onde mexer** | por onde eu começo? | os tipos mais usados, os que mais dependem de outros, os que juntam coisas que não conversam, e os tipos e métodos acima de um limiar. Quem passou do limiar nesta branch vem primeiro |
 
 Como ler cada desenho:
 
 - **Equilíbrio dos pacotes:** instabilidade na horizontal, abstração na vertical. Os pontos em vermelho estão na zona da dor. Passe o mouse para ver o nome e os números; a tabela logo abaixo traz todos.
 - **Matriz de dependência:** cada linha usa as colunas marcadas. Num código em camadas tudo fica abaixo da diagonal; célula vermelha com `↺` é dependência para trás, parte de um ciclo. A matriz rola dentro da própria caixa, com os números das colunas fixos no topo.
-- **Grafo de dependência:** um mapa navegável do produto: cada caixa é um assembly e, aberta, mostra os namespaces dele. Ver "O mapa de dependência", logo abaixo. Sem JavaScript aparece o grafo fixo, descrito em "O grafo com muitos projetos".
+- **Grafo de dependência:** um mapa navegável do produto: cada caixa é um assembly; aberta, mostra os namespaces dele, e cada namespace aberto mostra as classes. Ver "O mapa de dependência", logo abaixo. Sem JavaScript aparece o grafo fixo, descrito em "O grafo com muitos projetos".
 
 Nenhum estado depende só da cor: todo vermelho, laranja ou verde vem com um rótulo, um sinal (✓, ✕, ↺) ou uma forma diferente.
 
 ### O mapa de dependência
 
-**Para que serve.** Ver o produto inteiro num desenho só e ir descendo: primeiro os projetos, depois os namespaces de cada um. É a vista para responder "quem depende de quem?" sem abrir tabela.
+**Para que serve.** Ver o produto inteiro num desenho só e ir descendo: primeiro os projetos, depois os namespaces de cada um, depois as classes de cada namespace. É a vista para responder "quem depende de quem?" sem abrir tabela.
 
 **O que aparece.** Cada caixa é um assembly. A linha entre duas caixas diz que uma usa a outra, e a seta aponta para quem é usado. A linha engrossa com o número de ligações entre tipos.
 
@@ -61,8 +61,9 @@ Como usar:
 | você quer | faça |
 |---|---|
 | ver os namespaces de um projeto | dois cliques na caixa, ou um clique no sinal `▸` ao lado do nome. A caixa abre e mostra os namespaces dele, com as ligações entre eles e com o resto do produto |
+| ver as classes de um namespace | o mesmo gesto, no namespace: dois cliques ou o sinal `▸`. As classes aparecem dentro dele, com as ligações entre elas e com o resto |
 | fechar de novo | dois cliques, ou o sinal `▾` |
-| abrir ou fechar tudo | botões **abrir tudo** e **fechar tudo** |
+| abrir todos os projetos de uma vez, ou fechar tudo | botões **abrir os assemblies** e **fechar tudo**. Não há botão para abrir todas as classes: num produto grande seriam milhares de blocos |
 | saber o que um bloco usa e quem o usa | um clique no bloco. O resto apaga. Ficam pintados: o que ele usa, quem o usa, e em vermelho quem faz as duas coisas (ciclo). A ficha embaixo traz as duas listas, da ligação maior para a menor; clicar num nome da lista seleciona aquele bloco |
 | soltar a seleção | clique no bloco de novo, no fundo do desenho, em **soltar**, ou Esc |
 | aproximar e afastar | botões **+** e **−**, ou **Ctrl + rolagem** do mouse. **ajustar à tela** volta a mostrar tudo |
@@ -76,6 +77,7 @@ Como ler:
 
 - **`↺` no nome e linha vermelha:** o bloco está num ciclo, e a linha é parte dele.
 - **Linha tracejada:** é um **atalho** (quem usa já chega lá por outro caminho). Os atalhos ficam escondidos para o desenho não virar um novelo; aparecem ao selecionar um bloco, ou ao marcar **mostrar atalhos**. A linha embaixo do mapa diz quantos são.
+- **Classe:** o nome aparece sem o namespace, que já está no título da caixa; passe o mouse para ver o nome inteiro e se é classe, interface, enum, struct ou delegate. Interface e enum saem em itálico. Tipo gerado por ferramenta sai apagado.
 - **Blocos soltos embaixo:** não têm ligação com os vizinhos naquele nível.
 - **O mesmo namespace em dois projetos são dois blocos**, um em cada caixa: é assim que o código está dividido.
 - **Nome cortado com `…`:** passe o mouse para ver o nome inteiro. No namespace o corte é no começo, porque o fim do nome é o que distingue um do outro.
@@ -83,7 +85,9 @@ Como ler:
 
 Os números batem com o resto da aba: com tudo fechado, as ligações são as mesmas de `dependencias.assemblies` do `arquitetura.json`; com tudo aberto, somadas por nome de namespace, são as de `dependencias.namespaces`.
 
-O que o mapa ainda não faz: mostrar as classes dentro do namespace e pintar o que a branch mudou. São as próximas entregas.
+Com as classes abertas, a ligação entre duas classes é exatamente o campo `usa` do tipo no `arquitetura.json`. Com mais de 2.500 ligações na tela o mapa deixa de separar os atalhos (a conta ficaria lenta) e mostra todas; a linha embaixo do mapa avisa.
+
+O que o mapa ainda não faz: pintar o que a branch mudou, e descer até método e campo. A primeira é a próxima entrega.
 
 **Corrida antiga.** O mapa usa o campo `usa` de cada tipo, que o `arquitetura.json` passou a ter nesta versão. Relatório refeito (`prumo relatorio <pasta>`) de uma corrida gravada antes disso sai com o grafo fixo, sem o mapa. Para ter o mapa, rode a corrida de novo.
 

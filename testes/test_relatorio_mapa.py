@@ -42,6 +42,7 @@ def test_as_ligacoes_entre_tipos_agrupadas_dao_as_ligacoes_entre_assemblies_do_d
 def test_o_dado_tem_um_bloco_por_assembly_e_um_por_namespace_dentro_do_assembly():
     assemblies = [n for n in DADOS["nos"] if n["e"] == "a"]
     namespaces = [n for n in DADOS["nos"] if n["e"] == "n"]
+    assert [n["e"] for n in DADOS["nos"]] == ["a"] * len(assemblies) + ["n"] * len(namespaces) + ["t"] * len(DOC["tipos"])
     assert [a["n"] for a in assemblies] == sorted({t["assembly"] for t in DOC["tipos"]})
     assert all(a["p"] == -1 for a in assemblies) and all(DADOS["nos"][n["p"]]["e"] == "a" for n in namespaces)
     assert len(namespaces) == len({(t["assembly"], t["namespace"]) for t in DOC["tipos"]})
@@ -55,10 +56,24 @@ def test_o_dado_nao_depende_da_ordem_da_entrada():
     assert M.dados(virado) == DADOS
 
 
-def test_o_dado_nao_leva_nome_de_tipo_nem_arquivo():
-    """O mapa para no namespace: nome de classe e caminho de arquivo nao vao para a pagina por este caminho."""
+def test_cada_tipo_e_um_bloco_dentro_do_seu_namespace_com_o_nome_sem_o_namespace():
+    tipos = sorted(DOC["tipos"], key=lambda t: t["nome"])
+    blocos = [n for n in DADOS["nos"] if n["e"] == "t"]
+    primeiro = len(DADOS["nos"]) - len(blocos)
+    assert [par[0] for par in DADOS["tipos"]] == list(range(primeiro, len(DADOS["nos"])))
+    for t, b in zip(tipos, blocos):
+        pai = DADOS["nos"][b["p"]]
+        assert pai["e"] == "n" and pai["n"] == t["namespace"] and DADOS["nos"][pai["p"]]["n"] == t["assembly"]
+        assert b["n"] == M.nome_curto(t) and b["k"] == M.ESPECIE[t["especie"]] and bool(b.get("g")) == t["gerado"]
+        assert not (t["namespace"] and b["n"].startswith(t["namespace"] + "."))
+    assert M.nome_curto({"nome": "Program", "namespace": ""}) == "Program"
+    assert M.nome_curto({"nome": "Loja.Vendas.Pedido", "namespace": "Loja.Vendas"}) == "Pedido"
+    assert M.nome_curto({"nome": "Loja.VendasExtra", "namespace": "Loja.Vendas"}) == "Loja.VendasExtra"
+
+
+def test_o_dado_nao_leva_caminho_de_arquivo():
     bruto = json.dumps(DADOS)
-    assert not any(t["nome"] in bruto for t in DOC["tipos"] if "." in t["nome"] and t["nome"] not in {n["n"] for n in DADOS["nos"]})
+    assert not any(t["arquivo"] and t["arquivo"] in bruto for t in DOC["tipos"])
 
 
 # ------------------------------------------------------------------ a moldura
@@ -98,7 +113,7 @@ function foto(abrir){
   return {caixas:r.caixas,w:r.w,h:r.h,emCiclo:r.emCiclo,
           arestas:r.arestas.map(a=>({de:a.de,para:a.para,peso:a.peso,ciclo:a.ciclo,atalho:a.atalho,d:a.d}))};
 }
-console.log(JSON.stringify({fechado:foto(()=>false),aberto:foto(n=>n.e==='a'),denovo:foto(n=>n.e==='a')}));
+console.log(JSON.stringify({fechado:foto(()=>false),aberto:foto(n=>n.e==='a'),denovo:foto(n=>n.e==='a'),tudo:foto(n=>n.e!=='t')}));
 """
 
 
@@ -146,14 +161,27 @@ def test_aberto_o_ciclo_entre_namespaces_aparece_marcado_e_so_ele(desenho):
 
 
 @com_node
+def test_com_tudo_aberto_cada_tipo_e_um_bloco_e_as_ligacoes_sao_as_do_campo_usa(desenho):
+    t = desenho["tudo"]
+    tipos = sorted(DOC["tipos"], key=lambda x: x["nome"])
+    primeiro = len(DADOS["nos"]) - len(tipos)
+    nome_de = {primeiro + i: x["nome"] for i, x in enumerate(tipos)}
+    assert sum(1 for i in t["caixas"] if DADOS["nos"][int(i)]["e"] == "t") == len(tipos)
+    assert all(a["peso"] == 1 for a in t["arestas"])
+    assert {(nome_de[a["de"]], nome_de[a["para"]]) for a in t["arestas"]} == {(x["nome"], u) for x in tipos for u in x["usa"]}
+    no_ciclo = {n for c in DOC["ciclos"]["tipos"] for n in c}
+    assert {nome_de[i] for i in t["emCiclo"]} == no_ciclo
+
+
+@com_node
 def test_os_blocos_nao_se_sobrepoem_e_os_filhos_ficam_dentro_do_pai(desenho):
-    for foto in (desenho["fechado"], desenho["aberto"]):
+    for foto in (desenho["fechado"], desenho["aberto"], desenho["tudo"]):
         caixas = {int(i): c for i, c in foto["caixas"].items()}
         for i, c in caixas.items():
             pai = DADOS["nos"][i]["p"]
             if pai >= 0:
                 p = caixas[pai]
-                assert p["aberto"] and p["x"] <= c["x"] and c["x"] + c["w"] <= p["x"] + p["w"] + .01
+                assert p["aberto"] and p["x"] <= c["x"] + .01 and c["x"] + c["w"] <= p["x"] + p["w"] + .01
                 assert p["y"] < c["y"] and c["y"] + c["h"] <= p["y"] + p["h"] + .01
             assert 0 <= c["x"] and c["x"] + c["w"] <= foto["w"] + .01 and 0 <= c["y"] and c["y"] + c["h"] <= foto["h"] + .01
         irmaos: dict[int, list[int]] = {}
