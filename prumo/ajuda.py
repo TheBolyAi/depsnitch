@@ -154,7 +154,7 @@ ROSLYN_SEGURANCA = Ajuda(
     ("Abra a documentação da regra e veja o exemplo de código vulnerável e o corrigido.",
      "Para dado que vem de fora: use parâmetro na consulta, em vez de montar o texto; valide e codifique na saída.",
      "Para criptografia: troque o algoritmo pelo que a regra recomenda.",
-     "Não suprima sem a revisão de quem cuida de segurança."),
+     "Não suprima por conta própria. Se parecer falso positivo, leve o caso para a Arquitetura, que decide e aciona quem for preciso."),
     ("docs/referencia.md, seção 4, \"Etapas\"",))
 
 SEMGREP = Ajuda(
