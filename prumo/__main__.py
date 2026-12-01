@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import (brutos, configuracao, correcao, envelope, etapa_estrutura, ferramentas, gates, historico, linha_de_base,
+from . import (brutos, configuracao, correcao, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base,
                proveniencia, relatorio)
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel,
                      permitir_no_ambiente, repositorio_local)
@@ -230,6 +230,10 @@ def cmd_executar(args) -> int:
 
     veredito = avaliar_corrida(p, resultados, alvo)
     pasta_dos_brutos = brutos.gravar(saida_artefatos, respostas, envelope.Limpador(alvo))
+    try:
+        arquivo_junit, trx_ilegiveis = junit.gravar(saida_artefatos, respostas, envelope.Limpador(alvo))
+    except Exception as exc:  # noqa: BLE001 - o junit.xml e uma saida a mais: nunca derruba a corrida
+        arquivo_junit, trx_ilegiveis = None, [f"erro ao gerar: {exc}"]
 
     duracao = time.monotonic() - inicio
     destino = c.relatorios / f"{c.rotulo}-{carimbo}.html"
@@ -258,6 +262,11 @@ def cmd_executar(args) -> int:
         print(f"[prumo] json     : {json_da_corrida}")
     if pasta_dos_brutos:
         print(f"[prumo] brutos   : {pasta_dos_brutos}")
+    if arquivo_junit:
+        print(f"[prumo] junit    : {arquivo_junit}")
+    if trx_ilegiveis:
+        print(f"[prumo] AVISO: o junit.xml ficou sem {len(trx_ilegiveis)} resultado(s) de teste que nao deu para ler: "
+              f"{', '.join(trx_ilegiveis)}", file=sys.stderr)
     for g in veredito.gates:
         print(f"[prumo] {g.nome}: {g.estado} - {g.motivo}")
     print(f"[prumo] veredito: {veredito.frase} (codigo {veredito.codigo})")

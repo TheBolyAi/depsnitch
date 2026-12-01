@@ -291,6 +291,8 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 - **O que o relatório não traz:** o valor de nenhum segredo. **O que traz:** arquivo, linha, commit, fingerprint e nome do autor de cada segredo. Trate como interno do time.
 - `?tema=claro` ou `?tema=escuro` na URL força o tema.
 
+**Fora do relatório, na pasta da corrida:** o `junit.xml`, com os testes no formato que o GitLab lê. Sai sempre que a etapa `testes` roda. Como ligar no merge request: [`junit.md`](junit.md).
+
 ## 8. Protocolos
 
 ### Revisor de um MR

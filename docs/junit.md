@@ -1,0 +1,74 @@
+# `junit.xml`: os testes no merge request
+
+Para quem quer ver, no GitLab, quais testes passaram e quais falharam, sem abrir o relatório do prumo.
+
+## O que é
+
+Toda corrida do prumo que roda a etapa `testes` grava um arquivo `junit.xml` na pasta da corrida. Ele lista cada teste, com o resultado e o tempo.
+
+**Por que existe.** O `dotnet test` grava o resultado num formato próprio (TRX), que o GitLab não lê. O GitLab lê o formato do JUnit. Com ele, o merge request mostra a aba de testes: quantos passaram, quais falharam e a mensagem de cada falha.
+
+## Onde fica
+
+```text
+relatorios\
+  loja-20261130-101500.html        o relatório
+  loja-20261130-101500\
+    junit.xml                      os testes
+    envelope.json
+    brutos\
+```
+
+O terminal diz o caminho no fim da corrida:
+
+```text
+[prumo] junit    : C:\src\prumo\relatorios\loja-20261130-101500\junit.xml
+```
+
+## Como ligar no GitLab
+
+No job do `.gitlab-ci.yml` que roda o prumo, declare o arquivo como relatório de testes:
+
+```yaml
+prumo:
+  script:
+    - prumo executar --saida relatorios
+  artifacts:
+    when: always                       # guarda o arquivo também quando o prumo reprova
+    paths:
+      - relatorios/
+    reports:
+      junit: relatorios/*/junit.xml
+```
+
+Passo a passo:
+
+1. Acrescente o bloco `artifacts` ao job.
+2. Mantenha `when: always`. Sem ele o GitLab descarta o arquivo justamente quando um teste falha.
+3. Abra um merge request. A lista de testes aparece no resumo do merge request e na aba **Tests** do pipeline.
+
+## O que tem dentro
+
+| no arquivo | o que é |
+|---|---|
+| um `testsuite` | um projeto de teste (o nome é o do assembly, como `Loja.Testes`) |
+| um `testcase` | um teste: a classe, o nome e o tempo em segundos |
+| `failure` | o teste falhou: a mensagem e a pilha |
+| `error` | o teste não chegou a um resultado: passou do tempo, foi abortado |
+| `skipped` | o teste foi pulado |
+
+Os totais de cada `testsuite` são os mesmos contadores que o prumo usa no gate `G1`.
+
+## O que não entra, de propósito
+
+O arquivo do `dotnet test` traz o nome da máquina, o usuário e tudo o que os testes escreveram na tela. Nada disso vai para o `junit.xml`. A mensagem e a pilha de uma falha entram, já sem o caminho da máquina: o arquivo aparece como `tests\Pedido.cs:line 7`.
+
+## Perguntas comuns
+
+**A corrida não gravou `junit.xml`.** A etapa `testes` não rodou (não está em `etapas`, ou a corrida usou `--so` com outra etapa), ou o `dotnet test` não chegou a gravar resultado. Veja o estado da etapa no relatório.
+
+**O terminal avisou que o `junit.xml` ficou sem um resultado.** O arquivo de resultado de um projeto veio ilegível. Os outros projetos estão no `junit.xml`; o que faltou continua aparecendo no relatório, como teste que não executou.
+
+**O `junit.xml` decide se o merge passa?** Não. Quem decide é o veredito do prumo (gate `G1`). O `junit.xml` é só a lista para o GitLab mostrar.
+
+**Um teste aparece como `error` e não como `failure`.** Ele não terminou com "passou" nem com "falhou": estourou o tempo ou foi abortado. O prumo nunca conta como aprovado um teste que não provou que passou.

@@ -837,3 +837,16 @@ Medido no piloto: 61 achados viraram 66. O veredito não muda: nenhum gate lê a
 
 **Continua sem poder mudar:** título, severidade, arquivo e regra dos achados do `dotnet list`; os golden (a
 conferência fica no `__main__`, fora dos cenários).
+
+### `junit.xml` na pasta da corrida (2026-11-30, AB#10923, ADR-0034)
+
+Item 4 da V1, primeira parte. Não muda nenhum golden: o arquivo é gerado no fim da corrida, pelo `__main__`, dos TRX
+que a etapa `testes` já guardava em `brutos/`. A etapa `testes` não mudou.
+
+| o quê | antes | depois |
+|---|---|---|
+| pasta da corrida, com a etapa `testes` | relatório, `envelope.json`, `brutos/` | mais o `junit.xml` |
+| terminal | `relatorio`, `json`, `brutos` | mais a linha `junit` |
+| corrida sem a etapa `testes` ou sem TRX | — | igual: sem `junit.xml` |
+
+**O que não pode mudar:** o veredito, os achados da etapa `testes` e o conteúdo de `brutos/`.
