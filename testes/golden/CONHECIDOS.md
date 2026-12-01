@@ -941,3 +941,15 @@ Conferido pedaço por pedaço nos quatro cenários gravados: fora dessas, nenhum
 (`test_nos_cenarios_gravados_o_relatorio_do_envelope_so_difere_do_antigo_no_que_foi_decidido`).
 
 **O que não pode mudar:** veredito, estados, contagens, títulos, locais e regras; o bloco de correção do pacote.
+
+### Faixa "o que as ferramentas nunca cobrem" (2026-12-01, AB#10932, ADR-0041)
+
+Escrito antes do código. Fatia 3 de 4 do "HTML gerado do JSON".
+
+| o quê | antes | depois |
+|---|---|---|
+| limites de desenho de cada etapa (`alcance.naoCobre`) | só no `envelope.json` | também no relatório, numa faixa recolhida antes dos números |
+| texto dos limites | sem acento | com acento: passou a ser lido por gente |
+
+**Os golden não mudam:** a faixa nova tem classe própria (`limites`), e o extrator lê `aviso`, `ferr` e os grupos.
+**O que não pode mudar:** as duas faixas que já existiam ("Leitura incompleta" e "Leitura com lacuna"), que vêm antes.

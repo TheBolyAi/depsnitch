@@ -289,6 +289,7 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 | visão geral | cartões por severidade (clicáveis), composição por severidade, "o que olhar primeiro", 10 regras e 10 arquivos com mais achados, tabela de etapas (estado, composição, tempo) |
 | abas de categoria | por ferramenta: estado, observação e os achados **agrupados por regra**, recolhidos; busca e filtro por severidade |
 | alcance | em cada ferramenta que executou: quanto ela leu e, quando dá para saber, quanto devia ler. Se leu menos, a lista do que ficou de fora, e a faixa "Leitura com lacuna" no topo. Guia: [`alcance.md`](alcance.md) |
+| o que nunca é coberto | no topo, antes dos números, recolhido: os limites de desenho de cada ferramenta que executou. Guia: [`alcance.md`](alcance.md), "As três faixas do que não foi olhado" |
 | ajuda do achado | ao abrir um grupo, antes da lista de ocorrências: **o que é**, **por que importa** e **como corrigir**, em passos, e onde ler mais |
 
 - **Ajuda do achado.** O texto vem de um catálogo do prumo (`prumo/ajuda.py`). Toda regra que o prumo emite tem a sua (build quebrado, teste vermelho, dependência proibida, ciclo, licença...). As regras das ferramentas têm ajuda por família: segredo, pacote com vulnerabilidade, regra do analisador do .NET (`CA…`; as de segurança têm texto próprio) e regra do semgrep. Achado sem entrada no catálogo aparece sem o bloco. A ajuda diz o caminho geral; o detalhe daquela regra está no link do identificador, na linha do grupo.

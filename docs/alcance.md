@@ -76,6 +76,30 @@ Nesses casos o `envelope.json` traz `null`, que quer dizer "não registrado", nu
 
 Se a lacuna estiver errada (o projeto foi lido e o prumo diz que não), leve para a Arquitetura: é defeito do prumo.
 
+## As três faixas do que não foi olhado
+
+No topo do relatório, antes dos números, podem aparecer três faixas. As três respondem à mesma pergunta, "o que ninguém olhou?", por motivos diferentes:
+
+| faixa | quando aparece | o que quer dizer | o que fazer |
+|---|---|---|---|
+| **Leitura incompleta** | uma etapa não executou (falhou, passou do tempo, ferramenta indisponível) | aquela categoria inteira ficou sem olhar | resolva o motivo que a faixa mostra e rode de novo |
+| **Leitura com lacuna** | a etapa executou, mas leu menos do que devia | um projeto ficou de fora | veja "O que fazer com uma lacuna", acima |
+| **O que as ferramentas desta corrida nunca cobrem** | sempre que alguma etapa executou | os limites de desenho de cada ferramenta: valem mesmo quando ela lê tudo | nada a corrigir. É para você não tomar "nenhum achado" por "nenhum problema" |
+
+A terceira vem recolhida, porque é igual em toda corrida: clique no título para abrir. Exemplo do que ela diz:
+
+```text
+O que as ferramentas desta corrida nunca cobrem (11)
+  gitleaks  Segredos
+    - segredo fora do repositório git (variáveis de ambiente, cofres, pipelines)
+    - segredo cifrado ou codificado de um jeito que nenhuma regra reconhece
+  prumo-estrutura  Arquitetura
+    - projetos fora da solution configurada
+    - dependência criada só em tempo de execução (reflexão, injeção por nome)
+```
+
+Etapa que não executou não aparece na terceira faixa: ela já está na primeira.
+
 ## O que a lacuna não faz
 
 - **Não reprova.** A etapa continua "executou" e nenhum gate olha a lacuna. Ela é um aviso para quem lê.

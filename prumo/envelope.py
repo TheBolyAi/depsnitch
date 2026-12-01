@@ -58,35 +58,35 @@ class Descritor:
 
 DESCRITORES: dict[str, Descritor] = {
     "segredos": Descritor("segredos", "commits", (
-        "segredo fora do repositorio git (variaveis de ambiente, cofres, pipelines)",
-        "segredo cifrado ou codificado de forma que nenhuma regra reconhece",
+        "segredo fora do repositório git (variáveis de ambiente, cofres, pipelines)",
+        "segredo cifrado ou codificado de um jeito que nenhuma regra reconhece",
     )),
     "dependencias": Descritor("dependencias", "arquivos de dependencia", (
-        "NuGet sem packages.lock.json (quem le os projetos .NET e a etapa dependencias-dotnet)",
-        "vulnerabilidade que ainda nao foi publicada na base consultada",
+        "NuGet sem packages.lock.json (quem lê os projetos .NET é a etapa dependencias-dotnet)",
+        "vulnerabilidade que ainda não foi publicada na base consultada",
     )),
     "dependencias-dotnet": Descritor("dependencias", "projetos", (
         "projetos fora da solution configurada",
-        "vulnerabilidade que ainda nao foi publicada na base de avisos do NuGet",
+        "vulnerabilidade que ainda não foi publicada na base de avisos do NuGet",
     )),
     "sast": Descritor("sast", "arquivos", (
-        "C# (quem le e a etapa sast-dotnet)",
+        "C# (quem lê é a etapa sast-dotnet)",
         "defeito que nenhuma das regras configuradas descreve",
     )),
     "sast-dotnet": Descritor("sast", "projetos", (
         "projetos fora da solution configurada",
-        "TypeScript e JavaScript (quem le e a etapa sast)",
+        "TypeScript e JavaScript (quem lê é a etapa sast)",
     )),
     "testes": Descritor("testes", "projetos de teste", (
-        "projetos de teste que nao estao na configuracao",
+        "projetos de teste que não estão na configuração",
         "comportamento que nenhum teste exercita",
     )),
     "sbom": Descritor("sbom", "componentes", (
-        "componentes de fora do NuGet (npm, imagens de conteiner)",
+        "componentes de fora do NuGet (npm, imagens de contêiner)",
     )),
     "estrutura": Descritor("arquitetura", "assemblies", (
         "projetos fora da solution configurada",
-        "dependencia criada so em tempo de execucao (reflexao, injecao por nome)",
+        "dependência criada só em tempo de execução (reflexão, injeção por nome)",
     )),
 }
 _SEM_DESCRITOR = ("o prumo nao descreve o alcance desta etapa",)

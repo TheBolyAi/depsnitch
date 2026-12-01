@@ -256,6 +256,25 @@ def _lacunas_html(resultados: list[Resultado]) -> str:
             "Ausência de achado no que não foi lido <b>não</b> é ausência de problema.</div>")
 
 
+def _limites_html(resultados: list[Resultado]) -> str:
+    """O que cada ferramenta que executou nunca cobre, por desenho (ADR-0041). Recolhido: e igual em toda corrida.
+
+    Vem antes dos numeros, com as faixas de leitura incompleta e de lacuna: as tres dizem o que nao foi olhado.
+    Etapa que nao executou nao entra aqui; ela ja esta na faixa de leitura incompleta.
+    """
+    com_limite = [r for r in resultados if r.estado is Estado.OK and r.alcance and r.alcance.nao_cobre]
+    if not com_limite:
+        return ""
+    linhas = "".join(
+        f"<li><b>{_e(r.ferramenta)}</b> <span class='limites-cat'>{_e(ABAS.get(r.categoria, r.categoria))}</span>"
+        f"<ul>{''.join(f'<li>{_e(t)}</li>' for t in r.alcance.nao_cobre)}</ul></li>" for r in com_limite)
+    total = sum(len(r.alcance.nao_cobre) for r in com_limite)
+    return (f"<details class='limites'><summary>O que as ferramentas desta corrida nunca cobrem ({total})</summary>"
+            "<p>Limites de desenho de cada ferramenta: valem em toda corrida, mesmo quando ela executa e lê tudo. "
+            "Nenhum achado nestes pontos <b>não</b> quer dizer que não há problema: quer dizer que ninguém olhou.</p>"
+            f"<ul class='limites-lista'>{linhas}</ul></details>")
+
+
 def _secao_ferramenta(r: Resultado, repo: str, commit: str) -> str:
     rot, cls = ROTULO_ESTADO[r.estado]
     cont = _cont_sev(r.achados)
@@ -389,7 +408,7 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
         itens = "; ".join(f"<b>{_e(r.ferramenta)}</b> ({_e(r.mensagem or r.estado.value)})" for r in nao_rodou)
         aviso = (f"<div class='aviso'><b>Leitura incompleta.</b> Nem toda ferramenta executou: {itens}. "
                  "Ausência de achado numa categoria que não rodou <b>não</b> é ausência de problema.</div>")
-    aviso += _lacunas_html(resultados)
+    aviso += _lacunas_html(resultados) + _limites_html(resultados)
 
     agora = datetime.now().strftime("%d/%m/%Y %H:%M")
     url_commit = link_arquivo(repo, commit, ".", None).replace("/-/blob/", "/-/commit/").removesuffix("/.") if repo else ""
@@ -539,6 +558,10 @@ td{padding:8px 8px;border-bottom:1px solid var(--borda);vertical-align:top}tr:la
 .ferr-cab{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
 .ferr-res{color:var(--texto-sutil);font-size:.82rem;margin-left:auto}
 .ferr-obs{margin:0 0 8px;font-size:.84rem;color:var(--texto-sutil)}
+.limites{margin:0 0 14px;border:1px solid var(--borda);border-radius:var(--r2,8px);background:var(--superficie);padding:8px 14px;font-size:.86rem}
+.limites summary{cursor:pointer;font-weight:600}.limites p{margin:8px 0;color:var(--texto-sutil)}
+.limites-lista{margin:0;padding-left:18px}.limites-lista>li{margin:6px 0}.limites-lista ul{margin:2px 0 0;padding-left:18px;color:var(--texto-sutil)}
+.limites-cat{color:var(--texto-sutil);font-size:.8rem}
 .ferr-alc{margin:0 0 8px;font-size:.84rem}.ferr-lac,.aviso-lac{margin:4px 0 8px;padding-left:20px;font-size:.84rem}
 .grupos{margin-top:12px}
 .grp{border:1px solid var(--borda);border-radius:var(--r1);margin-bottom:6px;background:var(--fundo)}

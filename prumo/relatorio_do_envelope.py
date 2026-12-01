@@ -51,10 +51,11 @@ def estado(etapa: dict) -> Estado:
 
 def alcance(etapa: dict) -> Alcance | None:
     a = etapa.get("alcance")
-    if not isinstance(a, dict) or a.get("analisados") is None:
+    if not isinstance(a, dict):
         return None
+    # Mesmo sem numero (etapa que nao disse quanto leu), o alcance traz o que ela nunca cobre.
     return Alcance(a.get("unidade") or "", a.get("analisados"), a.get("elegiveis"), falhas_parse=a.get("falhasParse"),
-                   lacunas=tuple(a.get("lacunas") or ()))
+                   lacunas=tuple(a.get("lacunas") or ()), nao_cobre=tuple(a.get("naoCobre") or ()))
 
 
 def dados_da_correcao(c: dict | None) -> dict:

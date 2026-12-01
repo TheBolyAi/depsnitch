@@ -55,7 +55,44 @@ def test_o_alcance_volta_com_os_numeros_e_as_frases_de_lacuna():
     assert A.lacunas(com.alcance) == ["o projeto Loja.Dominio devia ter sido lido e não foi"] and A.frase(com.alcance) == "leu 1 de 2 projetos"
     sem = _ida_e_volta(Resultado("semgrep", "sast", Estado.OK, 1.0, alcance=Alcance("arquivos", 40, falhas_parse=3)), "sast")
     assert A.lacunas(sem.alcance) == [] and A.frase(sem.alcance) == "leu 40 arquivos, 3 só em parte"
-    assert _ida_e_volta(Resultado("roslyn", "sast", Estado.OK, 1.0)).alcance is None
+    # etapa que nao disse quanto leu: volta sem numero e sem frase, mas com o que ela nunca cobre (fatia 3)
+    mudo = _ida_e_volta(Resultado("roslyn", "sast", Estado.OK, 1.0)).alcance
+    assert (mudo.analisados, mudo.elegiveis) == (None, None) and A.frase(mudo) == "" and A.lacunas(mudo) == []
+    assert mudo.nao_cobre == E.DESCRITORES["sast-dotnet"].nao_cobre
+    assert _ida_e_volta(Resultado("roslyn", "sast", Estado.FALHOU, 1.0, "build falhou")).alcance is None
+
+
+# ------------------------------------------------------------------ o que as ferramentas nunca cobrem (AB#10932)
+def test_a_faixa_lista_os_limites_de_cada_ferramenta_que_executou_e_vem_antes_dos_numeros(tmp_path):
+    etapas = [("segredos", Resultado("gitleaks", "segredos", Estado.OK, 1.0, "leu 42 commits")),
+              ("sast-dotnet", Resultado("roslyn", "sast", Estado.OK, 1.0, "3 projetos")),
+              ("testes", Resultado("dotnet-test", "testes", Estado.FALHOU, 1.0, "build falhou"))]
+    pagina = RE.gerar(_env(etapas), tmp_path / "r.html").read_text(encoding="utf-8")
+    faixa = re.search(r"<details class='limites'>.*?</details>", pagina, re.S)[0]
+    total = len(E.DESCRITORES["segredos"].nao_cobre) + len(E.DESCRITORES["sast-dotnet"].nao_cobre)
+    assert f"<summary>O que as ferramentas desta corrida nunca cobrem ({total})</summary>" in faixa
+    assert "<b>gitleaks</b> <span class='limites-cat'>Segredos</span>" in faixa and "<b>roslyn</b> <span class='limites-cat'>Código</span>" in faixa
+    for limite in (*E.DESCRITORES["segredos"].nao_cobre, *E.DESCRITORES["sast-dotnet"].nao_cobre):
+        assert f"<li>{limite}</li>" in faixa
+    # a etapa que falhou nao entra: ela ja esta na faixa de leitura incompleta, que vem antes
+    assert "dotnet-test" not in faixa and "comportamento que nenhum teste exercita" not in faixa
+    assert pagina.index("Leitura incompleta.") < pagina.index("<details class='limites'>") < pagina.index("class='painel'")
+    assert "<details class='limites'>" in faixa and "<details class='limites' open" not in pagina      # recolhida: e igual em toda corrida
+
+
+def test_sem_etapa_que_executou_nao_ha_faixa_e_desenhado_da_memoria_tambem_nao(tmp_path):
+    so_falha = RE.gerar(_env([("testes", Resultado("dotnet-test", "testes", Estado.FALHOU, 1.0, "build falhou"))]), tmp_path / "a.html")
+    assert "<details class='limites'>" not in so_falha.read_text(encoding="utf-8")
+    assert R._limites_html([Resultado("roslyn", "sast", Estado.OK, 1.0)]) == ""          # sem envelope, a etapa nao traz os limites
+
+
+def test_os_limites_estao_escritos_para_gente_ler():
+    """Passaram a aparecer no relatorio: frase em portugues, com acento, sem ponto final (sao itens de lista)."""
+    todos = [t for d in E.DESCRITORES.values() for t in d.nao_cobre]
+    assert all(t and not t.endswith(".") and t[0].islower() or t[0] in "CNT" for t in todos)
+    juntos = " ".join(todos)
+    for sem_acento in ("repositorio", "variaveis", " nao ", "conteiner", "execucao", "reflexao", "injecao", "configuracao", "dependencia criada"):
+        assert sem_acento not in juntos, sem_acento
 
 
 # ------------------------------------------------------------------ o achado
@@ -175,9 +212,10 @@ def _partes(html: str) -> list[str]:
 def test_nos_cenarios_gravados_o_relatorio_do_envelope_so_difere_do_antigo_no_que_foi_decidido(cenario, trabalho):
     """Com as respostas reais das ferramentas: o relatorio novo e o antigo, pedaco por pedaco.
 
-    So tres diferencas sao aceitas, e o teste as aplica no antigo antes de comparar: o autor e a data do commit
+    So quatro diferencas sao aceitas. Tres o teste aplica no antigo antes de comparar: o autor e a data do commit
     do segredo somem; o caminho da maquina some (o mesmo limpador do envelope); e o caminho do arquivo no indice
-    de busca passa a usar barra normal.
+    de busca passa a usar barra normal. A quarta e a faixa do que as ferramentas nunca cobrem, que so existe no
+    relatorio desenhado do envelope: o teste a tira do novo.
     """
     visto = {}
     novo, _ = executar(cenario, trabalho, "reproduzir", ao_terminar=lambda r, v, a: visto.update(r=r, v=v, a=a))
@@ -195,6 +233,7 @@ def test_nos_cenarios_gravados_o_relatorio_do_envelope_so_difere_do_antigo_no_qu
         return pedaco.replace("\\", "/") if pedaco.startswith("<details class='grp'") else pedaco    # 3. indice de busca
 
     a = [barra(como_no_envelope(p)) for p in _partes(antigo.read_text(encoding="utf-8"))]
-    b = [barra(p) for p in _partes(novo.read_text(encoding="utf-8"))]
+    sem_limites = re.sub(r"<details class='limites'>.*?</details>", "", novo.read_text(encoding="utf-8"), flags=re.S)
+    b = [barra(p) for p in _partes(sem_limites)]
     diferentes = [(x, y) for x, y in zip(a, b) if x != y]
     assert len(a) == len(b) and not diferentes, diferentes[:2]
