@@ -1013,3 +1013,15 @@ ferramentas da data da regravação. Dois testes do `junit.xml` conferiam a hora
 conferir a forma.
 
 **Ferramenta mais nova enxerga mais:** no piloto, 14 segredos contra 13 (a 8.30.1 tem uma regra de chave da OpenAI).
+
+### Cartão do gate com muitos detalhes (2026-12-01, AB#10939)
+
+Visto no relatório de um produto real (14 projetos, branch com 96 pontos de arquitetura piorados): o cartão do `G3` listava
+todos os detalhes e ocupava três telas antes do primeiro número; o texto do `G1` vazava do cartão.
+
+| o quê | antes | depois |
+|---|---|---|
+| detalhes de um gate | todos à vista | os 2 primeiros à vista; o resto recolhido em "mais N detalhes" (abre sem JavaScript) |
+| texto longo sem espaço (caminho de projeto, namespace) | vazava do cartão | quebra dentro dele |
+
+Nada é cortado: o HTML continua com todos os detalhes. O extrator dos golden não lê os detalhes dos gates.

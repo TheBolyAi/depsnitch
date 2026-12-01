@@ -107,18 +107,35 @@ def _pior(achados) -> str:
     return min((a.severidade for a in achados), key=lambda s: s.ordem).value if achados else "info"
 
 
+DETALHES_A_VISTA = 2      # o cartao do gate fica no topo da pagina: detalhe demais empurra os numeros para longe
+
+
+def _detalhes_do_gate(detalhes: list[str]) -> str:
+    """Os detalhes de um gate. Os primeiros ficam a vista; o resto, recolhido, a um clique (visto num produto real:
+    um G3 com 96 pontos ocupava tres telas antes do primeiro numero). Nada e cortado: sem JavaScript tambem abre."""
+    if not detalhes:
+        return ""
+    vista = "".join(f"<li>{_e(d)}</li>" for d in detalhes[:DETALHES_A_VISTA])
+    resto = detalhes[DETALHES_A_VISTA:]
+    if not resto:
+        return f"<ul class='gate-det'>{vista}</ul>"
+    dentro = "".join(f"<li>{_e(d)}</li>" for d in resto)
+    return (f"<ul class='gate-det'>{vista}</ul><details class='gate-mais'><summary>mais {_n(len(resto))} "
+            f"detalhe{'s' if len(resto) != 1 else ''}</summary><ul class='gate-det'>{dentro}</ul></details>")
+
+
 def _bloco_veredito(v, repo: str, ref: str, commit: str) -> str:
     if v is None:
         return ""
     cartoes = []
     for g in v.gates:
         cls = g.estado.replace(" ", "-")
-        det = "".join(f"<li>{_e(d)}</li>" for d in g.detalhes)
+        det = _detalhes_do_gate(g.detalhes)
         nome = {"G1": "G1 · build e testes", "G2": "G2 · segredos"}.get(g.nome, g.nome)
         cartoes.append(
             f"<div class='gate g-{cls}'><div class='gate-topo'><span class='gate-nome'>{_e(nome)}</span>"
             f"<span class='selo s-{cls}'>{_e(g.estado)}</span></div>"
-            f"<p class='gate-motivo'>{_e(g.motivo)}</p>" + (f"<ul class='gate-det'>{det}</ul>" if det else "") + "</div>"
+            f"<p class='gate-motivo'>{_e(g.motivo)}</p>{det}</div>"
         )
     if not v.gates:
         cartoes.append("<div class='gate'><p class='gate-motivo'>Modo relatório: este perfil não declara "
@@ -504,10 +521,11 @@ padding:18px 20px;margin-bottom:16px}
 .cod-4 .ver-icone,.cod-2 .ver-icone{background:var(--aviso)}.cod-4 .ver-icone::before,.cod-2 .ver-icone::before{content:"!"}
 .ver-titulo{font-size:1.45rem;font-weight:700;line-height:1.2}.ver-sub{color:var(--texto-sutil);font-size:.85rem}
 .gates{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
-.gate{border:1px solid var(--borda);border-radius:var(--r2);padding:12px 14px;background:var(--fundo)}
+.gate{border:1px solid var(--borda);border-radius:var(--r2);padding:12px 14px;background:var(--fundo);min-width:0}
 .gate-topo{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
-.gate-nome{font-weight:700}.gate-motivo{margin:0;font-size:.92rem}
-.gate-det{margin:8px 0 0;padding-left:18px;font-size:.82rem;color:var(--texto-sutil);word-break:break-word}
+.gate-nome{font-weight:700}.gate-motivo{margin:0;font-size:.92rem;overflow-wrap:anywhere}
+.gate-det{margin:8px 0 0;padding-left:18px;font-size:.82rem;color:var(--texto-sutil);overflow-wrap:anywhere}
+.gate-det li{margin:2px 0}.gate-mais{margin-top:6px;font-size:.82rem}.gate-mais summary{cursor:pointer;color:var(--primaria);font-weight:600}
 .ver-inc{margin:12px 0 0;font-size:.85rem;color:var(--texto-sutil)}
 .selo,.chip{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
 padding:2px 8px;border-radius:20px;white-space:nowrap;background:var(--chip-neutro-fundo);color:var(--chip-neutro-texto)}

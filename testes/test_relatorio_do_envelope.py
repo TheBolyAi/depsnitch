@@ -237,3 +237,23 @@ def test_nos_cenarios_gravados_o_relatorio_do_envelope_so_difere_do_antigo_no_qu
     b = [barra(p) for p in _partes(sem_limites)]
     diferentes = [(x, y) for x, y in zip(a, b) if x != y]
     assert len(a) == len(b) and not diferentes, diferentes[:2]
+
+
+# ------------------------------------------------------------------ o cartao do gate nao empurra os numeros (AB#10939)
+def test_gate_com_muitos_detalhes_mostra_os_primeiros_e_recolhe_o_resto_sem_cortar_nada():
+    """Visto num produto real em 01/12/2026: um G3 com 96 pontos ocupava tres telas antes do primeiro numero."""
+    detalhes = [f"CICLO NOVO: o namespace Loja.N{i} entrou em ciclo" for i in range(96)]
+    html = R._detalhes_do_gate(detalhes)
+    a_vista, recolhido = html.split("<details class='gate-mais'>")
+    assert a_vista.count("<li>") == R.DETALHES_A_VISTA == 2 and "<summary>mais 94 detalhes</summary>" in recolhido
+    assert html.count("<li>") == 96 and all(d in html for d in (detalhes[0], detalhes[4], detalhes[95]))      # nada some
+
+
+def test_gate_com_poucos_detalhes_ou_nenhum_nao_ganha_o_recolhido():
+    assert R._detalhes_do_gate([]) == ""
+    assert "gate-mais" not in R._detalhes_do_gate(["a", "b"]) and R._detalhes_do_gate(["a"]).count("<li>") == 1
+    assert "<summary>mais 1 detalhe</summary>" in R._detalhes_do_gate(["a", "b", "c"])
+
+
+def test_os_detalhes_do_gate_sao_escapados():
+    assert "<script>" not in R._detalhes_do_gate(["<script>x</script>"] * 6) and "&lt;script&gt;" in R._detalhes_do_gate(["<script>x</script>"])
