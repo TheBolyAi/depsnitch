@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import brutos
+from . import brutos, suporte_dotnet
 from .nucleo import (
     Achado,
     Estado,
@@ -267,7 +267,11 @@ def dependencias_dotnet(alvo: Path, perfil: dict) -> Resultado:
     achados = achados_do_dotnet_list(s.out, sln, alvo)
     projetos = _projetos_do_dotnet_list(s.out)
     nota = f"{len(projetos)} projeto(s) conferido(s): {', '.join(projetos)}"
-    return Resultado("dotnet-vulnerable", "dependencias", Estado.OK, s.duracao_s, nota, achados)
+    # Versao do .NET fora de suporte e o mesmo assunto: dependencia que nao recebe mais correcao (ADR-0035).
+    avisos, ilegiveis, desconhecidas = suporte_dotnet.conferir(alvo, _csprojs(alvo))
+    falta = suporte_dotnet.observacao(ilegiveis, desconhecidas)
+    return Resultado("dotnet-vulnerable", "dependencias", Estado.OK, s.duracao_s, f"{nota}. {falta}" if falta else nota,
+                     achados + avisos)
 
 
 _LINHA_DO_DOTNET_LIST = re.compile(r"^>\s+(?P<pacote>\S+)\s+(?P<versoes>.+?)\s+\S+\s+(?P<url>https?://\S+)$")

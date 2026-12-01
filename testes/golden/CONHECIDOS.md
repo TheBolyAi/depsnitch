@@ -850,3 +850,17 @@ que a etapa `testes` já guardava em `brutos/`. A etapa `testes` não mudou.
 | corrida sem a etapa `testes` ou sem TRX | — | igual: sem `junit.xml` |
 
 **O que não pode mudar:** o veredito, os achados da etapa `testes` e o conteúdo de `brutos/`.
+
+### Aviso de versão do .NET sem suporte (2026-11-30, AB#10924, ADR-0035)
+
+Item 4 da V1, segunda parte. A etapa `dependencias-dotnet` passa a conferir a versão do .NET de cada `.csproj`.
+
+| o quê | antes | depois |
+|---|---|---|
+| projeto em versão do .NET que saiu de suporte | nada | um achado por projeto e versão, regra `dotnet-sem-suporte`, severidade média |
+| projeto cuja versão não deu para ler, ou versão fora da tabela | nada | uma frase na observação da etapa |
+
+**Os golden não mudam hoje:** a fixture é `net10.0`, com suporte até 14/11/2028. **Vão mudar nesse dia:** a partir de
+15/11/2028 a fixture ganha o achado, se ninguém a subir de versão antes. É o comportamento certo, não um defeito.
+
+**O que não pode mudar:** os achados do `dotnet list`, o veredito dos gates.

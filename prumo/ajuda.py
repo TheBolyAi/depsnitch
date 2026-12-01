@@ -109,6 +109,16 @@ POR_REGRA: dict[str, Ajuda] = {
          "Corte essa ligação: mova o tipo para o namespace de quem o usa, crie uma interface no namespace mais básico, ou passe o dado por parâmetro.",
          "Se o ciclo já existia, ele não reprova a sua branch. Só o namespace que entra em ciclo agora reprova, e só com o gate G3."),
         ("docs/arquitetura.md, \"Ciclo novo: o que a sua branch mudou\"",)),
+    "dotnet-sem-suporte": Ajuda(
+        "O projeto foi feito para uma versão do .NET que a Microsoft parou de manter.",
+        "Versão sem suporte não recebe correção de segurança: a falha descoberta hoje fica aberta para sempre. "
+        "Não é um pacote que se troca; é a base em que o produto roda.",
+        ("Escolha a versão de destino: a mais nova que o achado lista como \"com suporte\".",
+         "Troque `<TargetFramework>` no `.csproj`, em todos os projetos da solution de uma vez.",
+         "Atualize os pacotes `Microsoft.*` que acompanham a versão, e a imagem base do `Dockerfile`, se houver.",
+         "Rode `dotnet build` e `dotnet test`.",
+         "Não dá para subir agora? É decisão de produto: leve para a Arquitetura."),
+        ("docs/dotnet-sem-suporte.md, \"Como corrigir\"",)),
     "dependencia-proibida": Ajuda(
         "Um tipo de uma camada usa um tipo de outra camada, e o `.prumo.yml` deste repositório proíbe essa dependência.",
         "É o desenho combinado pelo time sendo furado. Cada ligação a mais torna mais caro voltar ao desenho.",

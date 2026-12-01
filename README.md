@@ -15,6 +15,7 @@ do repositório e produz um relatório único, sem filtro.
 - [`docs/arquitetura.md`](docs/arquitetura.md): a análise de arquitetura (.NET): o que sai, como ler cada número e como trocar os limiares.
 - [`docs/camadas.md`](docs/camadas.md): como o dev declara as camadas do produto no `.prumo.yml`, e por quê.
 - [`docs/pacote-vulneravel.md`](docs/pacote-vulneravel.md): como ler um achado de pacote vulnerável e corrigir com o comando que o relatório traz.
+- [`docs/dotnet-sem-suporte.md`](docs/dotnet-sem-suporte.md): o aviso de projeto em versão do .NET que saiu de suporte, e como subir de versão.
 - [`docs/junit.md`](docs/junit.md): o `junit.xml` da corrida, e como o GitLab mostra os testes no merge request com ele.
 - [`docs/envelope.md`](docs/envelope.md): o `envelope.json` que toda corrida grava, e como conferir uma corrida por ele.
 
