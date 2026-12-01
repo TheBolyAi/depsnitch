@@ -19,7 +19,7 @@ from pathlib import Path
 import yaml
 
 from . import (bases, brutos, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base,
-               proveniencia, relatorio)
+               proveniencia, relatorio, relatorio_do_envelope)
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel,
                      permitir_no_ambiente, repositorio_local)
 
@@ -238,17 +238,17 @@ def cmd_executar(args) -> int:
     duracao = time.monotonic() - inicio
     destino = c.relatorios / f"{c.rotulo}-{carimbo}.html"
     versoes = proveniencia.coletar(RAIZ, alvo, etapas)
-    relatorio.gerar(c.rotulo, c.ref, commit, resultados, destino, duracao,
-                    veredito=veredito, repo=c.repo,
-                    proveniencia=versoes,
-                    arquitetura=_arquitetura_da_corrida(resultados))
+    # O envelope primeiro: o relatorio e desenhado a partir dele, e nao dos dados em memoria (ADR-0040).
+    # O que nao esta no JSON nao aparece no HTML; os dois nao tem como discordar.
+    da_corrida = envelope.montar(
+        envelope.Corrida(saida_artefatos.name, c.rotulo, c.repo, c.ref, commit, comecou_em,
+                         datetime.now().astimezone(), duracao, clone_s, alvo),
+        list(zip(feitas, resultados)), veredito, versoes, envelope.artefatos_da_pasta(saida_artefatos))
+    relatorio_do_envelope.gerar(da_corrida, destino, _arquitetura_da_corrida(resultados))
     codigo = veredito.codigo
     json_da_corrida = None
     try:
-        json_da_corrida = envelope.gravar(envelope.montar(
-            envelope.Corrida(saida_artefatos.name, c.rotulo, c.repo, c.ref, commit, comecou_em,
-                             datetime.now().astimezone(), duracao, clone_s, alvo),
-            list(zip(feitas, resultados)), veredito, versoes, envelope.artefatos_da_pasta(saida_artefatos)), saida_artefatos)
+        json_da_corrida = envelope.gravar(da_corrida, saida_artefatos)
     except envelope.EnvelopeInvalido as exc:
         # O JSON e a saida que a esteira guarda: corrida sem ele e erro do prumo, nunca "aprovado".
         codigo = ERRO_PRUMO

@@ -921,3 +921,23 @@ Escrito antes do código. Fatia 1 de 4 do "HTML gerado do JSON" (opção A, esco
 
 **O que não pode mudar:** nenhum campo que já existia; a impressão digital dos achados; o relatório (ele só passa a
 ler do JSON na fatia 2). O schema 1.2.0 continua no repositório, para quem guardou envelope antigo.
+
+### O relatório passa a ser desenhado a partir do `envelope.json` (2026-12-01, AB#10931, ADR-0040)
+
+Fatia 2 de 4 do "HTML gerado do JSON". O `executar` monta o envelope e desenha o relatório a partir dele; os cenários
+dos golden fazem o mesmo caminho (`cenarios.envelope_do_cenario`).
+
+**Os golden não mudaram.** O extrator lê gates, ferramentas, observações e, de cada achado, severidade, título, local
+e regra: tudo isso sai igual depois de passar pelo JSON. As diferenças estão no que o extrator não lê:
+
+| o quê | antes | depois |
+|---|---|---|
+| detalhe de um segredo | fingerprint, commit, **autor e data do commit** | fingerprint e commit |
+| texto com caminho da pasta do clone (erro de build, por exemplo) | o caminho da máquina aparecia | caminho relativo ao repositório |
+| caminho do arquivo no índice de busca do grupo | com a barra do sistema (`src\fx\cripto.cs`) | sempre `src/fx/cripto.cs` |
+| mensagem de teste muito longa | inteira | cortada no mesmo teto do JSON |
+
+Conferido pedaço por pedaço nos quatro cenários gravados: fora dessas, nenhuma diferença
+(`test_nos_cenarios_gravados_o_relatorio_do_envelope_so_difere_do_antigo_no_que_foi_decidido`).
+
+**O que não pode mudar:** veredito, estados, contagens, títulos, locais e regras; o bloco de correção do pacote.

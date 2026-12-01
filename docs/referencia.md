@@ -295,7 +295,8 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 - **Links** (só `href`, nada é carregado): regra `CA…` na Microsoft; `GHSA-…` no GitHub Advisories; `CVE-…` na NVD; outros ids no OSV; regra do semgrep; arquivo no GitLab, na linha e no commit analisado. O link de arquivo só existe para repositório GitLab por https.
 - **Sem script** (pré-visualização do Teams e do e-mail): a página aparece empilhada, com os grupos recolhidos, sem abas nem busca.
 - **"Leitura incompleta":** faixa que lista toda etapa que não terminou `ok`. Ausência de achado numa etapa que não rodou não é ausência de problema.
-- **O que o relatório não traz:** o valor de nenhum segredo. **O que traz:** arquivo, linha, commit, fingerprint e nome do autor de cada segredo. Trate como interno do time.
+- **O relatório é desenhado a partir do `envelope.json` da corrida.** O que não está no JSON não aparece no HTML: os dois não têm como discordar. Formato do JSON: [`envelope.md`](envelope.md).
+- **O que o relatório não traz:** o valor de nenhum segredo; o autor e a data do commit do segredo; nome de máquina e caminho de pasta local. **O que traz:** arquivo, linha, commit e fingerprint de cada segredo. Ainda assim, trate como interno do time: ele diz onde estão os segredos.
 - `?tema=claro` ou `?tema=escuro` na URL força o tema.
 
 **Fora do relatório, na pasta da corrida:** o `junit.xml`, com os testes no formato que o GitLab lê. Sai sempre que a etapa `testes` roda. Como ligar no merge request: [`junit.md`](junit.md).

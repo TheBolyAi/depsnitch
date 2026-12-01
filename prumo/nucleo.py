@@ -72,6 +72,7 @@ class Alcance:
     lidos: tuple[str, ...] = ()
     esperados: tuple[str, ...] = ()
     falhas_parse: int | None = None
+    lacunas: tuple[str, ...] | None = None      # as frases ja prontas, quando o alcance foi lido de um envelope
 
     def faltam(self) -> list[str]:
         """Os esperados que nao foram lidos, na ordem em que eram esperados. Nome de projeto nao diferencia maiuscula."""

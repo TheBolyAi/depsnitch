@@ -13,13 +13,15 @@ import os
 import shutil
 import stat
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
+from prumo import envelope as E
 from prumo import ferramentas as F
 from prumo import gates as G
 from prumo import nucleo as N
 from prumo import relatorio as R
+from prumo import relatorio_do_envelope as RE
 from prumo.nucleo import Estado, Resultado
 
 from .fixtures import criar_fx
@@ -139,6 +141,20 @@ def _falhas(alvo_main: Path, alvo_q: Path, saida: Path) -> list[Resultado]:
     return resultados
 
 
+# No fx-falhas a ferramenta vem como "F1 ... :: gitleaks": a etapa e a da ferramenta depois do "::".
+ETAPA_DA_FERRAMENTA = {"gitleaks": "segredos", "osv-scanner": "dependencias", "dotnet-vulnerable": "dependencias-dotnet",
+                       "semgrep": "sast", "roslyn": "sast-dotnet", "dotnet-test": "testes", "cyclonedx-dotnet": "sbom",
+                       "prumo-estrutura": "estrutura"}
+INICIO_FX = datetime(2026, 11, 26, 10, 15, 0, tzinfo=timezone.utc)
+
+
+def envelope_do_cenario(cenario: str, ref: str, resultados: list[Resultado], veredito, alvo: Path) -> dict:
+    """O envelope de um cenario: e dele que o relatorio do golden e desenhado, como numa corrida de verdade."""
+    pares = [(ETAPA_DA_FERRAMENTA.get(r.ferramenta.split(" :: ")[-1], "sast"), r) for r in resultados]
+    corrida = E.Corrida(cenario, cenario, "(fixture gerada)", ref, "0" * 40, INICIO_FX, INICIO_FX, 0.0, 0.0, alvo)
+    return E.montar(corrida, pares, veredito)
+
+
 def executar(cenario: str, trabalho: Path, modo: str, ao_terminar=None) -> tuple[Path, Gravador]:
     """Monta a fixture em `trabalho`, roda o cenario no modo pedido e devolve (html, gravador).
 
@@ -172,6 +188,5 @@ def executar(cenario: str, trabalho: Path, modo: str, ao_terminar=None) -> tuple
                              F.gitleaksignore_alterado(alvo), HOJE_FX)
         if ao_terminar:
             ao_terminar(resultados, veredito, alvo)
-        html = R.gerar(cenario, ref, "fixture", resultados, trabalho / f"{cenario}.html", 0,
-                       veredito=veredito, repo="(fixture gerada)")
+        html = RE.gerar(envelope_do_cenario(cenario, ref, resultados, veredito, alvo), trabalho / f"{cenario}.html")
     return html, g

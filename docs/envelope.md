@@ -23,6 +23,12 @@ Ao terminar, o prumo mostra o caminho:
 
 A ordem importa: número de achados de uma etapa que não rodou não quer dizer nada.
 
+## O relatório sai deste arquivo
+
+O relatório HTML é desenhado a partir do `envelope.json`, e de mais nada (para a aba Arquitetura, do `arquitetura.json` da mesma pasta). Tudo o que o relatório mostra está aqui: se um dado não está no JSON, ele não aparece no HTML.
+
+É por isso que o relatório não mostra o autor nem a data do commit de um segredo: este arquivo nunca os teve.
+
 ## O que tem dentro
 
 | Bloco | O que traz |

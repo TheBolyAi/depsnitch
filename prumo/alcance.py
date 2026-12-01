@@ -67,6 +67,8 @@ def lacunas(a: Alcance | None) -> list[str]:
     """O que a etapa devia ter lido e nao leu, uma frase por item. Vazio quando leu tudo, ou quando nao da para saber."""
     if a is None:
         return []
+    if a.lacunas is not None:              # lido de um envelope: as frases ja vieram escritas
+        return list(a.lacunas)
     faltam = a.faltam()
     if faltam:
         singular = {"projetos": "o projeto", "projetos de teste": "o projeto de teste", "assemblies": "o assembly"}.get(a.unidade, "o item")

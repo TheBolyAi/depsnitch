@@ -171,7 +171,7 @@ def _correcao_html(a: Achado) -> str:
     alvo = d.get("atualizarPara") or d["corrige"]
     corrige = f"<p>Corrige na <b class='corr-v'>{_e(d['corrige'])}</b>" + (
         f" · outro aviso do mesmo pacote pede a <b class='corr-v'>{_e(alvo)}</b>: use esta" if alvo != d["corrige"] else "") + "</p>"
-    cmd = correcao.comando(d)
+    cmd = d.get("comando") or correcao.comando(d)      # lido de um envelope, o comando ja vem pronto
     if d.get("central"):
         como = (f"<p>As versões deste repositório ficam em <code>{_e(d['central'])}</code>: "
                 f"troque lá a versão de <code>{_e(d['pacote'])}</code> para <code>{_e(alvo)}</code>.</p>")

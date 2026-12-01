@@ -24,7 +24,7 @@ Tudo na `main`, salvo onde diz "aguardando merge".
 
 ## Falta, em ordem
 
-O item 3 foi retomado em 30/11, depois da trilha de arquitetura. Os números de alcance de cada etapa estão prontos (AB#10928, aguardando merge; ver [como ler](../alcance.md)). Falta o HTML gerado a partir do JSON.
+O item 3 foi retomado em 30/11, depois da trilha de arquitetura. Os números de alcance de cada etapa estão prontos (AB#10928, aguardando merge; ver [como ler](../alcance.md)). O relatório já é desenhado a partir do JSON (AB#10930 e AB#10931, este aguardando merge). Faltam a faixa completa do que não foi olhado e o comando para refazer o relatório de uma corrida guardada.
 
 | # | O quê | Tamanho | Depende de fora? | Card |
 |---|---|---|---|---|
