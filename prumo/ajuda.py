@@ -130,11 +130,12 @@ SEGREDO = Ajuda(
 PACOTE_VULNERAVEL = Ajuda(
     "O produto usa uma versão de pacote com vulnerabilidade conhecida e publicada.",
     "A falha é pública: quem ataca sabe o pacote, a versão e, muitas vezes, como explorar.",
-    ("Abra o aviso (o link está no identificador, acima) e ache a versão que corrige (\"Patched versions\").",
-     "Atualize: `dotnet add <projeto> package <pacote> --version <versão corrigida>`.",
+    ("Veja a linha do achado, abaixo: quando o prumo achou a versão que corrige, ela traz \"Corrige na\" e o comando pronto. Copie e rode.",
+     "Sem \"Corrige na\": abra o aviso (o link está no identificador, acima), ache a versão que corrige (\"Patched versions\") "
+     "e rode `dotnet add <projeto> package <pacote> --version <versão corrigida>`.",
      "Se o pacote não está no seu `.csproj`, ele vem por outro pacote. Atualize o pacote que o traz, ou referencie a versão corrigida direto.",
      "Rode os testes: mudança de versão maior pode quebrar o que usa o pacote."),
-    ("docs/referencia.md, seção 4, \"Etapas\"",))
+    ("docs/pacote-vulneravel.md, \"Como ler a linha do achado\"", "docs/referencia.md, seção 4, \"Etapas\""))
 
 ROSLYN = Ajuda(
     "O analisador do .NET apontou um trecho que quebra uma regra de qualidade ou de segurança do código.",

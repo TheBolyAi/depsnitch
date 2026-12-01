@@ -801,3 +801,22 @@ saem dele. A dívida dos ciclos é do produto e não entra em projeto nenhum. A 
 dívida do produto (a menos do arredondamento de cada item).
 
 **O que não pode mudar:** nenhum número da visão do produto, e nada no `arquitetura.json`.
+
+### Versão que corrige em cada pacote vulnerável (2026-11-30, AB#10921, ADR-0032)
+
+Terceira parte do "relatório mais dinâmico". Escrito junto com o código, não antes: a entrega foi desenhada para não
+mudar nenhum golden, e a suíte confirmou.
+
+| o quê | antes | depois |
+|---|---|---|
+| achado do `dotnet list`, numa corrida com `sbom` e Docker | a linha do `dotnet list` | mais: em uso, corrige na, direto ou transitivo, projeto e o comando |
+| observação da etapa `dependencias-dotnet` | os projetos conferidos | mais uma frase: quantos achados ganharam versão, ou por que não houve consulta |
+| `envelope.json` | achado sem `prumo/detalhe` | `prumo/detalhe` com a frase da correção. O schema não muda |
+| texto da ajuda de pacote vulnerável | "abra o aviso e ache a versão" | "veja a linha do achado"; o aviso fica para quando não há versão |
+| caixa de um grupo de achados aberto | até 420 px de altura | até 600 px (a ajuda mais a correção não cabiam) |
+
+**Por que os golden não mudam:** os cenários chamam as etapas uma a uma, e a consulta ao OSV fica no fim da corrida
+(`correcao.aplicar`, chamada só pelo `__main__`). Sem ela o achado tem `dados`, que ninguém mostra, e sai igual.
+
+**O que não pode mudar:** quantidade, título, severidade, arquivo e regra dos achados; o resultado dos gates; a
+impressão digital do achado no envelope (ela não usa o detalhe).

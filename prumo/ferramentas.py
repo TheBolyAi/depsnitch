@@ -264,14 +264,50 @@ def dependencias_dotnet(alvo: Path, perfil: dict) -> Resultado:
     if falta:
         return Resultado("dotnet-vulnerable", "dependencias", Estado.FALHOU, s.duracao_s, falta)
 
-    achados = [
-        Achado("dotnet-vulnerable", "dependencias", _sev_dotnet_list(linha_txt), linha_txt.strip(), arquivo=sln)
-        for linha_txt in s.out.splitlines()
-        if linha_txt.strip().startswith(">")
-    ]
+    achados = achados_do_dotnet_list(s.out, sln, alvo)
     projetos = _projetos_do_dotnet_list(s.out)
     nota = f"{len(projetos)} projeto(s) conferido(s): {', '.join(projetos)}"
     return Resultado("dotnet-vulnerable", "dependencias", Estado.OK, s.duracao_s, nota, achados)
+
+
+_LINHA_DO_DOTNET_LIST = re.compile(r"^>\s+(?P<pacote>\S+)\s+(?P<versoes>.+?)\s+\S+\s+(?P<url>https?://\S+)$")
+
+
+def achados_do_dotnet_list(out: str, sln: str, alvo: Path | None = None) -> list[Achado]:
+    """Um achado por linha "> Pacote ..." do `dotnet list package --vulnerable`.
+
+    O titulo e a linha inteira, como sempre foi. Em `dados` vao os fatos que a linha e o cabecalho dao: pacote,
+    versao resolvida, aviso (o fim da URL), projeto, se a referencia e direta, o `.csproj` e, se houver, o
+    arquivo de versoes centralizadas. E com eles que o prumo procura a versao que corrige (ADR-0032).
+    """
+    central = ""
+    if alvo is not None:
+        central = next((c.relative_to(alvo).as_posix() for c in sorted(alvo.rglob("Directory.Packages.props"))), "")
+    achados: list[Achado] = []
+    projeto, direto = "", None
+    for bruta in (out or "").splitlines():
+        linha = bruta.strip()
+        if not linha.startswith(">"):
+            citado = re.search(r"`([^`]+)`", linha)
+            if citado:
+                projeto, direto = citado[1], None
+            elif re.search(r"transitiv", linha, re.IGNORECASE):
+                direto = False
+            elif re.search(r"top-level|superior", linha, re.IGNORECASE):
+                direto = True
+            continue
+        dados: dict = {}
+        m = _LINHA_DO_DOTNET_LIST.match(linha)
+        if m:
+            versoes = m["versoes"].split()
+            dados = {"pacote": m["pacote"], "versao": versoes[-1], "aviso": m["url"].rstrip("/").rsplit("/", 1)[-1],
+                     "projeto": projeto, "direto": direto if direto is not None else len(versoes) > 1}
+            if alvo is not None and projeto:
+                dados["csproj"] = next((c.relative_to(alvo).as_posix() for c in sorted(alvo.rglob(f"{projeto}.csproj"))), "")
+            if central:
+                dados["central"] = central
+        achados.append(Achado("dotnet-vulnerable", "dependencias", _sev_dotnet_list(linha), linha, arquivo=sln, dados=dados))
+    return achados
 
 
 def _projetos_do_dotnet_list(out: str) -> list[str]:

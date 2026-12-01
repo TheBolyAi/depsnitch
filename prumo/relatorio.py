@@ -25,7 +25,7 @@ from collections import Counter, OrderedDict
 from datetime import datetime
 from pathlib import Path
 
-from . import ajuda, relatorio_arquitetura
+from . import ajuda, correcao, relatorio_arquitetura
 from .nucleo import Achado, Estado, Resultado, Severidade
 
 SEVS = ("critica", "alta", "media", "baixa", "info")
@@ -148,9 +148,37 @@ def _linha(a: Achado, repo: str, commit: str, mostra_titulo: bool, sev_grupo: st
     url = link_arquivo(repo, commit, a.arquivo, a.linha)
     local = _e(a.local.replace("\\", "/"))
     onde = f"<a href='{_e(url)}' target='_blank' rel='noopener'>{local}</a>" if url and local else local
-    txt = (_e(a.titulo) if mostra_titulo else "") + (f"<div class='det'>{_e(a.detalhe)}</div>" if a.detalhe else "")
+    txt = (_e(a.titulo) if mostra_titulo else "") + (
+        _correcao_html(a) or (f"<div class='det'>{_e(a.detalhe)}</div>" if a.detalhe else ""))
     marca = f" data-sev='{a.severidade.value}'" if a.severidade.value != sev_grupo else ""
     return f"<tr{marca}><td class='mono onde'>{onde or '—'}</td><td>{txt}</td></tr>"
+
+
+def _correcao_html(a: Achado) -> str:
+    """Pacote vulneravel com a versao que corrige (ADR-0032): em uso, corrige na, e o comando para copiar.
+
+    Vazio quando o prumo nao consultou a versao: ai a linha sai como sempre saiu.
+    """
+    d = a.dados
+    if "corrige" not in d:
+        return ""
+    onde = f"referência {'direta' if d.get('direto') else 'transitiva'}" + (f" em {_e(d['projeto'])}" if d.get("projeto") else "")
+    cab = f"<b>{_e(d['pacote'])}</b> · em uso <b>{_e(d['versao'])}</b> · {onde}"
+    if not d["corrige"]:
+        return f"<div class='corr'><p>{cab}</p><p class='corr-sem'>O aviso não publicou versão que corrige. Abra o aviso e veja a alternativa indicada.</p></div>"
+    alvo = d.get("atualizarPara") or d["corrige"]
+    corrige = f"<p>Corrige na <b class='corr-v'>{_e(d['corrige'])}</b>" + (
+        f" · outro aviso do mesmo pacote pede a <b class='corr-v'>{_e(alvo)}</b>: use esta" if alvo != d["corrige"] else "") + "</p>"
+    cmd = correcao.comando(d)
+    if d.get("central"):
+        como = (f"<p>As versões deste repositório ficam em <code>{_e(d['central'])}</code>: "
+                f"troque lá a versão de <code>{_e(d['pacote'])}</code> para <code>{_e(alvo)}</code>.</p>")
+    else:
+        como = (f"<p class='corr-cmd'><code>{_e(cmd)}</code>"
+                f"<button class='copiar-cmd' type='button' data-copiar=\"{_e(cmd)}\" hidden>copiar</button></p>")
+    nota = "" if d.get("direto") else ("<p class='corr-nota'>Este pacote vem por outro pacote. O comando passa a referenciá-lo direto, "
+                                       "na versão corrigida; se preferir, atualize o pacote que o traz.</p>")
+    return f"<div class='corr'><p>{cab}</p>{corrige}{como}{nota}</div>"
 
 
 def _rico(texto: str) -> str:
@@ -467,6 +495,11 @@ padding:6px 8px;border-bottom:1px solid var(--borda)}
 td{padding:8px 8px;border-bottom:1px solid var(--borda);vertical-align:top}tr:last-child td{border-bottom:none}
 .etapas td{vertical-align:middle}.col-barra{width:28%;min-width:120px}.col-tempo{width:16%;min-width:80px}
 .det{color:var(--texto-sutil);font-size:.8rem;word-break:break-word}
+.corr{font-size:.84rem;line-height:1.5}.corr p{margin:0 0 4px}.corr-v{color:var(--ok,#1a7f37)}
+.corr-cmd{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.corr code{font-size:.8rem;overflow-wrap:anywhere}
+.corr-nota,.corr-sem{color:var(--texto-sutil);font-size:.8rem}
+.copiar-cmd{font:inherit;font-size:.75rem;color:var(--texto);background:var(--superficie);border:1px solid var(--borda);border-radius:var(--r1);padding:1px 8px;cursor:pointer}
+.js .copiar-cmd[hidden]{display:inline-block}
 .ferr{background:var(--superficie);border:1px solid var(--borda);border-radius:var(--r2);padding:14px 16px;margin-bottom:12px}
 .ferr-cab{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
 .ferr-res{color:var(--texto-sutil);font-size:.82rem;margin-left:auto}
@@ -482,7 +515,7 @@ td{padding:8px 8px;border-bottom:1px solid var(--borda);vertical-align:top}tr:la
 .grp-tit{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.88rem}
 .grp[open] .grp-tit{white-space:normal}
 .grp-meta{flex:none;color:var(--texto-sutil);font-size:.78rem;font-variant-numeric:tabular-nums}
-.grp-corpo{padding:4px 10px 8px;max-height:420px;overflow:auto;background:var(--superficie)}
+.grp-corpo{padding:4px 10px 8px;max-height:600px;overflow:auto;background:var(--superficie)}
 .onde{width:44%;word-break:break-all}
 .ajuda{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 28px;margin:8px 0 12px;padding:12px 16px;
 border-left:4px solid var(--primaria);background:var(--fundo);border-radius:0 var(--r2) var(--r2) 0;font-size:.88rem;line-height:1.5}

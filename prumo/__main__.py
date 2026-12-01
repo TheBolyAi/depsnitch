@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import (brutos, configuracao, envelope, etapa_estrutura, ferramentas, gates, historico, linha_de_base,
+from . import (brutos, configuracao, correcao, envelope, etapa_estrutura, ferramentas, gates, historico, linha_de_base,
                proveniencia, relatorio)
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel,
                      permitir_no_ambiente, repositorio_local)
@@ -219,6 +219,14 @@ def cmd_executar(args) -> int:
         feitas.append(etapa)
         respostas.append((etapa, brutos.recolher()))
         print(f" {r.estado.value}, {len(r.achados)} achados, {r.duracao_s:.0f}s")
+
+    # Depois do sbom, que e de onde a versao que corrige sai. So enriquece: nao muda achado nem gate (ADR-0032).
+    try:
+        obs = correcao.aplicar(resultados, saida_artefatos, p)
+    except Exception as exc:  # noqa: BLE001 — a correcao e um extra: nunca derruba a corrida
+        obs = f"Versão que corrige: não consultada (erro: {exc})."
+    if obs:
+        print(f"[prumo] {obs}")
 
     veredito = avaliar_corrida(p, resultados, alvo)
     pasta_dos_brutos = brutos.gravar(saida_artefatos, respostas, envelope.Limpador(alvo))

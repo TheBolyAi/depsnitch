@@ -51,6 +51,7 @@ class Achado:
     linha: int | None = None
     regra: str = ""
     detalhe: str = ""
+    dados: dict = field(default_factory=dict)   # fatos da ferramenta que nao cabem no titulo (pacote, versao...)
 
     @property
     def local(self) -> str:
