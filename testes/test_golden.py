@@ -53,5 +53,5 @@ def test_gravacao_sem_segredo_nem_dado_pessoal(cenario):
     assert str(Path.home()).lower() not in lido and Path.home().as_posix().lower() not in lido
     maquina = platform.node().lower()
     assert not maquina or maquina not in lido, "a gravação tem o nome desta máquina"
-    assert not re.search(r"desktop-[a-z0-9]{7}\b", lido), "a gravação tem um nome de máquina do Windows"
+    assert not re.search(r"desktop-[a-z0-9]{7}(?![a-z0-9])", lido), "a gravação tem um nome de máquina do Windows"
     assert not _TOKEN.search(texto)
