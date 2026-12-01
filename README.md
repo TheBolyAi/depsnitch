@@ -83,19 +83,19 @@ serve para comparar nada.
 
 ```bash
 # lista o que o perfil vai rodar, sem executar
-python -m prumo plano --perfil agentflow
+python -m prumo plano --perfil loja
 
 # de dentro do repositório do produto, que tem um .prumo.yml na raiz
 python -m prumo executar
 
 # forma antiga, com o perfil guardado no repositório do prumo: roda tudo
-python -m prumo executar --perfil agentflow
+python -m prumo executar --perfil loja
 
 # só uma categoria, para iterar rápido
-python -m prumo executar --perfil agentflow --so segredos
+python -m prumo executar --perfil loja --so segredos
 
 # verificação de um MR: a branch do MR, pelo perfil do produto (modo portão)
-python -m prumo executar --perfil textanalyzer --ref 1234-correcao-login
+python -m prumo executar --perfil loja --ref 1234-correcao-login
 
 # instala o gancho de pre-push num repositorio alvo
 python -m prumo gancho --instalar "E:/caminho/do/repo"
@@ -228,7 +228,7 @@ perfis e duas corridas por MR.
 
 ## Por que o SAST de C# não é o semgrep
 
-**Medido em 04/08/2026 contra o AgentFlow:** o semgrep com `p/csharp` escaneou 320 arquivos e
+**Medido em 04/08/2026 contra um produto real:** o semgrep com `p/csharp` escaneou 320 arquivos e
 devolveu **37 erros de `PartialParsing` e um único achado**. O parser de C# dele está atrás da
 linguagem — o projeto é .NET 10 / C# 13, com expressão de coleção, construtor primário e namespace
 com escopo de arquivo. Ele lê parte do arquivo e desiste do resto, **em silêncio**.

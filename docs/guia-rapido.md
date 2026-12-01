@@ -54,7 +54,7 @@ O prumo usa o login do git da sua máquina. Teste clonando qualquer repositório
 Escolha uma pasta de trabalho (por exemplo `C:\src`) e rode:
 
 ```powershell
-git clone https://gitlab.teleperformance.com.br/amorim.286/prumo.git
+git clone <endereço do repositório do prumo>
 cd prumo
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
@@ -64,15 +64,17 @@ Se o `git clone` disser que o repositório não existe, você não tem acesso a 
 
 ### Passo 4. Confira que funcionou
 
+Neste guia, `loja` e `loja-web` são nomes de exemplo. No lugar deles, use o nome do perfil do seu repositório: é o nome de um arquivo da pasta `perfis\`, sem o `.yml`.
+
 ```powershell
-.venv\Scripts\python -m prumo plano --perfil textanalyzerapp
+.venv\Scripts\python -m prumo plano --perfil loja-web
 ```
 
 Tem de aparecer algo assim, com `docker : ok`:
 
 ```
-perfil    : textanalyzerapp
-repo      : https://gitlab.teleperformance.com.br/arquitetura/textanalyzerapp.git
+perfil    : loja-web
+repo      : https://gitlab.exemplo.com/loja/loja-web.git
 ref       : master
 docker    : ok — 27.4.0
 
@@ -88,7 +90,7 @@ Se aparecer `docker : INDISPONIVEL`, volte ao passo 1.
 
 ### Passo 5. Descubra o perfil e a branch
 
-- **Perfil:** veja os arquivos em `perfis\`. O nome do perfil é o nome do arquivo sem `.yml`, e a primeira linha de cada arquivo diz de que repositório ele é. Hoje existem `textanalyzer` (backend) e `textanalyzerapp` (front). Os que começam com `_modelo` não são para rodar. Se o seu repositório não tem perfil, peça à Arquitetura (ou veja "Produto novo" na referência).
+- **Perfil:** veja os arquivos em `perfis\`. O nome do perfil é o nome do arquivo sem `.yml`, e a primeira linha de cada arquivo diz de que repositório ele é. Cada repositório analisado tem o seu (nos exemplos deste guia, `loja` e `loja-web`). Os que começam com `_modelo` não são para rodar. Se o seu repositório não tem perfil, peça à Arquitetura (ou veja "Produto novo" na referência).
 - **Branch:** é o nome da branch do MR, como aparece no topo da página do MR no GitLab (por exemplo `1234-correcao-login`). Use o **nome**, não o hash do commit.
 
 ### Passo 6. Atualize o prumo e rode
@@ -97,18 +99,18 @@ Sempre dentro da pasta `prumo`:
 
 ```powershell
 git pull
-.venv\Scripts\python -m prumo executar --perfil textanalyzer --ref 1234-correcao-login
+.venv\Scripts\python -m prumo executar --perfil loja --ref 1234-correcao-login
 ```
 
-Troque `textanalyzer` pelo seu perfil e `1234-correcao-login` pela sua branch. Sem o `--ref`, ele analisa a branch principal.
+Troque `loja` pelo seu perfil e `1234-correcao-login` pela sua branch. Sem o `--ref`, ele analisa a branch principal.
 
 Se o MR mexe no backend e no front, e eles são repositórios separados, rode uma vez para cada perfil.
 
 Enquanto roda, o terminal mostra cada etapa. No fim aparece:
 
 ```
-[prumo] relatorio: C:\src\prumo\relatorios\textanalyzer-20261112-163732.html
-[prumo] G1: PASSOU - build ok e testes verdes com TRX: TPTextAnalyzer.Tests: verde
+[prumo] relatorio: C:\src\prumo\relatorios\loja-20261112-163732.html
+[prumo] G1: PASSOU - build ok e testes verdes com TRX: Loja.Tests: verde
 [prumo] G2: REPROVADO - 13 segredo(s) fora do .gitleaksignore
 [prumo] veredito: NAO MERGEAR: reprovado (codigo 1)
 ```

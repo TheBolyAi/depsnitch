@@ -82,10 +82,10 @@ Segredo antigo, que já está no servidor, não bloqueia o push: ele aparece no 
 ## 3. Perfil
 
 ```yaml
-nome: TextAnalyzer            # rótulo livre
+nome: Loja            # rótulo livre
 
 repo:
-  url: https://gitlab.teleperformance.com.br/arquitetura/textanalyzer.git
+  url: https://gitlab.exemplo.com/loja/loja.git
   ref: master                 # padrão quando não há --ref ("main" se a chave faltar)
 
 etapas:                       # rodam nesta ordem; "sbom" sempre por último
@@ -97,9 +97,9 @@ etapas:                       # rodam nesta ordem; "sbom" sempre por último
   - sbom
 
 dotnet:
-  solution: TPTextAnalyzer.sln      # .sln ou .csproj, relativo à raiz do clone
+  solution: Loja.sln      # .sln ou .csproj, relativo à raiz do clone
   test_projects:                    # pastas (ou .csproj) dos projetos de teste
-    - TPTextAnalyzer.Tests
+    - Loja.Tests
 
 sast:                         # só para a etapa "sast" (semgrep), só front (ADR-0015)
   caminho: src                # padrão "."; aponte para a pasta do front
