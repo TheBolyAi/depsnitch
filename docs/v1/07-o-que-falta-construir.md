@@ -1,6 +1,6 @@
 # 7. O que falta construir
 
-Estado em 30/11/2026. Esta página muda a cada entrega.
+Estado em 01/12/2026. Esta página muda a cada entrega.
 
 ## Já existe
 
@@ -19,16 +19,15 @@ Tudo na `main`, salvo onde diz "aguardando merge".
 | Aba Arquitetura em seções, grafo legível com muitos projetos e visão de um projeto só | AB#10918, AB#10920 |
 | **Item 1:** `.prumo.yml` no repositório do produto | AB#10822 |
 | **Item 2:** diagramas de arquitetura no relatório | AB#10813 |
-| **Item 3, duas partes:** `envelope.json` em toda corrida, validado contra o schema, e a pasta `brutos/` | AB#10811 |
+| **Item 3:** `envelope.json` em toda corrida (formato 1.3.0, validado contra o schema), com os números de alcance de cada etapa; a pasta `brutos/`; o relatório desenhado a partir do JSON, com "o que não foi olhado" antes dos números; e `prumo relatorio`, que refaz o relatório de uma corrida guardada | AB#10811 |
 | **Item 4:** `junit.xml` e aviso de projeto em versão do .NET sem suporte. **Aguardando merge** (branches `10923-junit-xml` e `10924-dotnet-sem-suporte`) | AB#10823 |
 
 ## Falta, em ordem
 
-O item 3 foi retomado em 30/11, depois da trilha de arquitetura. Os números de alcance de cada etapa estão prontos (AB#10928, aguardando merge; ver [como ler](../alcance.md)). O relatório já é desenhado a partir do JSON (AB#10930 e AB#10931, este aguardando merge). A faixa do que as ferramentas nunca cobrem está pronta (AB#10932), e o comando para refazer o relatório de uma corrida guardada também (AB#10933, aguardando merge). **Com isso o item 3 fica completo.**
+O item 3 foi concluído em 01/12. Como ler e usar: [`envelope.md`](../envelope.md) e [`alcance.md`](../alcance.md).
 
 | # | O quê | Tamanho | Depende de fora? | Card |
 |---|---|---|---|---|
-| 3 | **JSON da corrida** (`envelope.json`): o HTML gerado a partir do JSON, com "o que não foi olhado" antes dos números | grande | não | AB#10811 |
 | 5 | **Imagem do prumo:** ferramentas como programas dentro dela, SDK e runtimes com versão fixa | grande | registro de imagens | AB#10824 |
 | 6 | **Base de vulnerabilidades local:** falta o volume `prumo-bases` na imagem e a regra da esteira (base velha, etapa sem resultado). O `prumo atualizar` já existe, numa pasta local (AB#10926, aguardando merge) | pequeno | a imagem (item 5) | AB#10825 |
 | 7 | **Lançador** para a máquina do dev. O `prumo doutor` já existe, para o jeito de rodar de hoje (AB#10925) | pequeno | o lançador chama a imagem (item 5) | AB#10826 |
@@ -38,7 +37,7 @@ O item 3 foi retomado em 30/11, depois da trilha de arquitetura. Os números de 
 
 ## Por que nesta ordem
 
-- **3 antes da imagem:** a esteira guarda o JSON de cada job. Construir a imagem antes seria empacotar um formato que vai mudar.
+- **A imagem (5) é o próximo item grande.** O formato do JSON que a esteira vai guardar está fechado (item 3), então a imagem já pode empacotá-lo.
 - **9 e 10 por último:** dependem de outras áreas.
 
 ## Onde a V1 pode travar
