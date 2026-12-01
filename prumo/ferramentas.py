@@ -776,9 +776,13 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
                               f"Projeto de teste fora do perfil: {p}", arquivo=p, regra="teste-fora-do-perfil",
                               detalhe="Ele nao rodou. Inclua em dotnet.test_projects do perfil."))
     if not projetos and not no_clone:
-        achados.append(Achado("dotnet-test", "testes", Severidade.MEDIA,
-                              "Repositorio .NET sem nenhum projeto de teste", regra="sem-projeto-de-teste",
-                              detalhe="O G1 nao tem o que verificar alem do build (ADR-0013, resposta 2-b)."))
+        mod = modulo.do_perfil(perfil)
+        # Na corrida de um modulo, quem nao tem teste e a pasta dele: o repositorio pode ter, em outra pasta.
+        onde = f"Modulo {mod} sem nenhum projeto de teste na pasta dele" if mod else "Repositorio .NET sem nenhum projeto de teste"
+        achados.append(Achado("dotnet-test", "testes", Severidade.MEDIA, onde, regra="sem-projeto-de-teste",
+                              detalhe="O G1 nao tem o que verificar alem do build (ADR-0013, resposta 2-b)."
+                              + (" Projeto de teste que fica em outra pasta do repositorio nao entra na corrida deste modulo:"
+                                 " ele roda na corrida do modulo em que esta, ou numa corrida na raiz." if mod else "")))
 
     trx_dir = alvo / ".prumo" / "trx"
     for i, proj in enumerate(projetos):

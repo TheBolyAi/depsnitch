@@ -104,3 +104,5 @@ O `.gitleaksignore` continua sendo um só, na raiz do repositório: é onde o gi
 **Os módulos usam versões diferentes do executor de testes.** Funciona: o prumo vê o `global.json` de cada um. Ver [`junit.md`](junit.md), "O executor novo de testes do .NET".
 
 **Criei o `.prumo.yml` do módulo e o prumo não achou.** Faltou commitar.
+
+**A corrida disse "Módulo X sem nenhum projeto de teste na pasta dele", e o módulo tem testes.** Os testes dele ficam em outra pasta do repositório (uma pasta `tests` na raiz, por exemplo). A corrida do módulo só enxerga a pasta dele. Duas saídas: mover os testes para dentro do módulo, ou dar um `.prumo.yml` à pasta dos testes, que passa a ser um módulo também.

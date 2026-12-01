@@ -189,3 +189,10 @@ def test_o_doutor_confere_o_prumo_yml_do_modulo_e_na_raiz_aponta_os_modulos(mono
     assert da_raiz.estado == "falta" and "que tem módulos: estoque, pedidos" in da_raiz.detalhe and "uma vez por módulo" in da_raiz.resolver
     sem_solution = {i.nome: i for i in D.repositorio(monorepo / "estoque")}
     assert sem_solution["Solution"].estado == "falta"                         # estoque/Loja.Estoque.slnx nao existe
+
+
+def test_modulo_sem_teste_na_pasta_diz_modulo_e_nao_repositorio():
+    """Achado no produto real: o maior modulo nao tem teste na pasta dele; os testes ficam numa pasta da raiz."""
+    fonte = Path(F.__file__).read_text(encoding="utf-8")
+    assert 'f"Modulo {mod} sem nenhum projeto de teste na pasta dele" if mod else "Repositorio .NET sem nenhum projeto de teste"' in fonte
+    assert "ele roda na corrida do modulo em que esta, ou numa corrida na raiz." in fonte
