@@ -325,6 +325,22 @@ def cmd_gancho(args) -> int:
     return 0
 
 
+def cmd_relatorio(args) -> int:
+    """Refaz o relatorio de uma corrida guardada. Nao roda ferramenta nenhuma e nao muda o veredito: so desenha."""
+    try:
+        destino, dados, aviso = relatorio_do_envelope.refazer(Path(args.pasta).resolve(), Path(args.saida).resolve() if args.saida else None)
+    except relatorio_do_envelope.CorridaIlegivel as exc:
+        print(f"[prumo] relatorio: {exc}", file=sys.stderr)
+        return ERRO_PRUMO
+    if aviso:
+        print(f"[prumo] AVISO: {aviso}", file=sys.stderr)
+    pol, alvo = dados.get("politica") or {}, (dados.get("corrida") or {}).get("alvo") or {}
+    print(f"[prumo] relatorio: {destino}")
+    print(f"[prumo] corrida  : {(dados.get('corrida') or {}).get('id', '?')} · commit {str(alvo.get('commit', ''))[:12]} · formato {dados.get('schemaVersion')}")
+    print(f"[prumo] veredito da corrida: {pol.get('frase', '?')} (codigo {pol.get('codigo', '?')})")
+    return 0
+
+
 def cmd_atualizar(args) -> int:
     print("[prumo] atualizar: baixando a base de avisos (usa rede)...")
     deu_certo, o_que = bases.atualizar()
@@ -356,6 +372,11 @@ def main() -> int:
     b.add_argument("--historico", action="store_true",
                    help="sem --perfil: grava o ponto desta corrida em prumo-historico.json, no repositorio (docs/arquitetura.md)")
     b.set_defaults(fn=cmd_executar)
+
+    f = sub.add_parser("relatorio", help="refaz o relatorio de uma corrida guardada, a partir do envelope.json dela")
+    f.add_argument("pasta", help="a pasta da corrida (a que tem o envelope.json)")
+    f.add_argument("--saida", help="arquivo HTML a gravar (padrao: relatorio.html dentro da pasta da corrida)")
+    f.set_defaults(fn=cmd_relatorio)
 
     e = sub.add_parser("atualizar", help="baixa a base de avisos de vulnerabilidade para a maquina (usa rede)")
     e.set_defaults(fn=cmd_atualizar)

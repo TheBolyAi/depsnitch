@@ -33,7 +33,10 @@ python -m prumo plano    --perfil <nome>
 python -m prumo gancho   --instalar <caminho do repo>
 python -m prumo doutor   [--repo <pasta>]
 python -m prumo atualizar
+python -m prumo relatorio <pasta da corrida> [--saida <arquivo.html>]
 ```
+
+`relatorio` refaz o relatório de uma corrida guardada, a partir do `envelope.json` dela, sem rodar ferramenta: [`envelope.md`](envelope.md), "Refazer o relatório de uma corrida guardada".
 
 `atualizar` baixa a base de avisos de vulnerabilidade para a máquina (usa rede); com ela a conferência dos pacotes roda sem rede: [`atualizar.md`](atualizar.md).
 

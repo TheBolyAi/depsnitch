@@ -11,6 +11,7 @@ segredo, caminho da maquina, e o fim de uma mensagem de teste muito longa.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
@@ -120,3 +121,59 @@ def gerar(envelope: dict, destino: Path, arquitetura: dict | None = None) -> Pat
     l = ler(envelope)
     return relatorio.gerar(l.perfil, l.ref, l.commit, l.resultados, destino, l.duracao_s, veredito=l.veredito,
                            repo=l.repositorio, proveniencia=l.versoes or None, arquitetura=arquitetura)
+
+
+# --------------------------------------------------------------------------- de uma corrida guardada
+ARQUIVO_DO_RELATORIO = "relatorio.html"
+ARQUIVO_DE_ARQUITETURA = "arquitetura.json"
+
+
+class CorridaIlegivel(Exception):
+    """A pasta nao tem um envelope que este prumo consiga ler. A mensagem e para o dev."""
+
+
+def ler_pasta(pasta: Path) -> tuple[dict, dict | None, str]:
+    """O envelope e a arquitetura de uma corrida guardada, mais um aviso ("" se nao ha). Levanta CorridaIlegivel.
+
+    O envelope e conferido contra o schema DA VERSAO DELE antes de virar relatorio: relatorio desenhado de um
+    arquivo que nao e um envelope valido seria um documento com cara de oficial e conteudo de procedencia duvidosa.
+    """
+    from . import envelope as E      # aqui, e nao no topo: o envelope nao pode depender do relatorio
+
+    arquivo = pasta / E.ARQUIVO
+    if not pasta.is_dir():
+        raise CorridaIlegivel(f"{pasta} não é uma pasta. Passe a pasta da corrida, a que tem o {E.ARQUIVO} dentro.")
+    if not arquivo.is_file():
+        raise CorridaIlegivel(f"não há {E.ARQUIVO} em {pasta}. Corrida de antes de 26/11/2026 não gravava o arquivo, "
+                              "e sem ele não há de onde refazer o relatório.")
+    try:
+        dados = json.loads(arquivo.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        raise CorridaIlegivel(f"o {E.ARQUIVO} de {pasta} não é um JSON legível ({type(exc).__name__}).") from exc
+    versao = dados.get("schemaVersion") if isinstance(dados, dict) else None
+    schema = E.schema_da_versao(versao)
+    if schema is None:
+        raise CorridaIlegivel(f"o {E.ARQUIVO} diz ser da versão {versao!r}, que este prumo não conhece. "
+                              f"Ele lê até a {E.VERSAO_DO_SCHEMA}: atualize o prumo, ou confira se o arquivo é mesmo de uma corrida.")
+    problemas = E.validar(dados, schema)
+    if problemas:
+        raise CorridaIlegivel(f"o {E.ARQUIVO} não passa no schema da versão {versao} ({len(problemas)} problema(s); o primeiro: "
+                              f"{problemas[0]}). O relatório não foi refeito: o arquivo foi alterado ou não é de uma corrida.")
+    arquitetura, aviso = None, ""
+    arq = pasta / ARQUIVO_DE_ARQUITETURA
+    if arq.is_file():
+        try:
+            arquitetura = json.loads(arq.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            aviso = f"o {ARQUIVO_DE_ARQUITETURA} da pasta não é legível: o relatório saiu sem os desenhos de arquitetura."
+    return dados, arquitetura, aviso
+
+
+def refazer(pasta: Path, destino: Path | None = None) -> tuple[Path, dict, str]:
+    """Refaz o relatorio de uma corrida guardada. Devolve (arquivo gravado, envelope, aviso). Levanta CorridaIlegivel.
+
+    Por padrao grava `relatorio.html` DENTRO da pasta da corrida: o relatorio original, que fica ao lado da pasta,
+    nao e tocado.
+    """
+    dados, arquitetura, aviso = ler_pasta(pasta)
+    return gerar(dados, destino or pasta / ARQUIVO_DO_RELATORIO, arquitetura), dados, aviso

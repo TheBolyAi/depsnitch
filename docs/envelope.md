@@ -29,6 +29,57 @@ O relatório HTML é desenhado a partir do `envelope.json`, e de mais nada (para
 
 É por isso que o relatório não mostra o autor nem a data do commit de um segredo: este arquivo nunca os teve.
 
+## Refazer o relatório de uma corrida guardada
+
+**Para que serve.** Como o relatório sai do `envelope.json`, quem tem a pasta de uma corrida tem como desenhar o relatório de novo, sem rodar ferramenta nenhuma. Dois usos:
+
+- **reabrir uma corrida antiga** cujo HTML se perdeu (a esteira guarda a pasta, não necessariamente o HTML);
+- **ver uma corrida antiga com o desenho de hoje**, depois de atualizar o prumo.
+
+**Como rodar:**
+
+```text
+python -m prumo relatorio C:\src\prumo\relatorios\loja-20261130-101500
+```
+
+Sai assim:
+
+```text
+[prumo] relatorio: C:\src\prumo\relatorios\loja-20261130-101500\relatorio.html
+[prumo] corrida  : loja-20261130-101500 · commit 0123456789ab · formato 1.3.0
+[prumo] veredito da corrida: NAO MERGEAR: reprovado (codigo 1)
+```
+
+Passo a passo:
+
+1. Ache a pasta da corrida: é a que tem o `envelope.json` dentro.
+2. Rode o comando com o caminho dela.
+3. Abra o `relatorio.html` que aparece dentro da pasta.
+
+Para gravar em outro lugar: `--saida C:\temp\relatorio.html`.
+
+**O que saber:**
+
+| | |
+|---|---|
+| o relatório original | fica ao lado da pasta e **não é tocado**. O refeito vai para dentro dela |
+| o veredito | é o da corrida. Refazer não reavalia nada: mostra o que foi decidido naquele dia |
+| o código de saída | `0` se o relatório foi refeito, mesmo que a corrida tenha sido reprovada. `3` se não deu para refazer |
+| rede e ferramentas | não usa. Não precisa de Docker nem de SDK |
+| a aba Arquitetura | aparece se a pasta tiver o `arquitetura.json` |
+| corrida no formato 1.2.0 | é lida. Onde o arquivo antigo não tem um dado (a correção do pacote em campos, por exemplo), o relatório mostra a frase que ele tem, sem inventar |
+
+**Quando ele se recusa** (não grava nada e sai com `3`):
+
+| mensagem | causa | o que fazer |
+|---|---|---|
+| "não há envelope.json em ..." | a pasta não é de uma corrida, ou é de antes de 26/11/2026 | aponte a pasta certa; corrida sem o arquivo não tem como ser refeita |
+| "não é um JSON legível" | o arquivo está truncado ou foi trocado | recupere a pasta de onde ela foi guardada |
+| "versão ..., que este prumo não conhece" | a corrida foi feita por um prumo mais novo que o seu | atualize o prumo |
+| "não passa no schema da versão ..." | o arquivo foi alterado depois da corrida | não confie nele. O prumo não desenha relatório de arquivo que não confere |
+
+A última recusa é de propósito: um relatório com cara de oficial, desenhado de um arquivo mexido à mão, seria pior do que nenhum.
+
 ## O que tem dentro
 
 | Bloco | O que traz |

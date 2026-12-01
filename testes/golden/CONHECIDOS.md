@@ -953,3 +953,11 @@ Escrito antes do código. Fatia 3 de 4 do "HTML gerado do JSON".
 
 **Os golden não mudam:** a faixa nova tem classe própria (`limites`), e o extrator lê `aviso`, `ferr` e os grupos.
 **O que não pode mudar:** as duas faixas que já existiam ("Leitura incompleta" e "Leitura com lacuna"), que vêm antes.
+
+### `prumo relatorio`: refazer o relatório de uma corrida guardada (2026-12-01, AB#10933, ADR-0042)
+
+Fatia 4 de 4. Comando novo; não muda nenhuma saída da corrida, e os golden não mudam.
+
+Conferido numa corrida real do piloto: o relatório refeito da pasta é idêntico ao que a corrida gravou (1,6 MB), menos a
+hora em que foi gerado. Uma corrida guardada no formato 1.2.0 também é lida; ela sai sem o bloco de correção do pacote
+(66 blocos no original, nenhum no refeito), porque o arquivo antigo só tem a frase.

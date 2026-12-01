@@ -430,19 +430,31 @@ def montar(corrida: Corrida, etapas: list[tuple[str, Resultado]], veredito: gate
 
 # --------------------------------------------------------------------------- validar e gravar
 @lru_cache(maxsize=1)
-def _validador() -> Draft202012Validator:
-    schema = json.loads(CAMINHO_DO_SCHEMA.read_text(encoding="utf-8"))
+def schema_da_versao(versao: str) -> Path | None:
+    """O arquivo de schema de uma versao do envelope (a correcao, o terceiro numero, nao muda o schema). None se o
+    prumo nao conhece a versao: arquivo de um prumo mais novo, ou que nao e um envelope."""
+    m = re.fullmatch(r"(\d+)\.(\d+)\.\d+", str(versao or ""))
+    if not m:
+        return None
+    caminho = CAMINHO_DO_SCHEMA.parent / f"envelope-{m[1]}.{m[2]}.0.schema.json"
+    return caminho if caminho.is_file() else None
+
+
+def _validador(caminho: Path | None = None) -> Draft202012Validator:
+    schema = json.loads((caminho or CAMINHO_DO_SCHEMA).read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
     return Draft202012Validator(schema)
 
 
-def validar(envelope: dict) -> list[str]:
+def validar(envelope: dict, schema: Path | None = None) -> list[str]:
     """Os problemas do envelope contra o schema, um por linha ("onde: o que"). Lista vazia = valido.
+
+    Sem `schema`, vale o da versao que este prumo grava. Para conferir um arquivo guardado, passe o da versao dele.
 
     A mensagem diz ONDE esta o problema, mas nao repete o valor recusado: quando o motivo e um caminho
     local ou um dado pessoal, repetir o valor na tela seria publicar o que o schema acabou de barrar.
     """
-    erros = sorted(_validador().iter_errors(envelope), key=lambda e: [str(p) for p in e.absolute_path])
+    erros = sorted(_validador(schema).iter_errors(envelope), key=lambda e: [str(p) for p in e.absolute_path])
     problemas = []
     for e in erros:
         onde = "/".join(str(p) for p in e.absolute_path) or "(raiz)"
