@@ -26,10 +26,10 @@ from urllib.parse import quote
 
 from jsonschema import Draft202012Validator
 
-from . import __version__, alcance, ferramentas, gates
+from . import __version__, alcance, correcao, ferramentas, gates
 from .nucleo import Achado, Estado, Resultado, Severidade
 
-VERSAO_DO_SCHEMA = "1.2.0"
+VERSAO_DO_SCHEMA = "1.3.0"
 ARQUIVO = "envelope.json"
 CAMINHO_DO_SCHEMA = Path(__file__).resolve().parent / "schema" / f"envelope-{VERSAO_DO_SCHEMA}.schema.json"
 
@@ -99,6 +99,8 @@ _ESTADO = {
     Estado.INDISPONIVEL: "naoExecutada",
     Estado.PULADA: "naoExecutada",
 }
+# 1.3.0: para quem le, as duas dao "a etapa nao olhou o codigo"; para quem conserta, sao coisas diferentes.
+_NAO_EXECUTADA_POR = {Estado.INDISPONIVEL: "ferramentaIndisponivel", Estado.PULADA: "pulada"}
 _SEVERIDADES = ("critica", "alta", "media", "baixa", "nota")
 _NIVEL_SARIF = {"critica": "error", "alta": "error", "media": "warning", "baixa": "note", "nota": "note"}
 
@@ -176,7 +178,34 @@ def _severidade(a: Achado) -> str:
     return "nota" if a.severidade is Severidade.INFO else a.severidade.value
 
 
-def resultado_sarif(etapa: str, a: Achado, limpa: Limpador) -> dict:
+def correcao_do_achado(a: Achado, limpa: Limpador) -> dict | None:
+    """A correcao de um pacote vulneravel, em campos (1.3.0). None quando o prumo nao consultou a versao que corrige.
+
+    Os campos sao os do bloco de correcao do relatorio; o comando e o mesmo texto que ele mostra.
+    """
+    d = a.dados
+    if "corrige" not in d or not d.get("pacote") or not d.get("versao"):
+        return None
+    c: dict = {"pacote": limpa.texto(d["pacote"]), "versaoEmUso": limpa.texto(d["versao"]), "corrige": limpa.texto(d["corrige"]),
+               "fonte": "osv" if d.get("fonte") == "osv" else "dotnet-list"}
+    if d.get("atualizarPara"):
+        c["atualizarPara"] = limpa.texto(d["atualizarPara"])
+    if c["fonte"] == "dotnet-list" and isinstance(d.get("direto"), bool):
+        c["referencia"] = "direta" if d["direto"] else "transitiva"
+    if d.get("projeto"):
+        c["projeto"] = limpa.texto(d["projeto"])
+    comando = correcao.comando(d)
+    if comando:
+        c["comando"] = limpa.texto(comando)
+    central = limpa.uri(d.get("central"))
+    if central:
+        c["ondeTrocar"] = central
+    if d.get("resumo"):
+        c["resumo"] = limpa.texto(d["resumo"])
+    return c
+
+
+def resultado_sarif(etapa: str, a: Achado, limpa: Limpador, ferramenta_da_etapa: str = "") -> dict:
     severidade = _severidade(a)
     regra = a.regra or "sem-regra"
     titulo = limpa.texto(a.titulo) or regra
@@ -192,6 +221,11 @@ def resultado_sarif(etapa: str, a: Achado, limpa: Limpador) -> dict:
         detalhe = detalhe[:LIMITE_DETALHE_DE_TESTE]
     if detalhe:
         propriedades["prumo/detalhe"] = detalhe
+    if ferramenta_da_etapa and a.ferramenta and a.ferramenta != ferramenta_da_etapa:
+        propriedades["prumo/ferramenta"] = a.ferramenta
+    corrige = correcao_do_achado(a, limpa)
+    if corrige:
+        propriedades["prumo/correcao"] = corrige
 
     r: dict = {
         "ruleId": regra,
@@ -251,6 +285,8 @@ def etapa_do_envelope(etapa: str, r: Resultado, limpa: Limpador, versoes: dict[s
             e["nota"] = nota
     else:
         e["motivo"] = nota or SEM_MOTIVO
+        if r.estado in _NAO_EXECUTADA_POR:
+            e["naoExecutadaPor"] = _NAO_EXECUTADA_POR[r.estado]
     return e
 
 
@@ -306,6 +342,7 @@ def politica(veredito: gates.Veredito, limpa: Limpador) -> dict:
                    "detalhes": [limpa.texto(x) for x in g.detalhes]} for g in veredito.gates],
         "codigo": veredito.codigo,
         "frase": veredito.frase,
+        "incompletas": [limpa.texto(x) for x in veredito.incompletas],
     }
 
 
@@ -336,8 +373,15 @@ class Corrida:
     clone: Path | None = None # a pasta analisada, para tirar o caminho dela dos textos
 
 
+def artefatos_da_pasta(pasta: Path | None) -> list[str]:
+    """Os arquivos e as pastas da corrida, menos o proprio envelope. Pasta termina em "/". Em ordem, para ser estavel."""
+    if pasta is None or not pasta.is_dir():
+        return []
+    return sorted(p.name + ("/" if p.is_dir() else "") for p in pasta.iterdir() if p.name != ARQUIVO)
+
+
 def montar(corrida: Corrida, etapas: list[tuple[str, Resultado]], veredito: gates.Veredito,
-           proveniencia: list[tuple[str, str]] | None = None) -> dict:
+           proveniencia: list[tuple[str, str]] | None = None, artefatos: list[str] | None = None) -> dict:
     """Monta o envelope. Nao valida nem grava: ver `validar` e `gravar`."""
     limpa = Limpador(corrida.clone)
     itens = [(nome, limpa.texto(versao)) for nome, versao in (proveniencia or [])]
@@ -347,7 +391,7 @@ def montar(corrida: Corrida, etapas: list[tuple[str, Resultado]], veredito: gate
     blocos = [etapa_do_envelope(nome, r, limpa, versoes) for nome, r in etapas]
     runs = [{
         "tool": {"driver": {"name": r.ferramenta}},
-        "results": [resultado_sarif(nome, a, limpa) for a in r.achados],
+        "results": [resultado_sarif(nome, a, limpa, r.ferramenta) for a in r.achados],
         "properties": {"prumo/etapa": nome},
     } for nome, r in etapas]
 
@@ -379,6 +423,7 @@ def montar(corrida: Corrida, etapas: list[tuple[str, Resultado]], veredito: gate
         "resumo": resumo(blocos, runs),
         "politica": politica(veredito, limpa),
         "achados": {"version": "2.1.0", "runs": runs},
+        "artefatos": [{"arquivo": nome} for nome in (artefatos or [])],
         "versoes": [{"nome": nome, "versao": versao} for nome, versao in itens],
     }
 

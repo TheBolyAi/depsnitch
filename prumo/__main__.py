@@ -248,7 +248,7 @@ def cmd_executar(args) -> int:
         json_da_corrida = envelope.gravar(envelope.montar(
             envelope.Corrida(saida_artefatos.name, c.rotulo, c.repo, c.ref, commit, comecou_em,
                              datetime.now().astimezone(), duracao, clone_s, alvo),
-            list(zip(feitas, resultados)), veredito, versoes), saida_artefatos)
+            list(zip(feitas, resultados)), veredito, versoes, envelope.artefatos_da_pasta(saida_artefatos)), saida_artefatos)
     except envelope.EnvelopeInvalido as exc:
         # O JSON e a saida que a esteira guarda: corrida sem ele e erro do prumo, nunca "aprovado".
         codigo = ERRO_PRUMO

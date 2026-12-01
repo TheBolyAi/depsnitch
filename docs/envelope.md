@@ -27,7 +27,7 @@ A ordem importa: número de achados de uma etapa que não rodou não quer dizer 
 
 | Bloco | O que traz |
 |---|---|
-| `schemaVersion` | a versão do formato. Hoje, `1.2.0` |
+| `schemaVersion` | a versão do formato. Hoje, `1.3.0` |
 | `corrida` | quando rodou, quanto durou, qual repositório, branch e commit |
 | `etapas` | uma entrada por etapa: ferramenta, estado, duração e o que a etapa nunca cobre |
 | `resumo` | se a leitura foi completa, o que ficou incompleto e a contagem por categoria e severidade |
@@ -35,6 +35,7 @@ A ordem importa: número de achados de uma etapa que não rodou não quer dizer 
 | `achados` | tudo o que foi achado, no padrão SARIF 2.1.0, com um `run` por etapa |
 | `pesos` | as severidades que o prumo fixa, e o motivo de cada uma |
 | `versoes` | com o que a corrida rodou: prumo, sistema, SDK e ferramentas |
+| `artefatos` | os arquivos e as pastas da corrida, ao lado deste arquivo: `junit.xml`, `sbom-dotnet.json`, `arquitetura.json`, `brutos/` |
 
 ## Estado de uma etapa
 
@@ -44,6 +45,8 @@ A ordem importa: número de achados de uma etapa que não rodou não quer dizer 
 | `falhou` | rodou e não conseguiu provar que leu |
 | `timeout` | passou do tempo |
 | `naoExecutada` | não olhou o código: Docker fechado, ou nada para ela ler neste repositório |
+
+Na etapa `naoExecutada`, o campo `naoExecutadaPor` diz qual dos dois: `ferramentaIndisponivel` (Docker fechado, SDK ausente: resolva na máquina e rode de novo) ou `pulada` (a etapa não tinha o que ler, ou a configuração não pede ela).
 
 Toda etapa que não está `ok` traz o campo `motivo`.
 
@@ -56,7 +59,21 @@ Toda etapa que não está `ok` traz o campo `motivo`.
 
 ## O schema
 
-O formato está descrito em [`prumo/schema/envelope-1.2.0.schema.json`](../prumo/schema/envelope-1.2.0.schema.json).
+O formato está descrito em [`prumo/schema/envelope-1.3.0.schema.json`](../prumo/schema/envelope-1.3.0.schema.json).
+
+### O que mudou da 1.2.0 para a 1.3.0
+
+Só campos novos. Nenhum campo mudou de nome, de tipo ou de sentido: quem lê um arquivo 1.2.0 lê um 1.3.0 do mesmo jeito. O schema da 1.2.0 continua no repositório, para conferir arquivo antigo.
+
+| campo novo | onde | o que traz |
+|---|---|---|
+| `prumo/correcao` | em cada achado de pacote vulnerável, nas `properties` | a correção em campos: `pacote`, `versaoEmUso`, `corrige`, `atualizarPara`, `referencia` (`direta` ou `transitiva`), `projeto`, `comando`, `ondeTrocar`, `fonte` e `resumo`. Como usar: [`pacote-vulneravel.md`](pacote-vulneravel.md) |
+| `prumo/ferramenta` | em achado cuja ferramenta não é a da etapa | o nome dela. Exemplo: aviso do OSV dentro da etapa do `dotnet list` |
+| `naoExecutadaPor` | em `etapas[]` | por que a etapa não executou |
+| `incompletas` | em `politica` | as etapas fora dos gates que não terminaram: não bloqueiam, mas a leitura ficou incompleta |
+| `artefatos` | na raiz | os arquivos da pasta da corrida |
+
+Em `prumo/correcao`, `corrige` vazio quer dizer que o aviso não publicou versão que corrige; aí não há `comando`. `fonte: osv` quer dizer que só o OSV conhece o aviso; aí não há `referencia` nem `projeto`, porque o SBOM não diz.
 
 Toda corrida valida o próprio arquivo contra o schema antes de gravar. Se não passar, o arquivo **não** é gravado, o prumo diz em que campo está o problema e sai com o código 3 (erro do prumo). A mensagem não repete o valor recusado, porque ele pode ser justamente um caminho local.
 

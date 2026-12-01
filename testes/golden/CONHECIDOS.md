@@ -905,3 +905,19 @@ nem gate.
 
 **O que não pode mudar:** estado de etapa, veredito, código de saída e achados, com ou sem lacuna. O schema do
 `envelope.json` continua o 1.2.0: os campos já existiam.
+
+### `envelope.json` 1.3.0: os campos que o relatório mostra e o JSON não tinha (2026-12-01, AB#10930, ADR-0039)
+
+Escrito antes do código. Fatia 1 de 4 do "HTML gerado do JSON" (opção A, escolhida pelo Daniel). Só campos novos.
+
+| o quê | antes (1.2.0) | depois (1.3.0) |
+|---|---|---|
+| `schemaVersion` | `1.2.0` | `1.3.0` |
+| achado de pacote com a versão que corrige | só a frase em `prumo/detalhe` | mais `prumo/correcao`, em campos |
+| achado cuja ferramenta não é a da etapa | nada | `prumo/ferramenta` |
+| etapa `naoExecutada` | só o estado e o motivo | mais `naoExecutadaPor`: `ferramentaIndisponivel` ou `pulada` |
+| `politica` | sem as etapas de aviso que não terminaram | `incompletas` |
+| arquivos da pasta da corrida | não listados | `artefatos` |
+
+**O que não pode mudar:** nenhum campo que já existia; a impressão digital dos achados; o relatório (ele só passa a
+ler do JSON na fatia 2). O schema 1.2.0 continua no repositório, para quem guardou envelope antigo.
