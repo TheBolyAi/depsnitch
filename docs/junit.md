@@ -63,6 +63,32 @@ Os totais de cada `testsuite` são os mesmos contadores que o prumo usa no gate 
 
 O arquivo do `dotnet test` traz o nome da máquina, o usuário e tudo o que os testes escreveram na tela. Nada disso vai para o `junit.xml`. A mensagem e a pilha de uma falha entram, já sem o caminho da máquina: o arquivo aparece como `tests\Pedido.cs:line 7`.
 
+## O executor novo de testes do .NET
+
+A partir do SDK 10, um repositório pode pedir o executor novo de testes, o Microsoft.Testing.Platform, com este trecho no `global.json`:
+
+```json
+{ "test": { "runner": "Microsoft.Testing.Platform" } }
+```
+
+Com ele, o `dotnet test` muda de linha de comando e o jeito antigo de pedir o resultado deixa de funcionar. **Você não precisa fazer nada:** o prumo vê o `global.json` e chama do jeito certo.
+
+O que ele faz, por projeto de teste:
+
+1. Procura o `global.json` mais perto do projeto, subindo até a raiz do repositório. Só o mais perto vale, como no SDK.
+2. Se ele pede o executor novo, roda `dotnet test --project <projeto>` de dentro da pasta desse `global.json`.
+3. Pede o resultado com a opção do tipo de teste: a do xUnit v3, ou a da extensão da Microsoft (MSTest, NUnit).
+
+Num repositório com vários módulos, cada um pode ter o seu `global.json`: uns no executor novo, outros no antigo. O prumo trata projeto por projeto.
+
+**Quando dá errado.** O achado diz "não executou (sem TRX)" e o detalhe fala em Microsoft.Testing.Platform:
+
+| tipo de teste | o que falta | o que fazer |
+|---|---|---|
+| MSTest ou NUnit | o pacote que grava o resultado | no projeto de teste: `dotnet add package Microsoft.Testing.Extensions.TrxReport` |
+| xUnit v3 | nada: ele já sabe gravar | rode `dotnet test --project <projeto>` na pasta do `global.json` e veja o erro |
+| xUnit v2 | o v2 não roda no executor novo | suba para o xUnit v3, ou tire o trecho do `global.json` |
+
 ## Perguntas comuns
 
 **A corrida não gravou `junit.xml`.** A etapa `testes` não rodou (não está em `etapas`, ou a corrida usou `--so` com outra etapa), ou o `dotnet test` não chegou a gravar resultado. Veja o estado da etapa no relatório.

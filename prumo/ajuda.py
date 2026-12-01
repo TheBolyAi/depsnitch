@@ -59,8 +59,10 @@ POR_REGRA: dict[str, Ajuda] = {
         "Os testes não rodaram até o fim: o `dotnet test` não deixou o arquivo de resultado (TRX), ou estourou o tempo.",
         "Sem o resultado não dá para dizer se os testes passam. O gate fica \"não executado\".",
         ("Rode `dotnet test` no projeto indicado e veja se o processo de teste sobe.",
-         "Se demora demais, aumente o tempo em `timeouts` no `.prumo.yml`, ou investigue o teste lento."),
-        ("docs/referencia.md, seção 5, \"G1: build e testes\"",)),
+         "Se demora demais, aumente o tempo em `timeouts` no `.prumo.yml`, ou investigue o teste lento.",
+         "Se o detalhe fala em Microsoft.Testing.Platform: o projeto usa o executor novo de testes e não gravou o resultado. "
+         "Com MSTest ou NUnit, acrescente o pacote `Microsoft.Testing.Extensions.TrxReport` ao projeto de teste."),
+        ("docs/referencia.md, seção 5, \"G1: build e testes\"", "docs/junit.md, \"O executor novo de testes do .NET\"")),
     "zero-testes": Ajuda(
         "O projeto de teste rodou e executou zero testes.",
         "Um projeto de teste que não testa nada passa sempre. O gate não aceita isso como aprovação.",

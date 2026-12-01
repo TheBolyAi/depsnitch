@@ -777,11 +777,19 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
                                   regra="teste-ausente-no-clone"))
             continue
         nome_trx = f"prumo-{i}.trx"
-        t = rodar(["dotnet", "test", str(caminho), "--nologo", "--logger", f"trx;LogFileName={nome_trx}",
-                   "--results-directory", str(trx_dir)], cwd=alvo, timeout=3600)
-        gasto += t.duracao_s
+        pasta_novo = pasta_do_executor_novo(alvo, caminho)
+        if pasta_novo is None:
+            t = rodar(["dotnet", "test", str(caminho), "--nologo", "--logger", f"trx;LogFileName={nome_trx}",
+                       "--results-directory", str(trx_dir)], cwd=alvo, timeout=3600)
+            gasto += t.duracao_s
+        else:
+            t, tempo = rodar_no_executor_novo(caminho, pasta_novo, trx_dir, nome_trx)
+            gasto += tempo
         brutos.guardar_arquivo(f"testes-{i}.trx", trx_dir / nome_trx, t.codigo)
-        achados.append(_achado_teste(proj, t, trx_dir / nome_trx))
+        achado = _achado_teste(proj, t, trx_dir / nome_trx)
+        if pasta_novo is not None and achado.regra == "teste-nao-executou" and not (trx_dir / nome_trx).is_file():
+            achado.detalhe = (SEM_TRX_NO_EXECUTOR_NOVO + " " + achado.detalhe)[:900]
+        achados.append(achado)
 
     estado = Estado.OK
     if any(a.regra in ("teste-nao-executou", "zero-testes", "teste-ausente-no-clone") for a in achados):
@@ -790,6 +798,70 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
     return Resultado("dotnet-test", "testes", estado, gasto,
                      "" if estado is Estado.OK else "nem todo projeto de teste provou execucao", achados,
                      alcance=Alcance("projetos de teste", len(executaram), len(projetos), tuple(executaram), tuple(projetos)))
+
+
+# --------------------------------------------------------------------------- o executor novo de testes (ADR-0043)
+EXECUTOR_NOVO = "Microsoft.Testing.Platform"
+CODIGO_DE_OPCAO_INVALIDA = 5        # o que o executor novo devolve para opcao que o projeto nao conhece
+# Cada familia de teste grava o TRX com uma opcao: o xUnit v3 tem a dele; MSTest e NUnit usam a da extensao da Microsoft.
+TRX_DO_XUNIT = ("--report-xunit-trx", "--report-xunit-trx-filename")
+TRX_DA_EXTENSAO = ("--report-trx", "--report-trx-filename")
+SEM_TRX_NO_EXECUTOR_NOVO = (
+    "O projeto usa o executor novo de testes do .NET (Microsoft.Testing.Platform) e nao gravou o resultado. "
+    "Se os testes nao sao xUnit v3, falta o pacote Microsoft.Testing.Extensions.TrxReport no projeto de teste. "
+    "Saida do dotnet test:")
+
+
+def pasta_do_executor_novo(alvo: Path, projeto: Path) -> Path | None:
+    """A pasta de onde rodar o `dotnet test` de um projeto que usa o executor novo; None se ele usa o antigo (VSTest).
+
+    Quem decide e o `global.json` mais perto do projeto, subindo ate a raiz do clone, como o SDK faz: so ele vale. Se
+    ele diz `test.runner = Microsoft.Testing.Platform`, o SDK 10 recusa a linha de comando antiga, e o comando novo
+    tem de rodar de dentro da pasta dele.
+    """
+    pasta = projeto if projeto.is_dir() else projeto.parent
+    for p in [pasta, *pasta.parents]:
+        g = p / "global.json"
+        if g.is_file():
+            dados = ler_json(g.read_text(encoding="utf-8-sig", errors="replace"))
+            runner = (dados.get("test") or {}).get("runner") if isinstance(dados, dict) and isinstance(dados.get("test"), dict) else None
+            return p if runner == EXECUTOR_NOVO else None
+        if p == alvo:
+            break
+    return None
+
+
+def opcoes_de_trx(projeto: Path) -> list[tuple[str, str]]:
+    """As opcoes de TRX a tentar, na ordem. Projeto que referencia o xUnit v3 comeca pela dele; os outros, pela da extensao."""
+    csproj = projeto if projeto.is_file() else next(iter(sorted(projeto.glob("*.csproj"))), None)
+    texto = ""
+    if csproj is not None:
+        try:
+            texto = csproj.read_text(encoding="utf-8-sig", errors="replace")
+        except OSError:
+            texto = ""
+    xunit_v3 = re.search(r'Include\s*=\s*"xunit\.v3(\.[\w.]+)?"', texto, re.IGNORECASE) is not None
+    return [TRX_DO_XUNIT, TRX_DA_EXTENSAO] if xunit_v3 else [TRX_DA_EXTENSAO, TRX_DO_XUNIT]
+
+
+def comando_do_executor_novo(projeto: Path, trx_dir: Path, nome_trx: str, opcao: tuple[str, str]) -> list[str]:
+    return ["dotnet", "test", "--project", str(projeto), "--results-directory", str(trx_dir), "--no-progress",
+            opcao[0], opcao[1], nome_trx]
+
+
+def rodar_no_executor_novo(projeto: Path, pasta: Path, trx_dir: Path, nome_trx: str):
+    """Roda os testes de um projeto no executor novo. Devolve (saida, segundos gastos).
+
+    Tenta a opcao de TRX mais provavel; se o projeto disser que nao a conhece (codigo 5) e nao gravar o arquivo,
+    tenta a outra uma vez. Nao ha uma terceira tentativa: sem TRX, o projeto nao provou que executou.
+    """
+    gasto, t = 0.0, None
+    for opcao in opcoes_de_trx(projeto):
+        t = rodar(comando_do_executor_novo(projeto, trx_dir, nome_trx, opcao), cwd=pasta, timeout=3600)
+        gasto += t.duracao_s
+        if (trx_dir / nome_trx).is_file() or t.expirou or t.codigo != CODIGO_DE_OPCAO_INVALIDA:
+            break
+    return t, gasto
 
 
 def _achado_teste(proj: str, t, trx: Path) -> Achado:

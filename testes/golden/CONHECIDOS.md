@@ -961,3 +961,17 @@ Fatia 4 de 4. Comando novo; não muda nenhuma saída da corrida, e os golden nã
 Conferido numa corrida real do piloto: o relatório refeito da pasta é idêntico ao que a corrida gravou (1,6 MB), menos a
 hora em que foi gerado. Uma corrida guardada no formato 1.2.0 também é lida; ela sai sem o bloco de correção do pacote
 (66 blocos no original, nenhum no refeito), porque o arquivo antigo só tem a frase.
+
+### Projeto de teste no executor novo do .NET, o Microsoft.Testing.Platform (2026-12-01, AB#10934, ADR-0043)
+
+Escrito antes do código. Achado no primeiro produto fora do piloto: os 9 projetos de teste dele usam o executor novo
+(`global.json` com `test.runner = Microsoft.Testing.Platform`) e nenhum executava pelo prumo.
+
+| o quê | antes | depois |
+|---|---|---|
+| projeto de teste com o executor novo | `dotnet test <projeto> --logger trx`, que o SDK 10 recusa; achado `teste-nao-executou` | `dotnet test --project <projeto>`, rodado da pasta do `global.json`, com a opção de TRX do projeto |
+| projeto no executor novo sem como gravar TRX | o mesmo achado, com a mensagem crua do SDK | o mesmo achado, com o que falta e como resolver |
+| projeto de teste no executor antigo (VSTest) | como sempre | igual: mesmo comando |
+
+**Os golden não mudam:** a fixture não tem `global.json`, então os comandos dela são os mesmos e as gravações servem.
+**O que não pode mudar:** o comando e o resultado de projeto no executor antigo.
