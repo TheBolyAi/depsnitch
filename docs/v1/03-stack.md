@@ -9,7 +9,7 @@ Definido em 24/11/2026. Tudo é software livre, sem licença a pagar.
 | SDK do .NET | build, testes e analisadores do compilador | **10** (LTS, suporte até 14/11/2028) | MIT |
 | Runtimes do .NET 6, 7, 8 e 9 | rodar os testes de produtos que ainda estão nessas versões | a última de cada uma | MIT |
 | Python | o orquestrador do prumo | 3.13 | PSF |
-| gitleaks | segredos no histórico do git | 8.21.2 | MIT |
+| gitleaks | segredos no histórico do git | 8.30.1 | MIT |
 | osv-scanner | dependências vulneráveis, com base local | 1.9.1 | Apache-2.0 |
 | CycloneDX .NET | SBOM e licenças | 5.5.0 | Apache-2.0 |
 | Extrator de estrutura | dependências e métricas de arquitetura | do próprio prumo, com Mono.Cecil 0.11.6 | MIT (Cecil) |

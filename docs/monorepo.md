@@ -87,6 +87,17 @@ O **mais perto** de onde você chamou o prumo, subindo pasta por pasta até a ra
 
 O `.gitleaksignore` continua sendo um só, na raiz do repositório: é onde o gitleaks o procura.
 
+## Um `.prumo.yml` na raiz, só para segredos
+
+A corrida de um módulo só mostra os segredos da pasta dele. O que está fora de todo módulo (`.github`, `docs`, os arquivos da raiz) precisa de uma corrida na raiz. Para isso, um `.prumo.yml` na raiz com uma etapa só:
+
+```yaml
+# .prumo.yml, na raiz do repositório
+etapas: [segredos]
+```
+
+Sem etapa de .NET na lista, o arquivo não precisa declarar `dotnet.solution`. Rode da raiz: `python -m prumo executar`.
+
 ## O que não existe (ainda)
 
 - **Um comando que roda todos os módulos de uma vez.** Rode um por um, ou deixe a esteira rodar os que o merge tocou.

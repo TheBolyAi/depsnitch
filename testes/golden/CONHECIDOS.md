@@ -991,3 +991,25 @@ Escrito antes do código. Decisão do Daniel (opção B) depois do primeiro test
 
 **Na raiz nada muda** (módulo vazio): mesmos comandos, mesmos achados. Os golden são de repositório com `.prumo.yml`
 na raiz e não mudam.
+
+### gitleaks 8.30.1 e `.prumo.yml` sem solution (2026-12-01, AB#10936, ADR-0045)
+
+Achado no primeiro produto fora do piloto. O `.gitleaks.toml` dele libera um arquivo com `[[allowlists]]`, sintaxe que o
+gitleaks 8.21.2 não entende: o prumo acusava 2 segredos críticos que o CI do produto (8.30.1) não acusa.
+
+| o quê | antes | depois |
+|---|---|---|
+| imagem do gitleaks | `v8.21.2` | `v8.30.1` |
+| opção do relatório | `--report-path /dev/stdout` | `--report-path -` |
+| `.prumo.yml` sem `dotnet.solution` | sempre inválido | válido quando nenhuma etapa pedida lê a solution (só `segredos`, por exemplo) |
+
+**Medido antes de trocar:** com `/dev/stdout` a 8.30.1 não escreve nada na saída. Na primeira regravação a etapa saiu
+"falhou: a saída do gitleaks não é JSON", e o gate `G2` "não executado". A prova de leitura (ADR-0013) pegou; a opção foi
+corrigida para `-`, que é a forma documentada.
+
+**Regravado:** os quatro cenários, com a ferramenta nova. **Os golden não mudaram** (só o fim de linha, descartado): mesmos
+segredos, mesmos gates, mesmas contagens. As gravações mudaram: comando novo do gitleaks e as respostas das outras
+ferramentas da data da regravação. Dois testes do `junit.xml` conferiam a hora e a duração do TRX gravado; passaram a
+conferir a forma.
+
+**Ferramenta mais nova enxerga mais:** no piloto, 14 segredos contra 13 (a 8.30.1 tem uma regra de chave da OpenAI).

@@ -22,6 +22,8 @@ ARQUIVO = ".prumo.yml"
 
 # O que roda quando o `.prumo.yml` nao lista etapas: tudo o que a V1 faz para .NET (docs/v1/01-escopo.md).
 ETAPAS_PADRAO = ("segredos", "dependencias", "dependencias-dotnet", "sast-dotnet", "testes", "sbom", "estrutura")
+# As etapas que leem `dotnet.solution`. Sem nenhuma delas na lista, o `.prumo.yml` nao precisa declarar solution.
+ETAPAS_QUE_LEEM_A_SOLUTION = ("dependencias-dotnet", "sast-dotnet", "testes", "sbom", "estrutura")
 
 # Limiares de arquitetura que o `.prumo.yml` pode trocar (ADR-0018): a chave no arquivo e a chave no
 # `arquitetura.json`. No arquivo o nome segue o resto dele (`test_projects`); no JSON, o resto do JSON.
@@ -88,9 +90,17 @@ def ler(texto: str | None, etapas_conhecidas: frozenset[str] | set[str]) -> dict
 def _problemas(dados: dict, etapas_conhecidas) -> list[str]:
     problemas = []
     dotnet = dados.get("dotnet")
-    if not isinstance(dotnet, dict) or not isinstance(dotnet.get("solution"), str) or not dotnet["solution"].strip():
-        problemas.append("falta dotnet.solution (o caminho da solution, a partir da raiz do repositorio)")
-    elif "test_projects" in dotnet and not isinstance(dotnet["test_projects"], list):
+    # A solution so e exigida quando alguma etapa pedida a le. Um `.prumo.yml` so com `segredos` (o da raiz de um
+    # monorepo, por exemplo) nao tem solution para declarar. Sem `etapas`, valem todas: ai a solution e exigida.
+    pedidas = dados.get("etapas") if isinstance(dados.get("etapas"), list) else list(ETAPAS_PADRAO)
+    precisam = [e for e in pedidas if e in ETAPAS_QUE_LEEM_A_SOLUTION]
+    tem_solution = isinstance(dotnet, dict) and isinstance(dotnet.get("solution"), str) and bool(dotnet["solution"].strip())
+    if dotnet is not None and not isinstance(dotnet, dict):
+        problemas.append("dotnet tem de ser um mapa de chaves (dotnet.solution, dotnet.test_projects)")
+    elif not tem_solution and (precisam or (isinstance(dotnet, dict) and "solution" in dotnet)):
+        problemas.append("falta dotnet.solution (o caminho da solution, a partir da raiz do repositorio)"
+                         + (f"; quem precisa dela: {', '.join(precisam)}" if precisam and dados.get("etapas") is not None else ""))
+    elif isinstance(dotnet, dict) and "test_projects" in dotnet and not isinstance(dotnet["test_projects"], list):
         problemas.append("dotnet.test_projects, quando existe, tem de ser uma lista")
     etapas = dados.get("etapas")
     if etapas is not None:

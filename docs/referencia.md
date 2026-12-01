@@ -163,7 +163,7 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 
 | etapa | ferramenta e versão | como roda | o que cobre | severidade |
 |---|---|---|---|---|
-| `segredos` | gitleaks `v8.21.2` (imagem pinada) | `detect` sobre o clone, somente leitura | o histórico inteiro, qualquer linguagem | sempre `critica` |
+| `segredos` | gitleaks `v8.30.1` (imagem pinada) | `detect` sobre o clone, somente leitura | o histórico inteiro, qualquer linguagem | sempre `critica` |
 | `dependencias` | osv-scanner `v1.9.1` (imagem pinada) | `--recursive` sobre o clone | os lockfiles que ele reconhece (`package-lock.json` etc.). Prova de leitura: saída em JSON, ao menos um arquivo lido e código coerente; a observação lista os arquivos lidos | a do advisory; sem rótulo vira `media` |
 | `dependencias-dotnet` | `dotnet list package --vulnerable --include-transitive` | nativo, depois de `dotnet restore` | o grafo restaurado da `solution`. Prova de leitura: código 0 e ao menos um projeto citado; a observação lista os projetos. Com a etapa `sbom` na mesma corrida, o prumo confere os pacotes no OSV: cada achado ganha a versão que corrige e o comando para atualizar, e o aviso que só o OSV conhece entra como achado desta etapa. Guia: [`pacote-vulneravel.md`](pacote-vulneravel.md). A etapa também avisa, por projeto, a versão do .NET que já saiu de suporte (regra `dotnet-sem-suporte`, média): [`dotnet-sem-suporte.md`](dotnet-sem-suporte.md) | a que o comando informa (`Critical`, `High`, `Moderate`, `Low`); palavra desconhecida vira `alta` |
 | `sast` | semgrep `1.97.0` (imagem pinada) | `scan` em `sast.caminho` com `sast.regras` | TypeScript/React. **Não C#:** regra de C# ou `.cs` lido em parte = `falhou` | `ERROR` alta, `WARNING` média, `INFO` baixa |
@@ -275,7 +275,7 @@ O fingerprint sai do bloco de baseline e fica numa linha comum, com o comentári
 
 ### Duas armadilhas medidas
 
-- **Comentário na mesma linha do fingerprint não funciona.** O gitleaks 8.21.2 trata a linha inteira como chave, não suprime nada e não avisa. O prumo lista essa linha como aviso no cartão do G2.
+- **Comentário na mesma linha do fingerprint não funciona.** O gitleaks trata a linha inteira como chave (medido no 8.21.2; não refeito no 8.30.1), não suprime nada e não avisa. O prumo lista essa linha como aviso no cartão do G2.
 - **O mesmo MR pode trazer o segredo e a linha que o ignora.** O cartão do G2 lista as linhas do `.gitleaksignore` **alteradas nesta branch** em relação à branch principal. Quem confere é o revisor.
 
 O fingerprint inclui a linha. Se o arquivo mudar e o segredo trocar de linha, a supressão deixa de casar.

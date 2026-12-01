@@ -348,3 +348,31 @@ def test_as_chaves_da_divida_no_arquivo_tem_numero_de_partida_e_vice_versa():
 def test_bloco_de_divida_invalido_diz_o_que_esta_errado(bloco, trecho):
     with pytest.raises(C.ErroDeConfiguracao, match=trecho.replace(".", r"\.")):
         C.ler(MINIMO + "arquitetura:\n  " + bloco, ETAPAS)
+
+
+# ------------------------------------------------------------------ solution so quando alguma etapa a le (AB#10936)
+CONHECIDAS_TODAS = frozenset(C.ETAPAS_PADRAO) | {"sast"}
+
+
+@pytest.mark.parametrize("yml", ["etapas: [segredos]\n", "etapas: [segredos, dependencias]\n", "etapas: [segredos, sast]\nsast:\n  caminho: web\n"])
+def test_prumo_yml_sem_etapa_de_dotnet_nao_precisa_de_solution(yml):
+    """O da raiz de um monorepo: so segredos. Nao ha solution para declarar."""
+    perfil = C.ler(yml, CONHECIDAS_TODAS)
+    assert "dotnet" not in perfil and perfil["etapas"][0] == "segredos"
+
+
+@pytest.mark.parametrize("yml, trecho", [
+    ("etapas: [segredos, testes]\n", "falta dotnet.solution (o caminho da solution, a partir da raiz do repositorio); quem precisa dela: testes"),
+    ("etapas: [estrutura, sbom]\n", "quem precisa dela: estrutura, sbom"),
+    ("nome: Loja\n", "falta dotnet.solution"),                       # sem `etapas` valem todas, e elas leem a solution
+    ("etapas: [segredos]\ndotnet:\n  solution: ''\n", "falta dotnet.solution"),   # declarou e deixou vazia: e engano
+    ("etapas: [segredos]\ndotnet: Loja.sln\n", "dotnet tem de ser um mapa de chaves"),
+])
+def test_solution_continua_exigida_quando_uma_etapa_a_le_ou_quando_foi_declarada_vazia(yml, trecho):
+    with pytest.raises(C.ErroDeConfiguracao) as erro:
+        C.ler(yml, CONHECIDAS_TODAS)
+    assert trecho in str(erro.value)
+
+
+def test_toda_etapa_de_dotnet_do_padrao_esta_na_lista_das_que_leem_a_solution():
+    assert set(C.ETAPAS_QUE_LEEM_A_SOLUTION) == set(C.ETAPAS_PADRAO) - {"segredos", "dependencias"}

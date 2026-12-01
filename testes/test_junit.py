@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -45,13 +46,14 @@ def limpa(t: str) -> str:
 # ------------------------------------------------------------------ ler o TRX
 def test_le_um_trx_de_verdade_com_um_teste_verde_e_um_vermelho():
     lido = J.ler_trx(VERMELHO)
-    assert lido["nome"] == "Fx.Tests" and lido["quando"] == "2026-11-24T12:42:04"
+    # a hora e a duracao mudam a cada regravacao do cenario: o teste confere a forma, nao o valor
+    assert lido["nome"] == "Fx.Tests" and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}", lido["quando"])
     por_nome = {t["nome"]: t for t in lido["testes"]}
     assert set(por_nome) == {"Vermelho", "Verde"}                         # a classe sai do nome: tem campo proprio
     assert por_nome["Verde"]["resultado"] == "passou" and por_nome["Verde"]["classe"] == "Fx.Tests.PlantadoTests"
     vermelho = por_nome["Vermelho"]
     assert vermelho["resultado"] == "falhou" and vermelho["mensagem"].startswith("Assert.Equal() Failure")
-    assert "PlantadoTests.cs:line 7" in vermelho["pilha"] and vermelho["segundos"] == pytest.approx(0.0020155)
+    assert "PlantadoTests.cs:line 7" in vermelho["pilha"] and 0 < vermelho["segundos"] < 5
 
 
 @pytest.mark.parametrize("bruto, esperado", [
@@ -87,7 +89,7 @@ def test_cada_trx_e_um_testsuite_e_os_totais_batem_com_os_contadores_do_trx():
     raiz, ilegiveis = J.montar([("testes-0", VERMELHO), ("testes-1", VERDE)], limpa)
     assert ilegiveis == [] and raiz.tag == "testsuites" and len(raiz) == 2
     vermelha = raiz[0]
-    assert vermelha.attrib["name"] == "Fx.Tests" and vermelha.attrib["timestamp"] == "2026-11-24T12:42:04"
+    assert vermelha.attrib["name"] == "Fx.Tests" and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}", vermelha.attrib["timestamp"])
     assert (vermelha.attrib["tests"], vermelha.attrib["failures"], vermelha.attrib["errors"], vermelha.attrib["skipped"]) == ("2", "1", "0", "0")
     assert int(raiz.attrib["tests"]) == sum(int(s.attrib["tests"]) for s in raiz) and raiz.attrib["failures"] == "1"
     assert float(raiz.attrib["time"]) == pytest.approx(sum(float(s.attrib["time"]) for s in raiz), abs=0.002)
@@ -96,7 +98,9 @@ def test_cada_trx_e_um_testsuite_e_os_totais_batem_com_os_contadores_do_trx():
 def test_teste_que_falhou_traz_a_mensagem_e_a_pilha_e_o_que_passou_nao_traz_nada():
     raiz, _ = J.montar([("testes-0", VERMELHO)], limpa)
     casos = {c.attrib["name"]: c for c in raiz[0]}
-    assert casos["Verde"].attrib == {"classname": "Fx.Tests.PlantadoTests", "name": "Verde", "time": "0.008"} and len(casos["Verde"]) == 0
+    verde = dict(casos["Verde"].attrib)
+    assert re.fullmatch(r"\d+\.\d{3}", verde.pop("time"))
+    assert verde == {"classname": "Fx.Tests.PlantadoTests", "name": "Verde"} and len(casos["Verde"]) == 0
     falha = casos["Vermelho"][0]
     assert falha.tag == "failure" and falha.attrib["message"].startswith("Assert.Equal() Failure: Values differ")
     assert "Expected: 1" in falha.text and "PlantadoTests.cs:line 7" in falha.text

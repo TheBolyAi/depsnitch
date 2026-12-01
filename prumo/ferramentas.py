@@ -25,7 +25,9 @@ from .nucleo import (
     tem_executavel,
 )
 
-IMG_GITLEAKS = "zricethezav/gitleaks:v8.21.2"
+# 8.30.1 desde 01/12/2026 (ADR-0045): a 8.21.2 nao entendia `[[allowlists]]` no .gitleaks.toml do produto e
+# acusava como segredo o que o produto ja tinha revisado e liberado.
+IMG_GITLEAKS = "zricethezav/gitleaks:v8.30.1"
 IMG_OSV = "ghcr.io/google/osv-scanner:v1.9.1"
 IMG_SEMGREP = "semgrep/semgrep:1.97.0"
 IMG_CDX_NPM = "cyclonedx/cyclonedx-npm:1.19.3"
@@ -45,7 +47,9 @@ def segredos(alvo: Path, perfil: dict) -> Resultado:
     # vivo no objeto anterior — e continua valido, porque remover do codigo nao revoga a chave.
     s = rodar_container(
         IMG_GITLEAKS,
-        ["detect", "--source", "/alvo", "--report-format", "json", "--report-path", "/dev/stdout", "--no-banner",
+        # `--report-path -` e a forma documentada de mandar o relatorio para a saida padrao. Com `/dev/stdout` a 8.30.1
+        # nao escreve nada, e a etapa (com razao) saia "sem prova de leitura". Medido em 01/12/2026.
+        ["detect", "--source", "/alvo", "--report-format", "json", "--report-path", "-", "--no-banner",
          "--redact"],  # SEG-005: o valor do segredo nunca sai do gitleaks
         alvo,
         timeout=perfil.get("timeouts", {}).get("segredos", 1800),

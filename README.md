@@ -166,7 +166,7 @@ da raiz do repositório, commitado por MR:
 - Depois de rotacionado, o fingerprint sai do bloco e fica com o comentário **na linha de cima**:
   `# AB#1234 rotacionado em 2026-11-20`.
 - ⚠️ **Comentário na mesma linha do fingerprint não funciona:** o gitleaks não suprime e não avisa
-  (medido no 8.21.2). O prumo lista essa linha como aviso no topo do G2.
+  (medido no 8.21.2; o prumo usa o 8.30.1 desde 01/12/2026 e a medida não foi refeita). O prumo lista essa linha como aviso no topo do G2.
 - O topo do G2 lista as linhas do `.gitleaksignore` **alteradas nesta branch** em relação à principal:
   o mesmo MR pode trazer o segredo e a linha que o ignora. Quem confere é o revisor.
 
