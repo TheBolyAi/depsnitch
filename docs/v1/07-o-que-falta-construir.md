@@ -1,36 +1,37 @@
 # 7. O que falta construir
 
-Estado em 26/11/2026. Esta página muda a cada entrega.
+Estado em 30/11/2026. Esta página muda a cada entrega.
 
 ## Já existe
 
-| O quê | Onde está |
-|---|---|
-| Gates G1 e G2, com veredito e códigos de saída | `main` |
-| Relatório em painel | `main` |
-| Etapas de segredos, dependências, análise de C#, testes e SBOM | `main` |
-| Toda etapa prova que leu | branches, aguardando merge |
-| Extrator de estrutura e métricas de arquitetura, em JSON | branch, aguardando merge |
-| Versões usadas na corrida, no relatório | branch, aguardando merge |
-| **Item 1:** `.prumo.yml` no repositório do produto (AB#10822) | branch `10822-prumo-yml`, aguardando merge |
-| **Item 2:** diagramas de arquitetura no relatório (AB#10813) | branch `10813-diagramas`, aguardando merge |
-| **Item 3, duas partes:** `envelope.json` em toda corrida, validado contra o schema, e a pasta `brutos/` (AB#10811) | branch `10811-envelope`, aguardando merge |
+Tudo na `main`, salvo onde diz "aguardando merge".
 
-Oito branches estão enviadas e sem merge request, nesta ordem: `sast-csharp-adr15`, `10818-prova-dependencias`, `10810-onda1-integridade`, `10812-onda8-estrutura`, `docs-v1`, `10822-prumo-yml`, `10813-diagramas`, `10811-envelope`.
+| O quê | Card |
+|---|---|
+| Gates G1 e G2, com veredito e códigos de saída | |
+| Relatório em painel, com ajuda para o dev em cada achado | AB#10919 |
+| Etapas de segredos, dependências, análise de C#, testes e SBOM; toda etapa prova que leu | |
+| Versão que corrige e comando pronto em cada pacote vulnerável; aviso que só o OSV conhece vira achado | AB#10921, AB#10922 |
+| Extrator de estrutura e métricas de arquitetura, em JSON | AB#10812 |
+| Regras de arquitetura no `.prumo.yml`: limiares, camadas, dependência proibida e exceção | AB#10814 |
+| Linha de base e gate G3: só reprova o que a branch piorou | AB#10814 |
+| Dívida técnica com nota de A a E, e tendência | AB#10814 |
+| Aba Arquitetura em seções, grafo legível com muitos projetos e visão de um projeto só | AB#10918, AB#10920 |
+| **Item 1:** `.prumo.yml` no repositório do produto | AB#10822 |
+| **Item 2:** diagramas de arquitetura no relatório | AB#10813 |
+| **Item 3, duas partes:** `envelope.json` em toda corrida, validado contra o schema, e a pasta `brutos/` | AB#10811 |
+| **Item 4:** `junit.xml` e aviso de projeto em versão do .NET sem suporte. **Aguardando merge** (branches `10923-junit-xml` e `10924-dotnet-sem-suporte`) | AB#10823 |
 
 ## Falta, em ordem
 
-Os itens 1 e 2 foram entregues em 24/11. O item 3 está pela metade: o `envelope.json` sai desde 26/11; a pasta `brutos/` também. Faltam os números de alcance de cada etapa e o HTML gerado a partir do JSON.
-
-Cada item só depende dos que vêm antes dele.
+O item 3 está pela metade e **parado desde 26/11**, por decisão de rumo: a trilha de arquitetura passou na frente. Faltam nele os números de alcance de cada etapa e o HTML gerado a partir do JSON.
 
 | # | O quê | Tamanho | Depende de fora? | Card |
 |---|---|---|---|---|
-| 3 | **JSON da corrida** (`envelope.json`), saída crua em `brutos/` e o HTML gerado a partir do JSON, com "o que não foi olhado" antes dos números | grande | não | AB#10811 |
-| 4 | **`junit.xml`** e o aviso de produto em .NET sem suporte | pequeno | não | AB#10823 |
-| 5 | **Imagem do prumo:** ferramentas como programas dentro dela, SDK 10, runtimes do 6 ao 9, tudo com versão fixa | grande | registro de imagens | AB#10824 |
-| 6 | **Base de vulnerabilidades local:** `prumo atualizar` e o volume `prumo-bases` | médio | não | AB#10825 |
-| 7 | **Lançador e `prumo doutor`** para a máquina do dev | pequeno | não | AB#10826 |
+| 3 | **JSON da corrida** (`envelope.json`): o HTML gerado a partir do JSON, com "o que não foi olhado" antes dos números | grande | não | AB#10811 |
+| 5 | **Imagem do prumo:** ferramentas como programas dentro dela, SDK e runtimes com versão fixa | grande | registro de imagens | AB#10824 |
+| 6 | **Base de vulnerabilidades local:** `prumo atualizar` e o volume `prumo-bases` | médio | não, mas foi desenhado em cima da imagem (item 5) | AB#10825 |
+| 7 | **Lançador e `prumo doutor`** para a máquina do dev | pequeno | o lançador chama a imagem (item 5); o `prumo doutor` não depende dela | AB#10826 |
 | 8 | **Piloto local em contêiner:** um produto, com o resultado comparado ao de hoje | pequeno | um dev com Docker Engine no WSL2 ou Podman | AB#10827 |
 | 9 | **Esteira:** modelo de pipeline, instalação do runner, namespace, volume e CronJob | médio | cluster, rede e token do runner | AB#10828 |
 | 10 | **Piloto na esteira:** um produto, primeiro só mostrando, depois barrando | pequeno | as respostas da página 5 | AB#10829 |
@@ -38,12 +39,17 @@ Cada item só depende dos que vêm antes dele.
 ## Por que nesta ordem
 
 - **3 antes da imagem:** a esteira guarda o JSON de cada job. Construir a imagem antes seria empacotar um formato que vai mudar.
-- **9 e 10 por último:** dependem de outras áreas. Os itens 1 a 8 andam sem esperar ninguém.
+- **9 e 10 por último:** dependem de outras áreas.
 
 ## Onde a V1 pode travar
 
+- **Item 5.** Sem registro de imagens não há imagem, e os itens 6, 7 (lançador) e 8 foram desenhados em cima dela.
 - **Item 9.** Se não houver cluster, a V1 local sai inteira e a esteira fica esperando. O plano B é um runner numa máquina virtual, com Docker.
 - **Item 8.** Se as máquinas dos devs não tiverem como rodar contêiner sem Docker Desktop, o uso local precisa de outra saída.
+
+## Mudou com o calendário
+
+- **Desde 10/11/2026 o .NET 8 e o .NET 9 estão fora de suporte.** Têm suporte o .NET 10 e o .NET 11, os dois até 14/11/2028. A página 3 fala em imagem com "runtimes do 6 ao 9": a lista precisa ser revista quando o item 5 começar.
 
 ## Em aberto
 
