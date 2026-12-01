@@ -29,7 +29,7 @@ from jsonschema import Draft202012Validator
 from . import __version__, alcance, correcao, ferramentas, gates
 from .nucleo import Achado, Estado, Resultado, Severidade
 
-VERSAO_DO_SCHEMA = "1.3.0"
+VERSAO_DO_SCHEMA = "1.4.0"
 ARQUIVO = "envelope.json"
 CAMINHO_DO_SCHEMA = Path(__file__).resolve().parent / "schema" / f"envelope-{VERSAO_DO_SCHEMA}.schema.json"
 
@@ -188,6 +188,8 @@ def correcao_do_achado(a: Achado, limpa: Limpador) -> dict | None:
         return None
     c: dict = {"pacote": limpa.texto(d["pacote"]), "versaoEmUso": limpa.texto(d["versao"]), "corrige": limpa.texto(d["corrige"]),
                "fonte": "osv" if d.get("fonte") == "osv" else "dotnet-list"}
+    if correcao.de_outro_ecossistema(d):
+        c["ecossistema"] = limpa.texto(d["ecossistema"])           # 1.4.0: pacote do front, lido do arquivo de dependencia
     if d.get("atualizarPara"):
         c["atualizarPara"] = limpa.texto(d["atualizarPara"])
     if c["fonte"] == "dotnet-list" and isinstance(d.get("direto"), bool):

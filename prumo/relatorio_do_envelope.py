@@ -67,6 +67,8 @@ def dados_da_correcao(c: dict | None) -> dict:
          "atualizarPara": c.get("atualizarPara", ""), "comando": c.get("comando", "")}
     if c.get("fonte") == "osv":
         d["fonte"] = "osv"
+    if c.get("ecossistema"):
+        d["ecossistema"] = c["ecossistema"]
     if c.get("referencia"):
         d["direto"] = c["referencia"] == "direta"
     for campo, chave in (("projeto", "projeto"), ("ondeTrocar", "central"), ("resumo", "resumo")):

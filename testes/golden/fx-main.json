@@ -104,31 +104,31 @@
    "achados": [
     {
      "sev": "alta",
-     "titulo": "lodash 4.17.15 — GHSA-35jh-r3h4-6jhm",
+     "titulo": "lodash · em uso 4.17.15 · pacote do npm, lido do arquivo de dependência Corrige na 4.17.21 · outro aviso do mesmo pacote pede a 4.18.0 : use esta Se o pacote está declarado no projeto, troque lá a versão para 4.18.0 . Se ele veio junto com outro pacote (é o mais comum), atualize o pacote que o trouxe. Fixar a versão à força pode quebrar quem depende dele: em dúvida, leve o caso para a Arquitetura. Command Injection in lodash",
      "local": "web/package-lock.json",
      "regra": "GHSA-35jh-r3h4-6jhm"
     },
     {
      "sev": "alta",
-     "titulo": "lodash 4.17.15 — GHSA-p6mc-m468-83gw",
+     "titulo": "lodash · em uso 4.17.15 · pacote do npm, lido do arquivo de dependência Corrige na 4.17.19 · outro aviso do mesmo pacote pede a 4.18.0 : use esta Se o pacote está declarado no projeto, troque lá a versão para 4.18.0 . Se ele veio junto com outro pacote (é o mais comum), atualize o pacote que o trouxe. Fixar a versão à força pode quebrar quem depende dele: em dúvida, leve o caso para a Arquitetura. Prototype Pollution in lodash",
      "local": "web/package-lock.json",
      "regra": "GHSA-p6mc-m468-83gw"
     },
     {
      "sev": "alta",
-     "titulo": "lodash 4.17.15 — GHSA-r5fr-rjxr-66jc",
+     "titulo": "lodash · em uso 4.17.15 · pacote do npm, lido do arquivo de dependência Corrige na 4.18.0 Se o pacote está declarado no projeto, troque lá a versão para 4.18.0 . Se ele veio junto com outro pacote (é o mais comum), atualize o pacote que o trouxe. Fixar a versão à força pode quebrar quem depende dele: em dúvida, leve o caso para a Arquitetura. lodash vulnerable to Code Injection via `_.template` imports key names",
      "local": "web/package-lock.json",
      "regra": "GHSA-r5fr-rjxr-66jc"
     },
     {
      "sev": "media",
-     "titulo": "lodash 4.17.15 — GHSA-29mw-wpgm-hmr9",
+     "titulo": "lodash · em uso 4.17.15 · pacote do npm, lido do arquivo de dependência Corrige na 4.17.21 · outro aviso do mesmo pacote pede a 4.18.0 : use esta Se o pacote está declarado no projeto, troque lá a versão para 4.18.0 . Se ele veio junto com outro pacote (é o mais comum), atualize o pacote que o trouxe. Fixar a versão à força pode quebrar quem depende dele: em dúvida, leve o caso para a Arquitetura. Regular Expression Denial of Service (ReDoS) in lodash",
      "local": "web/package-lock.json",
      "regra": "GHSA-29mw-wpgm-hmr9"
     },
     {
      "sev": "media",
-     "titulo": "lodash 4.17.15 — GHSA-xxjr-mmjv-4gpg",
+     "titulo": "lodash · em uso 4.17.15 · pacote do npm, lido do arquivo de dependência Corrige na 4.17.23 · outro aviso do mesmo pacote pede a 4.18.0 : use esta Se o pacote está declarado no projeto, troque lá a versão para 4.18.0 . Se ele veio junto com outro pacote (é o mais comum), atualize o pacote que o trouxe. Fixar a versão à força pode quebrar quem depende dele: em dúvida, leve o caso para a Arquitetura. Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions",
      "local": "web/package-lock.json",
      "regra": "GHSA-xxjr-mmjv-4gpg"
     }

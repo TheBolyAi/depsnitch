@@ -46,7 +46,7 @@ Sai assim:
 
 ```text
 [prumo] relatorio: C:\src\prumo\relatorios\loja-20261130-101500\relatorio.html
-[prumo] corrida  : loja-20261130-101500 · commit 0123456789ab · formato 1.3.0
+[prumo] corrida  : loja-20261130-101500 · commit 0123456789ab · formato 1.4.0
 [prumo] veredito da corrida: NAO MERGEAR: reprovado (codigo 1)
 ```
 
@@ -84,7 +84,7 @@ A última recusa é de propósito: um relatório com cara de oficial, desenhado 
 
 | Bloco | O que traz |
 |---|---|
-| `schemaVersion` | a versão do formato. Hoje, `1.3.0` |
+| `schemaVersion` | a versão do formato. Hoje, `1.4.0` |
 | `corrida` | quando rodou, quanto durou, qual repositório, branch e commit |
 | `etapas` | uma entrada por etapa: ferramenta, estado, duração e o que a etapa nunca cobre |
 | `resumo` | se a leitura foi completa, o que ficou incompleto e a contagem por categoria e severidade |
@@ -116,7 +116,20 @@ Toda etapa que não está `ok` traz o campo `motivo`.
 
 ## O schema
 
-O formato está descrito em [`prumo/schema/envelope-1.3.0.schema.json`](../prumo/schema/envelope-1.3.0.schema.json).
+O formato está descrito em [`prumo/schema/envelope-1.4.0.schema.json`](../prumo/schema/envelope-1.4.0.schema.json).
+
+### O que mudou da 1.3.0 para a 1.4.0
+
+Um campo novo, e só. Em cada achado de pacote vulnerável, o bloco `prumo/correcao` ganhou **`ecossistema`**:
+
+| situação | como vem |
+|---|---|
+| pacote do NuGet | sem `ecossistema`, como sempre foi |
+| pacote de outro lugar (do front, por exemplo) | `ecossistema: "npm"`, `fonte: "osv"`, com `corrige` e `atualizarPara`; **sem** `comando`, `referencia` e `projeto` |
+
+Antes, o achado de pacote do front não tinha o bloco: o envelope dizia que o pacote tinha um aviso, mas não em que versão ele estava corrigido.
+
+Quem lê um arquivo 1.3.0 lê um 1.4.0 do mesmo jeito, desde que não recuse campo que não conhece. O schema da 1.3.0 continua no repositório, e o `prumo relatorio <pasta>` continua refazendo corrida guardada nas duas versões.
 
 ### O que mudou da 1.2.0 para a 1.3.0
 

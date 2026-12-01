@@ -95,11 +95,39 @@ def tabela_do_osv(dados: dict) -> dict:
     return tabela
 
 
+def do_arquivo_de_dependencia(pacote: dict) -> dict[str, dict]:
+    """Para um pacote do JSON do osv-scanner (lido de um arquivo de dependencia), os dados de correcao de cada aviso.
+
+    Devolve {identificador do aviso: dados}. `corrige` e a versao que corrige aquele aviso para quem esta na versao
+    em uso ("" se o aviso nao publicou); `atualizarPara` e a maior entre todos os avisos do pacote, a que resolve
+    todos de uma vez. A comparacao de versoes e a mesma do NuGet: numeros, e a pre-release antes da final.
+    """
+    info = pacote.get("package") or {}
+    nome, versao, eco = info.get("name") or "", info.get("version") or "", info.get("ecosystem") or ""
+    if not nome or not versao or not eco:
+        return {}
+    por_aviso = {a.get("id"): versao_que_corrige(a, nome, versao, eco) for a in pacote.get("vulnerabilities") or [] if a.get("id")}
+    corrigidas = [c for c in por_aviso.values() if c]
+    maior = max(corrigidas, key=ordem) if corrigidas else ""
+    return {ident: {"pacote": nome, "versao": versao, "corrige": c, "atualizarPara": maior if c else "", "fonte": "osv",
+                    "ecossistema": eco} for ident, c in por_aviso.items()}
+
+
 # --------------------------------------------------------------------------- o achado
+def de_outro_ecossistema(dados: dict) -> bool:
+    """O pacote nao e do NuGet? (npm, por exemplo: lido de um arquivo de dependencia pelo osv-scanner.)"""
+    eco = str(dados.get("ecossistema") or "")
+    return bool(eco) and eco.lower() != "nuget"
+
+
 def comando(dados: dict) -> str:
-    """O comando que leva o pacote para a versao corrigida. "" com versoes centralizadas ou sem versao."""
+    """O comando que leva o pacote para a versao corrigida. "" com versoes centralizadas ou sem versao.
+
+    So para NuGet. Em outro ecossistema o pacote quase sempre veio junto com outro, e um comando pronto o
+    transformaria em dependencia direta sem ninguem ter decidido isso: o relatorio explica o caminho em texto.
+    """
     versao = dados.get("atualizarPara")
-    if not versao or dados.get("central"):
+    if not versao or dados.get("central") or de_outro_ecossistema(dados):
         return ""
     projeto = dados.get("csproj") or ""
     if " " in projeto:
@@ -112,6 +140,16 @@ def texto(dados: dict) -> str:
     """A correcao em uma frase, para o `envelope.json` e para quem le sem o HTML."""
     if "corrige" not in dados:
         return ""
+    if de_outro_ecossistema(dados):
+        usa = f"Em uso: {dados['versao']} (pacote do {dados['ecossistema']}, lido do arquivo de dependência)."
+        if not dados["corrige"]:
+            return usa + " O aviso não publicou versão que corrige."
+        alvo = dados.get("atualizarPara") or dados["corrige"]
+        frase = usa + f" Corrige na {dados['corrige']}."
+        if alvo != dados["corrige"]:
+            frase += f" Outro aviso do mesmo pacote pede a {alvo}."
+        return frase + (f" Atualizar para a {alvo}: se o pacote está declarado no projeto, troque lá; se veio junto com outro, "
+                        "atualize o pacote que o trouxe.")
     if dados.get("fonte") == "osv":
         usa = f"Em uso: {dados['versao']} (aviso do OSV, lido do SBOM; o dotnet list não listou)."
     else:

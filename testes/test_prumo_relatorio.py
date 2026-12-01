@@ -51,7 +51,7 @@ def test_refaz_o_relatorio_dentro_da_pasta_da_corrida_e_diz_onde(tmp_path, capsy
     destino = pasta / "relatorio.html"
     saida = capsys.readouterr().out
     assert destino.is_file() and f"[prumo] relatorio: {destino}" in saida
-    assert "corrida  : pedidos-20261126-101500 · commit 0123456789ab · formato 1.3.0" in saida
+    assert "corrida  : pedidos-20261126-101500 · commit 0123456789ab · formato 1.4.0" in saida
     assert "veredito da corrida: modo relatorio, sem gates: leitura completa (codigo 0)" in saida
 
 
@@ -112,7 +112,7 @@ def test_envelope_que_nao_e_json_e_recusado(tmp_path, capsys):
     _recusa(pasta, capsys, "não é um JSON legível")
 
 
-@pytest.mark.parametrize("versao", ["9.9.0", "1.4.0", "abc", None, "1.0.0"])
+@pytest.mark.parametrize("versao", ["9.9.0", "1.5.0", "abc", None, "1.0.0"])
 def test_versao_que_este_prumo_nao_conhece_e_recusada(tmp_path, capsys, versao):
     env = _envelope()
     env["schemaVersion"] = versao
@@ -126,7 +126,7 @@ def test_envelope_alterado_que_nao_passa_no_schema_e_recusado_sem_repetir_o_valo
     pasta = _pasta(tmp_path, env)
     assert _rodar(pasta) == 3
     erro = capsys.readouterr().err
-    assert "não passa no schema da versão 1.3.0" in erro and "corrida/alvo/commit" in erro and "SEGREDO-QUE-NAO-PODE-APARECER" not in erro
+    assert "não passa no schema da versão 1.4.0" in erro and "corrida/alvo/commit" in erro and "SEGREDO-QUE-NAO-PODE-APARECER" not in erro
     assert not (pasta / "relatorio.html").exists()
 
 

@@ -1109,3 +1109,13 @@ Visto num produto real: 163 achados na aba eram 30 pacotes; um só pacote do fro
 | topo da aba Dependências | a barra de filtro | antes dela, o cartão "Por pacote": números e uma linha por pacote numa versão |
 
 Nenhum achado muda. Cenário com achado de dependência ganha o cartão: diferença esperada no texto, não nos números dos achados.
+
+### Versão que corrige para pacote do front; envelope 1.4.0 (2026-12-01, AB#10950)
+
+| o quê | antes | depois |
+|---|---|---|
+| achado de pacote do front (`osv-scanner`) | título e resumo do aviso | bloco de correção: em uso, corrige na, e o caminho para atualizar (sem comando) |
+| `envelope.json` | 1.3.0; achado do front sem `prumo/correcao` | 1.4.0; `prumo/correcao` com `ecossistema` |
+| tabela "Por pacote" | "atualizar para" só em .NET | também nos pacotes do front |
+
+**Golden regravados:** `fx-main` e `fx-quebrado-cs`. A única diferença são as 5 linhas do `lodash 4.17.15` em cada um: o texto da linha passou a ser o bloco de correção. Conferido campo a campo antes de gravar; severidade, contagem e gates não mudaram.

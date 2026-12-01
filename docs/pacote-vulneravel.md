@@ -148,10 +148,31 @@ O mais grave vem primeiro; no empate, quem tem mais avisos.
 
 - **Avisos** conta avisos diferentes. O mesmo aviso em dois arquivos de dependência conta uma vez.
 - **Duas versões do mesmo pacote são duas linhas.** A correção de cada uma pode ser outra, e elas costumam estar em lugares diferentes.
-- **Atualizar para** aparece quando a corrida conhece a versão: hoje, nos pacotes .NET (é a mesma da linha do achado, a maior entre todos os avisos do pacote). Nos pacotes do front a coluna manda abrir os avisos: cada aviso, na lista de baixo, tem o link que diz a partir de que versão está corrigido.
+- **Atualizar para** é a maior versão que corrige entre todos os avisos do pacote: a que resolve todos de uma vez. Vale para pacote .NET e para pacote do front. Fica sem versão só quando nenhum aviso do pacote publicou correção; aí a coluna manda abrir os avisos.
 - **Onde está** mostra o arquivo de dependência (ou "2 arquivos"; passe o mouse para ver quais). "direto" ou "transitivo" só aparece quando a corrida tem essa informação.
 - Achado que não diz de que pacote é fica fora da tabela, e uma linha embaixo diz quantos são.
 
 **Como usar.** Comece pela primeira linha. Atualizar um pacote costuma resolver todos os avisos dele de uma vez: num produto real, um pacote do front tinha 20 avisos. Para achar um pacote ou um aviso, use a busca do cartão.
 
 A tabela não muda achado nem gate: é outra forma de ver a mesma lista.
+
+## Pacote do front (npm)
+
+**O que mudou.** O aviso de um pacote do front também traz, agora, em que versão foi corrigido. A informação já vinha na resposta do `osv-scanner`, que lê o `package-lock.json`; o prumo só passou a mostrá-la. Nada é consultado a mais.
+
+**Como aparece.** Na linha do achado:
+
+> **loja-http** · em uso **1.16.0** · pacote do npm, lido do arquivo de dependência
+> Corrige na **1.16.3** · outro aviso do mesmo pacote pede a **1.20.0**: use esta
+
+E, na tabela "Por pacote", a coluna "Atualizar para" vem preenchida.
+
+**Por que não há comando para copiar**, como no .NET. No front, o pacote vulnerável quase sempre veio junto com outro: ele não está no seu `package.json`. Um comando pronto o transformaria em dependência direta sem ninguém ter decidido isso. O caminho é:
+
+1. Procure o pacote no `package.json`. **Está lá?** Troque a versão para a indicada e rode a instalação.
+2. **Não está?** Ele veio com outro pacote. Descubra qual (`npm ls <pacote>`) e atualize esse outro para uma versão que já traga a correção.
+3. **O pacote que o traz não tem versão nova?** Dá para forçar a versão (`overrides`, no npm), mas isso pode quebrar quem depende dele. Leve o caso para a Arquitetura antes.
+
+**Sem versão que corrige.** Quando o aviso não publicou correção, a linha diz isso e manda abrir o aviso: às vezes a saída é trocar de pacote.
+
+**A versão indicada é a menor mudança que resolve**, olhando a linha de versão em que você está. Se ela muda o primeiro número (de 1.x para 2.x), espere mudança que quebra: leia as notas da versão antes.

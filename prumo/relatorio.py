@@ -213,6 +213,8 @@ def _correcao_html(a: Achado) -> str:
     d = a.dados
     if "corrige" not in d:
         return ""
+    if correcao.de_outro_ecossistema(d):
+        return _correcao_de_outro_ecossistema(d)
     do_osv = d.get("fonte") == "osv"
     onde = "aviso do OSV, lido do SBOM" if do_osv else (
         f"referência {'direta' if d.get('direto') else 'transitiva'}" + (f" em {_e(d['projeto'])}" if d.get("projeto") else ""))
@@ -239,6 +241,22 @@ def _correcao_html(a: Achado) -> str:
         nota = ("<p class='corr-nota'>Este pacote vem por outro pacote. O comando passa a referenciá-lo direto, "
                 "na versão corrigida; se preferir, atualize o pacote que o traz.</p>")
     return f"<div class='corr'><p>{cab}</p>{corrige}{como}{nota}</div>"
+
+
+def _correcao_de_outro_ecossistema(d: dict) -> str:
+    """O bloco de correcao de um pacote que nao e do NuGet (npm, por exemplo). Sem comando: ver `correcao.comando`."""
+    cab = f"<b>{_e(d['pacote'])}</b> · em uso <b>{_e(d['versao'])}</b> · pacote do {_e(d['ecossistema'])}, lido do arquivo de dependência"
+    resumo = f"<p class='corr-nota'>{_e(d['resumo'])}</p>" if d.get("resumo") else ""
+    if not d["corrige"]:
+        return (f"<div class='corr'><p>{cab}</p><p class='corr-sem'>O aviso não publicou versão que corrige. "
+                f"Abra o aviso e veja a alternativa indicada.</p>{resumo}</div>")
+    alvo = d.get("atualizarPara") or d["corrige"]
+    corrige = f"<p>Corrige na <b class='corr-v'>{_e(d['corrige'])}</b>" + (
+        f" · outro aviso do mesmo pacote pede a <b class='corr-v'>{_e(alvo)}</b>: use esta" if alvo != d["corrige"] else "") + "</p>"
+    como = (f"<p class='corr-nota'>Se o pacote está declarado no projeto, troque lá a versão para <code>{_e(alvo)}</code>. "
+            "Se ele veio junto com outro pacote (é o mais comum), atualize o pacote que o trouxe. Fixar a versão à força "
+            "pode quebrar quem depende dele: em dúvida, leve o caso para a Arquitetura.</p>")
+    return f"<div class='corr'><p>{cab}</p>{corrige}{como}{resumo}</div>"
 
 
 def _rico(texto: str) -> str:

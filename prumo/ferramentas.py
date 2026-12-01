@@ -160,12 +160,19 @@ def dependencias_osv(alvo: Path, perfil: dict) -> Resultado:
         # MOD-001: imagem que nao sobe (rc 125) e falta de rede (rc 129) saiam "executou, 0".
         return Resultado("osv-scanner", "dependencias", Estado.FALHOU, s.duracao_s, falta)
 
+    from . import correcao      # aqui, e nao no topo: o modulo de correcao importa este
+
     achados: list[Achado] = []
     for res in (dados.get("results") or []):
         origem = (res.get("source") or {}).get("path", "")
         for pkg in (res.get("packages") or []):
             info = pkg.get("package") or {}
+            # a versao que corrige cada aviso ja vem na resposta: so e lida aqui, sem consultar nada (ADR-0051)
+            correcoes = correcao.do_arquivo_de_dependencia(pkg)
             for v in (pkg.get("vulnerabilities") or []):
+                dados_do_aviso = dict(correcoes.get(v.get("id"), {}))
+                if dados_do_aviso:
+                    dados_do_aviso["resumo"] = (v.get("summary") or "")[:400]
                 achados.append(
                     Achado(
                         "osv-scanner",
@@ -174,7 +181,8 @@ def dependencias_osv(alvo: Path, perfil: dict) -> Resultado:
                         f"{info.get('name', '?')} {info.get('version', '')} — {v.get('id', '?')}",
                         arquivo=origem.replace("/alvo/", ""),
                         regra=v.get("id", ""),
-                        detalhe=(v.get("summary") or "")[:400],
+                        detalhe=correcao.texto(dados_do_aviso) or (v.get("summary") or "")[:400],
+                        dados=dados_do_aviso,
                     )
                 )
     lidos = [a.replace("/alvo/", "") for a in _osv_arquivos_lidos(s.err)]

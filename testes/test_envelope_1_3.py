@@ -36,10 +36,13 @@ def _props(env: dict, i: int = 0) -> dict:
 
 
 # ------------------------------------------------------------------ a versao
-def test_o_envelope_sai_na_1_3_0_e_e_valido():
+def test_o_envelope_sai_na_versao_atual_e_e_valido_e_continua_valido_no_schema_1_3_0():
+    """O formato ja passou da 1.3.0 (ver test_envelope_1_4.py). O que este arquivo confere nasceu na 1.3.0 e continua:
+    um envelope sem pacote de outro ecossistema passa tambem no schema antigo."""
     env = _env(_marcado())
-    assert env["schemaVersion"] == E.VERSAO_DO_SCHEMA == "1.3.0" and E.validar(env) == []
-    assert E.CAMINHO_DO_SCHEMA.name == "envelope-1.3.0.schema.json"
+    assert env["schemaVersion"] == E.VERSAO_DO_SCHEMA and E.validar(env) == []
+    antigo = json.loads((ESQUEMAS / "envelope-1.3.0.schema.json").read_text(encoding="utf-8"))
+    assert list(Draft202012Validator(antigo).iter_errors({**env, "schemaVersion": "1.3.0"})) == []
 
 
 def test_o_schema_1_2_0_continua_no_repositorio_e_aceita_o_envelope_de_antes():
