@@ -182,6 +182,18 @@ _REGRA_DO_ROSLYN = re.compile(r"CA\d{4}$")
 _AVISO_DE_PACOTE = re.compile(r"(GHSA-|CVE-|[A-Za-z]+-\d{4}-)")
 
 
+def de_seguranca(regra: str, ferramenta: str = "") -> bool:
+    """A regra de analise de codigo e de seguranca? Serve para o relatorio separar seguranca de qualidade e estilo.
+
+    No analisador do .NET, sao as familias que a Microsoft publica como "Security": CA2100, CA3xxx e CA5xxx.
+    No semgrep, a regra diz no proprio identificador (`...security...`). O que nao cai em nenhum dos dois e
+    tratado como qualidade: errar para esse lado so deixa o achado na lista maior, nao o esconde.
+    """
+    if _REGRA_DE_SEGURANCA_DO_ROSLYN.match(regra or ""):
+        return True
+    return ferramenta == "semgrep" and ".security." in f".{(regra or '').lower()}."
+
+
 def para(categoria: str, regra: str = "", ferramenta: str = "") -> Ajuda | None:
     """A ajuda para um achado, ou None quando o catalogo nao tem o que dizer sobre ele."""
     if regra in POR_REGRA:

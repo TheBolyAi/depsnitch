@@ -1086,3 +1086,16 @@ Visto num produto real: a corrida guardava a licença de 207 componentes e quem 
 | aba "SBOM e licenças" | só a lista de achados da ferramenta | antes dela, o cartão "Inventário de componentes": números, licenças em barras, tabela com busca e "de onde vem" |
 
 Nenhum arquivo da corrida muda: o cartão é desenhado do `sbom-dotnet.json` que já era gravado. Os cenários gravados não têm SBOM, então os golden não mudam.
+
+### Aba Código enxuta (2026-12-01, AB#10948)
+
+Visto num produto real: 15.455 achados de código, 60 deles de segurança, 38% em código de teste; a aba era 3,9 MB dos 5,2 MB do relatório.
+
+| o quê | antes | depois |
+|---|---|---|
+| topo da aba Código | a barra de filtro | antes dela, o cartão "O que há nesta aba" (segurança, qualidade e estilo, código de teste) |
+| grupo de regra de segurança | igual aos outros | selo "segurança"; botão "só segurança" na barra |
+| ocorrência em código de teste | igual às outras | contada no grupo e marcada; botão "esconder código de teste" (só com a etapa de testes) |
+| grupo com mais de 30 ocorrências | todas no HTML | as 30 primeiras; as outras compactadas, a um clique |
+
+Os cenários gravados não têm grupo com mais de 30 ocorrências. Cenário com achado de código ganha o cartão do topo: é diferença esperada no texto, não nos números.

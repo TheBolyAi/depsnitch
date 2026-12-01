@@ -19,6 +19,9 @@ Visual: tokens do tema do Portal da Arquitetura (ADR-0009, `07-anexos/tokens-bac
 """
 from __future__ import annotations
 
+import base64
+import gzip
+
 import html
 import re
 from collections import Counter, OrderedDict
@@ -161,13 +164,44 @@ def _grupos(achados: list[Achado]) -> list[tuple[str, list[Achado]]]:
     return sorted(g.items(), key=lambda kv: (min(a.severidade.ordem for a in kv[1]), -len(kv[1]), kv[0]))
 
 
-def _linha(a: Achado, repo: str, commit: str, mostra_titulo: bool, sev_grupo: str = "") -> str:
+A_VISTA = 30      # ocorrencias de um grupo que vao como HTML; as outras vao compactadas e abrem com um clique
+
+
+def pastas_de_teste(resultados: list[Resultado]) -> tuple[str, ...]:
+    """As pastas dos projetos de teste da corrida, pelo que a etapa de testes rodou. Vazio sem a etapa."""
+    pastas = set()
+    for r in resultados:
+        if r.categoria != "testes":
+            continue
+        for a in r.achados:
+            p = (a.arquivo or "").replace("\\", "/").strip("/")
+            if p.lower().endswith((".csproj", ".fsproj", ".vbproj")):
+                p = p.rsplit("/", 1)[0] if "/" in p else ""
+            if p:
+                pastas.add(p + "/")
+    return tuple(sorted(pastas))
+
+
+def _em_teste(a: Achado, pastas: tuple[str, ...]) -> bool:
+    return bool(pastas) and (a.arquivo or "").replace("\\", "/").lstrip("/").startswith(pastas)
+
+
+def compactar(texto: str) -> str:
+    """gzip + base64, para caber num atributo. `mtime=0`: o mesmo texto da sempre o mesmo resultado."""
+    return base64.b64encode(gzip.compress(texto.encode("utf-8"), compresslevel=9, mtime=0)).decode("ascii")
+
+
+def descompactar(dado: str) -> str:
+    return gzip.decompress(base64.b64decode(dado)).decode("utf-8")
+
+
+def _linha(a: Achado, repo: str, commit: str, mostra_titulo: bool, sev_grupo: str = "", em_teste: bool = False) -> str:
     url = link_arquivo(repo, commit, a.arquivo, a.linha)
     local = _e(a.local.replace("\\", "/"))
     onde = f"<a href='{_e(url)}' target='_blank' rel='noopener'>{local}</a>" if url and local else local
     txt = (_e(a.titulo) if mostra_titulo else "") + (
         _correcao_html(a) or (f"<div class='det'>{_e(a.detalhe)}</div>" if a.detalhe else ""))
-    marca = f" data-sev='{a.severidade.value}'" if a.severidade.value != sev_grupo else ""
+    marca = (f" data-sev='{a.severidade.value}'" if a.severidade.value != sev_grupo else "") + (" data-t='1'" if em_teste else "")
     return f"<tr{marca}><td class='mono onde'>{onde or '—'}</td><td>{txt}</td></tr>"
 
 
@@ -226,7 +260,7 @@ def _ajuda_html(a: Achado) -> str:
             f"<div class='ajuda-como'><p><b>Como corrigir.</b></p><ol>{passos}</ol></div>{ler}</div>")
 
 
-def _grupo_html(chave: str, itens: list[Achado], repo: str, commit: str) -> str:
+def _grupo_html(chave: str, itens: list[Achado], repo: str, commit: str, testes: tuple[str, ...] = ()) -> str:
     sev = _pior(itens)
     regra = itens[0].regra
     titulos = {a.titulo for a in itens}
@@ -238,15 +272,67 @@ def _grupo_html(chave: str, itens: list[Achado], repo: str, commit: str) -> str:
     arquivos = len({a.arquivo for a in itens if a.arquivo})
     meta = f"{_n(len(itens))} ocorrência{'s' if len(itens) != 1 else ''}" + (
         f" em {_n(arquivos)} arquivo{'s' if arquivos != 1 else ''}" if arquivos else "")
-    linhas = "".join(_linha(a, repo, commit, len(titulos) > 1, sev) for a in sorted(itens, key=lambda a: (a.arquivo, a.linha or 0)))
+    e_codigo = itens[0].categoria == "sast"
+    em_teste = [e_codigo and _em_teste(a, testes) for a in itens]
+    n_teste = sum(em_teste)
+    if n_teste:
+        meta += f" · {_n(n_teste)} em código de teste" if n_teste < len(itens) else " · todas em código de teste"
+    seguranca = e_codigo and ajuda.de_seguranca(regra, itens[0].ferramenta)
+    feitas = [_linha(a, repo, commit, len(titulos) > 1, sev, t)
+              for a, t in sorted(zip(itens, em_teste), key=lambda par: (par[0].arquivo, par[0].linha or 0))]
+    linhas, resto = "".join(feitas[:A_VISTA]), ""
+    if len(feitas) > A_VISTA:
+        # O grupo grande nao vai inteiro para a pagina: o que passa de A_VISTA vai compactado e entra na tabela ao clicar.
+        outras = len(feitas) - A_VISTA
+        resto = (f"<p class='grp-resto' data-z='{compactar(''.join(feitas[A_VISTA:]))}'>"
+                 f"<button type='button' class='acao' data-resto='1' hidden>mostrar as outras {_n(outras)} ocorrências</button> "
+                 f"<span class='grp-resto-nota'>Aparecem as {_n(A_VISTA)} primeiras de {_n(len(feitas))}. As outras abrem pelo botão "
+                 f"(precisa de JavaScript) e estão todas no <code>envelope.json</code> da corrida.</span></p>")
     busca = _e(" ".join([regra, titulo] + sorted({a.arquivo for a in itens})).lower())
+    selo = "<span class='grp-seg'>segurança</span>" if seguranca else ""
+    extras = (" data-seg='1'" if seguranca else "") + (" data-so-teste='1'" if n_teste and n_teste == len(itens) else "")
     return (
-        f"<details class='grp' data-sev='{sev}' data-q=\"{busca}\">"
-        f"<summary>{_chip(sev)}{rot}<span class='grp-tit'>{_e(titulo)}</span>"
+        f"<details class='grp' data-sev='{sev}'{extras} data-q=\"{busca}\">"
+        f"<summary>{_chip(sev)}{rot}{selo}<span class='grp-tit'>{_e(titulo)}</span>"
         f"<span class='grp-meta'>{meta}</span></summary>"
         f"<div class='grp-corpo'>{_ajuda_html(itens[0])}<table><thead><tr><th>onde</th><th>detalhe</th></tr></thead>"
-        f"<tbody>{linhas}</tbody></table></div></details>"
+        f"<tbody>{linhas}</tbody></table>{resto}</div></details>"
     )
+
+
+def resumo_do_codigo(rs: list[Resultado], testes: tuple[str, ...]) -> str:
+    """O cartao no topo da aba Codigo: quanto e seguranca, quanto e qualidade e estilo, quanto esta em teste.
+
+    Num produto real, 60 achados de seguranca estavam no meio de 15 mil de estilo. O numero total engana; este
+    cartao separa. Vazio quando nao ha achado.
+    """
+    achados = [a for r in rs for a in r.achados]
+    if not achados:
+        return ""
+    seg = [a for a in achados if ajuda.de_seguranca(a.regra, a.ferramenta)]
+    em_teste = sum(1 for a in achados if _em_teste(a, testes))
+    por_regra = Counter(a.regra or a.titulo for a in achados)
+    regras_seg = len({a.regra for a in seg})
+
+    def tile(valor: str, rotulo: str, classe: str = "") -> str:
+        return f"<div class='cod{' ' + classe if classe else ''}'><b>{valor}</b><span>{rotulo}</span></div>"
+
+    tiles = (tile(_n(len(achados)), "achados de análise de código")
+             + tile(_n(len(seg)), f"de segurança, em {_n(regras_seg)} regra{'s' if regras_seg != 1 else ''}", "cod-seg" if seg else "")
+             + tile(_n(len(achados) - len(seg)), "de qualidade e estilo")
+             + (tile(_n(em_teste), "em código de teste") if testes else ""))
+    frase = ""
+    maiores = por_regra.most_common(4)
+    if len(por_regra) > 4 and len(achados) >= 100:
+        parte = 100 * sum(n for _, n in maiores) / len(achados)
+        frase = (f"<p class='cod-nota'>As 4 regras com mais ocorrências ({', '.join(_e(k) for k, _ in maiores)}) somam "
+                 f"<b>{parte:.0f}%</b> do total. Comece pelo que é de segurança: use <b>só segurança</b>, abaixo.</p>")
+    sem_teste = "" if testes else ("<p class='cod-nota'>Esta corrida não rodou a etapa de testes: não dá para dizer o que é código de teste.</p>")
+    return ("<div class='cartao largo codx'><h3>O que há nesta aba</h3>"
+            "<p class='cartao-sub'>O total junta coisas de peso muito diferente. Regra de segurança aponta risco de ataque; "
+            "regra de qualidade e estilo aponta manutenção. Código de teste é o que está na pasta de um projeto de teste desta corrida.</p>"
+            f"<div class='cod-tiles'>{tiles}</div>{frase}{sem_teste}</div>")
+
 
 
 def _alcance_html(r: Resultado) -> str:
@@ -292,12 +378,12 @@ def _limites_html(resultados: list[Resultado]) -> str:
             f"<ul class='limites-lista'>{linhas}</ul></details>")
 
 
-def _secao_ferramenta(r: Resultado, repo: str, commit: str) -> str:
+def _secao_ferramenta(r: Resultado, repo: str, commit: str, testes: tuple[str, ...] = ()) -> str:
     rot, cls = ROTULO_ESTADO[r.estado]
     cont = _cont_sev(r.achados)
     grupos = _grupos(r.achados)
     resumo = " · ".join(f"{_n(cont[s])} {ROTULO_SEV[s]}" for s in SEVS if cont[s]) or "nenhum achado"
-    corpo = "".join(_grupo_html(k, v, repo, commit) for k, v in grupos) or "<p class='vazio'>Nenhum achado.</p>"
+    corpo = "".join(_grupo_html(k, v, repo, commit, testes) for k, v in grupos) or "<p class='vazio'>Nenhum achado.</p>"
     return (
         f"<section class='ferr' data-ferr='{_e(r.ferramenta)}' data-cat='{_e(r.categoria)}'>"
         f"<header class='ferr-cab'><h3>{_e(r.ferramenta)}</h3><span class='selo e-{cls}'>{rot}</span>"
@@ -405,6 +491,7 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
     por_cat: dict[str, list[Resultado]] = OrderedDict()
     for r in resultados:
         por_cat.setdefault(r.categoria, []).append(r)
+    testes_da_corrida = pastas_de_teste(resultados)
     abas = [("geral", "Visão geral", None)] + [(c, ABAS.get(c, c), rs) for c, rs in por_cat.items()]
 
     nav, paineis = [], []
@@ -416,7 +503,9 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
             pior = _pior([a for r in rs for a in r.achados]) if n else "info"
             falhou = any(r.estado is not Estado.OK for r in rs)
             cont_txt = f"<span class='conta c-{pior}{' c-falhou' if falhou else ''}'>{'!' if falhou and not n else _n(n)}</span>"
-            corpo = _FERRAMENTAS_BARRA + "".join(_secao_ferramenta(r, repo, commit) for r in rs)
+            corpo = _barra_de_ferramentas(cid, bool(testes_da_corrida)) + "".join(_secao_ferramenta(r, repo, commit, testes_da_corrida) for r in rs)
+            if cid == "sast":
+                corpo = resumo_do_codigo(rs, testes_da_corrida) + corpo    # o que e seguranca, antes da lista
             if cid == "arquitetura":
                 corpo = relatorio_arquitetura.secao(arquitetura) + corpo   # os desenhos antes da lista de achados
             if cid == "testes":
@@ -472,6 +561,16 @@ _FERRAMENTAS_BARRA = (
       "<button type='button' class='acao' data-abrir='0'>recolher tudo</button>"
       "<span class='ferr-cont' aria-live='polite'></span></div>"
 )
+_SO_DO_CODIGO = "<button type='button' class='acao alt' data-alt='so-seg' aria-pressed='false'>só segurança</button>"
+_SEM_TESTE = "<button type='button' class='acao alt' data-alt='sem-teste' aria-pressed='false'>esconder código de teste</button>"
+
+
+def _barra_de_ferramentas(cid: str, tem_teste: bool) -> str:
+    """A barra de filtro da aba. Na aba Codigo ganha dois botoes: so seguranca, e esconder codigo de teste."""
+    if cid != "sast":
+        return _FERRAMENTAS_BARRA
+    extras = _SO_DO_CODIGO + (_SEM_TESTE if tem_teste else "")
+    return _FERRAMENTAS_BARRA.replace("<button type='button' class='acao' data-abrir='1'>", extras + "<button type='button' class='acao' data-abrir='1'>")
 
 CSS = r"""
 :root{--cab-fundo:#005B4B;--cab-texto:#fff;--marca:#00776c;
@@ -632,6 +731,16 @@ footer{max-width:1240px;margin:0 auto;padding:16px 24px 40px;color:var(--texto-s
 .js main.sub .veredito{padding:10px 16px}.js main.sub .ver-frase{margin:0}
 .js main.sub .ver-icone{width:28px;height:28px;font-size:16px}.js main.sub .ver-titulo{font-size:1.05rem}
 .oculto{display:none!important}
+.grp-seg{display:inline-block;border-radius:999px;padding:1px 8px;font-size:.7rem;font-weight:700;white-space:nowrap;margin-right:6px;background:var(--chip-perigo-fundo);color:var(--chip-perigo-texto)}
+.grp-resto{margin:8px 0 2px;font-size:.84rem;color:var(--texto-sutil)}.js .grp-resto [hidden][data-resto]{display:inline-block}
+.acao.alt[aria-pressed='true']{border-color:var(--texto);font-weight:700;background:var(--fundo)}
+.painel.sem-teste tr[data-t]{display:none}
+.codx h3{margin:0 0 4px;font-size:1.05rem;font-weight:700}
+.cod-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0 4px}
+.cod-tiles .cod{background:var(--fundo);border:1px solid var(--borda);border-radius:var(--r2);padding:12px 14px;min-width:0}
+.cod-tiles .cod b{display:block;font-size:1.6rem;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.cod-tiles .cod span{display:block;font-size:.8rem;color:var(--texto-sutil);margin-top:2px}
+.cod-tiles .cod-seg{border-left:4px solid var(--erro)}.cod-nota{font-size:.86rem;color:var(--texto-sutil);margin:10px 0 0;max-width:92ch}
 @media (max-width:760px){.ajuda{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.cab h1{font-size:1.5rem}main{padding:16px}
 .abas{padding:0 12px}.ferr-res{margin-left:0;width:100%}.regra{max-width:100%}.grp>summary{flex-wrap:wrap}.tema{position:static;margin:8px 0 0}}
 @media print{.abas,.ferr-barra,.copiar,.tema,#dica{display:none!important}.js .painel{display:block}.js .painel>h2{display:block}
@@ -662,6 +771,11 @@ d.addEventListener('click',function(ev){
     raiz.dataset.tema=at==='escuro'?'claro':'escuro';return}
   var f=ev.target.closest('.fsev');
   if(f){f.setAttribute('aria-pressed',f.getAttribute('aria-pressed')==='true'?'false':'true');aplicar(f.closest('.painel'));return}
+  var al=ev.target.closest('.alt');
+  if(al){var pa=al.closest('.painel'),lig=al.getAttribute('aria-pressed')!=='true';al.setAttribute('aria-pressed',lig?'true':'false');
+    pa.classList.toggle(al.dataset.alt,lig);aplicar(pa);return}
+  var re=ev.target.closest('[data-resto]');
+  if(re){abrirResto(re);return}
   var ab=ev.target.closest('[data-abrir]');
   if(ab){var p=ab.closest('.painel'),abrir=ab.dataset.abrir==='1';
     [].forEach.call(p.querySelectorAll('.grp:not(.oculto)'),function(g,i){g.open=abrir&&i<200});}
@@ -672,11 +786,26 @@ function aplicar(p){
   var sev={};[].forEach.call(p.querySelectorAll('.fsev'),function(b){sev[b.dataset.fsev]=b.getAttribute('aria-pressed')==='true'});
   var vis=0,tot=0;
   [].forEach.call(p.querySelectorAll('.grp'),function(g){tot++;
-    var ok=sev[g.dataset.sev]!==false&&(!q||g.dataset.q.indexOf(q)>=0);
+    var ok=sev[g.dataset.sev]!==false&&(!q||g.dataset.q.indexOf(q)>=0)
+      &&!(p.classList.contains('so-seg')&&!g.dataset.seg)&&!(p.classList.contains('sem-teste')&&g.dataset.soTeste);
     g.classList.toggle('oculto',!ok);if(ok)vis++});
   [].forEach.call(p.querySelectorAll('.ferr'),function(f){
     f.classList.toggle('oculto',!!f.querySelector('.grp')&&!f.querySelector('.grp:not(.oculto)'))});
   p.querySelector('.ferr-cont').textContent=vis===tot?tot+' grupos':vis+' de '+tot+' grupos';
+}
+// As ocorrencias que nao foram como HTML: descompacta e poe na tabela do grupo. Uma vez so.
+function abrirResto(botao){
+  var cx=botao.closest('.grp-resto'),corpo=cx.parentNode.querySelector('tbody'),nota=cx.querySelector('.grp-resto-nota');
+  function falhou(){botao.hidden=true;botao.removeAttribute('data-resto');
+    nota.textContent='Este navegador não abre o restante aqui. Todas as ocorrências estão no envelope.json da corrida.'}
+  if(typeof DecompressionStream==='undefined'){falhou();return}
+  botao.disabled=true;
+  try{
+    var bin=atob(cx.getAttribute('data-z')),u=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(function(t){
+      corpo.insertAdjacentHTML('beforeend',t);cx.parentNode.removeChild(cx)},falhou);
+  }catch(e){falhou()}
 }
 function filtroGlobal(s){
   paineis.forEach(function(p){if(!p.querySelector('.fsev'))return;
