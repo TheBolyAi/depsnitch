@@ -1025,3 +1025,16 @@ todos os detalhes e ocupava três telas antes do primeiro número; o texto do `G
 | texto longo sem espaço (caminho de projeto, namespace) | vazava do cartão | quebra dentro dele |
 
 Nada é cortado: o HTML continua com todos os detalhes. O extrator dos golden não lê os detalhes dos gates.
+
+### Mapa de dependência navegável, fatia 1 (2026-12-01, AB#10941)
+
+Pedido do arquiteto depois do teste num produto real (11 assemblies, 195 namespaces): o grafo era fixo, parava no
+namespace e, acima de 30 namespaces, nem era desenhado.
+
+| o quê | antes | depois |
+|---|---|---|
+| cartão "Grafo de dependência", com JavaScript | grafo fixo entre assemblies; entre namespaces só até 30 | mapa navegável: assembly por fora, namespace por dentro, zoom, busca e seleção |
+| o mesmo cartão, sem JavaScript | grafo fixo | o mesmo grafo fixo (continua no HTML) |
+| `arquitetura.json`, cada tipo | sem a lista do que usa | campo novo `usa` (aditivo) |
+
+O extrator dos golden não lê o grafo. Relatório refeito de corrida antiga (sem `usa`) sai como antes.

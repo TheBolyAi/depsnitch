@@ -18,7 +18,7 @@ import html
 import math
 import re
 
-from . import gates
+from . import gates, relatorio_mapa
 from .arquitetura import divida, grafo, metricas
 
 LIMITE_DO_GRAFO = 30      # acima disto o grafo de namespaces vira novelo; a matriz e a vista que escala
@@ -1073,6 +1073,19 @@ def secao(doc: dict | None) -> str:
     else:
         grafo_ns = (f"<p class='arq-nota'>São {len(ns)} namespaces: num grafo virariam um novelo. Para eles, use a matriz acima, "
                     "que mostra as mesmas ligações.</p>" if len(ns) > LIMITE_DO_GRAFO else "")
+    # O mapa navegavel so existe com JavaScript. Com ele ligado, o grafo fixo sai da tela (continua para quem
+    # abre o relatorio sem script, e para corrida gravada antes de o documento trazer as ligacoes entre tipos).
+    mapa = relatorio_mapa.html_do_mapa(doc)
+    fixo = (f"<p class='cartao-sub'>Quem <b>usa</b> fica à esquerda; quem <b>é usado</b>, à direita. A linha engrossa com o número de "
+            f"tipos envolvidos. Em vermelho e com <b>↺</b>, o que está num ciclo. Passe o mouse num bloco para destacar as ligações dele.</p>"
+            f"<h4>Entre assemblies</h4>{grafo_asm}{grafo_ns}")
+    if mapa:
+        grafo_html = ("<p class='cartao-sub'>O produto num desenho só. Cada caixa é um assembly; aberta, mostra os namespaces dele. "
+                      "Quem <b>usa</b> fica à esquerda de quem <b>é usado</b>; num desenho grande as colunas dobram em faixas, e vale a seta, "
+                      "que sempre aponta para quem é usado. A linha engrossa com o número de ligações entre tipos.</p>"
+                      f"{mapa}<div class='arq-sem-mapa-js'>{fixo}</div>")
+    else:
+        grafo_html = fixo
     nao_cobre = "".join(f"<li>{_e(x)}</li>" for x in doc.get("naoCobre", []))
     fora = (f"<p class='arq-nota'>Fora das métricas, por serem de teste: {_e(', '.join(r['assembliesDeTesteIgnorados']))}.</p>"
             if r.get("assembliesDeTesteIgnorados") else "")
@@ -1095,9 +1108,7 @@ def secao(doc: dict | None) -> str:
 <div class='arq-par'>{grafico_abstracao_instabilidade(asm, "Assemblies", d)}{grafico_abstracao_instabilidade(ns, "Namespaces", d)}</div>
 {tabela_de_pacotes(asm, "assemblies", d)}{tabela_de_pacotes(ns, "namespaces", d)}</div>
 <div class='cartao largo'><h3>Matriz de dependência entre namespaces</h3>{matriz_de_dependencia(ns, doc["dependencias"]["namespaces"])}</div>
-<div class='cartao largo'><h3>Grafo de dependência</h3>
-<p class='cartao-sub'>Quem <b>usa</b> fica à esquerda; quem <b>é usado</b>, à direita. A linha engrossa com o número de tipos envolvidos.
-Em vermelho e com <b>↺</b>, o que está num ciclo. Passe o mouse num bloco para destacar as ligações dele.</p><h4>Entre assemblies</h4>{grafo_asm}{grafo_ns}</div>
+<div class='cartao largo'><h3>Grafo de dependência</h3>{grafo_html}</div>
 <div class='cartao largo'><h3>Ciclos</h3>{ciclos_html(doc)}</div>"""),
         ("onde", "Onde mexer", "Os tipos e os métodos que mais pedem atenção. Quem passou de um limiar nesta branch vem primeiro.",
          tipos_que_merecem_olhar(doc["tipos"], limiar_de_dependencias=limiares["dependenciasDoTipo"])
@@ -1255,7 +1266,7 @@ padding:12px 16px;margin-top:12px}
 @media (max-width:900px){.arq-duas{grid-template-columns:1fr}.arq-indice{position:static}}
 @media (max-width:700px){.arq-parte .rk-trilho{display:none}.arq-parte{min-width:0}.arq-parte-in{grid-template-columns:1fr}.arq-nums{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}.arq-heroi b{font-size:2.1rem}}
 @media print{.arq-indice{display:none}.arq-dsm-caixa{max-height:none}}
-"""
+""" + relatorio_mapa.CSS
 
 # O indice da aba rola ate a secao sem mexer no endereco (que e da aba). E o destaque das ligacoes de um bloco do
 # grafo, no mouse e no teclado. Sem script, o indice sao links comuns e o grafo continua legivel.
@@ -1318,4 +1329,4 @@ document.addEventListener('click',function(ev){
   });
 });
 })();
-"""
+""" + relatorio_mapa.JS

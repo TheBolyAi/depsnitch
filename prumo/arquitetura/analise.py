@@ -228,6 +228,9 @@ def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fo
         "ca": len(usado_por),
         "ce": ce,
         "ceNoProduto": len(usa_dentro),
+        # Quais tipos do produto ele usa, pelo `nome` com que aparecem nesta lista. E a ligacao mais fina que o
+        # documento guarda: as de namespace e de assembly sao esta, agrupada. O mapa do relatorio nasce dela.
+        "usa": sorted(usa_dentro),
         "metodos": len(metodos),
         "campos": len(campos),
         "pontosDeSequencia": sum(m["pontosDeSequencia"] for m in metodos),
