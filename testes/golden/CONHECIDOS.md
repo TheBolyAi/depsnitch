@@ -1119,3 +1119,11 @@ Nenhum achado muda. Cenário com achado de dependência ganha o cartão: diferen
 | tabela "Por pacote" | "atualizar para" só em .NET | também nos pacotes do front |
 
 **Golden regravados:** `fx-main` e `fx-quebrado-cs`. A única diferença são as 5 linhas do `lodash 4.17.15` em cada um: o texto da linha passou a ser o bloco de correção. Conferido campo a campo antes de gravar; severidade, contagem e gates não mudaram.
+
+### Painel por assunto na Visão geral (2026-12-01, AB#10951)
+
+| o quê | antes | depois |
+|---|---|---|
+| topo da Visão geral | os cinco números por severidade | antes deles, o cartão "Como está o projeto": uma nota de A a E por assunto, com o motivo |
+
+A nota é só leitura: nenhum gate, veredito ou achado muda. O extrator dos golden não lê o painel.

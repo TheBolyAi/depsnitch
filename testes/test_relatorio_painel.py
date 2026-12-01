@@ -1,0 +1,145 @@
+"""O painel por assunto (AB#10951, ADR-0052): a nota e o pior item presente; sem etapa, sem nota."""
+from __future__ import annotations
+
+import pytest
+
+from prumo import relatorio as R
+from prumo import relatorio_painel as P
+from prumo.nucleo import Achado, Estado, Resultado, Severidade
+
+S = Severidade
+
+
+def _r(ferramenta: str, categoria: str, achados=(), estado: Estado = Estado.OK) -> Resultado:
+    return Resultado(ferramenta, categoria, estado, 1.0, "", list(achados))
+
+
+def _a(ferramenta: str, categoria: str, sev: Severidade, regra: str = "") -> Achado:
+    return Achado(ferramenta, categoria, sev, "titulo", regra=regra, arquivo="src/Loja/A.cs")
+
+
+def _nota(resultados, assunto: str, arquitetura=None, testes=None) -> tuple:
+    i = next(x for x in P.notas(resultados, arquitetura, testes) if x["assunto"] == assunto)
+    return i["nota"], i["motivo"]
+
+
+SEGREDOS_LIMPO, CODIGO_LIMPO = _r("gitleaks", "segredos"), _r("roslyn", "sast")
+
+
+# ------------------------------------------------------------------ Seguranca
+@pytest.mark.parametrize("achados, nota, trecho", [
+    ([], "A", "nenhum segredo"),
+    ([_a("roslyn", "sast", S.BAIXA, "CA1707"), _a("roslyn", "sast", S.ALTA, "CA2007")], "A", "nenhum segredo"),      # estilo nao conta
+    ([_a("roslyn", "sast", S.MEDIA, "CA5350")], "B", "1 achado de regra de segurança, nenhum alto ou crítico"),
+    ([_a("roslyn", "sast", S.ALTA, "CA3001"), _a("roslyn", "sast", S.ALTA, "CA2100"), _a("roslyn", "sast", S.MEDIA, "CA5350")], "C", "2 achados altos"),
+    ([_a("roslyn", "sast", S.CRITICA, "CA3001")], "D", "1 achado crítico"),
+])
+def test_seguranca_sem_segredo_a_nota_e_o_pior_achado_de_regra_de_seguranca(achados, nota, trecho):
+    obtida, motivo = _nota([SEGREDOS_LIMPO, _r("roslyn", "sast", achados)], "Segurança")
+    assert obtida == nota and trecho in motivo
+
+
+def test_seguranca_com_segredo_e_E_mesmo_com_o_codigo_limpo():
+    segredos = _r("gitleaks", "segredos", [_a("gitleaks", "segredos", S.CRITICA, "generic-api-key")] * 3)
+    assert _nota([segredos, CODIGO_LIMPO], "Segurança") == ("E", "3 segredos fora da lista de aceitos")
+
+
+def test_seguranca_diz_em_que_se_baseia_e_fica_sem_nota_se_a_etapa_falhou_ou_nao_rodou():
+    so_codigo = next(x for x in P.notas([CODIGO_LIMPO]) if x["assunto"] == "Segurança")
+    assert so_codigo["nota"] == "A" and "a etapa de segredos não rodou" in so_codigo["base"]
+    nota, motivo = _nota([_r("gitleaks", "segredos", estado=Estado.FALHOU), CODIGO_LIMPO], "Segurança")
+    assert nota is None and "gitleaks" in motivo and "enganaria" in motivo
+    assert _nota([_r("osv-scanner", "dependencias")], "Segurança")[0] is None
+
+
+# ------------------------------------------------------------------ Dependencias
+@pytest.mark.parametrize("sevs, nota", [([], "A"), ([S.BAIXA, S.INFO], "B"), ([S.MEDIA, S.BAIXA], "C"), ([S.ALTA, S.MEDIA], "D"), ([S.CRITICA, S.ALTA], "E")])
+def test_dependencias_a_nota_e_o_pior_aviso(sevs, nota):
+    r = _r("osv-scanner", "dependencias", [_a("osv-scanner", "dependencias", s, f"GHSA-{i}") for i, s in enumerate(sevs)])
+    assert _nota([r], "Dependências")[0] == nota
+
+
+def test_dependencias_conta_as_duas_ferramentas_e_fica_sem_nota_se_uma_falhou():
+    osv = _r("osv-scanner", "dependencias", [_a("osv-scanner", "dependencias", S.MEDIA)])
+    dotnet = _r("dotnet-vulnerable", "dependencias", [_a("dotnet-vulnerable", "dependencias", S.ALTA)] * 2)
+    assert _nota([osv, dotnet], "Dependências") == ("D", "2 avisos altos em pacote que o produto usa")
+    assert _nota([osv, _r("dotnet-vulnerable", "dependencias", estado=Estado.TIMEOUT)], "Dependências")[0] is None
+
+
+# ------------------------------------------------------------------ Testes
+def _resumo(total: int, falharam: int = 0, pulados: int = 0) -> dict:
+    return {"projetos": [{"projeto": "Loja.Testes", "total": total, "passaram": total - falharam - pulados, "falharam": falharam,
+                          "ignorados": pulados, "duracaoS": 1.0, "falhas": []}], "lentos": [], "pulados": []}
+
+
+@pytest.mark.parametrize("resumo, nota", [
+    (_resumo(100), "A"), (_resumo(100, pulados=1), "B"), (_resumo(100, pulados=5), "B"), (_resumo(100, pulados=6), "C"),
+    (_resumo(0), "D"), (None, "D"), (_resumo(100, falharam=1), "E")])
+def test_testes_a_nota_sai_do_resumo_dos_testes(resumo, nota):
+    assert _nota([_r("dotnet-test", "testes")], "Testes", testes=resumo)[0] == nota
+
+
+def test_testes_build_quebrado_e_E_mesmo_sem_resumo_e_sem_a_etapa_nao_ha_nota():
+    quebrado = _r("dotnet-test", "testes", [_a("dotnet-test", "testes", S.CRITICA, "build-quebrado")])
+    assert _nota([quebrado], "Testes")[0] == "E"
+    assert _nota([CODIGO_LIMPO], "Testes")[0] is None
+    assert _nota([_r("dotnet-test", "testes", estado=Estado.TIMEOUT)], "Testes", testes=_resumo(10))[0] is None
+
+
+# ------------------------------------------------------------------ Arquitetura
+ETAPA_ARQ = _r("prumo-estrutura", "arquitetura")
+
+
+def _doc(nota: str, **comparacao) -> dict:
+    return {"divida": {"nota": nota}, "comparacao": {"estado": "comparado", **comparacao} if comparacao is not None else {}}
+
+
+def test_arquitetura_e_a_nota_de_divida_e_cai_um_degrau_se_a_branch_piorou_o_que_o_g3_olha():
+    assert _nota([ETAPA_ARQ], "Arquitetura", _doc("B"))[0] == "B"
+    for mudou in ({"ligacoesNovas": 1}, {"namespacesQueEntraramEmCiclo": ["Loja.X"]}, {"metodosQueCruzaramLimiar": 2}, {"tiposQueCruzaramLimiar": 1}):
+        assert _nota([ETAPA_ARQ], "Arquitetura", _doc("B", **mudou))[0] == "C", mudou
+    assert _nota([ETAPA_ARQ], "Arquitetura", _doc("E", ligacoesNovas=3))[0] == "E"          # nao ha degrau abaixo de E
+    nota, motivo = _nota([ETAPA_ARQ], "Arquitetura", _doc("A", namespacesQueEntraramEmCiclo=["a", "b"], metodosQueCruzaramLimiar=1))
+    assert nota == "B" and "2 namespaces entraram em ciclo" in motivo and "1 método ou tipo passou de um limiar" in motivo
+
+
+def test_arquitetura_o_que_so_informa_nao_rebaixa_e_sem_base_a_nota_e_a_da_divida():
+    so_informa = _doc("B", tiposNovos=50, ligacoesEntreTiposNovas=200, metodosQuePioraram=4)
+    assert _nota([ETAPA_ARQ], "Arquitetura", so_informa)[0] == "B"
+    nota, motivo = _nota([ETAPA_ARQ], "Arquitetura", {"divida": {"nota": "C"}, "comparacao": {"estado": "semBase"}})
+    assert nota == "C" and "sem comparação" in motivo
+
+
+def test_arquitetura_sem_o_documento_ou_sem_a_etapa_fica_sem_nota():
+    assert _nota([ETAPA_ARQ], "Arquitetura", None)[0] is None and _nota([ETAPA_ARQ], "Arquitetura", {"divida": {}})[0] is None
+    assert _nota([CODIGO_LIMPO], "Arquitetura", _doc("A"))[0] is None
+
+
+# ------------------------------------------------------------------ o painel
+def test_higiene_ainda_nao_tem_nota_e_o_painel_diz_por_que():
+    assert _nota([CODIGO_LIMPO], "Higiene do repositório") == (None, "o prumo ainda não verifica este assunto")
+
+
+def test_a_secao_mostra_a_letra_o_motivo_o_caminho_para_a_aba_e_a_regua():
+    rs = [_r("gitleaks", "segredos", [_a("gitleaks", "segredos", S.CRITICA)]), CODIGO_LIMPO, _r("osv-scanner", "dependencias"),
+          _r("dotnet-test", "testes"), ETAPA_ARQ]
+    h = P.secao(rs, _doc("B", ligacoesNovas=1), _resumo(100, pulados=2))
+    for parte in ("<a class='pn pn-e' href='#aba-segredos' data-aba='segredos'>", "<a class='pn pn-a' href='#aba-dependencias'",
+                  "<a class='pn pn-b' href='#aba-testes'", "<a class='pn pn-c' href='#aba-arquitetura'", "<div class='pn pn-sem'>",
+                  "nota E. ", "sem nota. ", "pior item presente", "não é gate", "Como cada nota é dada", "mais de 5% pulados"):
+        assert parte in h, parte
+    assert h.count("class='pn ") == 5
+
+
+def test_sem_nenhuma_nota_o_painel_nao_aparece_e_o_que_vem_dos_achados_e_escapado():
+    assert P.secao([]) == "" and P.secao([_r("cyclonedx-dotnet", "sbom")]) == ""
+    feio = _r("<img src=x>", "segredos", estado=Estado.FALHOU)
+    assert "<img" not in P.secao([feio, _r("osv-scanner", "dependencias")])
+
+
+def test_no_relatorio_o_painel_abre_a_visao_geral_e_so_ela(tmp_path):
+    rs = [SEGREDOS_LIMPO, CODIGO_LIMPO, _r("osv-scanner", "dependencias")]
+    html = R.gerar("loja", "main", "0" * 40, rs, tmp_path / "r.html", 1.0).read_text(encoding="utf-8")
+    geral = html.split("id='aba-geral'")[1].split("</section>")[0]
+    assert html.count("cartao largo pnx") == 1 and geral.index("cartao largo pnx") < geral.index("class='tiles'")
+    assert ".pn-grade" in html

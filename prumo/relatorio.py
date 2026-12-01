@@ -28,7 +28,7 @@ from collections import Counter, OrderedDict
 from datetime import datetime
 from pathlib import Path
 
-from . import ajuda, alcance, correcao, relatorio_arquitetura, relatorio_dependencias, relatorio_sbom, relatorio_testes
+from . import ajuda, alcance, correcao, relatorio_arquitetura, relatorio_dependencias, relatorio_painel, relatorio_sbom, relatorio_testes
 from .nucleo import Achado, Estado, Resultado, Severidade
 
 SEVS = ("critica", "alta", "media", "baixa", "info")
@@ -516,7 +516,8 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
     nav, paineis = [], []
     for cid, rotulo, rs in abas:
         if rs is None:
-            cont_txt, corpo = "", _visao_geral(resultados, repo, commit)
+            # o painel por assunto antes dos numeros: primeiro "como esta", depois "quanto tem"
+            cont_txt, corpo = "", relatorio_painel.secao(resultados, arquitetura, testes) + _visao_geral(resultados, repo, commit)
         else:
             n = sum(len(r.achados) for r in rs)
             pior = _pior([a for r in rs for a in r.achados]) if n else "info"
@@ -549,7 +550,7 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
     commit_html = (f"<a href='{_e(url_commit)}' target='_blank' rel='noopener'>{_e(commit)}</a>" if url_commit else _e(commit))
     corpo = f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>prumo · {_e(perfil_nome)} · {_e(commit[:8])}</title><style>{CSS}{relatorio_arquitetura.CSS if arquitetura else ''}{relatorio_testes.CSS if testes else ''}{relatorio_sbom.CSS if sbom else ''}{relatorio_dependencias.CSS if tem_dependencia else ''}</style></head><body>
+<title>prumo · {_e(perfil_nome)} · {_e(commit[:8])}</title><style>{CSS}{relatorio_painel.CSS}{relatorio_arquitetura.CSS if arquitetura else ''}{relatorio_testes.CSS if testes else ''}{relatorio_sbom.CSS if sbom else ''}{relatorio_dependencias.CSS if tem_dependencia else ''}</style></head><body>
 <header class="cab"><div class="cab-in">
 <p class="sobre">prumo · verificação do processo</p>
 <h1>{_e(perfil_nome)}</h1>
