@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import configuracao, historico, linha_de_base, nucleo
-from .arquitetura import analise, comparacao
+from .arquitetura import analise, comparacao, mudancas
 from .arquitetura.camadas import ErroDeCamadas
 from .ferramentas import prova_roslyn
 from .linha_de_base import Base
@@ -294,6 +294,9 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
 
     # 6. tendencia: o historico que esta commitado no repositorio do produto, mais o ponto desta corrida
     doc["tendencia"] = historico.tendencia(_texto_do_historico(alvo, str(perfil.get("modulo") or "")), doc, *_commit_e_data(alvo))
+
+    # 7. pontos quentes: o que deve muito e muda sempre (so informa; nenhum gate le)
+    doc["pontosQuentes"] = pontos_quentes_do_repositorio(alvo, doc)
     arq_analise.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 
     lidos = len(estrutura["assemblies"])
@@ -312,6 +315,25 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
                          achados_da_analise(doc), artefatos)
     return Resultado(NOME, CATEGORIA, Estado.OK, gasto, nota[:400], achados_da_analise(doc), artefatos,
                      alcance=nucleo.Alcance("assemblies", lidos, leitura.projetos))
+
+
+def pontos_quentes_do_repositorio(alvo: Path, doc: dict) -> dict:
+    """Le o historico do git dos ultimos meses e cruza com a divida de cada arquivo (ver `arquitetura/mudancas.py`).
+
+    Nunca derruba a etapa: sem git, sem data ou com erro no `git log`, sai `estado: "indisponivel"` com o motivo.
+    """
+    _, data = _commit_e_data(alvo)
+    inicio = mudancas.desde(data)
+    if not inicio:
+        return {"estado": "indisponivel", "motivo": "nao consegui ler a data do commit analisado"}
+    s = nucleo.rodar(["git", "log", *mudancas.FORMATO_DO_LOG, f"--since={inicio}", "HEAD"], cwd=alvo, timeout=600)
+    if s.codigo != 0:
+        return {"estado": "indisponivel", "motivo": "o git log do repositorio falhou"}
+    por_arquivo, commits = mudancas.ler_log(s.out)
+    raso = nucleo.rodar(["git", "rev-parse", "--is-shallow-repository"], cwd=alvo, timeout=60).out.strip() == "true"
+    return {"estado": "ok", "janelaMeses": mudancas.JANELA_EM_MESES, "desde": inicio, "commits": commits,
+            "arquivosAlterados": len(por_arquivo), "historicoParcial": raso,
+            "arquivos": mudancas.pontos_quentes(doc, por_arquivo)}
 
 
 def _texto_do_historico(alvo: Path, modulo: str = "") -> str | None:

@@ -1153,3 +1153,12 @@ Sem histórico, ou com histórico antigo, o painel sai como antes, com uma frase
 | seção "Onde mexer" da aba Arquitetura | só tabelas | antes delas, o mapa de calor: um retângulo por tipo, área pelo tamanho, cor pela métrica escolhida |
 
 Nenhum arquivo da corrida muda. O extrator dos golden não lê o mapa.
+
+### Pontos quentes (2026-12-02, AB#10959)
+
+| o quê | antes | depois |
+|---|---|---|
+| `arquitetura.json` | sem nada sobre mudança | campo novo `pontosQuentes` (aditivo; nenhum gate lê) |
+| seção "Onde mexer" | mapa de calor e tabelas | mais o cartão "Pontos quentes", com os arquivos que devem e mudam |
+
+A etapa de estrutura passa a rodar um `git log` do último ano. O extrator dos golden não lê o cartão.

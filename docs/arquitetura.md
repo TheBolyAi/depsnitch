@@ -162,6 +162,42 @@ Os limiares são os da corrida: se o `.prumo.yml` trocou algum, a escala acompan
 
 Sem JavaScript o mapa não aparece, e as tabelas logo abaixo trazem os mesmos tipos.
 
+### Pontos quentes
+
+**Para que serve.** Dizer onde arrumar rende mais. Dívida parada num arquivo que ninguém toca custa pouco. A mesma dívida num arquivo mexido toda semana custa a cada mudança. O ponto quente é o arquivo que **deve** e **muda**.
+
+**Onde fica.** Na seção **Onde mexer**, logo depois do mapa de calor.
+
+**De onde vem.** De duas coisas da própria corrida: o histórico do git do repositório (quantas vezes cada arquivo mudou) e a dívida técnica dos tipos de cada arquivo. Nada é consultado fora da máquina.
+
+**Como ler a tabela.**
+
+| coluna | o que é |
+|---|---|
+| Arquivo | o arquivo de código do produto |
+| Mudanças | em quantos commits ele apareceu no período |
+| Linhas mexidas | linhas postas mais linhas tiradas, somadas |
+| Dívida | a dívida técnica dos tipos que moram no arquivo |
+| Maior complexidade | a do método mais complexo do arquivo |
+| Linhas lógicas | o tamanho dos tipos do arquivo |
+
+A ordem é **mudanças vezes dívida**. O primeiro da lista é o que mais vale arrumar. Arquivo muito mexido e sem dívida vai para o fim: é código saudável em uso.
+
+**O período.** Os 12 meses antes do commit analisado. Conta a partir do commit, e não de hoje: a mesma corrida refeita amanhã dá a mesma lista. A linha acima da tabela diz desde quando, quantos commits e quantos arquivos mudaram.
+
+**Quatro coisas para não ler errado.**
+
+1. **Não é gate.** A lista não reprova ninguém. É para escolher por onde começar.
+2. **Nenhum nome de autor é lido.** Só arquivo e contagem. A lista não diz quem mexeu.
+3. **Arquivo renomeado conta como novo.** As mudanças de antes do novo nome não são somadas.
+4. **Só entra arquivo de código do produto** que a análise conhece. Arquivo de teste, de configuração e código gerado por ferramenta ficam de fora.
+
+**"O histórico desta cópia está incompleto".** Aparece quando o repositório foi copiado sem o histórico inteiro (clone raso, comum em esteira). Os números de mudança ficam baixos. Na máquina do dev isso não acontece.
+
+**"Não calculado nesta corrida".** O prumo não conseguiu ler o histórico do git. O resto da aba não é afetado.
+
+No `arquitetura.json`, o campo é `pontosQuentes`: `estado`, `janelaMeses`, `desde`, `commits`, `arquivosAlterados`, `historicoParcial` e `arquivos` (até 30, com `mudancas`, `linhasMexidas`, `dividaMinutos`, `maiorComplexidade`, `linhasLogicas`, `tipos` e `pontuacao`).
+
 ### Ver um projeto só
 
 **Para que serve.** A aba abre com os números do produto inteiro. Quem cuida de um projeto (um `.csproj`) quer saber só do dele: quanto ele deve, por onde começar, quem ele usa e quem o usa.
@@ -761,6 +797,7 @@ Está escrito também no `naoCobre` de cada `arquitetura.json`.
 
 - Tendência: `prumo/historico.py` (o ponto, ler e registrar o arquivo), `__main__.registrar_no_historico` (a opção `--historico`) e `relatorio_arquitetura.tendencia_html`. Decisão: ADR-0028.
 - Dívida: `prumo/arquitetura/divida.py` (as fórmulas, cada uma com a regra do NDepend de onde veio) e `relatorio_arquitetura.divida_html`. Decisão: ADR-0027.
+- Pontos quentes: `prumo/arquitetura/mudancas.py` (a leitura do `git log` e o cruzamento, funções puras) e `etapa_estrutura.pontos_quentes_do_repositorio`. Decisão: ADR-0056.
 - Mapa de calor: `prumo/relatorio_calor.py`. A conta dos retângulos é o `PrumoCalor` (JavaScript puro), testado pelo Node em `testes/test_relatorio_calor.py`. Decisão: ADR-0055.
 - Mapa de dependência: `prumo/relatorio_mapa.py`. O Python prepara o dado (`dados`) e a moldura; a conta do desenho é o `PrumoMapa` (JavaScript puro, sem página), testado pelo Node em `testes/test_relatorio_mapa.py` (sem Node, esses testes são pulados). Decisão: ADR-0046.
 - Linha de base: `prumo/linha_de_base.py` (qual é o commit base, chave e pasta do cache) e `prumo/etapa_estrutura.py` (`ler_produto`, `estrutura_da_base`). Decisões: ADR-0005 e ADR-0022.

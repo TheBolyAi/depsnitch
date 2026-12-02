@@ -1044,6 +1044,45 @@ def projeto_html(doc: dict, pacote: dict, quantos: int = 10) -> str:
             f"<div class='arq-duas'><div>{onde}{proibidas}</div><div class='arq-lado'>{vizinhos}</div></div>{namespaces}</div></section>")
 
 
+def pontos_quentes_html(doc: dict, quantos: int = 15) -> str:
+    """O cartao dos pontos quentes: arquivos que devem muito e mudam sempre. Vazio em documento sem o campo."""
+    pq = doc.get("pontosQuentes")
+    if not pq:
+        return ""
+    if pq.get("estado") != "ok":
+        return ("<div class='cartao largo'><h3>Pontos quentes</h3><p class='arq-nota'>Não calculado nesta corrida: "
+                f"{_e(pq.get('motivo') or 'sem o histórico do git')}.</p></div>")
+    arquivos = pq.get("arquivos") or []
+    periodo = (f"Nos {_n(pq['janelaMeses'], 0)} meses antes do commit analisado (desde {_e(pq['desde'])}): "
+               f"<b>{_n(pq['commits'], 0)}</b> commits, <b>{_n(pq['arquivosAlterados'], 0)}</b> arquivos alterados.")
+    parcial = (" <b>O histórico desta cópia do repositório está incompleto</b> (clone raso): os números de mudança podem estar baixos."
+               if pq.get("historicoParcial") else "")
+    cab = ("<h3>Pontos quentes</h3><p class='cartao-sub'>Dívida parada num arquivo que ninguém toca custa pouco. A mesma dívida num "
+           "arquivo mexido toda semana custa a cada mudança. Aqui estão os arquivos que <b>devem</b> e <b>mudam</b>: o primeiro "
+           "é onde arrumar rende mais.</p>")
+    if not arquivos:
+        return f"<div class='cartao largo'>{cab}<p class='arq-nota'>{periodo}{parcial} Nenhum arquivo de código do produto mudou no período.</p></div>"
+    com_divida = [a for a in arquivos if a["dividaMinutos"] > 0]
+    maior = max((a["mudancas"] for a in arquivos), default=1) or 1
+    linhas = "".join(
+        f"<tr><td class='arq-nome mono'>{_e(a['arquivo'])}</td>"
+        f"<td class='num'>{_n(a['mudancas'], 0)}</td>"
+        f"<td class='arq-parte'><div class='rk-trilho'><span class='rk-barra f-dado' style='width:{100 * a['mudancas'] / maior:.1f}%'></span></div></td>"
+        f"<td class='num'>{_n(a['linhasMexidas'], 0)}</td>"
+        f"<td class='num'>{tempo(a['dividaMinutos']) if a['dividaMinutos'] else '—'}</td>"
+        f"<td class='num'>{_n(a['maiorComplexidade'], 0) if a['maiorComplexidade'] is not None else '—'}</td>"
+        f"<td class='num'>{_n(a['linhasLogicas'], 0)}</td></tr>" for a in arquivos[:quantos])
+    resto = (f" Aparecem os {quantos} primeiros; os {len(arquivos)} estão em <code>arquitetura.json</code>, campo <code>pontosQuentes</code>."
+             if len(arquivos) > quantos else "")
+    sem = ("" if com_divida else " Nenhum dos arquivos que mudaram tem dívida: a lista está pela quantidade de mudanças.")
+    return (f"<div class='cartao largo'>{cab}<p class='arq-nota'>{periodo}{parcial}{sem}</p>"
+            "<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>Arquivo</th><th class='num'>Mudanças</th><th></th>"
+            "<th class='num'>Linhas mexidas</th><th class='num'>Dívida</th><th class='num'>Maior complexidade</th>"
+            f"<th class='num'>Linhas lógicas</th></tr></thead><tbody>{linhas}</tbody></table></div>"
+            "<p class='arq-nota'>Ordenado por mudanças vezes dívida. <b>Mudanças</b> é em quantos commits o arquivo apareceu; "
+            f"arquivo renomeado conta como novo. Só entra arquivo de código do produto; nenhum nome de autor é lido.{resto}</p></div>")
+
+
 def linha_de_base_html(doc: dict) -> str:
     """Uma linha dizendo com que commit a corrida se compara, ou por que nao ha comparacao."""
     lb = doc.get("linhaDeBase")
@@ -1112,6 +1151,7 @@ def secao(doc: dict | None) -> str:
 <div class='cartao largo'><h3>Ciclos</h3>{ciclos_html(doc)}</div>"""),
         ("onde", "Onde mexer", "Os tipos e os métodos que mais pedem atenção. Quem passou de um limiar nesta branch vem primeiro.",
          relatorio_calor.html_do_calor(doc)
+         + pontos_quentes_html(doc)
          + tipos_que_merecem_olhar(doc["tipos"], limiar_de_dependencias=limiares["dependenciasDoTipo"])
          + tipos_acima_do_limiar(doc["tipos"], limiares=limiares)
          + metodos_que_merecem_olhar(doc.get("metodos", []), limiares=limiares)),
