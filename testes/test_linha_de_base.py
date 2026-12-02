@@ -71,6 +71,47 @@ def test_no_commit_da_branch_principal_nao_ha_base_e_o_motivo_diz_isso(repo):
     assert base.motivo == "o commit analisado ja esta em main: nao ha branch para comparar"
 
 
+def _copia_de_pasta_que_esta_na_branch(repo: Path, tmp_path: Path, branch: str) -> Path:
+    """Clona uma pasta que esta em `branch`: no clone, `origin/HEAD` aponta para essa branch, e nao para a main."""
+    _git(repo, "checkout", "-q", branch)
+    clone = tmp_path / "copia"
+    _git(tmp_path, "clone", "-q", str(repo), str(clone))
+    assert _git(clone, "symbolic-ref", "--short", "refs/remotes/origin/HEAD") == f"origin/{branch}"
+    return clone
+
+
+def test_copia_de_pasta_que_ja_esta_na_branch_analisada_compara_com_a_main(repo, tmp_path):
+    """AB#10967: `origin/HEAD` do clone e a propria branch analisada; a base tem de ser procurada na main."""
+    na_main = _commit(repo, "c2")
+    _git(repo, "checkout", "-q", "-b", "feature/tela-nova")
+    cabeca = _commit(repo, "f1")
+    clone = _copia_de_pasta_que_esta_na_branch(repo, tmp_path, "feature/tela-nova")
+    assert LB.descobrir(clone, cabeca) == Base(commit=na_main, ramo="origin/main")
+
+
+def test_copia_na_propria_branch_sem_main_nem_master_diz_por_que_nao_comparou(tmp_path):
+    raiz = tmp_path / "produto"
+    raiz.mkdir()
+    _git(raiz, "init", "-q", "-b", "desenvolvimento")
+    _commit(raiz, "c1")
+    _git(raiz, "checkout", "-q", "-b", "feature/tela-nova")
+    cabeca = _commit(raiz, "f1")
+    clone = _copia_de_pasta_que_esta_na_branch(raiz, tmp_path, "feature/tela-nova")
+    _git(clone, "branch", "-q", "-D", "-r", "origin/desenvolvimento")
+    base = LB.descobrir(clone, cabeca)
+    assert not base and base.ramo == "origin/feature/tela-nova"
+    assert "que o repositorio aponta como branch principal" in base.motivo and "nao achei main nem master" in base.motivo
+    nucleo.apagar_arvore(tmp_path)
+
+
+def test_commit_que_esta_mesmo_na_principal_nao_e_comparado_com_uma_master_antiga(repo):
+    """A segunda tentativa so vale quando a branch apontada nao e main nem master: aqui e, e a resposta e 'nao ha o que comparar'."""
+    _git(repo, "branch", "-q", "master")                 # uma master velha, parada no primeiro commit
+    cabeca = _commit(repo, "c2")
+    base = LB.descobrir(repo, cabeca)
+    assert not base and base.motivo == "o commit analisado ja esta em main: nao ha branch para comparar"
+
+
 def test_a_branch_principal_e_a_que_o_remoto_aponta(repo, tmp_path):
     """Com `origin/HEAD`, vale ele, mesmo havendo um `main` local mais novo: e o que o revisor ve no servidor."""
     servidor = tmp_path / "servidor.git"

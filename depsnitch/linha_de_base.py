@@ -49,18 +49,52 @@ def descobrir(repositorio: Path, commit: str) -> Base:
     cabeca = nucleo.rodar(["git", "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"], cwd=repositorio, timeout=30)
     if cabeca.codigo == 0 and cabeca.out.strip():
         candidatas.append(cabeca.out.strip())
+    apontada = candidatas[0] if candidatas else ""
     candidatas += [c for c in CANDIDATAS if c not in candidatas]
-    ramo = next((c for c in candidatas
-                 if nucleo.rodar(["git", "rev-parse", "--verify", "-q", f"{c}^{{commit}}"], cwd=repositorio, timeout=30).codigo == 0), "")
-    if not ramo:
+    existem = [c for c in candidatas
+               if nucleo.rodar(["git", "rev-parse", "--verify", "-q", f"{c}^{{commit}}"], cwd=repositorio, timeout=30).codigo == 0]
+    if not existem:
         return Base(motivo="nao achei a branch principal do repositorio (origin/HEAD, main ou master)")
+    ramo = existem[0]
+    primeira = _base_em(repositorio, commit, ramo)
+    if primeira.commit or not primeira.ja_esta:
+        return primeira.base
+    # O commit ja esta na branch que o repositorio aponta como principal. Se essa branch e mesmo a principal (main ou
+    # master), nao ha o que comparar. Se nao e, o repositorio foi copiado de uma pasta que estava na propria branch
+    # analisada (`origin/HEAD` de um clone local e a branch em que a pasta de origem esta): vale tentar main e master.
+    if ramo != apontada or _e_convencional(ramo):
+        return primeira.base
+    for outra in existem[1:]:
+        tentativa = _base_em(repositorio, commit, outra)
+        if tentativa.commit:
+            return tentativa.base
+    return Base(ramo=ramo, motivo=(f"o commit analisado ja esta em {ramo}, que o repositorio aponta como branch principal, e nao achei "
+                                   "main nem master de onde ele tenha saido: nao ha com o que comparar. Se a principal tem outro nome, "
+                                   "rode a partir de um repositorio em que origin/HEAD aponte para ela"))
+
+
+@dataclass(frozen=True)
+class _Tentativa:
+    base: Base
+    ja_esta: bool = False            # o commit analisado ja faz parte da branch
+
+    @property
+    def commit(self) -> str:
+        return self.base.commit
+
+
+def _base_em(repositorio: Path, commit: str, ramo: str) -> _Tentativa:
     mb = nucleo.rodar(["git", "merge-base", commit, ramo], cwd=repositorio, timeout=60)
     base = mb.out.strip()
     if mb.codigo != 0 or not base:
-        return Base(ramo=ramo, motivo=f"o commit analisado nao tem ancestral em comum com {ramo}")
+        return _Tentativa(Base(ramo=ramo, motivo=f"o commit analisado nao tem ancestral em comum com {ramo}"))
     if base == commit:
-        return Base(ramo=ramo, motivo=f"o commit analisado ja esta em {ramo}: nao ha branch para comparar")
-    return Base(commit=base, ramo=ramo)
+        return _Tentativa(Base(ramo=ramo, motivo=f"o commit analisado ja esta em {ramo}: nao ha branch para comparar"), ja_esta=True)
+    return _Tentativa(Base(commit=base, ramo=ramo))
+
+
+def _e_convencional(ramo: str) -> bool:
+    return ramo.removeprefix("origin/") in ("main", "master")
 
 
 def pasta_do_cache() -> Path:

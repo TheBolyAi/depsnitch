@@ -431,6 +431,7 @@ Motivos de **NÃO EXECUTADO**:
 | o motivo diz | o que aconteceu | o que fazer |
 |---|---|---|
 | `sem linha de base: o commit analisado ja esta em origin/main` | você rodou na própria branch principal | rode na sua branch. Na principal não há o que comparar |
+| `sem linha de base: o commit analisado ja esta em origin/<branch>, que o repositorio aponta como branch principal...` | o repositório veio de uma pasta que estava na própria branch analisada, e a principal não se chama `main` nem `master` | rode `git remote set-head origin -a` no repositório de origem |
 | `sem linha de base: nao consegui ler o commit base ...` | o commit de onde a branch saiu não compila | atualize a branch com a principal (merge ou rebase), para a base ser um commit que compila |
 | `sem linha de base: nao achei a branch principal` | o repositório não tem `origin/HEAD`, `main` nem `master` | rode `git remote set-head origin -a` |
 | `a etapa estrutura nao rodou nesta corrida` | `estrutura` não está em `etapas`, ou você usou `--so` com outra etapa | ponha `estrutura` na lista, ou rode sem `--so` |

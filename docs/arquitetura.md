@@ -714,6 +714,7 @@ A linha de base responde a uma pergunta: **o que esta branch mudou na arquitetur
 ### O que acontece numa corrida
 
 1. O depsnitch acha a **branch principal**: a que o remoto aponta (`origin/HEAD`). Se o repositório não diz, ele usa a primeira que existir entre `origin/main`, `origin/master`, `main` e `master`.
+   - **Exceção:** se a branch apontada não é `main` nem `master` e o commit analisado já está nela, o depsnitch tenta `main` e `master` antes de desistir. Acontece quando o repositório foi copiado de uma pasta que já estava na branch analisada: na cópia, `origin/HEAD` é essa branch.
 2. Acha o **commit base**: o ponto em que a sua branch saiu da principal (`git merge-base`).
 3. Lê o produto nesse commit, numa cópia à parte: compila e roda o extrator, como faz com o seu commit.
 4. Guarda o resultado em cache. Nas próximas corridas com a mesma base, o passo 3 não se repete.
@@ -732,6 +733,7 @@ No terminal e no relatório, aba **Arquitetura**, logo abaixo dos números:
 | `Linha de base: commit 1a2b3c4d5e6f, de onde esta branch saiu de origin/main (lida agora...)` | a base foi lida nesta corrida. A corrida demora mais, uma vez |
 | `Linha de base: commit 1a2b3c4d5e6f ... (lida do cache desta máquina)` | a base veio do cache. Sem custo |
 | `Sem linha de base: o commit analisado ja esta em origin/main` | você rodou na própria branch principal. Não há branch para comparar; é o esperado |
+| `Sem linha de base: o commit analisado ja esta em origin/<branch>, que o repositorio aponta como branch principal, e nao achei main nem master...` | o repositório veio de uma pasta que estava na própria branch analisada, e a principal dele não se chama `main` nem `master`. Rode a partir de um repositório em que `origin/HEAD` aponte para a principal (`git remote set-head origin -a`) |
 | `Sem linha de base: nao achei a branch principal do repositorio` | o repositório não tem `origin/HEAD`, `main` nem `master` |
 | `Sem linha de base: o commit base ... nao tem a solution ...` | a solution foi criada ou renomeada na branch |
 | `Sem linha de base: nao consegui ler o commit base ...` | a base não compila, ou o extrator falhou nela. O motivo vem junto |
