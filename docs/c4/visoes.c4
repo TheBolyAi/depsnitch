@@ -1,0 +1,192 @@
+// As vistas: do contexto (C1) ao codigo (C4), e dois fluxos. Cada vista responde uma pergunta, dita na descricao.
+
+views {
+
+  // =====================================================================================  C1
+  view index {
+    title 'C1 · Contexto: o prumo e o que está em volta'
+    description 'Quem usa o prumo e de que ele depende. Comece por aqui.'
+
+    include dev, arquiteto, revisor
+    include prumo, repositorio, motorDeConteiner, sdkDotnet, osv, pastaDaCorrida, navegador
+
+    // no contexto, cada ligacao ganha o resumo dela (por baixo ha varias, que as outras vistas mostram)
+    include dev -> prumo with { title 'roda antes do merge' }
+    include prumo -> repositorio with { title 'lê o código e as regras' }
+    include prumo -> sdkDotnet with { title 'compila, testa e lista pacotes' }
+    include prumo -> motorDeConteiner with { title 'roda gitleaks, osv-scanner e semgrep' }
+    include prumo -> osv with { title 'baixa a base de avisos' }
+    include prumo -> pastaDaCorrida with { title 'grava o relatório e o JSON da corrida' }
+    include arquiteto -> repositorio with { title 'define as regras e o que é aceito' }
+    include motorDeConteiner -> repositorio with { title 'lê o código e o histórico' }
+
+    style prumo {
+      size large
+    }
+    autoLayout TopBottom 110 90
+  }
+
+  // =====================================================================================  C2
+  view conteineres of prumo {
+    title 'C2 · Contêineres: as partes do prumo'
+    description 'O que existe dentro do prumo e como as partes se falam. A linha de comando comanda; o envelope é a fonte; o relatório só lê.'
+
+    include *
+    include dev
+    include repositorio, motorDeConteiner, sdkDotnet, osv, pastaDaCorrida, cacheLocal
+
+    style prumo {
+      opacity 12%
+      border solid
+    }
+    autoLayout TopBottom 120 80
+  }
+
+  // =====================================================================================  C3
+  view cli of prumo.cli {
+    title 'C3 · Linha de comando'
+    description 'Os comandos, e o que o `executar` aciona numa corrida.'
+
+    include *
+    include dev
+    include repositorio.prumoYml
+    include prumo.etapas, prumo.arquitetura, prumo.politica, prumo.envelope, prumo.relatorio
+    autoLayout LeftRight 130 60
+  }
+
+  view etapas of prumo.etapas {
+    title 'C3 · Etapas de análise'
+    description 'Cada etapa e a ferramenta que ela chama. O que roda em contêiner e o que roda com o SDK da máquina.'
+
+    include *
+    include motorDeConteiner.*, sdkDotnet.*
+    include osv, cacheLocal, pastaDaCorrida.sbomJson
+    include prumo.nucleo
+
+    style motorDeConteiner, sdkDotnet {
+      opacity 10%
+      border dashed
+    }
+    autoLayout LeftRight 140 50
+  }
+
+  view arquitetura of prumo.arquitetura {
+    title 'C3 · Análise de arquitetura'
+    description 'Do binário compilado ao arquitetura.json: o extrator lê os fatos, o Python calcula o resto e compara com o commit base.'
+
+    include *
+    include prumo.extrator.*
+    include sdkDotnet.build
+    include pastaDaCorrida.estruturaJson, pastaDaCorrida.arquiteturaJson
+    include repositorio.historico, cacheLocal
+
+    style prumo.extrator {
+      opacity 12%
+      border solid
+      color indigo
+    }
+    autoLayout TopBottom 100 60
+  }
+
+  view gates of prumo.politica {
+    title 'C3 · Gates e veredito'
+    description 'O que cada gate lê para decidir. Os três só reprovam o que a branch piorou.'
+
+    include *
+    include prumo.etapas.testes, prumo.etapas.segredos
+    include repositorio.gitleaksignore, pastaDaCorrida.arquiteturaJson
+    include prumo.envelope.montar
+    autoLayout LeftRight 130 60
+  }
+
+  view envelope of prumo.envelope {
+    title 'C3 · Envelope da corrida'
+    description 'Como a corrida vira arquivo: tudo passa pelo limpador, e o envelope só é gravado se passar no schema.'
+
+    include *
+    include prumo.cli.executar, prumo.politica.veredito
+    include pastaDaCorrida.envelopeJson, pastaDaCorrida.brutosDir, pastaDaCorrida.junitXml
+    autoLayout LeftRight 130 60
+  }
+
+  view relatorio of prumo.relatorio {
+    title 'C3 · Relatório'
+    description 'O relatório não recebe nada em memória: lê os arquivos da pasta da corrida. Por isso pode ser refeito depois.'
+
+    include *
+    include prumo.cli.executar, prumo.cli.relatorioCmd
+    include pastaDaCorrida.*
+    exclude pastaDaCorrida.estruturaJson, pastaDaCorrida.brutosDir
+    include navegador
+
+    style pastaDaCorrida {
+      opacity 10%
+      border dashed
+    }
+    autoLayout LeftRight 130 50
+  }
+
+  // =====================================================================================  C4
+  view codigoDoNucleo of prumo.nucleo {
+    title 'C4 · Código: os tipos do núcleo'
+    description 'Os tipos que atravessam o prumo inteiro. Toda etapa devolve um Resultado; todo Resultado prova o que leu num Alcance.'
+
+    include *
+    include prumo.etapas, prumo.politica, prumo.envelope
+    include motorDeConteiner, sdkDotnet
+    autoLayout TopBottom 90 60
+  }
+
+  view codigoDosGates of prumo.politica {
+    title 'C4 · Código: do Resultado ao Veredito'
+    description 'Os tipos que carregam a decisão: os gates leem Resultados e devolvem um Veredito, que vai para o envelope.'
+
+    include prumo.politica.veredito, prumo.politica.gate, prumo.politica.ignore
+    include prumo.politica.g1, prumo.politica.g2, prumo.politica.g3
+    include prumo.nucleo.resultado, prumo.nucleo.achado, prumo.nucleo.estado, prumo.nucleo.alcance
+    include prumo.envelope.montar
+    autoLayout LeftRight 110 60
+  }
+
+  // =====================================================================================  fluxos
+  dynamic view corrida {
+    title 'Fluxo · Uma corrida, do comando ao relatório'
+    description 'A ordem em que as coisas acontecem quando o dev roda `prumo executar`.'
+
+    dev -> prumo.cli.executar 'prumo executar'
+    prumo.cli.executar -> prumo.cli.configuracao 'lê o .prumo.yml'
+    prumo.cli.executar -> repositorio 'copia o commit'
+    prumo.cli.executar -> prumo.etapas 'roda as etapas'
+    prumo.etapas -> motorDeConteiner 'gitleaks, osv-scanner, semgrep'
+    prumo.etapas -> sdkDotnet 'build, test, list package, SBOM'
+    prumo.cli.executar -> prumo.arquitetura.etapaEstrutura 'roda a etapa estrutura'
+    prumo.arquitetura.etapaEstrutura -> prumo.extrator.programa 'lê os binários'
+    prumo.arquitetura.etapaEstrutura -> pastaDaCorrida.arquiteturaJson 'grava'
+    prumo.cli.executar -> prumo.politica 'avalia os gates'
+    prumo.cli.executar -> prumo.envelope.montar 'monta e valida'
+    prumo.envelope.montar -> pastaDaCorrida.envelopeJson 'grava'
+    prumo.cli.executar -> prumo.relatorio.doEnvelope 'pede o relatório'
+    prumo.relatorio.doEnvelope -> pastaDaCorrida.envelopeJson 'lê de volta'
+    prumo.relatorio.pagina -> pastaDaCorrida.relatorioHtml 'grava'
+    dev <- prumo.cli.executar 'veredito e código de saída'
+    dev -> navegador 'abre o relatório'
+
+    autoLayout TopBottom 90 60
+  }
+
+  dynamic view relatorioRefeito {
+    title 'Fluxo · Refazer o relatório de uma corrida guardada'
+    description 'O `prumo relatorio <pasta>` não roda etapa nenhuma: só lê o que a corrida gravou.'
+
+    dev -> prumo.cli.relatorioCmd 'prumo relatorio <pasta>'
+    prumo.cli.relatorioCmd -> prumo.envelope.validar 'o envelope passa no schema?'
+    prumo.cli.relatorioCmd -> prumo.relatorio.doEnvelope 'refaz'
+    prumo.relatorio.doEnvelope -> pastaDaCorrida.envelopeJson 'lê'
+    prumo.relatorio.doEnvelope -> pastaDaCorrida.arquiteturaJson 'lê'
+    prumo.relatorio.doEnvelope -> pastaDaCorrida.junitXml 'lê'
+    prumo.relatorio.doEnvelope -> pastaDaCorrida.sbomJson 'lê'
+    prumo.relatorio.pagina -> pastaDaCorrida.relatorioHtml 'grava de novo'
+
+    autoLayout LeftRight 110 60
+  }
+}

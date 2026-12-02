@@ -1,0 +1,543 @@
+// O modelo: o que existe e quem fala com quem. Cada caixa aponta para o arquivo de verdade no repositorio.
+// Regra de manutencao: mudou um modulo, mude aqui no mesmo commit. `npx likec4 validate docs/c4` confere.
+
+model {
+
+  // =====================================================================================  C1: gente
+  dev = pessoa 'Dev' {
+    description 'Roda o prumo na própria máquina antes do merge e corrige o que ele aponta.'
+  }
+  arquiteto = pessoa 'Arquitetura' {
+    description 'Define as regras (camadas, limiares, gates) e recebe o que sai da alçada do dev.'
+  }
+  revisor = pessoa 'Revisor' {
+    description 'Lê o relatório e o veredito para decidir o merge.'
+  }
+
+  // =====================================================================================  C1: de fora
+  repositorio = externo 'Repositório do produto' {
+    description 'O código .NET (e o front) que vai ser analisado. Traz o .prumo.yml, o .gitleaksignore e o prumo-historico.json.'
+    technology 'Git'
+    icon tech:git
+
+    prumoYml = artefato '.prumo.yml' {
+      #formatoPublico
+      description 'O que rodar e com que regras: etapas, solution, gates, camadas, limiares.'
+    }
+    gitleaksignore = artefato '.gitleaksignore' {
+      description 'Os segredos já conhecidos e aceitos, com dono e data de revisão.'
+    }
+    historico = artefato 'prumo-historico.json' {
+      #formatoPublico
+      description 'Um ponto por commit registrado: dívida técnica e a nota de cada assunto.'
+    }
+  }
+
+  motorDeConteiner = externo 'Motor de contêiner' {
+    description 'Onde rodam as ferramentas que não são do .NET, cada uma na sua imagem, com versão e sha256 fixos.'
+    technology 'Docker ou Podman'
+    icon tech:docker
+
+    gitleaks = ferramenta 'gitleaks' {
+      description 'Procura segredos no histórico do git.'
+      technology 'imagem zricethezav/gitleaks'
+    }
+    osvScanner = ferramenta 'osv-scanner' {
+      description 'Procura pacote com aviso de vulnerabilidade nos arquivos de dependência e no SBOM.'
+      technology 'imagem ghcr.io/google/osv-scanner'
+    }
+    semgrep = ferramenta 'semgrep' {
+      description 'Análise de código do front, com as regras que o perfil pede.'
+      technology 'imagem semgrep/semgrep'
+    }
+  }
+
+  sdkDotnet = externo 'SDK do .NET' {
+    description 'Compila, testa e lista pacotes. É o SDK que o repositório pede, na máquina de quem roda.'
+    technology '.NET 6 ou mais novo'
+    icon tech:dotnet
+
+    build = ferramenta 'dotnet build' {
+      description 'Compila; com os analisadores ligados, é também a análise de código de C#.'
+    }
+    test = ferramenta 'dotnet test' {
+      description 'Roda os projetos de teste e grava um TRX por projeto.'
+    }
+    listPackage = ferramenta 'dotnet list package' {
+      description 'Lista os pacotes com aviso de vulnerabilidade, diretos e transitivos.'
+    }
+    cyclonedx = ferramenta 'CycloneDX para .NET' {
+      description 'Gera o SBOM da solution.'
+      technology 'dotnet tool'
+    }
+  }
+
+  osv = externo 'Base de avisos OSV' {
+    #usaRede
+    description 'A base pública de vulnerabilidades. O prumo consulta na rede, ou usa a cópia local baixada pelo `prumo atualizar`.'
+    technology 'osv.dev'
+  }
+
+  navegador = externo 'Navegador' {
+    description 'Abre o relatório, que é um arquivo só e funciona sem internet.'
+    style {
+      shape browser
+    }
+  }
+
+  // =====================================================================================  C1: o prumo
+  prumo = sistema 'Prumo' {
+    description 'CI local para .NET: roda as verificações na máquina do dev, decide pelos gates e grava um relatório e um JSON da corrida.'
+
+    // ---------------------------------------------------------------------------------  C2: linha de comando
+    cli = conteiner 'Linha de comando' {
+      #python
+      description 'A entrada do prumo. Lê a configuração, roda as etapas em ordem e chama quem decide e quem grava.'
+      technology 'Python 3.11+'
+      icon tech:python
+      link ../../prumo/__main__.py 'prumo/__main__.py'
+
+      executar = componente 'executar' {
+        description 'A corrida: copia o repositório, roda as etapas, avalia os gates, grava o envelope e o relatório. Códigos de saída 0 a 4.'
+        link ../../prumo/__main__.py
+      }
+      relatorioCmd = componente 'relatorio' {
+        description 'Refaz o relatório de uma corrida guardada, só com os arquivos da pasta dela.'
+      }
+      doutor = componente 'doutor' {
+        #semRede
+        description 'Confere se a máquina está pronta: Python, git, SDK, motor de contêiner, imagens. Não altera nada.'
+        link ../../prumo/doutor.py
+      }
+      atualizar = componente 'atualizar' {
+        #usaRede
+        description 'Baixa a base de avisos para a máquina, para as corridas seguintes rodarem sem rede.'
+        link ../../prumo/bases.py
+      }
+      configuracao = componente 'Configuração' {
+        description 'Lê e valida o .prumo.yml (ou um perfil): etapas, solution, política, arquitetura.'
+        link ../../prumo/configuracao.py
+      }
+      modulo = componente 'Módulo de monorepo' {
+        description 'Acha o .prumo.yml mais perto e restringe a corrida à pasta dele.'
+        link ../../prumo/modulo.py
+      }
+      proveniencia = componente 'Proveniência' {
+        description 'Anota com o que a corrida rodou: versão do prumo, do SDK e o sha256 de cada imagem.'
+        link ../../prumo/proveniencia.py
+      }
+    }
+
+    // ---------------------------------------------------------------------------------  C2: nucleo
+    nucleo = conteiner 'Núcleo' {
+      #python
+      description 'Os tipos que todo o resto usa, e o jeito único de chamar um programa de fora.'
+      technology 'Python'
+      link ../../prumo/nucleo.py 'prumo/nucleo.py'
+
+      achado = tipo 'Achado' {
+        description 'Uma coisa que uma ferramenta apontou: ferramenta, categoria, severidade, título, arquivo, linha, regra, detalhe e dados.'
+      }
+      resultado = tipo 'Resultado' {
+        description 'O que uma etapa devolve: estado, duração, mensagem, os achados e o alcance.'
+      }
+      alcance = tipo 'Alcance' {
+        description 'A prova de leitura: quanto a etapa leu, de quanto devia ler, e o que ficou de fora.'
+      }
+      severidade = tipo 'Severidade' {
+        description 'crítica, alta, média, baixa, info.'
+      }
+      estado = tipo 'Estado' {
+        description 'ok, falhou, timeout, pulada, indisponível. "ok" só vale se a etapa provou que leu.'
+      }
+      saida = tipo 'Saida' {
+        description 'O retorno de um programa de fora: código, saída, erro, duração, se estourou o tempo.'
+      }
+      rodar = funcao 'rodar' {
+        description 'Chama um programa da máquina, com tempo limite e sem herdar segredo do ambiente.'
+      }
+      rodarConteiner = funcao 'rodar_container' {
+        description 'Chama uma ferramenta na imagem dela, com o repositório montado só para leitura.'
+      }
+
+      resultado -[tem]-> achado 'vários'
+      resultado -[tem]-> alcance 'um'
+      resultado -[tem]-> estado
+      achado -[tem]-> severidade
+      rodar -> saida 'devolve'
+      rodarConteiner -> saida 'devolve'
+    }
+
+    // ---------------------------------------------------------------------------------  C2: etapas
+    etapas = conteiner 'Etapas de análise' {
+      #python
+      description 'Uma função por verificação. Cada uma chama a ferramenta, lê a resposta, prova que leu e devolve um Resultado.'
+      technology 'Python'
+      link ../../prumo/ferramentas.py 'prumo/ferramentas.py'
+
+      segredos = componente 'segredos' {
+        description 'Segredo no histórico do git.'
+      }
+      dependencias = componente 'dependencias' {
+        description 'Pacote do front com aviso, e a versão que corrige.'
+      }
+      dependenciasDotnet = componente 'dependencias-dotnet' {
+        description 'Pacote NuGet com aviso.'
+      }
+      sast = componente 'sast' {
+        description 'Análise de código do front.'
+      }
+      sastDotnet = componente 'sast-dotnet' {
+        description 'Análise de código de C#, pelos analisadores do .NET.'
+      }
+      testes = componente 'testes' {
+        description 'Build e testes. Entende o executor clássico e o novo (Microsoft.Testing.Platform).'
+      }
+      sbom = componente 'sbom' {
+        description 'Inventário de componentes e licenças.'
+      }
+      correcao = componente 'Versão que corrige' {
+        description 'Para cada pacote com aviso, a versão que resolve; pacote .NET ganha o comando pronto.'
+        link ../../prumo/correcao.py
+      }
+      bases = componente 'Base local de avisos' {
+        #semRede
+        description 'A cópia da base OSV na máquina, com validade de 24 h.'
+        link ../../prumo/bases.py
+      }
+      suporte = componente 'Suporte do .NET' {
+        description 'Avisa projeto em versão do .NET que não recebe mais correção.'
+        link ../../prumo/suporte_dotnet.py
+      }
+    }
+
+    // ---------------------------------------------------------------------------------  C2: extrator (C#)
+    extrator = conteiner 'Extrator de estrutura' {
+      #csharp
+      description 'Lê os binários compilados e grava FATOS: tipos, métodos, quem depende de quem. Não calcula métrica.'
+      technology 'C#, Mono.Cecil e Roslyn (só sintaxe)'
+      icon tech:csharp
+      link ../../estrutura/Prumo.Estrutura 'estrutura/Prumo.Estrutura'
+
+      programa = componente 'Program' {
+        description 'Recebe a lista de assemblies e grava o estrutura.json.'
+      }
+      leitorDeIl = componente 'Extrator' {
+        description 'Lê tipos, métodos, campos e dependências do IL de cada assembly.'
+      }
+      fonte = componente 'Fonte' {
+        description 'Conta a complexidade no arquivo-fonte que o PDB aponta.'
+      }
+      modeloDoExtrator = componente 'Modelo' {
+        description 'O formato do estrutura.json.'
+      }
+    }
+
+    // ---------------------------------------------------------------------------------  C2: analise de arquitetura
+    arquitetura = conteiner 'Análise de arquitetura' {
+      #python
+      description 'Calcula tudo o que é derivado dos fatos do extrator: métricas, ciclos, camadas, dívida, e o que a branch mudou.'
+      technology 'Python, funções puras'
+      link ../../prumo/arquitetura 'prumo/arquitetura'
+
+      etapaEstrutura = componente 'etapa estrutura' {
+        description 'Compila, acha os binários, chama o extrator, prova que leu, e faz o mesmo para o commit base.'
+        link ../../prumo/etapa_estrutura.py
+      }
+      analise = componente 'analise' {
+        description 'Do estrutura.json para o arquitetura.json.'
+        link ../../prumo/arquitetura/analise.py
+      }
+      grafo = componente 'grafo' {
+        description 'Ciclos, camadas, níveis e importância, sobre o grafo de dependência.'
+        link ../../prumo/arquitetura/grafo.py
+      }
+      metricas = componente 'metricas' {
+        description 'Instabilidade, abstração, distância, coesão (LCOM), complexidade. Fórmulas com a fonte escrita.'
+        link ../../prumo/arquitetura/metricas.py
+      }
+      camadas = componente 'camadas' {
+        description 'As camadas que o time declarou e as dependências proibidas entre elas.'
+        link ../../prumo/arquitetura/camadas.py
+      }
+      divida = componente 'divida' {
+        description 'Dívida técnica em tempo de trabalho, e a nota de A a E.'
+        link ../../prumo/arquitetura/divida.py
+      }
+      comparacao = componente 'comparacao' {
+        description 'O que a branch piorou em relação ao commit de onde saiu.'
+        link ../../prumo/arquitetura/comparacao.py
+      }
+      linhaDeBase = componente 'Linha de base' {
+        description 'Qual é o commit base, e o cache da estrutura dele.'
+        link ../../prumo/linha_de_base.py
+      }
+      tendencia = componente 'Histórico' {
+        description 'Lê e grava os pontos do prumo-historico.json.'
+        link ../../prumo/historico.py
+      }
+    }
+
+    // ---------------------------------------------------------------------------------  C2: gates
+    politica = conteiner 'Gates e veredito' {
+      #python #decisao
+      description 'Decide se a corrida aprova. Só olha o que a branch piorou: herança não reprova ninguém.'
+      technology 'Python, funções puras'
+      link ../../prumo/gates.py 'prumo/gates.py'
+
+      g1 = componente 'G1 · build e testes' {
+        #decisao
+        description 'Compilou e os testes passaram, em todo projeto de teste declarado.'
+      }
+      g2 = componente 'G2 · segredos' {
+        #decisao
+        description 'Nenhum segredo fora do .gitleaksignore, e a lista de aceitos está em dia.'
+      }
+      g3 = componente 'G3 · arquitetura' {
+        #decisao
+        description 'A branch não criou dependência proibida, ciclo novo, nem passou de limiar.'
+      }
+      veredito = tipo 'Veredito' {
+        description 'O modo, os gates, o que ficou incompleto, o código de saída e a frase.'
+      }
+      gate = tipo 'Gate' {
+        description 'Nome, estado (passou, reprovado, não avaliado), motivo e detalhes.'
+      }
+      ignore = tipo 'Ignore' {
+        description 'O .gitleaksignore lido: as impressões digitais aceitas e o cabeçalho com dono e validade.'
+      }
+      veredito -[tem]-> gate 'vários'
+      g2 -> ignore 'lê'
+    }
+
+    // ---------------------------------------------------------------------------------  C2: envelope
+    envelope = conteiner 'Envelope da corrida' {
+      #python #formatoPublico
+      description 'Monta, limpa, valida e grava o JSON da corrida. É a fonte: o relatório é desenhado a partir dele.'
+      technology 'Python, JSON Schema, SARIF 2.1.0'
+      link ../../prumo/envelope.py 'prumo/envelope.py'
+
+      montar = componente 'montar' {
+        description 'Junta etapas, achados (em SARIF), política, testes, notas e versões.'
+      }
+      limpador = componente 'Limpador' {
+        description 'Tira autor, e-mail, nome de máquina e caminho local de tudo o que vai para disco.'
+      }
+      validar = componente 'validar' {
+        description 'Confere o envelope contra o schema da versão dele.'
+      }
+      esquema = artefato 'Schema do envelope' {
+        #formatoPublico
+        description 'Um arquivo por versão do formato (1.2.0, 1.3.0, 1.4.0).'
+        link ../../prumo/schema
+      }
+      brutos = componente 'Respostas brutas' {
+        description 'Guarda, já limpa, a resposta de cada ferramenta, para conferência.'
+        link ../../prumo/brutos.py
+      }
+      junit = componente 'junit.xml' {
+        description 'Converte os TRX dos testes para o formato que toda esteira lê.'
+        link ../../prumo/junit.py
+      }
+    }
+
+    // ---------------------------------------------------------------------------------  C2: relatorio
+    relatorio = conteiner 'Relatório' {
+      #python #javascript
+      description 'Desenha o HTML só com os arquivos da corrida. Um arquivo, sem internet, com tema claro e escuro.'
+      technology 'Python gera; JavaScript sem biblioteca no navegador'
+      link ../../prumo/relatorio.py 'prumo/relatorio.py'
+
+      doEnvelope = componente 'Leitor do envelope' {
+        description 'Do envelope de volta para Resultados; lê também o arquitetura.json, o junit.xml e o SBOM da pasta.'
+        link ../../prumo/relatorio_do_envelope.py
+      }
+      pagina = componente 'Página' {
+        description 'O cabeçalho, o veredito, as abas e a lista de achados por regra, com ajuda em cada um.'
+        link ../../prumo/relatorio.py
+      }
+      painel = componente 'Painel por assunto' {
+        description 'Uma nota de A a E por assunto: o pior item presente.'
+        link ../../prumo/relatorio_painel.py
+      }
+      abaArquitetura = componente 'Aba Arquitetura' {
+        description 'O que a branch mudou, dívida e tendência, camadas, estrutura, onde mexer.'
+        link ../../prumo/relatorio_arquitetura.py
+      }
+      mapa = componente 'Mapa de dependência' {
+        #javascript
+        description 'Grafo navegável: assembly, namespace, classe.'
+        link ../../prumo/relatorio_mapa.py
+      }
+      calor = componente 'Mapa de calor' {
+        #javascript
+        description 'Um retângulo por tipo: área pelo tamanho, cor pela métrica.'
+        link ../../prumo/relatorio_calor.py
+      }
+      abaTestes = componente 'Aba de testes' {
+        link ../../prumo/relatorio_testes.py
+      }
+      abaSbom = componente 'Aba de SBOM' {
+        link ../../prumo/relatorio_sbom.py
+      }
+      abaDependencias = componente 'Dependências por pacote' {
+        link ../../prumo/relatorio_dependencias.py
+      }
+      ajuda = componente 'Ajuda por achado' {
+        description 'O catálogo que diz, em português, o que é o achado e como resolver.'
+        link ../../prumo/ajuda.py
+      }
+    }
+  }
+
+  // =====================================================================================  a pasta da corrida
+  pastaDaCorrida = deposito 'Pasta da corrida' {
+    description 'Tudo o que uma corrida grava, na máquina de quem rodou. O relatório pode ser refeito só com ela.'
+
+    relatorioHtml = artefato 'relatório .html' {
+      description 'O que o dev e o revisor abrem.'
+    }
+    envelopeJson = artefato 'envelope.json' {
+      #formatoPublico
+      description 'A corrida inteira em JSON, validada contra o schema.'
+    }
+    arquiteturaJson = artefato 'arquitetura.json' {
+      #formatoPublico
+      description 'As métricas e o que a branch mudou. O do commit base fica em arquitetura-base.json.'
+    }
+    estruturaJson = artefato 'estrutura.json' {
+      description 'Os fatos que o extrator leu dos binários.'
+    }
+    junitXml = artefato 'junit.xml' {
+      #formatoPublico
+      description 'O resultado dos testes.'
+    }
+    sbomJson = artefato 'sbom-dotnet.json' {
+      #formatoPublico
+      description 'O inventário, em CycloneDX.'
+    }
+    brutosDir = artefato 'brutos/' {
+      description 'A resposta limpa de cada ferramenta.'
+    }
+  }
+
+  cacheLocal = deposito 'Cache e base local' {
+    #semRede
+    description 'Na máquina: a estrutura do commit base (para não recompilar) e a base de avisos baixada.'
+  }
+
+  // =====================================================================================  ligacoes: gente
+  dev -> prumo.cli.executar 'roda antes do merge'
+  dev -> prumo.cli.doutor 'confere a máquina'
+  dev -> prumo.cli.atualizar 'baixa a base de avisos'
+  dev -> navegador 'abre o relatório'
+  revisor -> navegador 'lê o veredito'
+  navegador -[le]-> pastaDaCorrida.relatorioHtml
+  arquiteto -> repositorio.prumoYml 'define as regras'
+  arquiteto -> repositorio.gitleaksignore 'aprova o que é aceito'
+  dev -> arquiteto 'leva o que sai da alçada dele'
+
+  // =====================================================================================  ligacoes: linha de comando
+  prumo.cli.executar -> prumo.cli.configuracao 'lê as regras'
+  prumo.cli.configuracao -[le]-> repositorio.prumoYml
+  prumo.cli.configuracao -> prumo.cli.modulo 'acha o módulo'
+  prumo.cli.executar -[le]-> repositorio 'copia o commit'
+  prumo.cli.executar -> prumo.etapas 'roda cada etapa, em ordem'
+  prumo.cli.executar -> prumo.arquitetura.etapaEstrutura 'roda a etapa estrutura'
+  prumo.cli.executar -> prumo.politica 'pede o veredito'
+  prumo.cli.executar -> prumo.relatorio.painel 'calcula a nota de cada assunto'
+  prumo.cli.executar -> prumo.envelope.montar 'entrega os resultados e as notas'
+  prumo.cli.executar -> prumo.relatorio.doEnvelope 'pede o relatório'
+  prumo.cli.executar -> prumo.cli.proveniencia 'anota as versões'
+  prumo.cli.executar -> prumo.arquitetura.tendencia 'registra o ponto (--historico)'
+  prumo.cli.relatorioCmd -> prumo.relatorio.doEnvelope 'refaz'
+  prumo.cli.relatorioCmd -> prumo.envelope.validar 'confere antes de refazer'
+  prumo.cli.atualizar -> prumo.etapas.bases 'atualiza'
+  prumo.etapas.bases -[le]-> osv 'baixa a base'
+  prumo.etapas.bases -[grava]-> cacheLocal
+
+  // =====================================================================================  ligacoes: etapas
+  prumo.etapas -> prumo.nucleo 'usa os tipos e o jeito de chamar programa'
+  prumo.arquitetura -> prumo.nucleo 'usa'
+  prumo.politica -> prumo.nucleo 'lê Resultados'
+  prumo.envelope -> prumo.nucleo 'lê Resultados'
+  prumo.nucleo.rodarConteiner -[chama]-> motorDeConteiner
+  prumo.nucleo.rodar -[chama]-> sdkDotnet
+
+  prumo.etapas.segredos -[chama]-> motorDeConteiner.gitleaks
+  prumo.etapas.dependencias -[chama]-> motorDeConteiner.osvScanner
+  prumo.etapas.sast -[chama]-> motorDeConteiner.semgrep
+  prumo.etapas.dependenciasDotnet -[chama]-> sdkDotnet.listPackage
+  prumo.etapas.sastDotnet -[chama]-> sdkDotnet.build 'com os analisadores ligados'
+  prumo.etapas.testes -[chama]-> sdkDotnet.build
+  prumo.etapas.testes -[chama]-> sdkDotnet.test
+  prumo.etapas.sbom -[chama]-> sdkDotnet.cyclonedx
+  prumo.etapas.sbom -[grava]-> pastaDaCorrida.sbomJson
+  prumo.etapas.dependencias -> prumo.etapas.correcao 'versão que corrige, da própria resposta'
+  prumo.etapas.dependenciasDotnet -> prumo.etapas.correcao 'versão que corrige'
+  prumo.etapas.correcao -[le]-> pastaDaCorrida.sbomJson
+  prumo.etapas.correcao -[chama]-> motorDeConteiner.osvScanner 'confere o SBOM'
+  prumo.etapas.correcao -> prumo.etapas.bases 'usa a base local, se estiver fresca'
+  prumo.etapas.sastDotnet -> prumo.etapas.suporte 'versão do .NET de cada projeto'
+  motorDeConteiner.osvScanner -[le]-> osv 'consulta, quando não há base local'
+  motorDeConteiner.gitleaks -[le]-> repositorio 'lê o histórico'
+  motorDeConteiner.semgrep -[le]-> repositorio
+  sdkDotnet -[le]-> repositorio 'compila e testa'
+
+  // =====================================================================================  ligacoes: arquitetura
+  prumo.arquitetura.etapaEstrutura -[chama]-> sdkDotnet.build
+  prumo.arquitetura.etapaEstrutura -[chama]-> prumo.extrator.programa 'dotnet run'
+  prumo.extrator.programa -> prumo.extrator.leitorDeIl 'para cada assembly'
+  prumo.extrator.leitorDeIl -> prumo.extrator.fonte 'complexidade no fonte'
+  prumo.extrator.leitorDeIl -> prumo.extrator.modeloDoExtrator 'preenche'
+  prumo.extrator.programa -[grava]-> pastaDaCorrida.estruturaJson
+  prumo.arquitetura.etapaEstrutura -[le]-> pastaDaCorrida.estruturaJson
+  prumo.arquitetura.etapaEstrutura -> prumo.arquitetura.analise 'calcula'
+  prumo.arquitetura.analise -> prumo.arquitetura.grafo
+  prumo.arquitetura.analise -> prumo.arquitetura.metricas
+  prumo.arquitetura.analise -> prumo.arquitetura.camadas
+  prumo.arquitetura.analise -> prumo.arquitetura.divida
+  prumo.arquitetura.etapaEstrutura -> prumo.arquitetura.linhaDeBase 'qual é o commit base'
+  prumo.arquitetura.linhaDeBase -[le]-> cacheLocal 'estrutura do commit base'
+  prumo.arquitetura.linhaDeBase -[grava]-> cacheLocal
+  prumo.arquitetura.etapaEstrutura -> prumo.arquitetura.comparacao 'branch contra a base'
+  prumo.arquitetura.etapaEstrutura -> prumo.arquitetura.tendencia 'lê os pontos'
+  prumo.arquitetura.tendencia -[le]-> repositorio.historico
+  prumo.arquitetura.tendencia -[grava]-> repositorio.historico 'com --historico'
+  prumo.arquitetura.etapaEstrutura -[grava]-> pastaDaCorrida.arquiteturaJson
+  prumo.arquitetura.etapaEstrutura -> prumo.cli.configuracao 'camadas e limiares declarados'
+
+  // =====================================================================================  ligacoes: gates
+  prumo.politica.g1 -[decide]-> prumo.politica.veredito
+  prumo.politica.g2 -[decide]-> prumo.politica.veredito
+  prumo.politica.g3 -[decide]-> prumo.politica.veredito
+  prumo.politica.g1 -[le]-> prumo.etapas.testes 'o Resultado dos testes'
+  prumo.politica.g2 -[le]-> prumo.etapas.segredos 'o Resultado dos segredos'
+  prumo.politica.ignore -[le]-> repositorio.gitleaksignore
+  prumo.politica.g3 -[le]-> pastaDaCorrida.arquiteturaJson 'o que a branch mudou'
+
+  // =====================================================================================  ligacoes: envelope e relatorio
+  prumo.envelope.montar -> prumo.envelope.limpador 'todo texto passa por aqui'
+  prumo.envelope.montar -> prumo.envelope.validar
+  prumo.envelope.validar -[le]-> prumo.envelope.esquema
+  prumo.envelope.montar -[grava]-> pastaDaCorrida.envelopeJson
+  prumo.envelope.brutos -> prumo.envelope.limpador
+  prumo.envelope.brutos -[grava]-> pastaDaCorrida.brutosDir
+  prumo.envelope.junit -[grava]-> pastaDaCorrida.junitXml
+  prumo.envelope.montar -> prumo.politica.veredito 'grava a política'
+
+  prumo.relatorio.doEnvelope -[le]-> pastaDaCorrida.envelopeJson
+  prumo.relatorio.doEnvelope -[le]-> pastaDaCorrida.arquiteturaJson
+  prumo.relatorio.doEnvelope -[le]-> pastaDaCorrida.junitXml
+  prumo.relatorio.doEnvelope -[le]-> pastaDaCorrida.sbomJson
+  prumo.relatorio.doEnvelope -> prumo.relatorio.pagina 'entrega os dados'
+  prumo.relatorio.pagina -> prumo.relatorio.painel
+  prumo.relatorio.pagina -> prumo.relatorio.abaArquitetura
+  prumo.relatorio.pagina -> prumo.relatorio.abaTestes
+  prumo.relatorio.pagina -> prumo.relatorio.abaSbom
+  prumo.relatorio.pagina -> prumo.relatorio.abaDependencias
+  prumo.relatorio.pagina -> prumo.relatorio.ajuda 'o texto de cada achado'
+  prumo.relatorio.abaArquitetura -> prumo.relatorio.mapa
+  prumo.relatorio.abaArquitetura -> prumo.relatorio.calor
+  prumo.relatorio.pagina -[grava]-> pastaDaCorrida.relatorioHtml
+}

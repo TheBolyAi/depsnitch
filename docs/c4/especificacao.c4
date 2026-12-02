@@ -1,0 +1,140 @@
+// Arquitetura do prumo em LikeC4 (https://likec4.dev). Este arquivo diz QUAIS tipos de caixa existem e como se parecem.
+// O modelo esta em modelo.c4; as vistas (C1 a C4 e os fluxos), em visoes.c4.
+
+specification {
+
+  // ---- cores: as do relatorio do prumo, para a documentacao e o produto terem a mesma cara
+  color marca #005B4B        // o verde do cabecalho do relatorio: tudo o que e prumo
+  color tinta #173DA6        // o azul dos dados: o que o prumo grava
+  color pedra #4A5058        // o que e de fora e o prumo so usa
+  color brasa #B25E00        // decisao: gates e veredito
+  color uva #6B3FA0          // gente
+
+  // ---- C1: gente e sistemas
+  element pessoa {
+    notation 'Pessoa'
+    style {
+      shape person
+      color uva
+    }
+  }
+  element sistema {
+    notation 'Sistema'
+    style {
+      color marca
+    }
+  }
+  element externo {
+    notation 'Sistema de fora, que o prumo usa'
+    style {
+      color pedra
+    }
+  }
+
+  // ---- C2: as partes que rodam ou que guardam
+  element conteiner {
+    notation 'Contêiner (parte do prumo)'
+    style {
+      color marca
+    }
+  }
+  element deposito {
+    notation 'Onde algo fica guardado'
+    style {
+      shape storage
+      color tinta
+    }
+  }
+
+  // ---- C3: componentes
+  element componente {
+    notation 'Componente'
+    style {
+      shape component
+      color marca
+    }
+  }
+  element ferramenta {
+    notation 'Ferramenta de terceiros, chamada como programa'
+    style {
+      shape rectangle
+      color pedra
+    }
+  }
+  element artefato {
+    notation 'Arquivo que a corrida grava'
+    style {
+      shape document
+      color tinta
+    }
+  }
+
+  // ---- C4: codigo
+  element tipo {
+    notation 'Tipo no código (classe, enum)'
+    style {
+      shape rectangle
+      color slate
+      size small
+    }
+  }
+  element funcao {
+    notation 'Função pública'
+    style {
+      shape rectangle
+      color gray
+      size small
+    }
+  }
+
+  // ---- marcas
+  tag python {
+    color green
+  }
+  tag csharp {
+    color indigo
+  }
+  tag javascript {
+    color amber
+  }
+  tag formatoPublico {
+    color blue
+  }
+  tag semRede {
+    color gray
+  }
+  tag usaRede {
+    color red
+  }
+  tag decisao {
+    color amber
+  }
+
+  // ---- tipos de ligacao
+  relationship chama {
+    notation 'chama como programa (processo ou contêiner)'
+    line solid
+    head normal
+  }
+  relationship le {
+    notation 'lê'
+    line dashed
+    head open
+  }
+  relationship grava {
+    notation 'grava'
+    line solid
+    head diamond
+    color tinta
+  }
+  relationship decide {
+    notation 'decide (gate)'
+    line solid
+    color brasa
+  }
+  relationship tem {
+    notation 'é feito de'
+    line dotted
+    head odiamond
+  }
+}

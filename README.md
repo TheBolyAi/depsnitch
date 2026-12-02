@@ -22,6 +22,10 @@ do repositório e produz um relatório único, sem filtro.
 - [`docs/junit.md`](docs/junit.md): o `junit.xml` da corrida, e como o GitLab mostra os testes no merge request com ele.
 - [`docs/alcance.md`](docs/alcance.md): quanto cada etapa leu e quanto devia ler, e o que fazer quando o relatório diz "leitura com lacuna".
 - [`docs/envelope.md`](docs/envelope.md): o `envelope.json` que toda corrida grava, e como conferir uma corrida por ele.
+- [`docs/painel.md`](docs/painel.md): o painel por assunto, com a nota de A a E de cada um, e como ela é dada.
+- [`docs/codigo.md`](docs/codigo.md): a aba Código: segurança separada de estilo, código de teste, e como chegar no que importa.
+- [`docs/sbom.md`](docs/sbom.md): o inventário de componentes e licenças, e de onde vem cada pacote.
+- [`docs/c4/`](docs/c4/README.md): a arquitetura do próprio prumo, do contexto ao código (modelo C4, em LikeC4), com as imagens.
 
 ---
 
