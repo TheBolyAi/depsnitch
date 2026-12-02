@@ -98,7 +98,12 @@ model {
       link ../../prumo/__main__.py 'prumo/__main__.py'
 
       executar = componente 'executar' {
+        #baldeacao
         description 'A corrida: copia o repositório, roda as etapas, avalia os gates, grava o envelope e o relatório. Códigos de saída 0 a 4.'
+        style {
+          color noite
+          size large
+        }
         link ../../prumo/__main__.py
       }
       relatorioCmd = componente 'relatorio' {
@@ -130,8 +135,12 @@ model {
 
     // ---------------------------------------------------------------------------------  C2: nucleo
     nucleo = conteiner 'Núcleo' {
-      #python
+      #python #baldeacao
       description 'Os tipos que todo o resto usa, e o jeito único de chamar um programa de fora.'
+      style {
+        color noite
+        size large
+      }
       technology 'Python'
       link ../../prumo/nucleo.py 'prumo/nucleo.py'
 
@@ -164,8 +173,8 @@ model {
       resultado -[tem]-> alcance 'um'
       resultado -[tem]-> estado
       achado -[tem]-> severidade
-      rodar -> saida 'devolve'
-      rodarConteiner -> saida 'devolve'
+      rodar -[tem]-> saida 'devolve'
+      rodarConteiner -[tem]-> saida 'devolve'
     }
 
     // ---------------------------------------------------------------------------------  C2: etapas
@@ -241,7 +250,12 @@ model {
       link ../../prumo/arquitetura 'prumo/arquitetura'
 
       etapaEstrutura = componente 'etapa estrutura' {
+        #baldeacao
         description 'Compila, acha os binários, chama o extrator, prova que leu, e faz o mesmo para o commit base.'
+        style {
+          color noite
+          size large
+        }
         link ../../prumo/etapa_estrutura.py
       }
       analise = componente 'analise' {
@@ -307,7 +321,7 @@ model {
         description 'O .gitleaksignore lido: as impressões digitais aceitas e o cabeçalho com dono e validade.'
       }
       veredito -[tem]-> gate 'vários'
-      g2 -> ignore 'lê'
+      g2 -[tem]-> ignore 'lê'
     }
 
     // ---------------------------------------------------------------------------------  C2: envelope
@@ -318,7 +332,12 @@ model {
       link ../../prumo/envelope.py 'prumo/envelope.py'
 
       montar = componente 'montar' {
+        #baldeacao
         description 'Junta etapas, achados (em SARIF), política, testes, notas e versões.'
+        style {
+          color noite
+          size large
+        }
       }
       limpador = componente 'Limpador' {
         description 'Tira autor, e-mail, nome de máquina e caminho local de tudo o que vai para disco.'
@@ -349,7 +368,12 @@ model {
       link ../../prumo/relatorio.py 'prumo/relatorio.py'
 
       doEnvelope = componente 'Leitor do envelope' {
+        #baldeacao
         description 'Do envelope de volta para Resultados; lê também o arquitetura.json, o junit.xml e o SBOM da pasta.'
+        style {
+          color noite
+          size large
+        }
         link ../../prumo/relatorio_do_envelope.py
       }
       pagina = componente 'Página' {
@@ -392,7 +416,12 @@ model {
 
   // =====================================================================================  a pasta da corrida
   pastaDaCorrida = deposito 'Pasta da corrida' {
+    #baldeacao
     description 'Tudo o que uma corrida grava, na máquina de quem rodou. O relatório pode ser refeito só com ela.'
+    style {
+      color noite
+      size large
+    }
 
     relatorioHtml = artefato 'relatório .html' {
       description 'O que o dev e o revisor abrem.'
@@ -427,40 +456,40 @@ model {
   }
 
   // =====================================================================================  ligacoes: gente
-  dev -> prumo.cli.executar 'roda antes do merge'
-  dev -> prumo.cli.doutor 'confere a máquina'
-  dev -> prumo.cli.atualizar 'baixa a base de avisos'
-  dev -> navegador 'abre o relatório'
-  revisor -> navegador 'lê o veredito'
+  dev -[gente]-> prumo.cli.executar 'roda antes do merge'
+  dev -[gente]-> prumo.cli.doutor 'confere a máquina'
+  dev -[gente]-> prumo.cli.atualizar 'baixa a base de avisos'
+  dev -[gente]-> navegador 'abre o relatório'
+  revisor -[gente]-> navegador 'lê o veredito'
   navegador -[le]-> pastaDaCorrida.relatorioHtml
-  arquiteto -> repositorio.prumoYml 'define as regras'
-  arquiteto -> repositorio.gitleaksignore 'aprova o que é aceito'
-  dev -> arquiteto 'leva o que sai da alçada dele'
+  arquiteto -[gente]-> repositorio.prumoYml 'define as regras'
+  arquiteto -[gente]-> repositorio.gitleaksignore 'aprova o que é aceito'
+  dev -[gente]-> arquiteto 'leva o que sai da alçada dele'
 
   // =====================================================================================  ligacoes: linha de comando
-  prumo.cli.executar -> prumo.cli.configuracao 'lê as regras'
+  prumo.cli.executar -[comanda]-> prumo.cli.configuracao 'lê as regras'
   prumo.cli.configuracao -[le]-> repositorio.prumoYml
-  prumo.cli.configuracao -> prumo.cli.modulo 'acha o módulo'
+  prumo.cli.configuracao -[comanda]-> prumo.cli.modulo 'acha o módulo'
   prumo.cli.executar -[le]-> repositorio 'copia o commit'
-  prumo.cli.executar -> prumo.etapas 'roda cada etapa, em ordem'
-  prumo.cli.executar -> prumo.arquitetura.etapaEstrutura 'roda a etapa estrutura'
-  prumo.cli.executar -> prumo.politica 'pede o veredito'
-  prumo.cli.executar -> prumo.relatorio.painel 'calcula a nota de cada assunto'
-  prumo.cli.executar -> prumo.envelope.montar 'entrega os resultados e as notas'
-  prumo.cli.executar -> prumo.relatorio.doEnvelope 'pede o relatório'
-  prumo.cli.executar -> prumo.cli.proveniencia 'anota as versões'
-  prumo.cli.executar -> prumo.arquitetura.tendencia 'registra o ponto (--historico)'
-  prumo.cli.relatorioCmd -> prumo.relatorio.doEnvelope 'refaz'
-  prumo.cli.relatorioCmd -> prumo.envelope.validar 'confere antes de refazer'
-  prumo.cli.atualizar -> prumo.etapas.bases 'atualiza'
+  prumo.cli.executar -[comanda]-> prumo.etapas 'roda cada etapa, em ordem'
+  prumo.cli.executar -[comanda]-> prumo.arquitetura.etapaEstrutura 'roda a etapa estrutura'
+  prumo.cli.executar -[comanda]-> prumo.politica 'pede o veredito'
+  prumo.cli.executar -[comanda]-> prumo.relatorio.painel 'calcula a nota de cada assunto'
+  prumo.cli.executar -[comanda]-> prumo.envelope.montar 'entrega os resultados e as notas'
+  prumo.cli.executar -[comanda]-> prumo.relatorio.doEnvelope 'pede o relatório'
+  prumo.cli.executar -[comanda]-> prumo.cli.proveniencia 'anota as versões'
+  prumo.cli.executar -[comanda]-> prumo.arquitetura.tendencia 'registra o ponto (--historico)'
+  prumo.cli.relatorioCmd -[comanda]-> prumo.relatorio.doEnvelope 'refaz'
+  prumo.cli.relatorioCmd -[comanda]-> prumo.envelope.validar 'confere antes de refazer'
+  prumo.cli.atualizar -[comanda]-> prumo.etapas.bases 'atualiza'
   prumo.etapas.bases -[le]-> osv 'baixa a base'
   prumo.etapas.bases -[grava]-> cacheLocal
 
   // =====================================================================================  ligacoes: etapas
-  prumo.etapas -> prumo.nucleo 'usa os tipos e o jeito de chamar programa'
-  prumo.arquitetura -> prumo.nucleo 'usa'
-  prumo.politica -> prumo.nucleo 'lê Resultados'
-  prumo.envelope -> prumo.nucleo 'lê Resultados'
+  prumo.etapas -[comanda]-> prumo.nucleo 'usa os tipos e o jeito de chamar programa'
+  prumo.arquitetura -[comanda]-> prumo.nucleo 'usa'
+  prumo.politica -[comanda]-> prumo.nucleo 'lê Resultados'
+  prumo.envelope -[comanda]-> prumo.nucleo 'lê Resultados'
   prumo.nucleo.rodarConteiner -[chama]-> motorDeConteiner
   prumo.nucleo.rodar -[chama]-> sdkDotnet
 
@@ -473,12 +502,12 @@ model {
   prumo.etapas.testes -[chama]-> sdkDotnet.test
   prumo.etapas.sbom -[chama]-> sdkDotnet.cyclonedx
   prumo.etapas.sbom -[grava]-> pastaDaCorrida.sbomJson
-  prumo.etapas.dependencias -> prumo.etapas.correcao 'versão que corrige, da própria resposta'
-  prumo.etapas.dependenciasDotnet -> prumo.etapas.correcao 'versão que corrige'
+  prumo.etapas.dependencias -[comanda]-> prumo.etapas.correcao 'versão que corrige, da própria resposta'
+  prumo.etapas.dependenciasDotnet -[comanda]-> prumo.etapas.correcao 'versão que corrige'
   prumo.etapas.correcao -[le]-> pastaDaCorrida.sbomJson
   prumo.etapas.correcao -[chama]-> motorDeConteiner.osvScanner 'confere o SBOM'
-  prumo.etapas.correcao -> prumo.etapas.bases 'usa a base local, se estiver fresca'
-  prumo.etapas.sastDotnet -> prumo.etapas.suporte 'versão do .NET de cada projeto'
+  prumo.etapas.correcao -[comanda]-> prumo.etapas.bases 'usa a base local, se estiver fresca'
+  prumo.etapas.sastDotnet -[comanda]-> prumo.etapas.suporte 'versão do .NET de cada projeto'
   motorDeConteiner.osvScanner -[le]-> osv 'consulta, quando não há base local'
   motorDeConteiner.gitleaks -[le]-> repositorio 'lê o histórico'
   motorDeConteiner.semgrep -[le]-> repositorio
@@ -487,25 +516,25 @@ model {
   // =====================================================================================  ligacoes: arquitetura
   prumo.arquitetura.etapaEstrutura -[chama]-> sdkDotnet.build
   prumo.arquitetura.etapaEstrutura -[chama]-> prumo.extrator.programa 'dotnet run'
-  prumo.extrator.programa -> prumo.extrator.leitorDeIl 'para cada assembly'
-  prumo.extrator.leitorDeIl -> prumo.extrator.fonte 'complexidade no fonte'
-  prumo.extrator.leitorDeIl -> prumo.extrator.modeloDoExtrator 'preenche'
+  prumo.extrator.programa -[comanda]-> prumo.extrator.leitorDeIl 'para cada assembly'
+  prumo.extrator.leitorDeIl -[comanda]-> prumo.extrator.fonte 'complexidade no fonte'
+  prumo.extrator.leitorDeIl -[comanda]-> prumo.extrator.modeloDoExtrator 'preenche'
   prumo.extrator.programa -[grava]-> pastaDaCorrida.estruturaJson
   prumo.arquitetura.etapaEstrutura -[le]-> pastaDaCorrida.estruturaJson
-  prumo.arquitetura.etapaEstrutura -> prumo.arquitetura.analise 'calcula'
-  prumo.arquitetura.analise -> prumo.arquitetura.grafo
-  prumo.arquitetura.analise -> prumo.arquitetura.metricas
-  prumo.arquitetura.analise -> prumo.arquitetura.camadas
-  prumo.arquitetura.analise -> prumo.arquitetura.divida
-  prumo.arquitetura.etapaEstrutura -> prumo.arquitetura.linhaDeBase 'qual é o commit base'
+  prumo.arquitetura.etapaEstrutura -[comanda]-> prumo.arquitetura.analise 'calcula'
+  prumo.arquitetura.analise -[comanda]-> prumo.arquitetura.grafo
+  prumo.arquitetura.analise -[comanda]-> prumo.arquitetura.metricas
+  prumo.arquitetura.analise -[comanda]-> prumo.arquitetura.camadas
+  prumo.arquitetura.analise -[comanda]-> prumo.arquitetura.divida
+  prumo.arquitetura.etapaEstrutura -[comanda]-> prumo.arquitetura.linhaDeBase 'qual é o commit base'
   prumo.arquitetura.linhaDeBase -[le]-> cacheLocal 'estrutura do commit base'
   prumo.arquitetura.linhaDeBase -[grava]-> cacheLocal
-  prumo.arquitetura.etapaEstrutura -> prumo.arquitetura.comparacao 'branch contra a base'
-  prumo.arquitetura.etapaEstrutura -> prumo.arquitetura.tendencia 'lê os pontos'
+  prumo.arquitetura.etapaEstrutura -[comanda]-> prumo.arquitetura.comparacao 'branch contra a base'
+  prumo.arquitetura.etapaEstrutura -[comanda]-> prumo.arquitetura.tendencia 'lê os pontos'
   prumo.arquitetura.tendencia -[le]-> repositorio.historico
   prumo.arquitetura.tendencia -[grava]-> repositorio.historico 'com --historico'
   prumo.arquitetura.etapaEstrutura -[grava]-> pastaDaCorrida.arquiteturaJson
-  prumo.arquitetura.etapaEstrutura -> prumo.cli.configuracao 'camadas e limiares declarados'
+  prumo.arquitetura.etapaEstrutura -[comanda]-> prumo.cli.configuracao 'camadas e limiares declarados'
 
   // =====================================================================================  ligacoes: gates
   prumo.politica.g1 -[decide]-> prumo.politica.veredito
@@ -517,27 +546,27 @@ model {
   prumo.politica.g3 -[le]-> pastaDaCorrida.arquiteturaJson 'o que a branch mudou'
 
   // =====================================================================================  ligacoes: envelope e relatorio
-  prumo.envelope.montar -> prumo.envelope.limpador 'todo texto passa por aqui'
-  prumo.envelope.montar -> prumo.envelope.validar
+  prumo.envelope.montar -[comanda]-> prumo.envelope.limpador 'todo texto passa por aqui'
+  prumo.envelope.montar -[comanda]-> prumo.envelope.validar
   prumo.envelope.validar -[le]-> prumo.envelope.esquema
   prumo.envelope.montar -[grava]-> pastaDaCorrida.envelopeJson
-  prumo.envelope.brutos -> prumo.envelope.limpador
+  prumo.envelope.brutos -[comanda]-> prumo.envelope.limpador
   prumo.envelope.brutos -[grava]-> pastaDaCorrida.brutosDir
   prumo.envelope.junit -[grava]-> pastaDaCorrida.junitXml
-  prumo.envelope.montar -> prumo.politica.veredito 'grava a política'
+  prumo.envelope.montar -[comanda]-> prumo.politica.veredito 'grava a política'
 
   prumo.relatorio.doEnvelope -[le]-> pastaDaCorrida.envelopeJson
   prumo.relatorio.doEnvelope -[le]-> pastaDaCorrida.arquiteturaJson
   prumo.relatorio.doEnvelope -[le]-> pastaDaCorrida.junitXml
   prumo.relatorio.doEnvelope -[le]-> pastaDaCorrida.sbomJson
-  prumo.relatorio.doEnvelope -> prumo.relatorio.pagina 'entrega os dados'
-  prumo.relatorio.pagina -> prumo.relatorio.painel
-  prumo.relatorio.pagina -> prumo.relatorio.abaArquitetura
-  prumo.relatorio.pagina -> prumo.relatorio.abaTestes
-  prumo.relatorio.pagina -> prumo.relatorio.abaSbom
-  prumo.relatorio.pagina -> prumo.relatorio.abaDependencias
-  prumo.relatorio.pagina -> prumo.relatorio.ajuda 'o texto de cada achado'
-  prumo.relatorio.abaArquitetura -> prumo.relatorio.mapa
-  prumo.relatorio.abaArquitetura -> prumo.relatorio.calor
+  prumo.relatorio.doEnvelope -[comanda]-> prumo.relatorio.pagina 'entrega os dados'
+  prumo.relatorio.pagina -[comanda]-> prumo.relatorio.painel
+  prumo.relatorio.pagina -[comanda]-> prumo.relatorio.abaArquitetura
+  prumo.relatorio.pagina -[comanda]-> prumo.relatorio.abaTestes
+  prumo.relatorio.pagina -[comanda]-> prumo.relatorio.abaSbom
+  prumo.relatorio.pagina -[comanda]-> prumo.relatorio.abaDependencias
+  prumo.relatorio.pagina -[comanda]-> prumo.relatorio.ajuda 'o texto de cada achado'
+  prumo.relatorio.abaArquitetura -[comanda]-> prumo.relatorio.mapa
+  prumo.relatorio.abaArquitetura -[comanda]-> prumo.relatorio.calor
   prumo.relatorio.pagina -[grava]-> pastaDaCorrida.relatorioHtml
 }

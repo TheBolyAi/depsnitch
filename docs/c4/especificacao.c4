@@ -1,14 +1,28 @@
-// Arquitetura do prumo em LikeC4 (https://likec4.dev). Este arquivo diz QUAIS tipos de caixa existem e como se parecem.
+// Arquitetura do prumo em LikeC4 (https://likec4.dev). Este arquivo diz QUAIS tipos de caixa e de linha existem.
 // O modelo esta em modelo.c4; as vistas (C1 a C4 e os fluxos), em visoes.c4.
+//
+// O desenho segue a logica de um mapa de metro:
+//   - cada TIPO DE LIGACAO e uma LINHA, com cor propria (verde comanda, indigo chama ferramenta, laranja grava...);
+//   - cada caixa e uma PARADA (componente) ou uma ESTACAO (conteiner, sistema);
+//   - onde tres ou mais linhas se encontram ha uma BALDEACAO, em azul-noite, maior que as outras.
+// Assim da para seguir uma linha de ponta a ponta sem ler rotulo nenhum.
 
 specification {
 
-  // ---- cores: as do relatorio do prumo, para a documentacao e o produto terem a mesma cara
-  color marca #005B4B        // o verde do cabecalho do relatorio: tudo o que e prumo
-  color tinta #173DA6        // o azul dos dados: o que o prumo grava
-  color pedra #4A5058        // o que e de fora e o prumo so usa
-  color brasa #B25E00        // decisao: gates e veredito
-  color uva #6B3FA0          // gente
+  // ---- cores das caixas
+  color marca #005B4B        // verde do prumo: estacoes e paradas do proprio prumo
+  color tinta #1E4FA8        // azul: o que o prumo grava (arquivos e pastas)
+  color pedra #56606B        // cinza: o que e de fora e o prumo so usa
+  color uva #6B3FA0          // roxo: gente
+  color noite #0E2238        // azul-noite: baldeacao, onde as linhas se cruzam
+
+  // ---- cores das linhas (uma por linha; nenhuma repete a cor de uma caixa vizinha)
+  color linhaVerde #00A07E      // comando
+  color linhaIndigo #5B5BD6     // ferramenta de fora
+  color linhaLaranja #E07B00    // gravacao
+  color linhaAzul #2E90FA       // leitura
+  color linhaVermelha #D92D20   // decisao
+  color linhaRoxa #9B5DE5       // gente
 
   // ---- C1: gente e sistemas
   element pessoa {
@@ -19,43 +33,43 @@ specification {
     }
   }
   element sistema {
-    notation 'Sistema'
+    notation 'Estação central: o prumo'
     style {
       color marca
     }
   }
   element externo {
-    notation 'Sistema de fora, que o prumo usa'
+    notation 'Estação de fora: o prumo só passa por ela'
     style {
       color pedra
     }
   }
 
-  // ---- C2: as partes que rodam ou que guardam
+  // ---- C2: estacoes
   element conteiner {
-    notation 'Contêiner (parte do prumo)'
+    notation 'Estação: uma parte do prumo'
     style {
       color marca
     }
   }
   element deposito {
-    notation 'Onde algo fica guardado'
+    notation 'Pátio: onde algo fica guardado'
     style {
       shape storage
       color tinta
     }
   }
 
-  // ---- C3: componentes
+  // ---- C3: paradas
   element componente {
-    notation 'Componente'
+    notation 'Parada: um componente'
     style {
-      shape component
+      shape rectangle
       color marca
     }
   }
   element ferramenta {
-    notation 'Ferramenta de terceiros, chamada como programa'
+    notation 'Parada de fora: ferramenta de terceiros'
     style {
       shape rectangle
       color pedra
@@ -75,7 +89,6 @@ specification {
     style {
       shape rectangle
       color slate
-      size small
     }
   }
   element funcao {
@@ -83,11 +96,13 @@ specification {
     style {
       shape rectangle
       color gray
-      size small
     }
   }
 
   // ---- marcas
+  tag baldeacao {
+    color slate
+  }
   tag python {
     color green
   }
@@ -110,31 +125,47 @@ specification {
     color amber
   }
 
-  // ---- tipos de ligacao
-  relationship chama {
-    notation 'chama como programa (processo ou contêiner)'
+  // ---- as linhas
+  relationship gente {
+    notation 'Linha roxa · gente: quem usa o quê'
     line solid
     head normal
+    color linhaRoxa
   }
-  relationship le {
-    notation 'lê'
-    line dashed
-    head open
+  relationship comanda {
+    notation 'Linha verde · comando: quem aciona quem, dentro do prumo'
+    line solid
+    head normal
+    color linhaVerde
+  }
+  relationship chama {
+    notation 'Linha índigo · ferramenta de fora, chamada como programa'
+    line solid
+    head normal
+    color linhaIndigo
   }
   relationship grava {
-    notation 'grava'
+    notation 'Linha laranja · gravação: o que vira arquivo'
     line solid
     head diamond
-    color tinta
+    color linhaLaranja
+  }
+  relationship le {
+    notation 'Linha azul, tracejada · leitura'
+    line dashed
+    head open
+    color linhaAzul
   }
   relationship decide {
-    notation 'decide (gate)'
+    notation 'Linha vermelha · decisão: os gates'
     line solid
-    color brasa
+    head normal
+    color linhaVermelha
   }
   relationship tem {
-    notation 'é feito de'
+    notation 'Pontilhada · é feito de'
     line dotted
     head odiamond
+    color gray
   }
 }

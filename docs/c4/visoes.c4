@@ -1,6 +1,41 @@
-// As vistas: do contexto (C1) ao codigo (C4), e dois fluxos. Cada vista responde uma pergunta, dita na descricao.
+// As vistas: do contexto (C1) ao codigo (C4), o mapa da rede e dois fluxos. Cada vista responde UMA pergunta.
+//
+// Regras de desenho, para nenhuma vista ficar amontoada nem solta:
+//   - no maximo umas 15 caixas por vista; passou disso, a vista e dividida;
+//   - trilho em angulo reto (ortho), como em mapa de metro; o mesmo espacamento em todas (rank 110, no 70);
+//   - cada vista so mostra as linhas da pergunta dela. O que e de outra pergunta fica na vista dela.
 
 views {
+
+  // =====================================================================================  o mapa da rede
+  view rede {
+    title 'Mapa da rede · todas as linhas do prumo numa página'
+    description 'O caminho de uma corrida, como um mapa de metrô. Siga uma cor de ponta a ponta: verde comanda, índigo chama ferramenta de fora, laranja grava, azul lê, vermelha decide. As caixas azul-noite são as baldeações: onde as linhas se cruzam.'
+
+    include dev
+    include prumo.cli.executar
+    include prumo.etapas, prumo.arquitetura.etapaEstrutura, prumo.extrator
+    include prumo.politica, prumo.envelope.montar, prumo.relatorio.doEnvelope, prumo.relatorio.pagina
+    include repositorio, sdkDotnet, motorDeConteiner
+    include pastaDaCorrida.envelopeJson, pastaDaCorrida.arquiteturaJson, pastaDaCorrida.relatorioHtml
+
+    // fora do mapa: o que cada ferramenta le do repositorio (esta nas vistas de etapas) e o que os gates leem (na vista dos gates)
+    exclude prumo.etapas -> prumo.nucleo
+    exclude motorDeConteiner -> repositorio
+    exclude sdkDotnet -> repositorio
+    exclude prumo.politica -> repositorio
+    exclude prumo.politica -> prumo.etapas
+    exclude prumo.politica -> pastaDaCorrida.arquiteturaJson
+    exclude prumo.envelope.montar -> prumo.politica
+
+    include dev -> prumo.cli.executar with { title 'prumo executar' }
+    include prumo.cli.executar -> prumo.etapas with { title 'roda as etapas' }
+    include prumo.etapas -> motorDeConteiner with { title 'gitleaks, osv-scanner, semgrep' }
+    include prumo.etapas -> sdkDotnet with { title 'build, test, pacotes, SBOM' }
+
+    rank source { dev }
+    autoLayout TopBottom 110 60 ortho
+  }
 
   // =====================================================================================  C1
   view index {
@@ -10,7 +45,7 @@ views {
     include dev, arquiteto, revisor
     include prumo, repositorio, motorDeConteiner, sdkDotnet, osv, pastaDaCorrida, navegador
 
-    // no contexto, cada ligacao ganha o resumo dela (por baixo ha varias, que as outras vistas mostram)
+    // no contexto, cada linha ganha o resumo dela (por baixo ha varias, que as outras vistas mostram)
     include dev -> prumo with { title 'roda antes do merge' }
     include prumo -> repositorio with { title 'lê o código e as regras' }
     include prumo -> sdkDotnet with { title 'compila, testa e lista pacotes' }
@@ -18,123 +53,207 @@ views {
     include prumo -> osv with { title 'baixa a base de avisos' }
     include prumo -> pastaDaCorrida with { title 'grava o relatório e o JSON da corrida' }
     include arquiteto -> repositorio with { title 'define as regras e o que é aceito' }
-    include motorDeConteiner -> repositorio with { title 'lê o código e o histórico' }
+
+    // o que as ferramentas de fora leem do repositorio e detalhe das vistas de etapas
+    exclude motorDeConteiner -> repositorio
+    exclude sdkDotnet -> repositorio
+    exclude motorDeConteiner -> osv
 
     style prumo {
-      size large
+      size xlarge
     }
-    autoLayout TopBottom 110 90
+    autoLayout TopBottom 110 70 ortho
   }
 
   // =====================================================================================  C2
   view conteineres of prumo {
-    title 'C2 · Contêineres: as partes do prumo'
-    description 'O que existe dentro do prumo e como as partes se falam. A linha de comando comanda; o envelope é a fonte; o relatório só lê.'
+    title 'C2 · Contêineres: as estações do prumo'
+    description 'As oito partes do prumo e as linhas entre elas. A linha de comando comanda (verde); o envelope grava (laranja); o relatório só lê (azul). O núcleo não aparece ligado: todas as partes o usam, e desenhar isso só encheria a página.'
 
-    include *
-    include dev
-    include repositorio, motorDeConteiner, sdkDotnet, osv, pastaDaCorrida, cacheLocal
+    include prumo.*
+    include dev, pastaDaCorrida
+
+    // todo mundo usa o nucleo: a linha esta na vista do nucleo (C4), nao aqui
+    exclude * -> prumo.nucleo
+    exclude prumo.nucleo -> *
+    exclude prumo.arquitetura -> prumo.cli
+
+    // onde ha varias ligacoes por baixo, a linha ganha o resumo dela
+    include dev -> prumo.cli with { title 'roda o prumo' }
+    include prumo.cli -> prumo.etapas with { title 'roda as etapas' }
+    include prumo.cli -> prumo.arquitetura with { title 'roda a etapa estrutura' }
+    include prumo.cli -> prumo.envelope with { title 'entrega os resultados' }
+    include prumo.cli -> prumo.relatorio with { title 'pede o relatório' }
+    include prumo.politica -> prumo.etapas with { title 'lê os resultados' }
+    include prumo.arquitetura -> pastaDaCorrida with { title 'grava o arquitetura.json' }
+    include prumo.envelope -> pastaDaCorrida with { title 'grava o envelope' }
+    include prumo.relatorio -> pastaDaCorrida with { title 'lê tudo e grava o HTML' }
 
     style prumo {
-      opacity 12%
+      opacity 8%
       border solid
     }
-    autoLayout TopBottom 120 80
+    autoLayout TopBottom 110 70 ortho
+  }
+
+  view vizinhanca of prumo {
+    title 'C2 · Vizinhança: o que cada estação usa de fora'
+    description 'O mesmo C2, olhando para fora: qual parte do prumo fala com o repositório, com o SDK do .NET, com as ferramentas em contêiner e com a base de avisos.'
+
+    include prumo.cli, prumo.etapas, prumo.arquitetura, prumo.politica, prumo.nucleo
+    include repositorio, sdkDotnet, motorDeConteiner, osv, cacheLocal
+
+    exclude prumo.* -> prumo.*
+    exclude motorDeConteiner -> repositorio
+    exclude sdkDotnet -> repositorio
+
+    style prumo {
+      opacity 8%
+      border solid
+    }
+    autoLayout TopBottom 110 70 ortho
   }
 
   // =====================================================================================  C3
   view cli of prumo.cli {
     title 'C3 · Linha de comando'
-    description 'Os comandos, e o que o `executar` aciona numa corrida.'
+    description 'Os comandos e o que cada um aciona. O `executar` é a baldeação central: dele saem as linhas para todas as outras partes.'
 
     include *
     include dev
     include repositorio.prumoYml
     include prumo.etapas, prumo.arquitetura, prumo.politica, prumo.envelope, prumo.relatorio
-    autoLayout LeftRight 130 60
+
+    exclude prumo.arquitetura -> prumo.cli.configuracao
+    autoLayout LeftRight 120 60 ortho
   }
 
-  view etapas of prumo.etapas {
-    title 'C3 · Etapas de análise'
-    description 'Cada etapa e a ferramenta que ela chama. O que roda em contêiner e o que roda com o SDK da máquina.'
+  view etapasEmConteiner of prumo.etapas {
+    title 'C3 · Etapas que rodam em contêiner'
+    description 'Segredos, pacotes do front e análise do front: cada etapa chama a sua ferramenta numa imagem com versão e sha256 fixos. E de onde vem a versão que corrige um pacote.'
 
-    include *
-    include motorDeConteiner.*, sdkDotnet.*
-    include osv, cacheLocal, pastaDaCorrida.sbomJson
-    include prumo.nucleo
+    include prumo.etapas.segredos, prumo.etapas.dependencias, prumo.etapas.sast
+    include prumo.etapas.correcao, prumo.etapas.bases
+    include motorDeConteiner.*
+    include osv, cacheLocal, repositorio
 
-    style motorDeConteiner, sdkDotnet {
-      opacity 10%
+    exclude prumo.etapas.correcao -> motorDeConteiner.osvScanner
+    style motorDeConteiner {
+      opacity 8%
       border dashed
     }
-    autoLayout LeftRight 140 50
+    autoLayout LeftRight 120 60 ortho
+  }
+
+  view etapasComSdk of prumo.etapas {
+    title 'C3 · Etapas que rodam com o SDK do .NET'
+    description 'Pacotes NuGet, análise de C#, testes e SBOM: rodam com o SDK da máquina, que é o que o repositório pede.'
+
+    include prumo.etapas.dependenciasDotnet, prumo.etapas.sastDotnet, prumo.etapas.testes, prumo.etapas.sbom
+    include prumo.etapas.correcao, prumo.etapas.suporte
+    include sdkDotnet.*
+    include pastaDaCorrida.sbomJson
+
+    style sdkDotnet {
+      opacity 8%
+      border dashed
+    }
+    autoLayout LeftRight 120 60 ortho
   }
 
   view arquitetura of prumo.arquitetura {
-    title 'C3 · Análise de arquitetura'
-    description 'Do binário compilado ao arquitetura.json: o extrator lê os fatos, o Python calcula o resto e compara com o commit base.'
+    title 'C3 · Análise de arquitetura: o cálculo'
+    description 'A etapa de estrutura é a baldeação: recebe os fatos do extrator, manda calcular, compara com o commit base e grava o arquitetura.json.'
 
     include *
-    include prumo.extrator.*
-    include sdkDotnet.build
+    include prumo.extrator
     include pastaDaCorrida.estruturaJson, pastaDaCorrida.arquiteturaJson
     include repositorio.historico, cacheLocal
 
-    style prumo.extrator {
-      opacity 12%
-      border solid
-      color indigo
-    }
-    autoLayout TopBottom 100 60
+    exclude prumo.arquitetura -> prumo.cli
+    exclude prumo.arquitetura.* -> prumo.cli.*
+    autoLayout TopBottom 110 60 ortho
+  }
+
+  view extrator of prumo.extrator {
+    title 'C3 · Extrator de estrutura (C#)'
+    description 'A única parte do prumo que não é Python. Lê os binários e grava fatos; não calcula métrica nenhuma.'
+
+    include *
+    include prumo.arquitetura.etapaEstrutura
+    include sdkDotnet.build
+    include pastaDaCorrida.estruturaJson
+    autoLayout LeftRight 120 60 ortho
   }
 
   view gates of prumo.politica {
     title 'C3 · Gates e veredito'
-    description 'O que cada gate lê para decidir. Os três só reprovam o que a branch piorou.'
+    description 'A linha vermelha: o que cada gate lê para decidir. Os três só reprovam o que a branch piorou.'
 
     include *
     include prumo.etapas.testes, prumo.etapas.segredos
     include repositorio.gitleaksignore, pastaDaCorrida.arquiteturaJson
     include prumo.envelope.montar
-    autoLayout LeftRight 130 60
+
+    exclude prumo.politica -> prumo.nucleo
+    autoLayout LeftRight 120 60 ortho
   }
 
   view envelope of prumo.envelope {
     title 'C3 · Envelope da corrida'
-    description 'Como a corrida vira arquivo: tudo passa pelo limpador, e o envelope só é gravado se passar no schema.'
+    description 'A linha laranja: como a corrida vira arquivo. Tudo passa pelo limpador, e o envelope só é gravado se passar no schema.'
 
     include *
     include prumo.cli.executar, prumo.politica.veredito
     include pastaDaCorrida.envelopeJson, pastaDaCorrida.brutosDir, pastaDaCorrida.junitXml
-    autoLayout LeftRight 130 60
+
+    exclude prumo.envelope -> prumo.nucleo
+    autoLayout LeftRight 120 60 ortho
   }
 
   view relatorio of prumo.relatorio {
-    title 'C3 · Relatório'
-    description 'O relatório não recebe nada em memória: lê os arquivos da pasta da corrida. Por isso pode ser refeito depois.'
+    title 'C3 · Relatório: de onde ele lê'
+    description 'A linha azul: o relatório não recebe nada em memória. Lê os arquivos da pasta da corrida, e por isso pode ser refeito depois.'
 
-    include *
+    include prumo.relatorio.doEnvelope, prumo.relatorio.pagina
     include prumo.cli.executar, prumo.cli.relatorioCmd
-    include pastaDaCorrida.*
-    exclude pastaDaCorrida.estruturaJson, pastaDaCorrida.brutosDir
+    include pastaDaCorrida.envelopeJson, pastaDaCorrida.arquiteturaJson, pastaDaCorrida.junitXml, pastaDaCorrida.sbomJson, pastaDaCorrida.relatorioHtml
     include navegador
 
     style pastaDaCorrida {
-      opacity 10%
+      opacity 8%
       border dashed
     }
-    autoLayout LeftRight 130 50
+    autoLayout LeftRight 120 60 ortho
+  }
+
+  view telasDoRelatorio of prumo.relatorio {
+    title 'C3 · Relatório: as telas'
+    description 'O que a página monta. Cada parada é uma tela ou um pedaço dela.'
+
+    include prumo.relatorio.*
+    exclude prumo.relatorio.doEnvelope
+    autoLayout TopBottom 100 60 ortho
   }
 
   // =====================================================================================  C4
   view codigoDoNucleo of prumo.nucleo {
     title 'C4 · Código: os tipos do núcleo'
-    description 'Os tipos que atravessam o prumo inteiro. Toda etapa devolve um Resultado; todo Resultado prova o que leu num Alcance.'
+    description 'Os tipos que atravessam o prumo inteiro. Toda etapa devolve um Resultado; todo Resultado prova o que leu num Alcance. E só o núcleo chama programa de fora.'
 
     include *
-    include prumo.etapas, prumo.politica, prumo.envelope
+    include prumo.etapas, prumo.arquitetura, prumo.politica, prumo.envelope
     include motorDeConteiner, sdkDotnet
-    autoLayout TopBottom 90 60
+
+    exclude prumo.etapas -> motorDeConteiner
+    exclude prumo.etapas -> sdkDotnet
+    exclude prumo.arquitetura -> sdkDotnet
+    exclude prumo.* -> prumo.*
+    include prumo.etapas -> prumo.nucleo
+    include prumo.arquitetura -> prumo.nucleo
+    include prumo.politica -> prumo.nucleo
+    include prumo.envelope -> prumo.nucleo
+    autoLayout TopBottom 100 60 ortho
   }
 
   view codigoDosGates of prumo.politica {
@@ -145,7 +264,7 @@ views {
     include prumo.politica.g1, prumo.politica.g2, prumo.politica.g3
     include prumo.nucleo.resultado, prumo.nucleo.achado, prumo.nucleo.estado, prumo.nucleo.alcance
     include prumo.envelope.montar
-    autoLayout LeftRight 110 60
+    autoLayout LeftRight 110 60 ortho
   }
 
   // =====================================================================================  fluxos
@@ -171,7 +290,7 @@ views {
     dev <- prumo.cli.executar 'veredito e código de saída'
     dev -> navegador 'abre o relatório'
 
-    autoLayout TopBottom 90 60
+    autoLayout TopBottom 100 60
   }
 
   dynamic view relatorioRefeito {

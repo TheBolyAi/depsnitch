@@ -1,42 +1,80 @@
 # A arquitetura do prumo, do contexto ao código
 
-**Para que serve.** Entender como o prumo é feito por dentro, em quatro níveis de zoom (o modelo C4): quem usa e o que está em volta (C1), as partes que o compõem (C2), o que há dentro de cada parte (C3) e os tipos do código que atravessam tudo (C4). Dois fluxos mostram a ordem em que as coisas acontecem.
+**Para que serve.** Entender como o prumo é feito por dentro, em quatro níveis de zoom (o modelo C4): quem usa e o que está em volta (C1), as partes que o compõem (C2), o que há dentro de cada parte (C3) e os tipos do código que atravessam tudo (C4). Um mapa da rede e dois fluxos mostram o caminho de uma corrida.
 
-**De onde vem.** De três arquivos de texto nesta pasta, escritos em [LikeC4](https://likec4.dev). As imagens abaixo são geradas deles. O modelo é a fonte; a imagem é só uma foto.
+**De onde vem.** De três arquivos de texto nesta pasta, escritos em [LikeC4](https://likec4.dev). As imagens e a página navegável são geradas deles. O modelo é a fonte; a imagem é só uma foto.
 
 | arquivo | o que tem |
 |---|---|
-| [`especificacao.c4`](especificacao.c4) | os tipos de caixa, as cores e os tipos de ligação |
+| [`especificacao.c4`](especificacao.c4) | os tipos de caixa, as cores e as linhas |
 | [`modelo.c4`](modelo.c4) | o que existe e quem fala com quem; cada caixa aponta para o arquivo do código |
-| [`visoes.c4`](visoes.c4) | as doze vistas |
+| [`visoes.c4`](visoes.c4) | as dezessete vistas |
 
-## Como ver de forma navegável
+## Como ler: é um mapa de metrô
 
-As imagens servem para ler. Para navegar (clicar numa caixa e descer um nível, ver a descrição, seguir o link para o código), abra o modelo no visualizador:
+O desenho segue a lógica de um mapa de metrô. Dá para seguir uma cor de ponta a ponta sem ler rótulo nenhum.
+
+**As linhas.** Cada tipo de ligação é uma linha, com cor própria:
+
+| linha | cor | quer dizer |
+|---|---|---|
+| comando | verde | quem aciona quem, dentro do prumo |
+| ferramenta de fora | índigo | o prumo chama um programa de terceiros (git, SDK do .NET, ferramenta em contêiner) |
+| gravação | laranja, com losango na ponta | o que vira arquivo |
+| leitura | azul, tracejada | quem lê o quê |
+| decisão | vermelha | os gates decidindo o veredito |
+| gente | roxa | quem usa o quê |
+| "é feito de" | cinza, pontilhada | um tipo do código que contém outro (só no C4) |
+
+Quando duas caixas têm ligações de linhas diferentes entre si, a vista mostra uma linha só, cinza: o detalhe está um nível abaixo.
+
+**As caixas.**
+
+| caixa | cor | o que é |
+|---|---|---|
+| estação | verde | uma parte do prumo (contêiner) |
+| parada | verde, menor | um componente dentro de uma parte |
+| **baldeação** | **azul-noite, maior** | onde três ou mais linhas se cruzam. São seis: `executar`, a etapa de estrutura, `montar` (o envelope), o leitor do envelope, o núcleo e a pasta da corrida |
+| estação de fora | cinza | o que o prumo só usa: repositório, SDK do .NET, motor de contêiner, base de avisos |
+| arquivo | azul, com a base ondulada | o que a corrida grava |
+| pátio | azul, cilindro | onde as coisas ficam guardadas |
+| gente | roxo | quem usa |
+
+As baldeações são o que vale conhecer primeiro: mexer numa delas afeta mais de uma linha.
+
+**As regras do desenho**, para nenhuma vista ficar amontoada nem solta:
+
+1. No máximo umas 15 caixas por vista. Passou disso, a vista é dividida (por isso há duas de etapas e duas do relatório).
+2. Trilho em ângulo reto e o mesmo espaçamento em todas.
+3. Cada vista responde uma pergunta e só mostra as linhas dela. O que é de outra pergunta fica na vista dela.
+
+## Como abrir a versão navegável
+
+As imagens servem para ler. Na versão navegável dá para clicar numa caixa e descer um nível, ver a descrição, abrir o arquivo do código e ligar a legenda.
+
+**Sem instalar nada no editor**, gere a página (um arquivo só, que abre direto do disco):
+
+```
+npx likec4 build --output-single-file --base "./" -o docs/c4/site docs/c4
+```
+
+Depois abra `docs/c4/site/index.html` no navegador. A pasta `site/` não vai para o repositório: é gerada.
+
+**Com atualização ao vivo**, enquanto edita:
 
 ```
 npx likec4 start docs/c4
 ```
 
-Precisa do Node (22 ou mais novo) e de internet na primeira vez, para baixar a ferramenta. Abre no navegador, em `http://localhost:5173`.
+Os dois precisam do Node (22 ou mais novo) e de internet na primeira vez, para baixar a ferramenta.
 
-## Como ler as caixas
+## Mapa da rede
 
-| cor | o que é |
-|---|---|
-| verde | o prumo e as partes dele |
-| azul | o que o prumo grava (arquivos e pastas) |
-| cinza | o que é de fora e o prumo só usa (git, SDK do .NET, ferramentas em contêiner) |
-| roxo | gente |
-| cinza-azulado, menor | tipo ou função do código (só no C4) |
+**Pergunta:** qual é o caminho de uma corrida, numa página?
 
-| linha | quer dizer |
-|---|---|
-| cheia | chama como programa |
-| tracejada | lê, ou usa |
-| cheia azul, com losango | grava |
-| cheia laranja | decide (gate) |
-| pontilhada, com losango vazado | é feito de |
+![Mapa da rede](img/rede.png)
+
+O dev aciona o `executar`, que é a baldeação central. Dele sai a linha verde para cada parte. As linhas laranja descem até os arquivos da corrida; as índigo saem para as ferramentas de fora; a azul tracejada é o relatório lendo de volta o que foi gravado.
 
 ## C1 · Contexto
 
@@ -44,13 +82,11 @@ Precisa do Node (22 ou mais novo) e de internet na primeira vez, para baixar a f
 
 ![C1](img/index.png)
 
-O dev roda o prumo na própria máquina. O prumo lê o repositório do produto, chama o SDK do .NET e as ferramentas em contêiner, e grava tudo numa pasta da corrida. A Arquitetura define as regras no `.prumo.yml` e recebe o que sai da alçada do dev.
-
 ## C2 · Contêineres
 
-**Pergunta:** de que partes o prumo é feito?
+**Pergunta:** de que partes o prumo é feito, e como elas se falam?
 
-![C2](img/conteineres.png)
+![C2 estações](img/conteineres.png)
 
 | parte | papel | onde está |
 |---|---|---|
@@ -65,13 +101,15 @@ O dev roda o prumo na própria máquina. O prumo lê o repositório do produto, 
 
 Três regras que o desenho mostra:
 
-1. **A linha de comando comanda; ninguém mais chama etapa.**
+1. **A linha de comando comanda; ninguém mais chama etapa.** Toda linha verde sai dela.
 2. **O envelope é a fonte.** O relatório não recebe nada em memória: lê os arquivos da pasta da corrida. Por isso pode ser refeito depois.
-3. **Só o núcleo chama programa de fora.** Toda ferramenta passa por `rodar` ou `rodar_container`.
+3. **Só o núcleo chama programa de fora.** Ele aparece sem linha nesta vista porque todas as partes o usam; a ligação está no C4.
+
+**Pergunta:** o que cada parte usa de fora?
+
+![C2 vizinhança](img/vizinhanca.png)
 
 ## C3 · Componentes
-
-Uma vista por parte.
 
 ### Linha de comando
 
@@ -79,21 +117,31 @@ Uma vista por parte.
 
 ![C3 linha de comando](img/cli.png)
 
-### Etapas de análise
+### Etapas que rodam em contêiner
 
-**Pergunta:** que ferramenta cada etapa chama, e onde ela roda?
+**Pergunta:** que ferramenta cada etapa chama, e de onde vem a versão que corrige um pacote?
 
-![C3 etapas](img/etapas.png)
+![C3 etapas em contêiner](img/etapasEmConteiner.png)
 
-O que é do .NET roda com o SDK da máquina. O resto roda em contêiner, com versão e sha256 fixos.
+### Etapas que rodam com o SDK do .NET
+
+**Pergunta:** o que roda com o SDK da máquina?
+
+![C3 etapas com o SDK](img/etapasComSdk.png)
 
 ### Análise de arquitetura
 
-**Pergunta:** como o binário compilado vira o `arquitetura.json`?
+**Pergunta:** como os fatos do extrator viram o `arquitetura.json`?
 
 ![C3 arquitetura](img/arquitetura.png)
 
-O extrator (C#) só grava fatos. Toda métrica é calculada em Python, em funções puras, e comparada com o commit de onde a branch saiu.
+### Extrator de estrutura
+
+**Pergunta:** o que a parte em C# faz?
+
+![C3 extrator](img/extrator.png)
+
+O extrator só grava fatos. Toda métrica é calculada em Python, em funções puras.
 
 ### Gates e veredito
 
@@ -113,7 +161,11 @@ Todo texto passa pelo limpador (sem autor, sem nome de máquina, sem caminho loc
 
 **Pergunta:** de onde o relatório tira o que mostra?
 
-![C3 relatório](img/relatorio.png)
+![C3 relatório: de onde lê](img/relatorio.png)
+
+**Pergunta:** que telas a página monta?
+
+![C3 relatório: as telas](img/telasDoRelatorio.png)
 
 ## C4 · Código
 
@@ -149,20 +201,25 @@ O `prumo relatorio <pasta>` não roda etapa nenhuma: confere o envelope e redese
 
 **A regra.** Mudou um módulo, um comando, uma etapa ou um arquivo que a corrida grava? Mude o `modelo.c4` no mesmo commit.
 
+**Ao acrescentar uma ligação**, escolha a linha: `-[comanda]->`, `-[chama]->`, `-[grava]->`, `-[le]->`, `-[decide]->`, `-[gente]->` ou `-[tem]->`. Ligação sem linha sai cinza e quebra a leitura do mapa.
+
+**Ao acrescentar uma caixa**, veja se ela vira baldeação (três ou mais linhas chegando ou saindo). Se virar, ponha a marca `#baldeacao` e o estilo das outras.
+
 **Passo a passo.**
 
-1. Edite o arquivo `.c4`. A extensão do LikeC4 para o VS Code mostra o diagrama ao lado e aponta erro enquanto você digita.
+1. Edite o arquivo `.c4`.
 2. Confira:
    ```
    npx likec4 validate docs/c4
    ```
    Tem de terminar em "Valid".
-3. Gere as imagens de novo:
+3. Gere a página navegável (o comando da seção "Como abrir") e olhe as vistas que mudou. Vista com mais de 15 caixas pede divisão.
+4. Gere as imagens de novo:
    ```
    npx likec4 export png -o docs/c4/img docs/c4
    ```
    Na primeira vez a ferramenta pede para instalar um navegador de apoio (`npx playwright install chromium`).
-4. Faça commit dos `.c4` e das imagens juntos.
+5. Faça commit dos `.c4` e das imagens juntos.
 
 **O que este modelo não é.** Não é gerado do código, e nenhum teste confere se ele bate com o código: é mantido à mão. Se o desenho e o código discordarem, o código está certo e o desenho precisa de conserto.
 

@@ -2,3 +2,6 @@ relatorios/
 __pycache__/
 *.pyc
 .venv/
+
+# a pagina navegavel da arquitetura e gerada (docs/c4/README.md)
+docs/c4/site/
