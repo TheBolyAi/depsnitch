@@ -277,3 +277,11 @@ Três vezes no primeiro dia, uma verificação respondeu com confiança a pergun
 É a mesma falha das flags que não faziam nada e dos docs que contradiziam o código: **a ferramenta
 respondeu, a resposta era formalmente verdadeira, e significava outra coisa.** Toda checagem nova
 aqui precisa declarar o que ela *não* cobre — é o que as notas de rodapé no relatório fazem.
+
+---
+
+## Licença
+
+MIT. O texto está em [`LICENSE`](LICENSE). Pode usar, copiar, alterar e distribuir, inclusive em produto comercial; só mantenha o aviso de copyright.
+
+As ferramentas que o depsnitch chama (gitleaks, osv-scanner, semgrep, CycloneDX, SDK do .NET) têm cada uma a sua licença.

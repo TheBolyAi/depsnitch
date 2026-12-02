@@ -9,7 +9,7 @@
 nome: <Produto> front
 
 repo:
-  url: https://gitlab.teleperformance.com.br/<grupo>/<repo>.git
+  url: https://gitlab.exemplo.com/<grupo>/<repo>.git
   ref: master            # a branch do MR vem por --ref
 
 etapas:

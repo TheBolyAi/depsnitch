@@ -2,8 +2,8 @@
 
     python -m depsnitch executar                      # de dentro do repositorio do produto, que tem um .depsnitch.yml
     python -m depsnitch executar  --repo <pasta> [--so segredos]
-    python -m depsnitch executar  --perfil agentflow  # forma antiga: perfil em perfis/ do depsnitch
-    python -m depsnitch plano     --perfil agentflow
+    python -m depsnitch executar  --perfil loja  # forma antiga: perfil em perfis/ do depsnitch
+    python -m depsnitch plano     --perfil loja
     python -m depsnitch gancho    --instalar "E:/caminho/do/repo"
 """
 from __future__ import annotations
