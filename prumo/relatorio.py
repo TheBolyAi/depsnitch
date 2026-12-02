@@ -748,6 +748,9 @@ border-radius:20px;padding:4px 10px;cursor:pointer}
 footer{max-width:1240px;margin:0 auto;padding:16px 24px 40px;color:var(--texto-sutil);font-size:.8rem;border-top:1px solid var(--borda)}
 #dica{position:fixed;z-index:20;pointer-events:none;background:#161616;color:#fff;font-size:.78rem;padding:4px 8px;border-radius:var(--r1);max-width:320px}
 .js .painel{display:none}.js .painel.ativa{display:block}.js .painel>h2{display:none}
+/* Com script, a aba ativa e marcada no endereco (#aba-...), e o navegador rola ate o elemento com esse id: a pagina
+   abria com o cabecalho e o veredito fora da tela. A margem faz o destino da rolagem ser o topo da pagina. */
+.js .painel{scroll-margin-top:100000px}
 .js [hidden].ferr-barra,.js .copiar[hidden],.js .tema[hidden]{display:flex}.js .copiar[hidden],.js .tema[hidden]{display:inline-block}
 .js main.sub .gates,.js main.sub .ver-inc,.js main.sub .ver-sub{display:none}
 .js main.sub .veredito{padding:10px 16px}.js main.sub .ver-frase{margin:0}

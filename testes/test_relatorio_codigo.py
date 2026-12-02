@@ -119,3 +119,11 @@ def test_no_relatorio_inteiro_o_cartao_so_aparece_na_aba_codigo(tmp_path):
     aba = html.split("id='aba-sast'")[1].split("</section>")[0]
     assert aba.index("cartao largo codx") < aba.index("ferr-barra") and "1 em código de teste" not in aba.split("ferr-barra")[0]
     assert "<b>1</b><span>em código de teste</span>" in aba and "abrirResto" in html
+
+
+def test_com_script_a_aba_do_endereco_nao_rola_a_pagina_para_fora_do_cabecalho():
+    """AB#10963: o navegador rola ate o elemento do endereco (#aba-...); a margem faz o destino ser o topo.
+    A regra so vale com script: sem ele, o link da aba tem de continuar levando a secao."""
+    assert ".js .painel{scroll-margin-top:100000px}" in R.CSS
+    assert "scroll-margin-top" not in R.CSS.replace(".js .painel{scroll-margin-top:100000px}", "")
+

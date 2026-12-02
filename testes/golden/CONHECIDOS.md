@@ -1162,3 +1162,9 @@ Nenhum arquivo da corrida muda. O extrator dos golden não lê o mapa.
 | seção "Onde mexer" | mapa de calor e tabelas | mais o cartão "Pontos quentes", com os arquivos que devem e mudam |
 
 A etapa de estrutura passa a rodar um `git log` do último ano. O extrator dos golden não lê o cartão.
+
+### Relatório abria rolado para baixo (2026-12-02, AB#10963)
+
+Com a aba marcada no endereço, o navegador rolava até a seção e deixava o cabeçalho e o veredito fora da tela (922 pontos, medido
+num produto real). Regressão das entregas de 01/12. Com script, a margem de rolagem da aba faz o destino ser o topo. Só estilo:
+nenhum número muda.
