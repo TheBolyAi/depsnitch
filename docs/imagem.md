@@ -2,7 +2,7 @@
 
 Para quem quer rodar o depsnitch sem instalar Python, SDK do .NET e ferramentas na máquina: só um motor de contêiner (Docker Engine, Docker Desktop ou Podman).
 
-> **Estado em 02/12/2026:** a imagem é construída na sua máquina, a partir do repositório. Ela ainda **não está publicada** em nenhum registro. Quando for, o `docker build` abaixo vira um `docker pull`.
+> **Estado em 02/12/2026:** a imagem está publicada em `ghcr.io/thebolyai/depsnitch`, **privada**: só quem é da organização baixa. Quem não tem acesso constrói na própria máquina (passo 1, opção B).
 
 ## O que é
 
@@ -24,9 +24,19 @@ Uma imagem de contêiner com tudo o que uma corrida precisa, em versão fixa:
 
 ## Passo a passo
 
-### 1. Construir a imagem (uma vez, e de novo quando o depsnitch mudar)
+### 1. Ter a imagem
 
-Na pasta do repositório do depsnitch:
+**Opção A: baixar a publicada** (precisa de acesso à organização).
+
+```text
+docker login ghcr.io
+docker pull ghcr.io/thebolyai/depsnitch:main
+docker tag ghcr.io/thebolyai/depsnitch:main depsnitch:local
+```
+
+O `docker login` pede o seu usuário do GitHub e, como senha, um token pessoal com a permissão `read:packages`. A última linha dá à imagem o nome curto usado no resto deste guia. A tag `main` é a última publicação; cada publicação também tem a tag do commit (12 caracteres), que não muda.
+
+**Opção B: construir na sua máquina**, na pasta do repositório do depsnitch:
 
 ```text
 docker build -f imagem/Dockerfile -t depsnitch:local --build-arg DEPSNITCH_COMMIT=$(git rev-parse HEAD) .
@@ -98,7 +108,7 @@ Dúvida que não está aqui, ou resultado diferente do que a sua máquina dá fo
 
 ## O que a imagem não faz
 
-1. **Não publica nada.** É construída localmente; publicação é um passo separado, ainda não feito.
+1. **Não se publica sozinha.** A publicação é um workflow do repositório (`.github/workflows/imagem.yml`) que só roda quando alguém pede. A imagem nasce privada.
 2. **Não roda front.** Sem semgrep e sem Node.
 3. **Só `linux/amd64`.** Em máquina ARM (Mac com Apple Silicon) roda por emulação, mais lenta; não foi medida.
 4. **Não compila projeto que só existe no Windows.**
@@ -114,4 +124,6 @@ Em 02/12/2026, numa máquina Windows com Docker Desktop, contra dois repositóri
 - com os dois volumes preenchidos e `--network none`, build, testes, análise de código e SBOM rodaram sem rede, e a conferência dos pacotes usou a base local;
 - repositório montado do Windows: os arquivos com fim de linha do Windows deixaram de ser contados como "alteração não commitada".
 
-Não foi conferido: produto real, Podman, Linux como máquina hospedeira, ARM, proxy.
+A publicação de 02/12/2026 foi conferida assim: o workflow construiu a imagem, rodou `--help` e as ferramentas dentro dela, e publicou; a leitura sem login foi recusada, como se espera de imagem privada.
+
+Não foi conferido: produto real, Podman, Linux como máquina hospedeira, ARM, proxy, e baixar a imagem publicada numa máquina (falta um token com `read:packages`).
