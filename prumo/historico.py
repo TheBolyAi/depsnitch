@@ -70,7 +70,28 @@ def ler(texto: str | None) -> tuple[list[dict], str]:
             return [], f"{ARQUIVO}: o ponto {i} nao tem commit e data"
         if any(p.get(n) is not None and (isinstance(p.get(n), bool) or not isinstance(p.get(n), (int, float))) for n in NUMEROS):
             return [], f"{ARQUIVO}: o ponto {i} tem numero que nao e numero"
+        if "assuntos" in p and not _assuntos_validos(p["assuntos"]):
+            return [], f"{ARQUIVO}: o ponto {i} tem nota por assunto que nao e nota (vale A, B, C, D, E ou null)"
     return sorted(pontos, key=lambda p: (p["data"], p["commit"])), ""
+
+
+NOTAS = ("A", "B", "C", "D", "E")
+
+
+def _assuntos_validos(assuntos) -> bool:
+    return isinstance(assuntos, dict) and all(
+        isinstance(k, str) and isinstance(v, dict) and (v.get("nota") is None or v.get("nota") in NOTAS) for k, v in assuntos.items())
+
+
+def com_assuntos(ponto_da_corrida: dict, notas: list[dict] | None) -> dict:
+    """O ponto com a nota de cada assunto (`envelope.notas`), para a tendencia das notas. Sem notas, o ponto como veio.
+
+    `assuntos` e {identificador: {"nota": "A".."E" ou null, "motivo": ...}}. E campo novo e opcional do formato 1:
+    ponto gravado antes continua valendo, so nao tem com o que comparar.
+    """
+    if not notas:
+        return ponto_da_corrida
+    return {**ponto_da_corrida, "assuntos": {n["assunto"]: {"nota": n.get("nota"), "motivo": n.get("motivo") or ""} for n in notas}}
 
 
 def registrar(texto: str | None, novo: dict) -> str:

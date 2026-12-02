@@ -29,6 +29,34 @@ A mesma tabela está no relatório, em "Como cada nota é dada".
 
 **Higiene do repositório.** Ainda sem nota: o prumo não verifica este assunto. O cartão está lá para dizer isso.
 
+## A nota melhorou ou piorou?
+
+Cada cartão pode trazer uma linha de comparação com o ponto anterior do histórico:
+
+| você vê | quer dizer |
+|---|---|
+| **↑ melhorou: era D em 28/11/2026** | a nota subiu desde o último ponto registrado |
+| **↓ piorou: era B em 28/11/2026** | a nota caiu |
+| **= igual ao ponto de 28/11/2026** | a mesma nota |
+| "no ponto de 28/11/2026 este assunto não tinha nota" | naquele dia a etapa não rodou; não há com o que comparar |
+| "foi medido com outra régua" (só em Arquitetura) | os limiares ou os números da dívida mudaram desde então |
+
+**De onde vem.** Do `prumo-historico.json` do repositório, o mesmo arquivo da tendência da dívida (ver [`arquitetura.md`](arquitetura.md), seção "Tendência"). Quando você registra um ponto, ele passa a guardar também a nota de cada assunto daquela corrida.
+
+**Como ter a comparação.**
+
+1. Na `main`, rode `prumo --historico`. O prumo grava o ponto no `prumo-historico.json`.
+2. Faça commit do arquivo.
+3. A partir da corrida seguinte, o painel compara com esse ponto.
+
+Enquanto não houver ponto com as notas, os cartões saem sem a linha, e o painel diz como registrar.
+
+**Três coisas para não ler errado.**
+
+1. **Compara com o último ponto registrado, não com a branch principal de agora.** Se o último ponto é de um mês atrás, a seta fala de um mês.
+2. **Ponto registrado antes desta versão não tem as notas.** Ele continua valendo para a tendência da dívida; só não serve para a seta.
+3. **A comparação precisa da etapa de arquitetura** (`estrutura`), porque é ela que lê o histórico. Sem ela, não há seta.
+
 ## Quando o assunto fica sem nota
 
 O cartão mostra um traço no lugar da letra, com o motivo:

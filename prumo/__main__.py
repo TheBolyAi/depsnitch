@@ -156,7 +156,7 @@ def _corrida_do_repositorio(args) -> Corrida:
                    linha_de_base.descobrir(local.raiz, local.commit), local.raiz / mod)
 
 
-def registrar_no_historico(raiz: Path, arquitetura: dict | None) -> tuple[bool, str]:
+def registrar_no_historico(raiz: Path, arquitetura: dict | None, notas: list[dict] | None = None) -> tuple[bool, str]:
     """Grava o ponto desta corrida no `prumo-historico.json` do repositorio do dev. Devolve (gravou, o que dizer).
 
     Nao grava quando a etapa `estrutura` nao deixou o documento (nao ha o que registrar), nem quando o arquivo
@@ -168,7 +168,8 @@ def registrar_no_historico(raiz: Path, arquitetura: dict | None) -> tuple[bool, 
     arquivo = raiz / historico.ARQUIVO
     try:
         texto = arquivo.read_text(encoding="utf-8-sig") if arquivo.exists() else None
-        arquivo.write_text(historico.registrar(texto, atual), encoding="utf-8", newline="\n")
+        # o ponto leva tambem a nota de cada assunto desta corrida (as mesmas do envelope), para a tendencia delas
+        arquivo.write_text(historico.registrar(texto, historico.com_assuntos(atual, notas)), encoding="utf-8", newline="\n")
     except ValueError as exc:
         return False, f"nao registrei o ponto: {exc}. Corrija ou apague o arquivo, e rode de novo"
     except (OSError, UnicodeDecodeError) as exc:
@@ -289,7 +290,7 @@ def cmd_executar(args) -> int:
         print(f"[prumo] {g.nome}: {g.estado} - {g.motivo}")
     print(f"[prumo] veredito: {veredito.frase} (codigo {veredito.codigo})")
     if args.historico and c.raiz_local:
-        gravou, o_que = registrar_no_historico(c.raiz_local, _arquitetura_da_corrida(resultados))
+        gravou, o_que = registrar_no_historico(c.raiz_local, _arquitetura_da_corrida(resultados), da_corrida.get("notas"))
         print(f"[prumo] historico: {o_que}", file=sys.stdout if gravou else sys.stderr)
     if codigo != veredito.codigo:
         print(f"[prumo] codigo de saida: {codigo} (erro do prumo)", file=sys.stderr)

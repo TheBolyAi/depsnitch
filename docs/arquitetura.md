@@ -632,6 +632,8 @@ Histórico ilegível não derruba nada: o resto da aba sai inteiro, e o cartão 
 
 `arquitetura.json`, campo `tendencia`: `estado` (`comHistorico`, `semHistorico` ou `ilegivel`), `pontos` (os do arquivo, cada um com `outraRegua`) e `atual` (o ponto desta corrida).
 
+O ponto gravado pelo `--historico` também leva `assuntos`: a nota de A a E de cada assunto do painel naquela corrida (`{"seguranca": {"nota": "E", "motivo": "..."}, ...}`). É campo opcional do mesmo formato: ponto antigo, sem ele, continua válido. Serve para a linha "melhorou ou piorou" do painel; ver [`painel.md`](painel.md).
+
 A tendência não entra em gate: ela não reprova a corrida.
 
 ## Linha de base

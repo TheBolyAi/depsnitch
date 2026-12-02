@@ -180,6 +180,45 @@ REGUA = (
 )
 
 
+def ponto_anterior(arquitetura: dict | None) -> dict | None:
+    """O ponto do historico com que as notas desta corrida se comparam: o mais recente que tem nota por assunto.
+
+    Vem do `arquitetura.json` da corrida, que guarda os pontos do `prumo-historico.json` do repositorio. None sem
+    historico, ou quando nenhum ponto tem as notas (historico gravado antes de o ponto levar as notas).
+    """
+    tendencia = (arquitetura or {}).get("tendencia") or {}
+    commit = (tendencia.get("atual") or {}).get("commit")
+    candidatos = [p for p in tendencia.get("pontos") or [] if isinstance(p.get("assuntos"), dict) and p.get("commit") != commit]
+    return candidatos[-1] if candidatos else None
+
+
+def _dia(data: str) -> str:
+    """"2026-11-28T10:00:00-03:00" -> "28/11/2026". O que nao e data ISO sai como veio."""
+    partes = str(data)[:10].split("-")
+    return f"{partes[2]}/{partes[1]}/{partes[0]}" if len(partes) == 3 and all(p.isdigit() for p in partes) else str(data)
+
+
+def comparar(item: dict, anterior: dict | None) -> tuple[str, str]:
+    """(sinal, frase) da nota de um assunto contra o ponto anterior do historico. ("", "") quando nao ha o que dizer.
+
+    Sinal: "↑" melhorou, "↓" piorou, "=" igual. So compara nota com nota: sem nota agora, ou sem o assunto no
+    ponto anterior, nao ha seta.
+    """
+    if not anterior or not item.get("nota"):
+        return "", ""
+    antes = (anterior.get("assuntos") or {}).get(item.get("id")) or {}
+    quando = _dia(anterior.get("data", ""))
+    if item["id"] == "arquitetura" and anterior.get("outraRegua"):
+        return "", f"o ponto de {quando} foi medido com outra régua: não dá para comparar"
+    era = antes.get("nota")
+    if not isinstance(era, str) or len(era) != 1 or era not in NOTAS:
+        return "", f"no ponto de {quando} este assunto não tinha nota"
+    if era == item["nota"]:
+        return "=", f"igual ao ponto de {quando}"
+    melhorou = NOTAS.index(item["nota"]) < NOTAS.index(era)
+    return ("↑", f"melhorou: era {era} em {quando}") if melhorou else ("↓", f"piorou: era {era} em {quando}")
+
+
 def secao(resultados: list[Resultado], arquitetura: dict | None = None, testes: dict | None = None,
           prontas: list[dict] | None = None) -> str:
     """O painel. Vazio quando nenhum assunto tem nota (corrida que nao rodou nada disto).
@@ -191,13 +230,18 @@ def secao(resultados: list[Resultado], arquitetura: dict | None = None, testes: 
     if not any(i["nota"] for i in itens):
         return ""
 
+    anterior = ponto_anterior(arquitetura)
+
     def cartao(i: dict) -> str:
+        sinal, frase = comparar(i, anterior)
+        classe_t = {"↑": " pn-subiu", "↓": " pn-caiu"}.get(sinal, "")
+        tend = f"<span class='pn-tend{classe_t}'>{(sinal + ' ') if sinal else ''}{_e(frase)}</span>" if frase else ""
         letra = i["nota"] or "—"
         classe = f"pn-{i['nota'].lower()}" if i["nota"] else "pn-sem"
         rotulo = f"nota {i['nota']}" if i["nota"] else "sem nota"
         corpo = (f"<span class='pn-letra' aria-hidden='true'>{letra}</span><span class='pn-txt'><b>{_e(i['assunto'])}</b>"
                  f"<span class='pn-so-leitor'>: {rotulo}. </span><span class='pn-motivo'>{_e(i['motivo'])}</span>"
-                 + (f"<span class='pn-base'>Com base em {_e(i['base'])}.</span>" if i["base"] else "") + "</span>")
+                 + (f"<span class='pn-base'>Com base em {_e(i['base'])}.</span>" if i["base"] else "") + tend + "</span>")
         if i["aba"]:
             return f"<a class='pn {classe}' href='#aba-{_e(i['aba'])}' data-aba='{_e(i['aba'])}'>{corpo}</a>"
         return f"<div class='pn {classe}'>{corpo}</div>"
@@ -213,6 +257,10 @@ def secao(resultados: list[Resultado], arquitetura: dict | None = None, testes: 
         "<details class='pn-regua'><summary>Como cada nota é dada</summary>"
         "<div class='rolavel'><table><thead><tr><th>Assunto</th><th>E</th><th>D</th><th>C</th><th>B</th><th>A</th></tr></thead>"
         f"<tbody>{linhas}</tbody></table></div>"
+        + ("<p class='pn-nota'>A linha de comparação de cada cartão (↑ melhorou, ↓ piorou, = igual) usa o ponto mais recente do "
+           "<code>prumo-historico.json</code> do repositório.</p>" if anterior else
+           "<p class='pn-nota'>Para ver se a nota melhorou ou piorou, registre pontos no histórico: <code>prumo --historico</code>, "
+           "na <code>main</code>. A comparação aparece a partir do segundo ponto.</p>") +
         "<p class='pn-nota'>Assunto sem nota: a etapa que daria a nota não rodou nesta corrida, ou não terminou bem. "
         "Nota em cima de etapa que não leu o código enganaria.</p></details></div>")
 
@@ -229,6 +277,8 @@ color:#fff;background:var(--texto-sutil)}
 .pn-c .pn-letra{background:var(--aviso)}.pn-d .pn-letra{background:color-mix(in srgb,var(--aviso) 45%,var(--erro))}
 .pn-e .pn-letra{background:var(--erro)}.pn-sem .pn-letra{background:var(--trilho);color:var(--texto-sutil)}
 .pn-txt{min-width:0;display:block}.pn-txt b{display:block;font-size:.95rem}
+.pn-tend{display:block;font-size:.8rem;font-weight:600;color:var(--texto-sutil);margin-top:4px}
+.pn-tend.pn-subiu{color:var(--ok)}.pn-tend.pn-caiu{color:var(--erro)}
 .pn-motivo,.pn-base{display:block;font-size:.82rem;color:var(--texto-sutil);overflow-wrap:anywhere;margin-top:2px}
 .pn-so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pn-regua{margin-top:12px}.pn-regua summary{cursor:pointer;font-size:.86rem;font-weight:600;color:var(--primaria)}

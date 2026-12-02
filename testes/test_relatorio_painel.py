@@ -212,3 +212,91 @@ def test_o_motivo_passa_pelo_limpador_do_envelope():
     notas = [{"assunto": "seguranca", "nome": "Segurança", "nota": None, "motivo": f"falhou em {c.clone}/src/A.cs"}]
     env = E.montar(c, [("segredos", SEGREDOS_LIMPO)], VEREDITO, [], notas=notas)
     assert str(c.clone) not in env["notas"][0]["motivo"]
+
+
+# ------------------------------------------------------------------ a tendencia das notas (AB#10953, ADR-0054)
+def _ponto(commit: str, data: str, **notas) -> dict:
+    return {"commit": commit, "data": data, "nota": "B", "assuntos": {k: {"nota": v, "motivo": "m"} for k, v in notas.items()}}
+
+
+def _com_historico(*pontos, atual: str = "c" * 40) -> dict:
+    return {"divida": {"nota": "B"}, "comparacao": {"estado": "semBase"},
+            "tendencia": {"estado": "comHistorico", "pontos": list(pontos), "atual": {"commit": atual, "data": "2026-12-01T10:00:00-03:00"}}}
+
+
+def test_o_ponto_do_historico_leva_a_nota_de_cada_assunto_e_o_arquivo_continua_no_formato_1():
+    from prumo import historico as H
+    notas = P.para_o_envelope(P.notas([SEGREDOS_LIMPO, CODIGO_LIMPO, _r("osv-scanner", "dependencias", [_a("osv-scanner", "dependencias", S.ALTA)])]))
+    base = {"commit": "a" * 40, "data": "2026-12-01T10:00:00-03:00", "nota": "B", "razao": 0.07}
+    novo = H.com_assuntos(base, notas)
+    assert novo["assuntos"]["seguranca"]["nota"] == "A" and novo["assuntos"]["dependencias"]["nota"] == "D"
+    assert novo["assuntos"]["testes"]["nota"] is None and "assuntos" not in base            # nao mexe no ponto que recebeu
+    assert H.com_assuntos(base, None) is base and H.com_assuntos(base, []) is base
+    texto = H.registrar(None, novo)
+    pontos, problema = H.ler(texto)
+    assert problema == "" and pontos[0]["assuntos"] == novo["assuntos"] and json_formato(texto) == H.FORMATO
+
+
+def json_formato(texto: str) -> str:
+    import json
+    return json.loads(texto)["formato"]
+
+
+def test_historico_antigo_sem_as_notas_continua_valido_e_nota_que_nao_e_nota_e_recusada():
+    from prumo import historico as H
+    antigo = H.registrar(None, {"commit": "a" * 40, "data": "2026-11-20T10:00:00-03:00", "nota": "B"})
+    assert H.ler(antigo)[1] == ""
+    import json
+    for ruim in ({"seguranca": {"nota": "F"}}, {"seguranca": "E"}, ["E"]):
+        texto = json.dumps({"formato": H.FORMATO, "pontos": [{"commit": "a" * 40, "data": "2026-11-20", "assuntos": ruim}]})
+        assert "nota por assunto que nao e nota" in H.ler(texto)[1]
+
+
+def test_a_comparacao_usa_o_ponto_mais_recente_que_tem_notas_e_nao_o_do_proprio_commit():
+    velho = _ponto("a" * 40, "2026-11-20T10:00:00-03:00", seguranca="C")
+    novo = _ponto("b" * 40, "2026-11-28T10:00:00-03:00", seguranca="E")
+    sem_notas = {"commit": "d" * 40, "data": "2026-11-30T10:00:00-03:00", "nota": "B"}
+    assert P.ponto_anterior(_com_historico(velho, novo, sem_notas))["commit"] == "b" * 40
+    assert P.ponto_anterior(_com_historico(velho, novo, atual="b" * 40))["commit"] == "a" * 40
+    assert P.ponto_anterior(_com_historico(sem_notas)) is None and P.ponto_anterior(None) is None and P.ponto_anterior({}) is None
+
+
+@pytest.mark.parametrize("agora, antes, sinal, trecho", [
+    ("A", "C", "↑", "melhorou: era C em 28/11/2026"), ("D", "B", "↓", "piorou: era B em 28/11/2026"),
+    ("B", "B", "=", "igual ao ponto de 28/11/2026"), ("B", None, "", "não tinha nota"), (None, "B", "", "")])
+def test_a_seta_diz_se_a_nota_melhorou_piorou_ou_ficou_igual(agora, antes, sinal, trecho):
+    anterior = _ponto("b" * 40, "2026-11-28T10:00:00-03:00", dependencias=antes)
+    obtido = P.comparar({"id": "dependencias", "nota": agora}, anterior)
+    assert obtido[0] == sinal and trecho in obtido[1]
+    assert P.comparar({"id": "dependencias", "nota": agora}, None) == ("", "")
+
+
+def test_arquitetura_medida_com_outra_regua_nao_ganha_seta_e_os_outros_assuntos_ganham():
+    anterior = {**_ponto("b" * 40, "2026-11-28T10:00:00-03:00", arquitetura="A", dependencias="A"), "outraRegua": True}
+    assert P.comparar({"id": "arquitetura", "nota": "C"}, anterior) == ("", "o ponto de 28/11/2026 foi medido com outra régua: não dá para comparar")
+    assert P.comparar({"id": "dependencias", "nota": "C"}, anterior)[0] == "↓"
+
+
+def test_o_painel_mostra_a_linha_de_comparacao_e_sem_historico_diz_como_ter():
+    rs = [SEGREDOS_LIMPO, CODIGO_LIMPO, _r("osv-scanner", "dependencias", [_a("osv-scanner", "dependencias", S.ALTA)]), ETAPA_ARQ]
+    anterior = _ponto("b" * 40, "2026-11-28T10:00:00-03:00", seguranca="C", dependencias="B", arquitetura="B")
+    com = P.secao(rs, _com_historico(anterior))
+    assert "<span class='pn-tend pn-subiu'>↑ melhorou: era C em 28/11/2026</span>" in com
+    assert "<span class='pn-tend pn-caiu'>↓ piorou: era B em 28/11/2026</span>" in com
+    assert "<span class='pn-tend'>= igual ao ponto de 28/11/2026</span>" in com and "usa o ponto mais recente" in com
+    sem = P.secao(rs, _com_historico())
+    assert "pn-tend" not in sem and "prumo --historico" in sem
+
+
+def test_registrar_no_historico_grava_o_ponto_com_as_notas(tmp_path):
+    import json
+    from prumo.__main__ import registrar_no_historico
+    arquitetura = {"tendencia": {"atual": {"commit": "a" * 40, "data": "2026-12-01T10:00:00-03:00", "nota": "B"}}}
+    notas = [{"assunto": "seguranca", "nome": "Segurança", "nota": "E", "motivo": "2 segredos fora da lista de aceitos"}]
+    gravou, _ = registrar_no_historico(tmp_path, arquitetura, notas)
+    ponto = json.loads((tmp_path / "prumo-historico.json").read_text(encoding="utf-8"))["pontos"][0]
+    assert gravou and ponto["assuntos"] == {"seguranca": {"nota": "E", "motivo": "2 segredos fora da lista de aceitos"}}
+    assert "assuntos" not in arquitetura["tendencia"]["atual"]                               # o documento da corrida nao muda
+    gravou, _ = registrar_no_historico(tmp_path, arquitetura)                                # sem notas: o ponto como sempre foi
+    assert gravou and "assuntos" not in json.loads((tmp_path / "prumo-historico.json").read_text(encoding="utf-8"))["pontos"][0]
+

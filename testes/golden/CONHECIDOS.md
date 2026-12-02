@@ -1136,3 +1136,12 @@ A nota é só leitura: nenhum gate, veredito ou achado muda. O extrator dos gold
 | painel do relatório | calculava a nota ao desenhar | mostra a nota que está no envelope; sem o campo, calcula |
 
 O schema `envelope-1.4.0.schema.json` foi alterado no mesmo dia em que nasceu, antes de qualquer corrida real gravar um 1.4.0: ganhou `notas`.
+
+### Tendência das notas (2026-12-02, AB#10953)
+
+| o quê | antes | depois |
+|---|---|---|
+| ponto do `prumo-historico.json` | só os números da arquitetura | também `assuntos`, com a nota de cada assunto (opcional; formato continua `prumo-historico/1`) |
+| cartão do painel | nota e motivo | mais uma linha: melhorou, piorou ou igual, contra o último ponto do histórico que tem as notas |
+
+Sem histórico, ou com histórico antigo, o painel sai como antes, com uma frase dizendo como registrar.
