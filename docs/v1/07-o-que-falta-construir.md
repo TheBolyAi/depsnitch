@@ -28,7 +28,7 @@ O item 3 foi concluído em 01/12. Como ler e usar: [`envelope.md`](../envelope.m
 
 | # | O quê | Tamanho | Depende de fora? | Card |
 |---|---|---|---|---|
-| 5 | **Imagem do depsnitch:** ferramentas como programas dentro dela, SDK e runtimes com versão fixa | grande | registro de imagens | AB#10824 |
+| 5 | **Imagem do depsnitch:** ferramentas como programas dentro dela, SDK e runtimes com versão fixa. **Feita e rodando localmente em 02/12** (AB#10969, [`imagem.md`](../imagem.md)); falta publicar | grande | registro de imagens | AB#10824 |
 | 6 | **Base de vulnerabilidades local:** falta o volume `depsnitch-bases` na imagem e a regra da esteira (base velha, etapa sem resultado). O `depsnitch atualizar` já existe, numa pasta local (AB#10926, aguardando merge) | pequeno | a imagem (item 5) | AB#10825 |
 | 7 | **Lançador** para a máquina do dev. O `depsnitch doutor` já existe, para o jeito de rodar de hoje (AB#10925) | pequeno | o lançador chama a imagem (item 5) | AB#10826 |
 | 8 | **Piloto local em contêiner:** um produto, com o resultado comparado ao de hoje | pequeno | um dev com Docker Engine no WSL2 ou Podman | AB#10827 |

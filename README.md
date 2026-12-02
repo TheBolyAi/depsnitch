@@ -12,6 +12,7 @@ sem filtro.
 
 - [`docs/guia-rapido.md`](docs/guia-rapido.md): o que é, o que precisa, como instalar, rodar e ler o relatório.
 - [`docs/atualizar.md`](docs/atualizar.md): o `depsnitch atualizar`, que guarda a base de avisos na máquina para a conferência rodar sem rede.
+- [`docs/imagem.md`](docs/imagem.md): a imagem de contêiner do depsnitch, para rodar sem instalar Python, SDK nem ferramentas.
 - [`docs/doutor.md`](docs/doutor.md): o `depsnitch doutor`, que confere se a máquina está pronta e diz o que falta.
 - [`docs/referencia.md`](docs/referencia.md): perfil, etapas, gates, códigos de saída, baseline de segredos, protocolos do revisor e limites conhecidos.
 - [`docs/arquitetura.md`](docs/arquitetura.md): a análise de arquitetura (.NET): o que sai, como ler cada número e como trocar os limiares.

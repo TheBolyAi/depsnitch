@@ -8,7 +8,7 @@ Definido em 24/11/2026. Tudo é software livre, sem licença a pagar.
 |---|---|---|---|
 | SDK do .NET | build, testes e analisadores do compilador | **10** (LTS, suporte até 14/11/2028) | MIT |
 | Runtimes do .NET 6, 7, 8 e 9 | rodar os testes de produtos que ainda estão nessas versões | a última de cada uma | MIT |
-| Python | o orquestrador do depsnitch | 3.13 | PSF |
+| Python | o orquestrador do depsnitch | o do sistema da imagem (3.12 em 02/12/2026) | PSF |
 | gitleaks | segredos no histórico do git | 8.30.1 | MIT |
 | osv-scanner | dependências vulneráveis, com base local | 1.9.1 | Apache-2.0 |
 | CycloneDX .NET | SBOM e licenças | 5.5.0 | Apache-2.0 |
@@ -61,4 +61,5 @@ Decisão de 24/11: **a imagem leva esses runtimes.** Sem eles, o G1 de um produt
 
 ## Em aberto
 
-- **Versões do gitleaks e do osv-scanner.** As atuais são de 2024. O gitleaks entrou em modo de manutenção; há versões mais novas do osv-scanner. Subir é decisão separada, com medição.
+- **Versão do osv-scanner.** A 1.9.1 é de 2024 e há versões mais novas. Subir é decisão separada, com medição. (O gitleaks subiu para a 8.30.1 em 01/12/2026.)
+- **Python da imagem.** A imagem usa o Python do sistema dela (3.12), e o depsnitch é desenvolvido no 3.13. A suíte do depsnitch ainda não passa inteira no Linux, por causa de testes gravados no Windows (AB#10970).

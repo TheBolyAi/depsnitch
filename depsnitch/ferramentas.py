@@ -19,6 +19,7 @@ from .nucleo import (
     Resultado,
     Severidade,
     docker_disponivel,
+    na_imagem as nucleo_na_imagem,
     ler_json,
     rodar,
     rodar_container,
@@ -31,6 +32,10 @@ IMG_GITLEAKS = "zricethezav/gitleaks:v8.30.1"
 IMG_OSV = "ghcr.io/google/osv-scanner:v1.9.1"
 IMG_SEMGREP = "semgrep/semgrep:1.97.0"
 IMG_CDX_NPM = "cyclonedx/cyclonedx-npm:1.19.3"
+
+
+SEM_SEMGREP_NA_IMAGEM = ("a imagem do depsnitch nao traz o semgrep: ela cobre .NET (docs/imagem.md). "
+                         "Para o front, rode o depsnitch fora da imagem, com Docker.")
 
 
 def _sem_docker(nome: str, categoria: str, motivo: str) -> Resultado:
@@ -419,6 +424,8 @@ def sast(alvo: Path, perfil: dict) -> Resultado:
     ok, motivo = docker_disponivel()
     if not ok:
         return _sem_docker("semgrep", "sast", motivo)
+    if nucleo_na_imagem() and not tem_executavel("semgrep"):
+        return _sem_docker("semgrep", "sast", SEM_SEMGREP_NA_IMAGEM)
 
     args = ["semgrep", "scan", "--json", "--quiet", "--metrics=off"]
     for r in regras:

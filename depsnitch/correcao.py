@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 
 from . import bases, ferramentas
-from .nucleo import Achado, Estado, Resultado, docker_disponivel, ler_json, rodar, rodar_container
+from .nucleo import Achado, Estado, Resultado, docker_disponivel, ler_json, rodar_container
 
 IMG_OSV = ferramentas.IMG_OSV                      # a mesma da etapa `dependencias`
 SBOM = "sbom-dotnet.json"
@@ -250,7 +250,7 @@ def consultar(pasta_do_sbom: Path, timeout: int = 600) -> tuple[dict | None, str
     base = bases.estado()
     porque = bases.descricao(base)
     if base.fresca():
-        s = rodar(bases.comando_sem_rede(bases.pasta(), pasta_do_sbom, SBOM), timeout=timeout)
+        s = bases.conferir_sem_rede(bases.pasta(), pasta_do_sbom, SBOM, timeout=timeout)
         dados, falha = _ler(s)
         if dados is not None and set(bases.ECOSSISTEMAS) <= set(bases.carregou(s.err)):
             return dados, "", f"sem rede, {porque}"

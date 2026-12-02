@@ -161,7 +161,7 @@ def _consulta(monkeypatch, sem_rede=None, pela_rede=None):
     """Troca os dois caminhos da consulta. Devolve a lista do que foi rodado: "sem rede" ou "rede"."""
     rodados = []
     monkeypatch.setattr(C, "docker_disponivel", lambda: (True, "ok"))
-    monkeypatch.setattr(C, "rodar", lambda cmd, timeout=0: rodados.append("sem rede") or sem_rede)
+    monkeypatch.setattr(C.bases, "conferir_sem_rede", lambda *a, **kw: rodados.append("sem rede") or sem_rede)
     monkeypatch.setattr(C, "rodar_container", lambda *a, **kw: rodados.append("rede") or pela_rede)
     return rodados
 

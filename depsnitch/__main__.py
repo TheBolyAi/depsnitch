@@ -20,7 +20,7 @@ import yaml
 
 from . import (bases, brutos, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base, modulo, relatorio_painel, relatorio_testes,
                proveniencia, relatorio, relatorio_do_envelope)
-from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel,
+from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel, na_imagem,
                      permitir_no_ambiente, repositorio_local)
 
 # Codigo 3 = erro do proprio depsnitch (D6 / ADR-0013). sys.exit("texto") sairia com 1, que agora
@@ -111,6 +111,14 @@ def _corrida_por_perfil(args) -> Corrida:
                    Path(args.saida) if args.saida else RAIZ / "relatorios", linha_de_base.descobrir(alvo, commit))
 
 
+SAIDA_NA_IMAGEM = Path("/saida")
+
+
+def saida_padrao() -> Path:
+    """Onde o relatorio fica quando ninguem diz. Na imagem, a pasta que quem chamou montou: o resto morre com o conteiner."""
+    return SAIDA_NA_IMAGEM if na_imagem() else Path.home() / "depsnitch" / "relatorios"
+
+
 def _corrida_do_repositorio(args) -> Corrida:
     """Forma da V1: sem `--perfil`. Analisa o repositorio da pasta atual (ou de `--repo`), no que esta
     commitado, com a configuracao lida do `.depsnitch.yml` desse mesmo commit (docs/v1, pagina 4)."""
@@ -152,7 +160,7 @@ def _corrida_do_repositorio(args) -> Corrida:
     # principal. Na copia, `origin` e a pasta do dev, e `origin/HEAD` seria a branch em que ele esta.
     return Corrida(rotulo, perfil, alvo, local.commit, local.branch or "(sem branch)",
                    gates.url_sem_credencial(local.origem),
-                   Path(args.saida) if args.saida else Path.home() / "depsnitch" / "relatorios",
+                   Path(args.saida) if args.saida else saida_padrao(),
                    linha_de_base.descobrir(local.raiz, local.commit), local.raiz / mod)
 
 

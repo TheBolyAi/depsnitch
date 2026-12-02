@@ -9,6 +9,7 @@ codigo de saida por ferramenta) e da Onda 2, junto com o envelope.
 """
 from __future__ import annotations
 
+import os
 import platform
 import re
 from pathlib import Path
@@ -51,7 +52,24 @@ def digest_da_imagem(saida: nucleo.Saida) -> str:
     return m[0] if m else NAO_IDENTIFICADO
 
 
+# programa -> o comando que diz a versao dele (dentro da imagem do depsnitch, onde nao ha digest de imagem a ler)
+_COMANDO_DE_VERSAO = {"gitleaks": ["gitleaks", "version"], "osv-scanner": ["osv-scanner", "--version"],
+                      "semgrep": ["semgrep", "--version"]}
+VARIAVEL_DA_VERSAO_DA_IMAGEM = "DEPSNITCH_IMAGEM"      # o Dockerfile grava aqui o commit com que a imagem foi feita
+
+
+def versao_do_programa(nome: str) -> str:
+    """A versao que o proprio programa diz ter, com o nome na frente: `gitleaks 8.30.1`."""
+    if not nucleo.tem_executavel(nome):
+        return "nao instalado na imagem"
+    linha = primeira_linha(nucleo.rodar(_COMANDO_DE_VERSAO[nome], timeout=30))
+    m = re.search(r"\d+\.\d+\.\d+", linha)
+    return f"{nome} {m[0]}" if m else NAO_IDENTIFICADO
+
+
 def _versao_do_depsnitch(raiz: Path) -> str:
+    if nucleo.na_imagem():           # a imagem leva o codigo, nao o .git: o commit vem de quem a construiu
+        return os.environ.get(VARIAVEL_DA_VERSAO_DA_IMAGEM, "").strip() or NAO_IDENTIFICADO
     commit = nucleo.rodar(["git", "rev-parse", "HEAD"], cwd=raiz, timeout=30)
     if commit.codigo != 0 or not commit.out.strip():
         return NAO_IDENTIFICADO
@@ -78,7 +96,11 @@ def coletar(raiz_do_depsnitch: Path, alvo: Path, etapas: list[str]) -> list[tupl
         listagem = nucleo.rodar(["dotnet", "tool", "list", "-g"], timeout=60)
         itens.append(("CycloneDX .NET", versao_da_ferramenta_dotnet(listagem.out if listagem.codigo == 0 else "", "cyclonedx")))
     em_conteiner = [e for e in etapas if e in _IMAGENS]
-    if em_conteiner:
+    if em_conteiner and nucleo.na_imagem():
+        for etapa in em_conteiner:
+            rotulo, _ = _IMAGENS[etapa]
+            itens.append((rotulo, versao_do_programa(rotulo)))
+    elif em_conteiner:
         itens.append(("docker", primeira_linha(nucleo.rodar(["docker", "info", "--format", "{{.ServerVersion}}"], timeout=30))))
         for etapa in em_conteiner:
             rotulo, imagem = _IMAGENS[etapa]

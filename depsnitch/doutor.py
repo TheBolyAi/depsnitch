@@ -103,8 +103,13 @@ def extrator(tem_dotnet: bool, dll: Path | None = None) -> Item:
 
 
 def docker() -> list[Item]:
-    ok, motivo = nucleo.docker_disponivel()
     em_conteiner = tuple(etapa for etapa, _, _ in IMAGENS)
+    if nucleo.na_imagem():
+        return [Item(f"Programa {nome}", PRONTO, proveniencia.versao_do_programa(nome)) if nucleo.tem_executavel(nome) else
+                Item(f"Programa {nome}", AVISO, "não vem na imagem do depsnitch", (etapa,),
+                     "nada a fazer aqui: a imagem cobre .NET. Para esta etapa, rode o depsnitch fora da imagem, com Docker")
+                for etapa, nome, _ in IMAGENS]
+    ok, motivo = nucleo.docker_disponivel()
     if not ok:
         como = ("instale o Docker" if "PATH" in motivo else "abra o Docker Desktop e espere ele dizer que está rodando")
         return [Item("Docker", FALTA, motivo, em_conteiner + ("a versão que corrige os pacotes",), como)]

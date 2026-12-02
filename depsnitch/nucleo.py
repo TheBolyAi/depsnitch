@@ -161,11 +161,14 @@ def ambiente_dos_filhos(base: dict | None = None) -> dict[str, str]:
     }
 
 
-def rodar(cmd: list[str], cwd: Path | None = None, timeout: int = TIMEOUT_PADRAO) -> Saida:
+def rodar(cmd: list[str], cwd: Path | None = None, timeout: int = TIMEOUT_PADRAO,
+          ambiente: dict[str, str] | None = None) -> Saida:
     """Roda um comando capturando bytes. NUNCA levanta por codigo de saida.
 
     Ferramenta de analise costuma sair com codigo != 0 justamente quando ACHA alguma coisa —
     tratar isso como erro inverteria o significado.
+
+    `ambiente` acrescenta variaveis que o proprio depsnitch escolheu para aquele comando (nunca o que veio de fora).
     """
     inicio = time.monotonic()
     try:
@@ -174,7 +177,7 @@ def rodar(cmd: list[str], cwd: Path | None = None, timeout: int = TIMEOUT_PADRAO
             cwd=str(cwd) if cwd else None,
             capture_output=True,
             timeout=timeout,
-            env=ambiente_dos_filhos(),
+            env={**ambiente_dos_filhos(), **(ambiente or {})},
         )
         return Saida(p.returncode, decodificar(p.stdout), decodificar(p.stderr), time.monotonic() - inicio)
     except subprocess.TimeoutExpired:
@@ -187,6 +190,31 @@ def tem_executavel(nome: str) -> bool:
     return shutil.which(nome) is not None
 
 
+# Dentro da imagem do depsnitch (ADR-0057) as ferramentas sao programas instalados nela: nao ha docker la dentro,
+# e nem deve haver. Quem liga o modo e o Dockerfile; fora da imagem a variavel nao existe.
+VARIAVEL_DA_IMAGEM = "DEPSNITCH_NA_IMAGEM"
+DENTRO_DA_IMAGEM = "ferramentas instaladas na imagem do depsnitch"
+
+
+def na_imagem() -> bool:
+    return os.environ.get(VARIAVEL_DA_IMAGEM) == "1"
+
+
+def programa_da_imagem(imagem: str) -> str:
+    """O programa que uma imagem de ferramenta roda: `ghcr.io/google/osv-scanner:v1.9.1` -> `osv-scanner`."""
+    return imagem.rsplit("/", 1)[-1].split("@")[0].split(":")[0]
+
+
+def comando_na_imagem(imagem: str, args: list[str], montagem: Path, ponto_montagem: str = "/alvo",
+                      entrypoint: str | None = None) -> list[str]:
+    """O mesmo comando de `rodar_container`, como programa: o ponto de montagem vira o caminho de verdade."""
+    onde = montagem.as_posix()
+    reais = [onde + a[len(ponto_montagem):] if a == ponto_montagem or a.startswith(ponto_montagem + "/") else a for a in args]
+    if entrypoint is None:
+        return [programa_da_imagem(imagem), *reais]
+    return [entrypoint, *reais] if entrypoint else reais
+
+
 def docker_disponivel() -> tuple[bool, str]:
     """Docker CLI instalado E daemon respondendo. Sao duas coisas diferentes.
 
@@ -197,6 +225,8 @@ def docker_disponivel() -> tuple[bool, str]:
     com codigo 0, saida vazia e o erro no stderr (medido em 26/11/2026). Sem a versao do servidor na
     saida, o daemon nao respondeu.
     """
+    if na_imagem():
+        return True, DENTRO_DA_IMAGEM
     if not tem_executavel("docker"):
         return False, "docker nao esta no PATH"
     s = rodar(["docker", "info", "--format", "{{.ServerVersion}}"], timeout=30)
@@ -217,7 +247,12 @@ def rodar_container(
 
     Somente-leitura de proposito: ferramenta de analise nao tem por que escrever no alvo, e um
     scan que altera o que esta medindo nao e um scan.
+
+    Dentro da imagem do depsnitch nao ha conteiner dentro de conteiner: roda o programa, na pasta do clone. O clone
+    ali e uma copia descartavel, que morre com o conteiner.
     """
+    if na_imagem():
+        return rodar(comando_na_imagem(imagem, args, montagem, ponto_montagem, entrypoint), cwd=montagem, timeout=timeout)
     cmd = ["docker", "run", "--rm", "-v", f"{montagem.as_posix()}:{ponto_montagem}:ro", "-w", ponto_montagem]
     if entrypoint:
         cmd += ["--entrypoint", entrypoint]
@@ -345,7 +380,10 @@ def repositorio_local(pasta: Path) -> RepositorioLocal:
         raise RuntimeError(f"o repositorio em {raiz} ainda nao tem nenhum commit; o depsnitch analisa o que esta commitado.")
     branch = rodar(["git", "symbolic-ref", "--short", "-q", "HEAD"], cwd=raiz, timeout=30)
     remoto = rodar(["git", "remote", "get-url", "origin"], cwd=raiz, timeout=30)
-    sujo = rodar(["git", "status", "--porcelain"], cwd=raiz, timeout=120)
+    # Na imagem o repositorio vem montado de outra maquina, e a configuracao de fim de linha de la (a do usuario, no
+    # Windows) nao vem junto: sem ela, todo arquivo baixado com CRLF pareceria alterado. Medido em 02/12/2026.
+    fim_de_linha = ["-c", "core.autocrlf=true"] if na_imagem() else []
+    sujo = rodar(["git", *fim_de_linha, "status", "--porcelain"], cwd=raiz, timeout=120)
     return RepositorioLocal(
         raiz=raiz,
         commit=commit.out.strip(),

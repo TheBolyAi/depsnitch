@@ -105,6 +105,24 @@ def comando_sem_rede(onde: Path, pasta_do_sbom: Path, sbom: str) -> list[str]:
             "--experimental-offline", "--format", "json", "--sbom", f"/alvo/{sbom}"]
 
 
+def baixar(onde: Path, isca: Path, timeout: int = 900) -> nucleo.Saida:
+    """Baixa a base. Na imagem do depsnitch, o osv-scanner e um programa e a pasta da base vai pela variavel dele."""
+    if nucleo.na_imagem():
+        return nucleo.rodar(["osv-scanner", "--experimental-offline", "--experimental-download-offline-databases",
+                             "--format", "json", "--sbom", (isca / "isca.json").as_posix()],
+                            timeout=timeout, ambiente={VARIAVEL_DO_OSV: onde.as_posix()})
+    return nucleo.rodar(comando_de_baixar(onde, isca), timeout=timeout)
+
+
+def conferir_sem_rede(onde: Path, pasta_do_sbom: Path, sbom: str, timeout: int = 600) -> nucleo.Saida:
+    """A conferencia com a base local. Na imagem nao ha como desligar a rede so deste comando: quem garante que ele
+    nao consulta nada e a opcao `--experimental-offline` do proprio osv-scanner."""
+    if nucleo.na_imagem():
+        return nucleo.rodar(["osv-scanner", "--experimental-offline", "--format", "json", "--sbom", (pasta_do_sbom / sbom).as_posix()],
+                            cwd=pasta_do_sbom, timeout=timeout, ambiente={VARIAVEL_DO_OSV: onde.as_posix()})
+    return nucleo.rodar(comando_sem_rede(onde, pasta_do_sbom, sbom), timeout=timeout)
+
+
 def carregou(err: str) -> list[str]:
     """Os ecossistemas que o osv-scanner disse ter carregado da base local ("Loaded NuGet local db from ...")."""
     return re.findall(r"Loaded (\S+) local db from", err or "")
@@ -121,7 +139,7 @@ def atualizar(onde: Path | None = None, agora: datetime | None = None) -> tuple[
     with tempfile.TemporaryDirectory(prefix="depsnitch-isca-") as tmp:
         isca = Path(tmp)
         (isca / "isca.json").write_text(json.dumps(SBOM_DE_ISCA), encoding="utf-8")
-        s = nucleo.rodar(comando_de_baixar(onde, isca), timeout=900)
+        s = baixar(onde, isca)
     faltam = [e for e in ECOSSISTEMAS if e not in carregou(s.err) or not arquivo(onde, e).is_file() or not arquivo(onde, e).stat().st_size]
     if s.expirou or faltam:
         linhas = [l.strip() for l in (s.err or "").splitlines() if l.strip()]

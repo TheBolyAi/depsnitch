@@ -1,0 +1,8 @@
+# A imagem so leva o que o depsnitch precisa para rodar. Tudo o mais fica de fora, e o que nao esta aqui nao entra.
+*
+!requirements.txt
+!depsnitch/
+!estrutura/
+**/__pycache__/
+**/bin/
+**/obj/
