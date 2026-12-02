@@ -1192,3 +1192,15 @@ Os golden e a fixture de arquitetura não mudam.
 ### `dotnet.solution` com arquivo de projeto na etapa de estrutura (2026-12-02, AB#10974)
 
 A etapa rodava `dotnet sln <arquivo> list`, que recusa um `.csproj`, e saía "sem prova de leitura". Agora lê esse projeto, como o alcance já dizia.
+
+### Construtor de record posicional fora da dívida (2026-12-02, AB#10975, ADR-0058)
+
+| o quê | antes | depois |
+|---|---|---|
+| construtor de record posicional com parâmetros acima do limiar | "método com parâmetros demais", de 1 h a 6 h cada | fora da dívida; o record sai em `recordsComMuitosCampos`, sem minutos |
+| `divida.constantes` | sem a chave | `construtorDeRecordPosicionalConta: false` (é a régua: ponto antigo do histórico vira "outra régua") |
+| aba Arquitetura | sem o cartão | cartão "Records com muitos campos", no fim de "Onde mexer" |
+
+Decisão do Daniel (opção A), a partir do uso num produto real: num módulo, 56 dos 86 itens e 72 das 154 horas de dívida eram construtores de record.
+Recalculado com os dados da mesma corrida: a razão de dívida desse módulo foi de 16,2% para 8,6% (nota C para B).
+A fixture de arquitetura e os golden não mudam: nenhum deles tem record posicional acima do limiar.

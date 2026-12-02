@@ -130,7 +130,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
 
     ciclos_ns = grafo.ciclos(_grafo_dos_ciclos(tipo_info, usa_dentro, ns_de))
     ciclos_tipo = grafo.ciclos(usa_dentro)
-    metodos = _metodos_acima_do_limiar(tipo_info, limiares)
+    metodos, records = _metodos_acima_do_limiar(tipo_info, limiares)
 
     return divida.calcular({
         "esquema": ESQUEMA,
@@ -152,6 +152,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
             "ligacoesEmExcecao": sum(r["ligacoesEmExcecao"] for r in regras),
             "metodos": sum(t["metodos"] for t in tipos),
             "metodosAcimaDoLimiar": sum(1 for m in metodos if not m["gerado"]),
+            "recordsComMuitosCampos": sum(1 for r in records if not r["gerado"]),
             "pontosDeSequencia": sum(t["pontosDeSequencia"] for t in tipos),
             "ciclosDeNamespace": len(ciclos_ns),
             "namespacesEmCiclo": sum(len(c) for c in ciclos_ns),
@@ -168,6 +169,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
         "metodos": metodos,
         "dependencias": {"assemblies": dep_assemblies, "namespaces": dep_namespaces, "camadas": dep_camadas},
         "ciclos": {"namespaces": ciclos_ns, "tipos": ciclos_tipo},
+        "recordsComMuitosCampos": records,
         "naoCobre": list(estrutura.get("naoCobre", [])),
         "avisos": list(estrutura.get("avisos", [])),
     }, dict(constantes_da_divida or {}))
@@ -301,7 +303,19 @@ def _camadas(declaradas: Mapping[str, Mapping], camada_de: Mapping[str, str | No
     return linhas, dependencias
 
 
-def _metodos_acima_do_limiar(tipo_info: dict[str, dict], limiares: Mapping[str, float]) -> list[dict]:
+def campos_do_record_posicional(tipo: dict) -> int | None:
+    """Quantos campos tem a lista de um record posicional (`record Pedido(Guid Id, string Nome)`), ou None se o tipo nao e um.
+
+    O compilador escreve um `Deconstruct` com um parametro por campo para todo record posicional, de classe ou de
+    struct, e so para ele. O `PrintMembers` confirma que e record: um `Deconstruct` escrito a mao nao vem marcado.
+    """
+    feitos_pelo_compilador = {m["nome"].split("(")[0]: m for m in tipo["metodos"] if m.get("sintetizado")}
+    if "PrintMembers" not in feitos_pelo_compilador or "Deconstruct" not in feitos_pelo_compilador:
+        return None
+    return feitos_pelo_compilador["Deconstruct"]["parametros"]
+
+
+def _metodos_acima_do_limiar(tipo_info: dict[str, dict], limiares: Mapping[str, float]) -> tuple[list[dict], list[dict]]:
     """Os metodos que passam de algum limiar da corrida, com os quatro numeros de cada um.
 
     So esses entram no `arquitetura.json`: os numeros de TODOS os metodos ja estao no `estrutura.json`, e um
@@ -309,15 +323,24 @@ def _metodos_acima_do_limiar(tipo_info: dict[str, dict], limiares: Mapping[str, 
     por ferramenta entra, com a marca, para quem quiser ver; o relatorio e a contagem do resumo o deixam de fora.
 
     Ordem: quem passa de mais limiares primeiro; depois a maior complexidade de fonte.
+
+    O construtor de um record posicional nao conta como "parametros demais" (ADR-0058): a lista de parametros dele e a
+    lista de campos do record, nao a assinatura de um metodo dificil de chamar. O record com campos acima do limiar sai
+    na segunda lista, sem divida. Se o mesmo construtor passa de outro limiar, continua na primeira por esse motivo.
     """
-    linhas = []
+    linhas, records = [], []
     for nome_do_tipo, t in tipo_info.items():
+        campos = campos_do_record_posicional(t)
         for m in t["metodos"]:
             if m["sintetizado"]:
                 continue
             fonte = m.get("complexidadeDeFonte")
             il = metricas.complexidade_il(m["desviosIl"])
             acima = metricas.acima_do_limiar(fonte, il, m["pontosDeSequencia"], m["parametros"], limiares)
+            if "parametros" in acima and m["especie"] == "construtor" and m["parametros"] == campos:
+                acima = [a for a in acima if a != "parametros"]
+                records.append({"tipo": nome_do_tipo, "assembly": t["assembly"], "arquivo": m["arquivo"] or t.get("arquivo"),
+                                "linha": m["linha"] or t.get("linha"), "campos": campos, "gerado": bool(t.get("gerado", False))})
             if acima:
                 linhas.append({
                     "tipo": nome_do_tipo,
@@ -333,7 +356,8 @@ def _metodos_acima_do_limiar(tipo_info: dict[str, dict], limiares: Mapping[str, 
                     "acima": acima,
                 })
     linhas.sort(key=lambda l: (-len(l["acima"]), -(l["complexidadeDeFonte"] or 0), -l["linhasLogicas"], l["tipo"], l["nome"]))
-    return linhas
+    records.sort(key=lambda r: (-r["campos"], r["tipo"]))
+    return linhas, records
 
 
 def _pacotes(tipo_info, usa_dentro, usa_fora, usado_por, grupo_de: dict[str, str], terceiro, limiar: float):

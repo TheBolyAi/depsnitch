@@ -152,6 +152,9 @@ def calcular(doc: dict, constantes: dict | None = None) -> dict:
         "razao": None if razao is None else round(razao, 4),
         "nota": nota_da_razao(razao),
         "porProblema": [{"problema": p, "itens": v["itens"], "minutos": round(v["minutos"])} for p, v in por_problema.items()],
-        "constantes": {**c, "minutosPorCiclo": MINUTOS_POR_CICLO, "minutosPorClasseBaseAlemDeDuas": MINUTOS_POR_CLASSE_BASE},
+        # `construtorDeRecordPosicionalConta`: desde a ADR-0058 ele nao conta como parametros demais. Fica escrito aqui
+        # porque isto e a regua: ponto do historico medido antes nao tem a chave, e sai marcado como "outra regua".
+        "constantes": {**c, "minutosPorCiclo": MINUTOS_POR_CICLO, "minutosPorClasseBaseAlemDeDuas": MINUTOS_POR_CLASSE_BASE,
+                       "construtorDeRecordPosicionalConta": False},
     }
     return doc

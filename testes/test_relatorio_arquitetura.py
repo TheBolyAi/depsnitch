@@ -639,3 +639,14 @@ def test_so_a_ficha_do_grafo_de_assemblies_abre_o_projeto():
     assert "data-arq-projeto='Fx.Nucleo' hidden>ver só este projeto</button>" in com and "data-arq-projeto" not in sem
     html = RA.secao(DOC)
     assert html.count("ver só este projeto") == com.count("ver só este projeto") > 0     # o grafo de namespaces nao ganha o botao
+
+
+# ------------------------------------------------------------------ records com muitos campos (ADR-0058)
+def test_o_cartao_dos_records_diz_que_nao_contam_na_divida_e_some_quando_nao_ha_nenhum():
+    from depsnitch import relatorio_arquitetura as RA2
+    doc = {"limiares": {}, "recordsComMuitosCampos": [
+        {"tipo": "Loja.Pedido", "assembly": "Loja", "arquivo": "src/Loja/Pedido.cs", "linha": 7, "campos": 9, "gerado": False},
+        {"tipo": "Loja.Gerado", "assembly": "Loja", "arquivo": None, "linha": None, "campos": 12, "gerado": True}]}
+    h = RA2.records_com_muitos_campos(doc)
+    assert "<b>1 record(s)</b>" in h and "Não contam na dívida técnica" in h and "src/Loja/Pedido.cs:7" in h and "Loja.Gerado" not in h
+    assert RA2.records_com_muitos_campos({"recordsComMuitosCampos": []}) == "" and RA2.records_com_muitos_campos({}) == ""

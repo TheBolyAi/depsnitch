@@ -527,6 +527,26 @@ def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15, limiares: 
             f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>método</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div></div>")
 
 
+def records_com_muitos_campos(doc: dict, quantos: int = 15) -> str:
+    """Os records posicionais com mais campos do que o limiar de parametros. Informacao: nao entram na divida (ADR-0058)."""
+    records = [r for r in doc.get("recordsComMuitosCampos") or [] if not r.get("gerado")]
+    if not records:
+        return ""
+    lim = {**metricas.LIMIARES_PADRAO, **(doc.get("limiares") or {})}
+    linhas = "".join(
+        f"<tr><td class='arq-nome' title='{_e(r['tipo'])}'>{_e(_curto(r['tipo'], 80)).replace('.', '.<wbr>')}"
+        + (f"<div class='det'>{_e(r['arquivo'])}:{r['linha']}</div>" if r.get("arquivo") else "") + "</td>"
+        f"<td class='num'>{_n(r['campos'])}</td></tr>" for r in records[:quantos])
+    resto = (f" Aparecem os {quantos} primeiros; a lista inteira está em <code>arquitetura.json</code>, campo <code>recordsComMuitosCampos</code>."
+             if len(records) > quantos else "")
+    return (f"<div class='cartao largo'><h3>Records com muitos campos</h3>"
+            f"<p class='cartao-sub'><b>{_n(len(records))} record(s)</b> declaram mais de {_lim(lim['parametros'])} campos na lista "
+            f"(<code>record Pedido(...)</code>). <b>Não contam na dívida técnica:</b> a lista de um record é a lista de campos dele, "
+            f"não a assinatura de um método difícil de chamar. Ficam aqui para quem quiser ver se algum pede para ser dividido.{resto}</p>"
+            f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>record</th><th class='num'>campos</th></tr></thead>"
+            f"<tbody>{linhas}</tbody></table></div></div>")
+
+
 def _corrigidas_html(regra: dict) -> str:
     """As ligacoes que estavam no commit base e nao estao mais: o que a branch consertou nesta regra."""
     corrigidas = regra.get("corrigidas") or []
@@ -1154,7 +1174,8 @@ def secao(doc: dict | None) -> str:
          + pontos_quentes_html(doc)
          + tipos_que_merecem_olhar(doc["tipos"], limiar_de_dependencias=limiares["dependenciasDoTipo"])
          + tipos_acima_do_limiar(doc["tipos"], limiares=limiares)
-         + metodos_que_merecem_olhar(doc.get("metodos", []), limiares=limiares)),
+         + metodos_que_merecem_olhar(doc.get("metodos", []), limiares=limiares)
+         + records_com_muitos_campos(doc)),
     ]
     presentes = [(sid, titulo, guia, corpo) for sid, titulo, guia, corpo in secoes if corpo.strip()]
     indice = "".join(f"<a href='#arq-{sid}' data-arq-ir='arq-{sid}'>{_e(titulo)}</a>" for sid, titulo, _, _ in presentes)

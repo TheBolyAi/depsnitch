@@ -525,6 +525,13 @@ Os três primeiros crescem com o tamanho do problema:
 
 Um método pode dever por dois motivos (grande e com parâmetros demais), e um tipo por três. As parcelas somam.
 
+**Record posicional não deve por parâmetros.** Num `record Pedido(Guid Id, string Cliente, ...)`, a lista entre parênteses é a lista de campos do record. O compilador transforma essa lista num construtor, e um record com oito campos pareceria um método com oito parâmetros. Não é o mesmo problema: ninguém erra a ordem dos argumentos de um record do jeito que erra a de um método. Por isso esse construtor fica fora da dívida.
+
+- **Onde aparecem:** no cartão **Records com muitos campos**, no fim da seção "Onde mexer", e no `arquitetura.json`, campo `recordsComMuitosCampos` (`tipo`, `campos`, `arquivo`, `linha`). É informação, sem minutos.
+- **O que continua devendo:** construtor grande de classe comum; um segundo construtor escrito à mão no record; qualquer método do record com parâmetros demais; e o próprio construtor do record, se ele passar de outro limiar (tamanho ou complexidade).
+- **Como o depsnitch sabe que é record posicional:** o compilador escreve um `Deconstruct` com um parâmetro por campo, e só nesse caso.
+- **No histórico:** a regra entrou em 02/12/2026. Ponto medido antes dela aparece marcado como "outra régua" na tendência, porque a dívida dele contava esses construtores.
+
 **2. O custo de reescrever** é o número de linhas lógicas do produto vezes 18 dias de trabalho por mil linhas, com dia de 8 horas. Mil linhas lógicas custam 144 horas.
 
 **3. A razão** é a dívida dividida pelo custo. **A nota** sai da tabela acima.

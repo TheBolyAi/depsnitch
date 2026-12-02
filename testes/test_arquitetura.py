@@ -849,3 +849,73 @@ def test_ligacao_que_sai_de_tipo_gerado_tambem_nao_fecha_ciclo():
         tipo("Loja.Api.Rotas", ["Loja.Dados.Cliente"]), tipo("Loja.Dados.Cliente"),
         tipo("Loja.Dados.ClienteGerado", ["Loja.Api.Rotas"], marca=True)]}]})
     assert doc["ciclos"]["namespaces"] == []
+
+
+# ------------------------------------------------------------------ construtor de record posicional (ADR-0058)
+def _metodo_do_record(nome, especie="metodo", parametros=0, sintetizado=False, linhas=1):
+    return {"nome": nome, "especie": especie, "estatico": False, "abstrato": False, "visibilidade": "public", "sintetizado": sintetizado,
+            "parametros": parametros, "instrucoes": 5, "desviosIl": 0, "complexidadeDeFonte": 1, "pontosDeSequencia": linhas,
+            "arquivo": "src/Loja/Pedido.cs", "linha": 7, "camposAcessados": [], "metodosChamados": []}
+
+
+def _tipo_com(nome, metodos):
+    return {"nome": nome, "namespace": nome.rsplit(".", 1)[0], "especie": "classe", "abstrato": False, "visibilidade": "public",
+            "arquivo": "src/Loja/Pedido.cs", "linha": 5, "campos": [], "metodos": metodos, "dependencias": [], "gerado": False}
+
+
+def _record(nome, campos, extra=()):
+    lista = ",".join(["System.String"] * campos)
+    return _tipo_com(nome, [_metodo_do_record(f".ctor({lista})", "construtor", campos),
+                            _metodo_do_record(f"Deconstruct({lista})", parametros=campos, sintetizado=True),
+                            _metodo_do_record("PrintMembers(System.Text.StringBuilder)", parametros=1, sintetizado=True),
+                            _metodo_do_record("<Clone>$()", sintetizado=True), *extra])
+
+
+def _doc_de(*tipos):
+    return analise.analisar({"esquema": analise.ESQUEMA_DA_ESTRUTURA, "assemblies": [{"nome": "Loja", "temPdb": True, "tipos": list(tipos)}]})
+
+
+def test_construtor_de_record_posicional_nao_e_metodo_com_parametros_demais():
+    doc = _doc_de(_record("Loja.Pedido", 9))
+    assert doc["metodos"] == [] and doc["resumo"]["metodosAcimaDoLimiar"] == 0
+    assert doc["recordsComMuitosCampos"] == [{"tipo": "Loja.Pedido", "assembly": "Loja", "arquivo": "src/Loja/Pedido.cs", "linha": 7,
+                                              "campos": 9, "gerado": False}]
+    assert doc["resumo"]["recordsComMuitosCampos"] == 1
+    por_problema = {p["problema"]: p for p in doc["divida"]["porProblema"]}
+    assert por_problema["metodoComParametrosDemais"] == {"problema": "metodoComParametrosDemais", "itens": 0, "minutos": 0}
+
+
+def test_record_com_poucos_campos_nao_aparece_em_lugar_nenhum():
+    doc = _doc_de(_record("Loja.Item", 3))
+    assert doc["metodos"] == [] and doc["recordsComMuitosCampos"] == []
+
+
+def test_classe_comum_com_construtor_grande_continua_devendo():
+    doc = _doc_de(_tipo_com("Loja.Servico", [_metodo_do_record(".ctor(" + ",".join(["System.String"] * 9) + ")", "construtor", 9)]))
+    assert [m["acima"] for m in doc["metodos"]] == [["parametros"]] and doc["recordsComMuitosCampos"] == []
+    assert doc["divida"]["porProblema"][1]["itens"] == 1
+
+
+def test_no_record_so_o_construtor_da_lista_e_poupado_o_outro_construtor_e_os_metodos_nao():
+    outro = _metodo_do_record(".ctor(" + ",".join(["System.Int32"] * 7) + ")", "construtor", 7)
+    metodo = _metodo_do_record("Calcular(" + ",".join(["System.Int32"] * 8) + ")", parametros=8)
+    doc = _doc_de(_record("Loja.Pedido", 9, extra=[outro, metodo]))
+    assert sorted((m["nome"].split("(")[0], m["parametros"]) for m in doc["metodos"]) == [(".ctor", 7), ("Calcular", 8)]
+    assert [r["campos"] for r in doc["recordsComMuitosCampos"]] == [9]
+
+
+def test_construtor_de_record_que_passa_de_outro_limiar_continua_na_lista_por_esse_motivo():
+    t = _record("Loja.Pedido", 9)
+    t["metodos"][0]["pontosDeSequencia"] = 200
+    doc = _doc_de(t)
+    assert [m["acima"] for m in doc["metodos"]] == [["linhasLogicas"]] and len(doc["recordsComMuitosCampos"]) == 1
+
+
+def test_deconstruct_escrito_a_mao_nao_faz_de_uma_classe_um_record():
+    lista = ",".join(["System.String"] * 9)
+    doc = _doc_de(_tipo_com("Loja.Par", [_metodo_do_record(f".ctor({lista})", "construtor", 9), _metodo_do_record(f"Deconstruct({lista})", parametros=9)]))
+    assert doc["recordsComMuitosCampos"] == [] and len(doc["metodos"]) == 2
+
+
+def test_a_regua_diz_que_o_construtor_de_record_nao_conta():
+    assert _doc_de(_record("Loja.Pedido", 9))["divida"]["constantes"]["construtorDeRecordPosicionalConta"] is False

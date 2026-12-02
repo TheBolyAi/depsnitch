@@ -107,7 +107,8 @@ def test_documento_soma_as_parcelas_e_da_a_nota():
     assert [m["dividaMinutos"] for m in doc["metodos"]] == [26.5, 230.0, 0.0]          # o gerado nao deve nada
     assert [t["dividaMinutos"] for t in doc["tipos"]] == [31.1, 72.0, 0.0, 0.0]
     assert d["constantes"] == {"diasPorMilLinhas": 18, "horasPorDia": 8, "minutosPorLigacaoProibida": 30,
-                               "minutosPorTipoComDependenciasDemais": 60, "minutosPorCiclo": 120, "minutosPorClasseBaseAlemDeDuas": 3}
+                               "minutosPorTipoComDependenciasDemais": 60, "minutosPorCiclo": 120, "minutosPorClasseBaseAlemDeDuas": 3,
+                               "construtorDeRecordPosicionalConta": False}       # ADR-0058
 
 
 def test_as_parcelas_dos_itens_somam_a_divida_dos_metodos_e_dos_tipos():
