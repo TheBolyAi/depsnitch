@@ -128,7 +128,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
         raise ValueError(f"regra de dependencia proibida cita camada nao declarada: {', '.join(fora)}")
     regras = regua_de_camadas.conferir(proibido, camada_de, usa_dentro, tipo_info)
 
-    ciclos_ns = grafo.ciclos(grafo_ns)
+    ciclos_ns = grafo.ciclos(_grafo_dos_ciclos(tipo_info, usa_dentro, ns_de))
     ciclos_tipo = grafo.ciclos(usa_dentro)
     metodos = _metodos_acima_do_limiar(tipo_info, limiares)
 
@@ -171,6 +171,25 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
         "naoCobre": list(estrutura.get("naoCobre", [])),
         "avisos": list(estrutura.get("avisos", [])),
     }, dict(constantes_da_divida or {}))
+
+
+def _grafo_dos_ciclos(tipo_info: dict[str, dict], usa_dentro: dict[str, set[str]], ns_de: dict[str, str]) -> dict[str, set[str]]:
+    """O grafo entre namespaces que serve para achar ciclo: so as ligacoes entre tipos que alguem escreveu.
+
+    Ligacao em que um dos lados e tipo gerado fica de fora (AB#10973). O compilador poe os tipos que ele cria
+    (`<PrivateImplementationDetails>`, `<>z__ReadOnly...`) sem namespace, que e onde tambem mora o `Program` de nivel
+    superior. O `Program` usa todo mundo; basta um tipo do dominio "usar" um desses gerados (uma lista literal faz
+    isso) para a volta fechar, e o produto inteiro aparecer num ciclo que ninguem escreveu. A regua de camadas ja
+    ignora a ligacao que sai de tipo gerado, pelo mesmo motivo. As metricas de namespace continuam com todas.
+    """
+    g: dict[str, set[str]] = {n: set() for n in set(ns_de.values())}
+    for origem, destinos in usa_dentro.items():
+        if tipo_info[origem].get("gerado"):
+            continue
+        for destino in destinos:
+            if not tipo_info[destino].get("gerado") and ns_de[destino] != ns_de[origem]:
+                g[ns_de[origem]].add(ns_de[destino])
+    return g
 
 
 def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fora: set, nivel, rank: float,

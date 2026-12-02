@@ -30,6 +30,10 @@ PROJETO_DO_EXTRATOR = Path(__file__).resolve().parent.parent / "estrutura" / "De
 _RESUMO = re.compile(r"^depsnitch-estrutura: (\d+) assemblies, (\d+) tipos, (\d+) dependencias, (\d+) avisos\s*$", re.MULTILINE)
 
 
+def e_arquivo_de_projeto(caminho: Path) -> bool:
+    return caminho.suffix.lower() in (".csproj", ".vbproj", ".fsproj")
+
+
 def projetos_da_solution(saida_do_sln_list: str) -> list[str]:
     """Caminhos de projeto na saida de `dotnet sln list`. O cabecalho muda com o idioma; os caminhos nao."""
     return [l.strip() for l in saida_do_sln_list.splitlines() if l.strip().lower().endswith((".csproj", ".vbproj", ".fsproj"))]
@@ -140,12 +144,17 @@ def ler_produto(alvo: Path, perfil: dict, arq_estrutura: Path) -> Leitura:
         return falhou(falta)
 
     # 2. onde esta a DLL de cada projeto
-    lista = nucleo.rodar(["dotnet", "sln", str(solution), "list"], cwd=alvo, timeout=120)
-    r.gasto += lista.duracao_s
-    projetos = projetos_da_solution(lista.out) if lista.codigo == 0 else []
+    if e_arquivo_de_projeto(solution):
+        # `dotnet.solution` pode ser um arquivo de projeto (o alcance ja trata assim): e um projeto so, e o
+        # `dotnet sln` responde "Invalid solution" para ele (AB#10974).
+        projetos = [solution.name]
+    else:
+        lista = nucleo.rodar(["dotnet", "sln", str(solution), "list"], cwd=alvo, timeout=120)
+        r.gasto += lista.duracao_s
+        projetos = projetos_da_solution(lista.out) if lista.codigo == 0 else []
+        if not projetos:
+            return falhou(f"sem prova de leitura: 'dotnet sln list' nao devolveu nenhum projeto (rc={lista.codigo})")
     r.projetos = len(projetos)
-    if not projetos:
-        return falhou(f"sem prova de leitura: 'dotnet sln list' nao devolveu nenhum projeto (rc={lista.codigo})")
     dlls = []
     for rel in projetos:
         caminho = (solution.parent / rel.replace("\\", "/")).resolve()

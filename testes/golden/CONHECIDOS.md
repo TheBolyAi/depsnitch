@@ -1178,3 +1178,17 @@ nenhum número muda.
 Decisão do Daniel (opção A): o acento entra só na tela. O `envelope.json` e o terminal continuam com os valores sem acento.
 Os golden leem o veredito do HTML, por isso o bloco `gates` deles mudou; nenhum outro bloco mudou.
 
+### Ciclo de namespace falso por tipo gerado (2026-12-02, AB#10973)
+
+| o quê | antes | depois |
+|---|---|---|
+| procura de ciclo entre namespaces | todas as ligações entre tipos | sem a ligação em que um dos lados é tipo gerado |
+
+Achado num produto real: o `Program` sem namespace e os tipos que o compilador cria ficavam no mesmo namespace vazio e fechavam um ciclo
+com quase todo o produto (21 de 26 namespaces num módulo, 9 de 11 em outro). Recalculado com os dados da mesma corrida: 3 ciclos de 2
+e 1 ciclo de 2. A dívida técnica conta cada ciclo: onde um ciclo grande virou três pequenos, a dívida dos ciclos subiu.
+Os golden e a fixture de arquitetura não mudam.
+
+### `dotnet.solution` com arquivo de projeto na etapa de estrutura (2026-12-02, AB#10974)
+
+A etapa rodava `dotnet sln <arquivo> list`, que recusa um `.csproj`, e saía "sem prova de leitura". Agora lê esse projeto, como o alcance já dizia.

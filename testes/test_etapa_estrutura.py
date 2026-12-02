@@ -150,3 +150,30 @@ def test_regra_com_todas_as_ligacoes_em_excecao_nao_vira_achado():
     doc = analise.analisar(ESTRUTURA, camadas=camadas, proibido=[{"de": "servicos", "para": "dominio", "exceto": exceto}])
     assert doc["regrasDeCamada"][0]["violacoes"] == 0 and doc["regrasDeCamada"][0]["ligacoesEmExcecao"] > 0
     assert not [a for a in E.achados_da_analise(doc) if a.regra == "dependencia-proibida"]
+
+
+# ------------------------------------------------------------------ dotnet.solution com arquivo de projeto (AB#10974)
+def test_solution_que_e_um_arquivo_de_projeto_e_lida_como_um_projeto_so_sem_chamar_o_dotnet_sln(monkeypatch, tmp_path):
+    projeto = tmp_path / "src" / "Loja" / "Loja.csproj"
+    projeto.parent.mkdir(parents=True)
+    projeto.write_text("<Project />", encoding="utf-8")
+    dll = tmp_path / "Loja.dll"
+    dll.write_bytes(b"x")
+    rodados = []
+
+    def fake(cmd, cwd=None, timeout=0):
+        rodados.append(cmd[:3])
+        assert cmd[:2] != ["dotnet", "sln"], "arquivo de projeto nao passa pelo dotnet sln"
+        return Saida(0, "", "", 0.1)
+    monkeypatch.setattr(E.nucleo, "rodar", fake)
+    monkeypatch.setattr(E, "prova_roslyn", lambda codigo, out, alvo: "")          # o build "passou": o que se testa vem depois
+    vistos = []
+    monkeypatch.setattr(E, "_propriedades_do_projeto", lambda caminho, alvo: (vistos.append(caminho) or {"TargetPath": str(dll)}, 0.0))
+    monkeypatch.setattr(E, "compilar_extrator", lambda: (None, "parei aqui de proposito", 0.0))
+    r = E.ler_produto(tmp_path, {"dotnet": {"solution": "src/Loja/Loja.csproj"}}, tmp_path / "estrutura.json")
+    assert vistos == [projeto.resolve()] and r.projetos == 1 and "parei aqui de proposito" in r.motivo
+
+
+def test_so_arquivo_de_projeto_do_dotnet_conta_como_projeto():
+    assert E.e_arquivo_de_projeto(Path("a/Loja.csproj")) and E.e_arquivo_de_projeto(Path("Loja.FSPROJ"))
+    assert not E.e_arquivo_de_projeto(Path("Loja.sln")) and not E.e_arquivo_de_projeto(Path("Loja.slnx"))

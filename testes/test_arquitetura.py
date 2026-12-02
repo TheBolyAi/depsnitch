@@ -810,3 +810,42 @@ def test_excecao_na_fixture_tira_do_resultado_so_as_ligacoes_daquele_tipo():
 def test_sem_excecao_o_resumo_traz_os_campos_zerados():
     r = DOC["resumo"]
     assert (r["excecoesDeCamada"], r["excecoesSemUso"], r["ligacoesEmExcecao"]) == (0, 0, 0)
+
+
+# ------------------------------------------------------------------ ciclo falso por tipo gerado (AB#10973)
+def _estrutura_com_program_e_gerado(gerado: bool) -> dict:
+    """Um `Program` sem namespace que usa o dominio, e um tipo do dominio que usa um tipo sem namespace."""
+    def tipo(nome, usa=(), marca=False):
+        return {"nome": nome, "namespace": nome.rsplit(".", 1)[0] if "." in nome else "", "especie": "classe", "abstrato": False,
+                "visibilidade": "public", "arquivo": None, "linha": None, "campos": [], "metodos": [], "gerado": marca,
+                "dependencias": [{"tipo": t, "assembly": "Loja", "origens": {"corpo": 1}} for t in usa]}
+
+    return {"esquema": analise.ESQUEMA_DA_ESTRUTURA, "assemblies": [{"nome": "Loja", "temPdb": True, "tipos": [
+        tipo("Program", ["Loja.Dominio.Pedido", "Loja.Api.Rotas"]),
+        tipo("Loja.Api.Rotas", ["Loja.Dominio.Pedido"]),
+        tipo("Loja.Dominio.Pedido", ["<PrivateImplementationDetails>+__StaticArrayInitTypeSize=12"]),
+        tipo("<PrivateImplementationDetails>+__StaticArrayInitTypeSize=12", marca=gerado)]}]}
+
+
+def test_tipo_gerado_no_namespace_vazio_nao_fecha_ciclo_com_o_program():
+    doc = analise.analisar(_estrutura_com_program_e_gerado(gerado=True))
+    assert doc["ciclos"]["namespaces"] == [] and doc["resumo"]["ciclosDeNamespace"] == 0 and doc["resumo"]["namespacesEmCiclo"] == 0
+    # a ligacao continua no modelo e nas metricas: so o grafo dos ciclos a ignora
+    assert ("Loja.Dominio", "") in {(d["de"], d["para"]) for d in doc["dependencias"]["namespaces"]}
+
+
+def test_o_mesmo_desenho_com_tipo_escrito_a_mao_e_ciclo_de_verdade():
+    doc = analise.analisar(_estrutura_com_program_e_gerado(gerado=False))
+    assert doc["ciclos"]["namespaces"] == [["", "Loja.Api", "Loja.Dominio"]]      # o Program usa a Api, que usa o dominio, que volta
+
+
+def test_ligacao_que_sai_de_tipo_gerado_tambem_nao_fecha_ciclo():
+    def tipo(nome, usa=(), marca=False):
+        return {"nome": nome, "namespace": nome.rsplit(".", 1)[0], "especie": "classe", "abstrato": False, "visibilidade": "public",
+                "arquivo": None, "linha": None, "campos": [], "metodos": [], "gerado": marca,
+                "dependencias": [{"tipo": t, "assembly": "Loja", "origens": {"corpo": 1}} for t in usa]}
+
+    doc = analise.analisar({"esquema": analise.ESQUEMA_DA_ESTRUTURA, "assemblies": [{"nome": "Loja", "temPdb": True, "tipos": [
+        tipo("Loja.Api.Rotas", ["Loja.Dados.Cliente"]), tipo("Loja.Dados.Cliente"),
+        tipo("Loja.Dados.ClienteGerado", ["Loja.Api.Rotas"], marca=True)]}]})
+    assert doc["ciclos"]["namespaces"] == []

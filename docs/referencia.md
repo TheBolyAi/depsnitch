@@ -155,6 +155,7 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 - pôr regra de C# (`p/csharp` ou qualquer nome com `csharp`) em `sast.regras`: a etapa sai **falhou** sem rodar. O semgrep gratuito não lê C# 12 ou mais novo (ADR-0015); o C# é da etapa `sast-dotnet`;
 - esquecer um projeto de teste em `test_projects`: o G1 fica NÃO EXECUTADO ("Projeto de teste fora do perfil");
 - apontar `solution` para um `.csproj` só: build, Roslyn e SBOM cobrem só aquele projeto;
+  A etapa `estrutura` também lê só esse projeto: os projetos que ele referencia não entram nas métricas de arquitetura;
 - estranhar a primeira corrida de uma branch mais lenta: a etapa `estrutura` lê também o commit base, uma vez, e guarda em cache (`docs/arquitetura.md`, "Linha de base");
 - declarar em `arquitetura.camadas` uma camada que não pega tipo nenhum (nome digitado errado), ou duas camadas que pegam o mesmo tipo: a etapa `estrutura` sai **falhou** e diz qual. Correção de cada caso: `docs/camadas.md`, "Deu erro";
 - errar o nome de um limiar em `arquitetura.limiares` (por exemplo `complexidade`): o perfil é inválido (código 3). O depsnitch não ignora limiar que não conhece. Como usar: `docs/arquitetura.md`, "Trocar os limiares".

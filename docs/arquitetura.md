@@ -376,6 +376,8 @@ Cada regra quebrada vira um achado de severidade média (`dependencia-proibida`)
 
 Ciclo entre **tipos** de um mesmo namespace é comum e muitas vezes aceitável (entidades com navegação nos dois sentidos). Ciclo entre **namespaces** é o que cobra o preço: é ele que vira aviso no relatório.
 
+**Tipo gerado não fecha ciclo entre namespaces.** O compilador cria tipos por conta própria (por exemplo, para guardar uma lista escrita direto no código) e os põe sem namespace, o mesmo lugar do `Program` de um executável. Como o `Program` usa quase tudo, bastava uma classe do domínio "usar" um desses tipos para o produto inteiro aparecer num ciclo que ninguém escreveu. Por isso, na procura de ciclo entre namespaces, a ligação em que um dos lados é tipo gerado (pelo compilador ou por ferramenta) não conta. Ela continua no `arquitetura.json` e nas métricas do namespace.
+
 ### Limiar: o que a sua branch mudou
 
 Num produto que já existe, dezenas de métodos passam de algum limiar. Ninguém vai refatorar todos antes do próximo merge. O que dá para garantir é que **nenhum método ou tipo novo passe**, e ver quando um que já passava piora.
