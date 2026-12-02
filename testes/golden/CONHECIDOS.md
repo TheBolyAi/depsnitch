@@ -1145,3 +1145,11 @@ O schema `envelope-1.4.0.schema.json` foi alterado no mesmo dia em que nasceu, a
 | cartão do painel | nota e motivo | mais uma linha: melhorou, piorou ou igual, contra o último ponto do histórico que tem as notas |
 
 Sem histórico, ou com histórico antigo, o painel sai como antes, com uma frase dizendo como registrar.
+
+### Mapa de calor do código (2026-12-02, AB#10955)
+
+| o quê | antes | depois |
+|---|---|---|
+| seção "Onde mexer" da aba Arquitetura | só tabelas | antes delas, o mapa de calor: um retângulo por tipo, área pelo tamanho, cor pela métrica escolhida |
+
+Nenhum arquivo da corrida muda. O extrator dos golden não lê o mapa.

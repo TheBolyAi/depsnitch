@@ -18,7 +18,7 @@ import html
 import math
 import re
 
-from . import gates, relatorio_mapa
+from . import gates, relatorio_calor, relatorio_mapa
 from .arquitetura import divida, grafo, metricas
 
 LIMITE_DO_GRAFO = 30      # acima disto o grafo de namespaces vira novelo; a matriz e a vista que escala
@@ -1111,7 +1111,8 @@ def secao(doc: dict | None) -> str:
 <div class='cartao largo'><h3>Grafo de dependência</h3>{grafo_html}</div>
 <div class='cartao largo'><h3>Ciclos</h3>{ciclos_html(doc)}</div>"""),
         ("onde", "Onde mexer", "Os tipos e os métodos que mais pedem atenção. Quem passou de um limiar nesta branch vem primeiro.",
-         tipos_que_merecem_olhar(doc["tipos"], limiar_de_dependencias=limiares["dependenciasDoTipo"])
+         relatorio_calor.html_do_calor(doc)
+         + tipos_que_merecem_olhar(doc["tipos"], limiar_de_dependencias=limiares["dependenciasDoTipo"])
          + tipos_acima_do_limiar(doc["tipos"], limiares=limiares)
          + metodos_que_merecem_olhar(doc.get("metodos", []), limiares=limiares)),
     ]
@@ -1266,7 +1267,7 @@ padding:12px 16px;margin-top:12px}
 @media (max-width:900px){.arq-duas{grid-template-columns:1fr}.arq-indice{position:static}}
 @media (max-width:700px){.arq-parte .rk-trilho{display:none}.arq-parte{min-width:0}.arq-parte-in{grid-template-columns:1fr}.arq-nums{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}.arq-heroi b{font-size:2.1rem}}
 @media print{.arq-indice{display:none}.arq-dsm-caixa{max-height:none}}
-""" + relatorio_mapa.CSS
+""" + relatorio_mapa.CSS + relatorio_calor.CSS
 
 # O indice da aba rola ate a secao sem mexer no endereco (que e da aba). E o destaque das ligacoes de um bloco do
 # grafo, no mouse e no teclado. Sem script, o indice sao links comuns e o grafo continua legivel.
@@ -1329,4 +1330,4 @@ document.addEventListener('click',function(ev){
   });
 });
 })();
-""" + relatorio_mapa.JS
+""" + relatorio_mapa.JS + relatorio_calor.JS

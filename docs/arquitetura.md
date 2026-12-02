@@ -129,6 +129,39 @@ Ligação entre dois projetos do mesmo ciclo nunca é tratada como atalho: o cic
 
 Os desenhos são SVG dentro do próprio arquivo: abrem sem internet e acompanham o tema claro ou escuro.
 
+### O mapa de calor do código
+
+**Para que serve.** Ver, de relance, onde o problema se concentra. Fica no começo da seção **Onde mexer**.
+
+**Como ler.** Cada retângulo é um tipo (classe, struct...).
+
+| no desenho | quer dizer |
+|---|---|
+| **área** | o tamanho do tipo, em linhas lógicas |
+| **cor** | a métrica escolhida em "Cor por": quanto mais escuro, pior |
+| moldura fina | um namespace |
+| moldura grossa, com nome | um assembly |
+| hachurado | a corrida não tem aquele número para o tipo (não é zero) |
+
+Retângulo **grande e escuro** é muito código com muito problema: comece por ele. Pequeno e escuro é problema concentrado em pouco código, mais barato de resolver.
+
+**As quatro cores.** Escolha em "Cor por":
+
+| métrica | a escala |
+|---|---|
+| dívida técnica | tempo de trabalho: menos de 30 min, até 2 h, até 1 dia, até 3 dias, mais de 3 dias |
+| complexidade do método mais complexo | em relação ao limiar: até a metade, até o limiar, até 1,5 vez, até 2 vezes, mais de 2 vezes |
+| tipos de que depende | o mesmo, com o limiar de dependências do tipo |
+| falta de coesão (LCOM) | o mesmo, com o limiar de LCOM |
+
+Os limiares são os da corrida: se o `.prumo.yml` trocou algum, a escala acompanha. A legenda ao lado do seletor mostra as faixas com o número.
+
+**Como usar.** Passe o mouse num retângulo para ver o tipo e os números. Clique para fixar o nome embaixo do desenho; clique de novo para soltar.
+
+**O que não aparece.** Tipo sem linha de código (interface, enum) não tem área para desenhar, e tipo gerado por ferramenta fica de fora; uma linha embaixo do mapa diz quantos são. Todos continuam nas tabelas da mesma seção.
+
+Sem JavaScript o mapa não aparece, e as tabelas logo abaixo trazem os mesmos tipos.
+
 ### Ver um projeto só
 
 **Para que serve.** A aba abre com os números do produto inteiro. Quem cuida de um projeto (um `.csproj`) quer saber só do dele: quanto ele deve, por onde começar, quem ele usa e quem o usa.
@@ -728,6 +761,7 @@ Está escrito também no `naoCobre` de cada `arquitetura.json`.
 
 - Tendência: `prumo/historico.py` (o ponto, ler e registrar o arquivo), `__main__.registrar_no_historico` (a opção `--historico`) e `relatorio_arquitetura.tendencia_html`. Decisão: ADR-0028.
 - Dívida: `prumo/arquitetura/divida.py` (as fórmulas, cada uma com a regra do NDepend de onde veio) e `relatorio_arquitetura.divida_html`. Decisão: ADR-0027.
+- Mapa de calor: `prumo/relatorio_calor.py`. A conta dos retângulos é o `PrumoCalor` (JavaScript puro), testado pelo Node em `testes/test_relatorio_calor.py`. Decisão: ADR-0055.
 - Mapa de dependência: `prumo/relatorio_mapa.py`. O Python prepara o dado (`dados`) e a moldura; a conta do desenho é o `PrumoMapa` (JavaScript puro, sem página), testado pelo Node em `testes/test_relatorio_mapa.py` (sem Node, esses testes são pulados). Decisão: ADR-0046.
 - Linha de base: `prumo/linha_de_base.py` (qual é o commit base, chave e pasta do cache) e `prumo/etapa_estrutura.py` (`ler_produto`, `estrutura_da_base`). Decisões: ADR-0005 e ADR-0022.
 
