@@ -29,8 +29,39 @@ def _s(n: int, um: str, muitos: str) -> str:
     return f"{_n(n)} {um if n == 1 else muitos}"
 
 
+IDS = {"Segurança": "seguranca", "Dependências": "dependencias", "Testes": "testes", "Arquitetura": "arquitetura",
+       "Higiene do repositório": "higiene"}
+
+
 def _assunto(nome: str, aba: str, nota: str | None, motivo: str, base: str = "") -> dict:
-    return {"assunto": nome, "aba": aba, "nota": nota, "motivo": motivo, "base": base}
+    return {"id": IDS[nome], "assunto": nome, "aba": aba, "nota": nota, "motivo": motivo, "base": base}
+
+
+def para_o_envelope(itens: list[dict]) -> list[dict]:
+    """As notas no formato do envelope (campo `notas`, 1.4.0). A aba e detalhe da tela e nao vai."""
+    return [{"assunto": i["id"], "nome": i["assunto"], "nota": i["nota"], "motivo": i["motivo"], **({"base": i["base"]} if i["base"] else {})}
+            for i in itens]
+
+
+def do_envelope(notas_do_envelope: list[dict] | None, categorias: set[str]) -> list[dict] | None:
+    """As notas lidas de um envelope, de volta para a tela. None quando o envelope nao as traz (corrida antiga).
+
+    `categorias` sao as abas que o relatorio tem: o cartao so aponta para aba que existe.
+    """
+    if not isinstance(notas_do_envelope, list) or not notas_do_envelope:
+        return None
+    itens = []
+    for n in notas_do_envelope:
+        ident = n.get("assunto")
+        if ident == "seguranca":
+            # segredo manda para a aba de segredos; achado de codigo, para a de codigo
+            aba = "sast" if n.get("nota") in ("B", "C", "D") else "segredos"
+            aba = aba if aba in categorias else ("sast" if "sast" in categorias else "segredos" if "segredos" in categorias else "")
+        else:
+            aba = ident if ident in categorias else ""
+        itens.append({"id": ident, "assunto": n.get("nome") or ident, "aba": aba, "nota": n.get("nota"),
+                      "motivo": n.get("motivo") or "", "base": n.get("base") or ""})
+    return itens
 
 
 def _etapas(resultados: list[Resultado], categorias: tuple[str, ...]) -> tuple[list[Resultado], str]:
@@ -149,9 +180,14 @@ REGUA = (
 )
 
 
-def secao(resultados: list[Resultado], arquitetura: dict | None = None, testes: dict | None = None) -> str:
-    """O painel. Vazio quando nenhum assunto tem nota (corrida que nao rodou nada disto)."""
-    itens = notas(resultados, arquitetura, testes)
+def secao(resultados: list[Resultado], arquitetura: dict | None = None, testes: dict | None = None,
+          prontas: list[dict] | None = None) -> str:
+    """O painel. Vazio quando nenhum assunto tem nota (corrida que nao rodou nada disto).
+
+    `prontas` sao as notas ja calculadas, lidas do envelope (`do_envelope`): com elas a tela mostra exatamente o que
+    o JSON diz, sem refazer a conta. Sem elas (corrida guardada antes de o envelope ter o campo), a conta e feita aqui.
+    """
+    itens = prontas if prontas is not None else notas(resultados, arquitetura, testes)
     if not any(i["nota"] for i in itens):
         return ""
 

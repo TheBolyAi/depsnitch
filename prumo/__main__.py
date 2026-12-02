@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import (bases, brutos, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base, modulo, relatorio_testes,
+from . import (bases, brutos, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base, modulo, relatorio_painel, relatorio_testes,
                proveniencia, relatorio, relatorio_do_envelope)
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel,
                      permitir_no_ambiente, repositorio_local)
@@ -259,7 +259,8 @@ def cmd_executar(args) -> int:
         envelope.Corrida(saida_artefatos.name, c.rotulo, c.repo, c.ref, commit, comecou_em,
                          datetime.now().astimezone(), duracao, clone_s, alvo),
         list(zip(feitas, resultados)), veredito, versoes, envelope.artefatos_da_pasta(saida_artefatos),
-        relatorio_testes.do_envelope(resumo_dos_testes))
+        relatorio_testes.do_envelope(resumo_dos_testes),
+        relatorio_painel.para_o_envelope(relatorio_painel.notas(resultados, _arquitetura_da_corrida(resultados), resumo_dos_testes)))
     relatorio_do_envelope.gerar(da_corrida, destino, _arquitetura_da_corrida(resultados), resumo_dos_testes,
                                 relatorio_do_envelope.sbom_da_pasta(saida_artefatos))
     codigo = veredito.codigo

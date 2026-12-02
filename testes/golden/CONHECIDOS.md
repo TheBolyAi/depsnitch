@@ -1127,3 +1127,12 @@ Nenhum achado muda. Cenário com achado de dependência ganha o cartão: diferen
 | topo da Visão geral | os cinco números por severidade | antes deles, o cartão "Como está o projeto": uma nota de A a E por assunto, com o motivo |
 
 A nota é só leitura: nenhum gate, veredito ou achado muda. O extrator dos golden não lê o painel.
+
+### Nota por assunto no envelope (2026-12-01, AB#10952)
+
+| o quê | antes | depois |
+|---|---|---|
+| `envelope.json` | a nota do painel só existia no HTML | campo `notas` na raiz (formato 1.4.0) |
+| painel do relatório | calculava a nota ao desenhar | mostra a nota que está no envelope; sem o campo, calcula |
+
+O schema `envelope-1.4.0.schema.json` foi alterado no mesmo dia em que nasceu, antes de qualquer corrida real gravar um 1.4.0: ganhou `notas`.

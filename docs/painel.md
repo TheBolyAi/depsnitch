@@ -48,6 +48,8 @@ Nota em cima de etapa que não leu o código enganaria: "A em Segurança" com a 
 
 **Dá para trocar a régua?** Hoje não: é a mesma para todos os repositórios, para as notas serem comparáveis. Se a régua não servir ao seu caso, leve para a Arquitetura.
 
+**A nota está no `envelope.json`?** Está, no campo `notas`: ver [`envelope.md`](envelope.md). É de lá que o relatório lê.
+
 **Corrida antiga refeita tem o painel?** Tem, com o que a pasta da corrida guardou. Sem o `junit.xml`, Testes sai D ("nenhum teste executado para contar") se a etapa rodou; refaça a corrida para ter o número certo.
 
 ## Para quem mantém o prumo

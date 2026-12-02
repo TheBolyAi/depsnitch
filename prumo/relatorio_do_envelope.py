@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
-from . import gates, relatorio, relatorio_sbom, relatorio_testes
+from . import gates, relatorio, relatorio_painel, relatorio_sbom, relatorio_testes
 from .nucleo import Achado, Alcance, Estado, Resultado, Severidade
 
 SEM_REGRA = "sem-regra"
@@ -131,7 +131,8 @@ def gerar(envelope: dict, destino: Path, arquitetura: dict | None = None, testes
     if testes is None and (envelope.get("testes") or {}).get("projetos"):
         testes = {"projetos": envelope["testes"]["projetos"], "lentos": [], "pulados": []}
     return relatorio.gerar(l.perfil, l.ref, l.commit, l.resultados, destino, l.duracao_s, veredito=l.veredito,
-                           repo=l.repositorio, proveniencia=l.versoes or None, arquitetura=arquitetura, testes=testes, sbom=sbom)
+                           repo=l.repositorio, proveniencia=l.versoes or None, arquitetura=arquitetura, testes=testes, sbom=sbom,
+                           notas=relatorio_painel.do_envelope(envelope.get("notas"), {r.categoria for r in l.resultados}))
 
 
 ARQUIVO_DOS_TESTES = "junit.xml"

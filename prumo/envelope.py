@@ -384,10 +384,11 @@ def artefatos_da_pasta(pasta: Path | None) -> list[str]:
 
 def montar(corrida: Corrida, etapas: list[tuple[str, Resultado]], veredito: gates.Veredito,
            proveniencia: list[tuple[str, str]] | None = None, artefatos: list[str] | None = None,
-           testes: dict | None = None) -> dict:
+           testes: dict | None = None, notas: list[dict] | None = None) -> dict:
     """Monta o envelope. Nao valida nem grava: ver `validar` e `gravar`.
 
     `testes` e o bloco dos testes ja no formato do schema (`relatorio_testes.do_envelope`), ou None.
+    `notas` sao as notas por assunto, ja no formato do schema (`relatorio_painel.para_o_envelope`); None = o campo nao sai.
     """
     limpa = Limpador(corrida.clone)
     itens = [(nome, limpa.texto(versao)) for nome, versao in (proveniencia or [])]
@@ -431,6 +432,8 @@ def montar(corrida: Corrida, etapas: list[tuple[str, Resultado]], veredito: gate
         "achados": {"version": "2.1.0", "runs": runs},
         "artefatos": [{"arquivo": nome} for nome in (artefatos or [])],
         "versoes": [{"nome": nome, "versao": versao} for nome, versao in itens],
+        **({"notas": [{**n, "motivo": limpa.texto(n["motivo"]), **({"base": limpa.texto(n["base"])} if n.get("base") else {})}
+                      for n in notas]} if notas is not None else {}),
     }
 
 

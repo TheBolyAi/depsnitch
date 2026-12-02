@@ -143,3 +143,72 @@ def test_no_relatorio_o_painel_abre_a_visao_geral_e_so_ela(tmp_path):
     geral = html.split("id='aba-geral'")[1].split("</section>")[0]
     assert html.count("cartao largo pnx") == 1 and geral.index("cartao largo pnx") < geral.index("class='tiles'")
     assert ".pn-grade" in html
+
+
+# ------------------------------------------------------------------ a nota no envelope (AB#10952, ADR-0053)
+def _envelope_com_notas(resultados, arquitetura=None, testes=None) -> dict:
+    from prumo import envelope as E
+    from testes.test_envelope import VEREDITO, _corrida
+    etapa = {"segredos": "segredos", "sast": "sast-dotnet", "dependencias": "dependencias", "testes": "testes", "arquitetura": "estrutura"}
+    return E.montar(_corrida(), [(etapa[r.categoria], r) for r in resultados], VEREDITO, [],
+                    notas=P.para_o_envelope(P.notas(resultados, arquitetura, testes)))
+
+
+def test_o_envelope_leva_a_nota_de_cada_assunto_e_passa_no_schema():
+    from prumo import envelope as E
+    rs = [_r("gitleaks", "segredos", [_a("gitleaks", "segredos", S.CRITICA)]), CODIGO_LIMPO, _r("osv-scanner", "dependencias"),
+          _r("dotnet-test", "testes"), ETAPA_ARQ]
+    env = _envelope_com_notas(rs, _doc("B", ligacoesNovas=1), _resumo(100, pulados=2))
+    assert E.validar(env) == []
+    assert [(n["assunto"], n["nota"]) for n in env["notas"]] == [
+        ("seguranca", "E"), ("dependencias", "A"), ("testes", "B"), ("arquitetura", "C"), ("higiene", None)]
+    seg = env["notas"][0]
+    assert seg["nome"] == "Segurança" and seg["motivo"] == "1 segredo fora da lista de aceitos" and "base" in seg
+    assert "base" not in env["notas"][1] and "aba" not in seg                 # a aba e detalhe da tela
+
+
+def test_sem_notas_o_campo_nao_sai_e_o_envelope_continua_valido():
+    from prumo import envelope as E
+    from testes.test_envelope import VEREDITO, _corrida
+    env = E.montar(_corrida(), [("segredos", SEGREDOS_LIMPO)], VEREDITO, [])
+    assert "notas" not in env and E.validar(env) == []
+
+
+def test_nota_fora_da_regua_e_recusada_pelo_schema():
+    from prumo import envelope as E
+    env = _envelope_com_notas([SEGREDOS_LIMPO])
+    env["notas"][0]["nota"] = "F"
+    assert E.validar(env) != []
+    env["notas"][0]["nota"] = "A"
+    env["notas"][0]["assunto"] = "outro"
+    assert E.validar(env) != []
+
+
+def test_o_relatorio_mostra_a_nota_que_esta_no_envelope_sem_refazer_a_conta(tmp_path):
+    from prumo import relatorio_do_envelope as RE
+    rs = [SEGREDOS_LIMPO, CODIGO_LIMPO, _r("osv-scanner", "dependencias")]
+    env = _envelope_com_notas(rs)
+    env["notas"][1].update(nota="D", motivo="motivo que só o envelope tem")       # se a tela refizesse a conta, daria A
+    html = RE.gerar(env, tmp_path / "r.html").read_text(encoding="utf-8")
+    assert "<a class='pn pn-d' href='#aba-dependencias'" in html and "motivo que só o envelope tem" in html
+
+
+def test_envelope_sem_o_campo_o_relatorio_calcula_e_o_cartao_so_aponta_para_aba_que_existe(tmp_path):
+    from prumo import relatorio_do_envelope as RE
+    rs = [CODIGO_LIMPO, _r("osv-scanner", "dependencias")]
+    env = _envelope_com_notas(rs)
+    com = RE.gerar(env, tmp_path / "com.html").read_text(encoding="utf-8")
+    assert "href='#aba-sast' data-aba='sast'>" in com and "href='#aba-segredos'" not in com     # nao ha aba de segredos
+    del env["notas"]
+    sem = RE.gerar(env, tmp_path / "sem.html").read_text(encoding="utf-8")
+    assert "cartao largo pnx" in sem and "pn pn-a" in sem
+    assert P.do_envelope(None, set()) is None and P.do_envelope([], set()) is None
+
+
+def test_o_motivo_passa_pelo_limpador_do_envelope():
+    from prumo import envelope as E
+    from testes.test_envelope import VEREDITO, _corrida
+    c = _corrida()
+    notas = [{"assunto": "seguranca", "nome": "Segurança", "nota": None, "motivo": f"falhou em {c.clone}/src/A.cs"}]
+    env = E.montar(c, [("segredos", SEGREDOS_LIMPO)], VEREDITO, [], notas=notas)
+    assert str(c.clone) not in env["notas"][0]["motivo"]

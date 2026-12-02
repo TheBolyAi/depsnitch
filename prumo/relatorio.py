@@ -503,9 +503,9 @@ def _bloco_proveniencia(itens: list[tuple[str, str]] | None) -> str:
 def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], destino: Path,
           duracao_total_s: float, veredito=None, repo: str = "",
           proveniencia: list[tuple[str, str]] | None = None, arquitetura: dict | None = None,
-          testes: dict | None = None, sbom: dict | None = None) -> Path:
+          testes: dict | None = None, sbom: dict | None = None, notas: list[dict] | None = None) -> Path:
     """`testes` e o resumo dos testes da corrida (`relatorio_testes.resumo_do_junit`), se houver; `sbom`, o do
-    inventario (`relatorio_sbom.resumo_do_sbom`)."""
+    inventario (`relatorio_sbom.resumo_do_sbom`); `notas`, as do painel ja calculadas (`relatorio_painel.do_envelope`)."""
     por_cat: dict[str, list[Resultado]] = OrderedDict()
     for r in resultados:
         por_cat.setdefault(r.categoria, []).append(r)
@@ -517,7 +517,7 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
     for cid, rotulo, rs in abas:
         if rs is None:
             # o painel por assunto antes dos numeros: primeiro "como esta", depois "quanto tem"
-            cont_txt, corpo = "", relatorio_painel.secao(resultados, arquitetura, testes) + _visao_geral(resultados, repo, commit)
+            cont_txt, corpo = "", relatorio_painel.secao(resultados, arquitetura, testes, notas) + _visao_geral(resultados, repo, commit)
         else:
             n = sum(len(r.achados) for r in rs)
             pior = _pior([a for r in rs for a in r.achados]) if n else "info"

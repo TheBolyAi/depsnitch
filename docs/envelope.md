@@ -120,7 +120,9 @@ O formato está descrito em [`prumo/schema/envelope-1.4.0.schema.json`](../prumo
 
 ### O que mudou da 1.3.0 para a 1.4.0
 
-Um campo novo, e só. Em cada achado de pacote vulnerável, o bloco `prumo/correcao` ganhou **`ecossistema`**:
+Dois campos novos, e só.
+
+**1. `ecossistema`, no bloco de correção.** Em cada achado de pacote vulnerável, o bloco `prumo/correcao` ganhou **`ecossistema`**:
 
 | situação | como vem |
 |---|---|
@@ -128,6 +130,31 @@ Um campo novo, e só. Em cada achado de pacote vulnerável, o bloco `prumo/corre
 | pacote de outro lugar (do front, por exemplo) | `ecossistema: "npm"`, `fonte: "osv"`, com `corrige` e `atualizarPara`; **sem** `comando`, `referencia` e `projeto` |
 
 Antes, o achado de pacote do front não tinha o bloco: o envelope dizia que o pacote tinha um aviso, mas não em que versão ele estava corrigido.
+
+**2. `notas`, na raiz do envelope.** A nota de A a E de cada assunto, a mesma do painel do relatório (ver [`painel.md`](painel.md)):
+
+```json
+"notas": [
+  { "assunto": "seguranca",    "nome": "Segurança",    "nota": "E",  "motivo": "2 segredos fora da lista de aceitos",
+    "base": "segredos e regras de segurança do código" },
+  { "assunto": "dependencias", "nome": "Dependências", "nota": "A",  "motivo": "nenhum pacote com aviso" },
+  { "assunto": "testes",       "nome": "Testes",       "nota": "B",  "motivo": "todos passaram; 2 testes pulados de 100" },
+  { "assunto": "arquitetura",  "nome": "Arquitetura",  "nota": "C",  "motivo": "nota B de dívida técnica, um degrau abaixo porque a branch piorou: ..." },
+  { "assunto": "higiene",      "nome": "Higiene do repositório", "nota": null, "motivo": "o prumo ainda não verifica este assunto" }
+]
+```
+
+| campo | o que é |
+|---|---|
+| `assunto` | o identificador, que não muda: `seguranca`, `dependencias`, `testes`, `arquitetura`, `higiene` |
+| `nome` | o nome como o relatório escreve |
+| `nota` | `"A"` a `"E"`, ou **`null`** quando não há nota. `null` nunca é "A por falta de dado": é "a etapa não rodou, não terminou bem, ou a verificação ainda não existe" |
+| `motivo` | por que esta nota, ou por que não há nota |
+| `base` | só quando parte das etapas do assunto rodou: em que a nota se baseou |
+
+Para quem consome o arquivo: **a nota não é o veredito.** O que aprova ou reprova o merge está em `politica`. Dá para ter nota E com o merge aprovado (o gate olha o que a branch piorou; a nota olha o que existe hoje).
+
+O relatório mostra a nota que está no envelope, sem refazer a conta. Envelope sem o campo (corrida antiga) continua valendo: aí o relatório calcula na hora.
 
 Quem lê um arquivo 1.3.0 lê um 1.4.0 do mesmo jeito, desde que não recuse campo que não conhece. O schema da 1.3.0 continua no repositório, e o `prumo relatorio <pasta>` continua refazendo corrida guardada nas duas versões.
 
