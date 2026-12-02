@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Gancho de pre-push do prumo: varre SEGREDO nos commits que estao saindo, e so isso.
+# Gancho de pre-push do depsnitch: varre SEGREDO nos commits que estao saindo, e so isso.
 #
 # Por que so segredo: e a unica checagem barata o bastante para rodar em todo push sem virar
 # estorvo. Teste e SAST aqui seriam desligados na primeira semana.
 #
 # Por que so os commits que estao saindo: segredo antigo, ja no historico, e assunto do relatorio
-# completo (python -m prumo executar). O gancho existe para o segredo NOVO nao chegar ao servidor.
+# completo (python -m depsnitch executar). O gancho existe para o segredo NOVO nao chegar ao servidor.
 #
 # Tres resultados, nunca dois (POR-001):
 #   - o gitleaks disse "achei" (codigo 42)  -> push BLOQUEADO
@@ -13,7 +13,7 @@
 #   - o gitleaks nao conseguiu rodar        -> aviso "NAO rodou" e push liberado
 # O terceiro caso nunca pode parecer com o primeiro: um gancho que bloqueia por engano e desligado.
 #
-# Pular uma vez:  PRUMO_PULAR=1 git push
+# Pular uma vez:  DEPSNITCH_PULAR=1 git push
 set -u
 
 IMAGEM="zricethezav/gitleaks:v8.21.2"
@@ -24,13 +24,13 @@ ZERO="0000000000000000000000000000000000000000"
 # docker. Sem isto o gitleaks nunca chegava a rodar no Windows.
 export MSYS_NO_PATHCONV=1
 
-[ "${PRUMO_PULAR:-0}" = "1" ] && { echo "[prumo] pulado por PRUMO_PULAR=1"; exit 0; }
+[ "${DEPSNITCH_PULAR:-0}" = "1" ] && { echo "[depsnitch] pulado por DEPSNITCH_PULAR=1"; exit 0; }
 
 REMOTO="${1:-origin}"
 
 if ! docker info >/dev/null 2>&1; then
-  echo "[prumo] Docker fechado ou ausente: a varredura de segredo NAO rodou."
-  echo "[prumo] push liberado. Abra o Docker Desktop se quiser a checagem."
+  echo "[depsnitch] Docker fechado ou ausente: a varredura de segredo NAO rodou."
+  echo "[depsnitch] push liberado. Abra o Docker Desktop se quiser a checagem."
   exit 0
 fi
 
@@ -50,7 +50,7 @@ while read -r _REF_LOCAL SHA_LOCAL REF_REMOTA SHA_REMOTO; do
     INTERVALO="$SHA_REMOTO..$SHA_LOCAL"
   fi
 
-  echo "[prumo] varrendo segredos nos commits de $REF_REMOTA ..."
+  echo "[depsnitch] varrendo segredos nos commits de $REF_REMOTA ..."
   SAIDA=$(docker run --rm -v "$RAIZ_REPO:/alvo:ro" -w /alvo "$IMAGEM" \
     detect --source /alvo --no-banner --redact --exit-code "$ACHOU" --log-opts="$INTERVALO" 2>&1)
   CODIGO=$?
@@ -61,23 +61,23 @@ while read -r _REF_LOCAL SHA_LOCAL REF_REMOTA SHA_REMOTO; do
     BLOQUEAR=1
   elif [ $CODIGO -ne 0 ]; then
     echo; echo "$SAIDA" | tail -n 5; echo
-    echo "[prumo] o gitleaks NAO rodou em $REF_REMOTA (codigo $CODIGO). Isto nao e um segredo."
+    echo "[depsnitch] o gitleaks NAO rodou em $REF_REMOTA (codigo $CODIGO). Isto nao e um segredo."
     NAO_RODOU=1
   fi
 done
 
 if [ $BLOQUEAR -eq 1 ]; then
-  echo "[prumo] PUSH BLOQUEADO: segredo detectado nos commits que estao saindo."
-  echo "[prumo] Remover do codigo NAO revoga a credencial: ela precisa ser ROTACIONADA."
-  echo "[prumo] Se for falso positivo, use .gitleaksignore no repo. Para pular: PRUMO_PULAR=1 git push"
+  echo "[depsnitch] PUSH BLOQUEADO: segredo detectado nos commits que estao saindo."
+  echo "[depsnitch] Remover do codigo NAO revoga a credencial: ela precisa ser ROTACIONADA."
+  echo "[depsnitch] Se for falso positivo, use .gitleaksignore no repo. Para pular: DEPSNITCH_PULAR=1 git push"
   exit 1
 fi
 
 if [ $NAO_RODOU -eq 1 ]; then
-  echo "[prumo] push liberado SEM varredura completa. Confira o Docker e a rede."
+  echo "[depsnitch] push liberado SEM varredura completa. Confira o Docker e a rede."
   exit 0
 fi
 
-[ $VARRIDOS -eq 0 ] && { echo "[prumo] nada para varrer neste push."; exit 0; }
-echo "[prumo] nenhum segredo nos commits que estao saindo."
+[ $VARRIDOS -eq 0 ] && { echo "[depsnitch] nada para varrer neste push."; exit 0; }
+echo "[depsnitch] nenhum segredo nos commits que estao saindo."
 exit 0

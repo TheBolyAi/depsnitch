@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from prumo import etapa_estrutura as E
-from prumo import relatorio_arquitetura as RA
-from prumo.arquitetura import analise
-from prumo.arquitetura import comparacao as CP
+from depsnitch import etapa_estrutura as E
+from depsnitch import relatorio_arquitetura as RA
+from depsnitch.arquitetura import analise
+from depsnitch.arquitetura import comparacao as CP
 
 FIXTURE = Path(__file__).parent / "fixtures" / "arq"
 ESTRUTURA = json.loads((FIXTURE / "estrutura.json").read_text(encoding="utf-8"))

@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from prumo import alcance as A
-from prumo import correcao as C
-from prumo import envelope as E
-from prumo import gates as G
-from prumo import relatorio as R
-from prumo import relatorio_do_envelope as RE
-from prumo.nucleo import Achado, Alcance, Estado, Resultado, Severidade
+from depsnitch import alcance as A
+from depsnitch import correcao as C
+from depsnitch import envelope as E
+from depsnitch import gates as G
+from depsnitch import relatorio as R
+from depsnitch import relatorio_do_envelope as RE
+from depsnitch.nucleo import Achado, Alcance, Estado, Resultado, Severidade
 
 from .cenarios import CENARIOS, apagar, executar
 from .test_correcao import achado, aviso, osv
@@ -158,10 +158,10 @@ def test_o_veredito_volta_com_gates_detalhes_e_etapas_incompletas():
 
 
 def test_o_cabecalho_e_as_versoes_vem_do_envelope():
-    l = RE.ler(_env(_resultados(), versoes=[("prumo", "0123456789abcdef0123456789abcdef01234567"), ("python", "3.13.1")]))
+    l = RE.ler(_env(_resultados(), versoes=[("depsnitch", "0123456789abcdef0123456789abcdef01234567"), ("python", "3.13.1")]))
     assert (l.perfil, l.ref, l.commit, l.repositorio, l.duracao_s) == ("pedidos", "main", "0123456789abcdef0123456789abcdef01234567",
                                                                        "https://git.exemplo.invalid/loja/pedidos.git", 90.0)
-    assert l.versoes == [("prumo", "0123456789abcdef0123456789abcdef01234567"), ("python", "3.13.1")]
+    assert l.versoes == [("depsnitch", "0123456789abcdef0123456789abcdef01234567"), ("python", "3.13.1")]
 
 
 def test_o_mesmo_envelope_da_sempre_o_mesmo_relatorio_menos_a_hora_em_que_foi_gerado(tmp_path):
@@ -193,7 +193,7 @@ def test_caminho_da_maquina_nao_aparece_no_relatorio(tmp_path):
 
 # ------------------------------------------------------------------ a corrida de verdade usa este caminho
 def test_o_executar_desenha_o_relatorio_a_partir_do_envelope_e_nao_dos_dados_em_memoria():
-    fonte = (RAIZ / "prumo" / "__main__.py").read_text(encoding="utf-8")
+    fonte = (RAIZ / "depsnitch" / "__main__.py").read_text(encoding="utf-8")
     assert "relatorio_do_envelope.gerar(da_corrida, destino" in fonte
     assert "relatorio.gerar(" not in fonte, "o __main__ voltou a desenhar o relatório direto dos resultados"
 

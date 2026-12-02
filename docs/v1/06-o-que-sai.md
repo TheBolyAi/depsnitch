@@ -32,7 +32,7 @@ Na ordem em que aparece:
 
 - Os achados seguem o padrão **SARIF 2.1.0**, que GitLab, GitHub e editores já leem.
 - O SBOM segue o padrão **CycloneDX**.
-- O que é próprio do prumo (estado de cada etapa, gates, o que não foi coberto) tem um schema publicado no repositório, com versão.
+- O que é próprio do depsnitch (estado de cada etapa, gates, o que não foi coberto) tem um schema publicado no repositório, com versão.
 - Toda corrida valida o próprio arquivo contra o schema antes de terminar.
 
 ## O que nunca sai
@@ -45,7 +45,7 @@ Em nenhum arquivo da pasta, inclusive em `brutos/`:
 
 ## O código de saída
 
-O mesmo nos dois ambientes, descrito na página 4: 0 pode mergear, 1 reprovado, 2 aviso incompleto, 3 erro do prumo, 4 gate não executado.
+O mesmo nos dois ambientes, descrito na página 4: 0 pode mergear, 1 reprovado, 2 aviso incompleto, 3 erro do depsnitch, 4 gate não executado.
 
 ## Onde a pasta vai parar
 

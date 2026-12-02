@@ -1,12 +1,12 @@
-# Prumo: guia rápido
+# Depsnitch: guia rápido
 
-Passo a passo para quem vai **rodar** o prumo: o dev que quer conferir a própria branch antes de abrir o MR e o revisor que decide o merge.
+Passo a passo para quem vai **rodar** o depsnitch: o dev que quer conferir a própria branch antes de abrir o MR e o revisor que decide o merge.
 
 Os comandos são para **PowerShell no Windows**. Todos foram executados num clone novo em 12/11/2026. Os detalhes (perfil, regras completas, limites) estão em [`referencia.md`](referencia.md).
 
 ## Em uma frase
 
-Você dá ao prumo o nome de uma branch. Ele baixa essa branch numa pasta limpa, roda as verificações e gera um relatório HTML que diz no topo **PODE MERGEAR** ou **NÃO MERGEAR**.
+Você dá ao depsnitch o nome de uma branch. Ele baixa essa branch numa pasta limpa, roda as verificações e gera um relatório HTML que diz no topo **PODE MERGEAR** ou **NÃO MERGEAR**.
 
 ![Topo do relatório: veredito, gates e visão geral](img/relatorio-topo.png)
 
@@ -16,7 +16,7 @@ Você dá ao prumo o nome de uma branch. Ele baixa essa branch numa pasta limpa,
 |---|---|
 | **gate** | uma verificação que bloqueia o merge. São duas: **G1** (build e testes) e **G2** (segredos) |
 | **aviso** | qualquer outra verificação. Aparece no relatório, mas não bloqueia |
-| **perfil** | o arquivo que diz ao prumo qual repositório analisar e como. Um por repositório, em `perfis/` |
+| **perfil** | o arquivo que diz ao depsnitch qual repositório analisar e como. Um por repositório, em `perfis/` |
 | **ref** | o nome da branch (ou tag) a analisar |
 | **hash** | o identificador do commit analisado. Aparece no topo do relatório |
 | **segredo** | senha, token ou chave escrita no código ou no histórico do git |
@@ -47,15 +47,15 @@ Como saber o framework do produto: abra um `.csproj` do repositório e veja a li
 
 ### Passo 2. Garanta o acesso ao GitLab
 
-O prumo usa o login do git da sua máquina. Teste clonando qualquer repositório seu do GitLab uma vez. Se o Windows pedir login, faça: ele fica guardado.
+O depsnitch usa o login do git da sua máquina. Teste clonando qualquer repositório seu do GitLab uma vez. Se o Windows pedir login, faça: ele fica guardado.
 
-### Passo 3. Baixe e instale o prumo
+### Passo 3. Baixe e instale o depsnitch
 
 Escolha uma pasta de trabalho (por exemplo `C:\src`) e rode:
 
 ```powershell
-git clone <endereço do repositório do prumo>
-cd prumo
+git clone <endereço do repositório do depsnitch>
+cd depsnitch
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
@@ -67,7 +67,7 @@ Se o `git clone` disser que o repositório não existe, você não tem acesso a 
 Neste guia, `loja` e `loja-web` são nomes de exemplo. No lugar deles, use o nome do perfil do seu repositório: é o nome de um arquivo da pasta `perfis\`, sem o `.yml`.
 
 ```powershell
-.venv\Scripts\python -m prumo plano --perfil loja-web
+.venv\Scripts\python -m depsnitch plano --perfil loja-web
 ```
 
 Tem de aparecer algo assim, com `docker : ok`:
@@ -93,13 +93,13 @@ Se aparecer `docker : INDISPONIVEL`, volte ao passo 1.
 - **Perfil:** veja os arquivos em `perfis\`. O nome do perfil é o nome do arquivo sem `.yml`, e a primeira linha de cada arquivo diz de que repositório ele é. Cada repositório analisado tem o seu (nos exemplos deste guia, `loja` e `loja-web`). Os que começam com `_modelo` não são para rodar. Se o seu repositório não tem perfil, peça à Arquitetura (ou veja "Produto novo" na referência).
 - **Branch:** é o nome da branch do MR, como aparece no topo da página do MR no GitLab (por exemplo `1234-correcao-login`). Use o **nome**, não o hash do commit.
 
-### Passo 6. Atualize o prumo e rode
+### Passo 6. Atualize o depsnitch e rode
 
-Sempre dentro da pasta `prumo`:
+Sempre dentro da pasta `depsnitch`:
 
 ```powershell
 git pull
-.venv\Scripts\python -m prumo executar --perfil loja --ref 1234-correcao-login
+.venv\Scripts\python -m depsnitch executar --perfil loja --ref 1234-correcao-login
 ```
 
 Troque `loja` pelo seu perfil e `1234-correcao-login` pela sua branch. Sem o `--ref`, ele analisa a branch principal.
@@ -109,17 +109,17 @@ Se o MR mexe no backend e no front, e eles são repositórios separados, rode um
 Enquanto roda, o terminal mostra cada etapa. No fim aparece:
 
 ```
-[prumo] relatorio: C:\src\prumo\relatorios\loja-20261112-163732.html
-[prumo] G1: PASSOU - build ok e testes verdes com TRX: Loja.Tests: verde
-[prumo] G2: REPROVADO - 13 segredo(s) fora do .gitleaksignore
-[prumo] veredito: NAO MERGEAR: reprovado (codigo 1)
+[depsnitch] relatorio: C:\src\depsnitch\relatorios\loja-20261112-163732.html
+[depsnitch] G1: PASSOU - build ok e testes verdes com TRX: Loja.Tests: verde
+[depsnitch] G2: REPROVADO - 13 segredo(s) fora do .gitleaksignore
+[depsnitch] veredito: NAO MERGEAR: reprovado (codigo 1)
 ```
 
 Tempo medido nos pilotos: backend .NET de 1,5 a 2,5 minutos; front cerca de 40 segundos.
 
 ### Passo 7. Abra o relatório
 
-Copie o caminho da linha `[prumo] relatorio:` e abra **no navegador** (cole na barra de endereço ou dê dois cliques no arquivo). Não leia pela pré-visualização do Teams ou do e-mail: lá ele aparece sem abas e sem busca.
+Copie o caminho da linha `[depsnitch] relatorio:` e abra **no navegador** (cole na barra de endereço ou dê dois cliques no arquivo). Não leia pela pré-visualização do Teams ou do e-mail: lá ele aparece sem abas e sem busca.
 
 ## Parte 3: ler o relatório
 
@@ -164,11 +164,11 @@ Avisos não bloqueiam o merge. Eles servem para o revisor comentar e para o time
 ### Passo 11. Guarde o relatório e limpe a máquina
 
 1. Anexe o arquivo HTML ao card do ADO.
-2. O prumo apaga sozinho a cópia do repositório que fez no `%TEMP%`. Só se o terminal mostrar
+2. O depsnitch apaga sozinho a cópia do repositório que fez no `%TEMP%`. Só se o terminal mostrar
    `AVISO: nao consegui apagar o clone`, apague à mão:
 
 ```powershell
-Get-ChildItem $env:TEMP -Directory -Filter 'prumo-*' | ForEach-Object {
+Get-ChildItem $env:TEMP -Directory -Filter 'depsnitch-*' | ForEach-Object {
   Get-ChildItem $_.FullName -Recurse -Force | ForEach-Object { $_.Attributes = 'Normal' }
   Remove-Item $_.FullName -Recurse -Force
 }
@@ -215,7 +215,7 @@ Abra a aba **Segredos** do relatório. Cada achado mostra o arquivo, a linha e u
 
 1. Trate a credencial como vazada: **troque-a** no sistema de origem (rotação).
 2. Tire o valor do código e leia-o de configuração segura.
-3. Rode o prumo de novo.
+3. Rode o depsnitch de novo.
 
 ### Se o segredo é antigo (já estava no repositório)
 
@@ -225,7 +225,7 @@ Ele não é culpa deste MR, mas precisa de dono e de prazo:
 2. Na raiz do repositório, crie (ou edite) o arquivo `.gitleaksignore` com este bloco, usando o número do card, a data do card e os fingerprints copiados do relatório:
 
    ```
-   # prumo:baseline card=AB#1234 valido-ate=2026-12-31
+   # depsnitch:baseline card=AB#1234 valido-ate=2026-12-31
    3e0b8424038ba4963372f35b70a2302142498f26:config/app.settings.json:gitlab-pat:3
    ```
 
@@ -244,14 +244,14 @@ Atenção: o comentário tem de ficar **na linha de cima**. Se você escrever `#
 
 ## Perguntas rápidas
 
-**Posso rodar na minha branch antes de abrir o MR?** Pode, e é o melhor jeito de não ser reprovado depois. A branch precisa estar no GitLab (com `git push`): o prumo analisa o que está lá, não a sua pasta.
+**Posso rodar na minha branch antes de abrir o MR?** Pode, e é o melhor jeito de não ser reprovado depois. A branch precisa estar no GitLab (com `git push`): o depsnitch analisa o que está lá, não a sua pasta.
 
-**Mudei o código e não fiz push. O prumo vê?** Não. Ele clona do GitLab.
+**Mudei o código e não fiz push. O depsnitch vê?** Não. Ele clona do GitLab.
 
 **O relatório disse "0 achados" em dependências num projeto .NET. Está limpo?** Não necessariamente. Uma das duas ferramentas de dependência não lê pacotes NuGet sem lockfile. Olhe a ferramenta `dotnet-vulnerable` na mesma aba.
 
-**Onde ficam os relatórios antigos?** Na pasta `relatorios\` do prumo. Eles não vão para o git.
+**Onde ficam os relatórios antigos?** Na pasta `relatorios\` do depsnitch. Eles não vão para o git.
 
-**O código de saída serve para quê?** Para scripts: 0 aprovado, 1 reprovado, 2 aprovado com aviso incompleto, 3 erro do prumo, 4 gate não executado.
+**O código de saída serve para quê?** Para scripts: 0 aprovado, 1 reprovado, 2 aprovado com aviso incompleto, 3 erro do depsnitch, 4 gate não executado.
 
 **Travou ou deu um erro que não está aqui.** Copie a mensagem do terminal e o cartão do gate e mande para a Arquitetura.

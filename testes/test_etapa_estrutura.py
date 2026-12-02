@@ -2,7 +2,7 @@
 
 O ultimo teste recompila a fixture e roda o extrator de verdade. Ele so roda a pedido, porque precisa do SDK:
 
-    $env:PRUMO_TESTE_DOTNET = "1"; .venv\\Scripts\\python -m pytest testes/test_etapa_estrutura.py
+    $env:DEPSNITCH_TESTE_DOTNET = "1"; .venv\\Scripts\\python -m pytest testes/test_etapa_estrutura.py
 """
 from __future__ import annotations
 
@@ -13,14 +13,14 @@ from pathlib import Path
 
 import pytest
 
-from prumo import etapa_estrutura as E
-from prumo import nucleo
-from prumo.arquitetura import analise
-from prumo.nucleo import Estado, Saida
+from depsnitch import etapa_estrutura as E
+from depsnitch import nucleo
+from depsnitch.arquitetura import analise
+from depsnitch.nucleo import Estado, Saida
 
 FIXTURE = Path(__file__).parent / "fixtures" / "arq"
 ESTRUTURA = json.loads((FIXTURE / "estrutura.json").read_text(encoding="utf-8"))
-RESUMO_CERTO = "prumo-estrutura: 3 assemblies, 23 tipos, 165 dependencias, 0 avisos\n"
+RESUMO_CERTO = "depsnitch-estrutura: 3 assemblies, 23 tipos, 165 dependencias, 0 avisos\n"
 
 
 def test_projetos_da_solution_independe_do_idioma():
@@ -46,11 +46,11 @@ def test_o_resumo_gravado_bate_com_a_estrutura_da_fixture():
     (3, "", None, "o extrator saiu com rc=3"),
     (0, RESUMO_CERTO, None, "sem prova de leitura: o extrator nao gravou um JSON no esquema esperado"),
     (0, RESUMO_CERTO, {"esquema": "outro/1", "assemblies": []}, "sem prova de leitura: o extrator nao gravou"),
-    (0, RESUMO_CERTO, {"esquema": "prumo-estrutura/1", "assemblies": []}, "sem prova de leitura: 0 assembly(ies) e 0 tipo(s)"),
-    (0, RESUMO_CERTO, {"esquema": "prumo-estrutura/1", "assemblies": [{"nome": "A", "tipos": []}]}, "sem prova de leitura: 1 assembly(ies) e 0 tipo(s)"),
+    (0, RESUMO_CERTO, {"esquema": "depsnitch-estrutura/1", "assemblies": []}, "sem prova de leitura: 0 assembly(ies) e 0 tipo(s)"),
+    (0, RESUMO_CERTO, {"esquema": "depsnitch-estrutura/1", "assemblies": [{"nome": "A", "tipos": []}]}, "sem prova de leitura: 1 assembly(ies) e 0 tipo(s)"),
     (0, "", ESTRUTURA, "sem prova de leitura: o extrator nao imprimiu a linha de resumo"),
     # arquivo velho no lugar do novo: o resumo desta corrida nao bate com o JSON que esta no disco
-    (0, "prumo-estrutura: 2 assemblies, 99 tipos, 105 dependencias, 0 avisos", ESTRUTURA, "saida incoerente do extrator"),
+    (0, "depsnitch-estrutura: 2 assemblies, 99 tipos, 105 dependencias, 0 avisos", ESTRUTURA, "saida incoerente do extrator"),
 ])
 def test_prova_do_extrator(codigo, out, estrutura, esperado):
     assert E.prova_do_extrator(codigo, out, estrutura).startswith(esperado)
@@ -84,12 +84,12 @@ def test_build_quebrado_falha_com_o_motivo_e_nao_chama_o_extrator(monkeypatch, t
     assert chamadas == [["dotnet", "build"]]
 
 
-@pytest.mark.skipif(os.environ.get("PRUMO_TESTE_DOTNET") != "1", reason="precisa do SDK do .NET; rode com PRUMO_TESTE_DOTNET=1")
+@pytest.mark.skipif(os.environ.get("DEPSNITCH_TESTE_DOTNET") != "1", reason="precisa do SDK do .NET; rode com DEPSNITCH_TESTE_DOTNET=1")
 def test_extrator_de_verdade_reproduz_a_estrutura_gravada():
     """Recompila a fixture numa pasta nova e compara, byte a byte, com o que esta gravado no repositorio."""
     from .gravar_estrutura import extrair
 
-    trabalho = Path(tempfile.mkdtemp(prefix="prumo-arq-"))
+    trabalho = Path(tempfile.mkdtemp(prefix="depsnitch-arq-"))
     try:
         novo = extrair(trabalho)          # ja falha se duas corridas seguidas derem arquivos diferentes
     finally:

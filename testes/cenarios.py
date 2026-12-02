@@ -1,11 +1,11 @@
-"""Os cenarios congelados pela Onda 0. Cada um roda as funcoes do prumo contra a fixture e gera o HTML.
+"""Os cenarios congelados pela Onda 0. Cada um roda as funcoes do depsnitch contra a fixture e gera o HTML.
 
-O laco de etapas repete o de `prumo/__main__.py:cmd_executar` (o mesmo `try/except` e o sbom por
+O laco de etapas repete o de `depsnitch/__main__.py:cmd_executar` (o mesmo `try/except` e o sbom por
 ultimo), sem o clone e sem a pasta fixa `relatorios/`. O que se congela aqui e a INTERPRETACAO: o que o
-prumo conclui a partir do que cada ferramenta respondeu.
+depsnitch conclui a partir do que cada ferramenta respondeu.
 
 fx-falhas repete, em memoria, o harness da Fase 1 (`harness_falhas.py`): imagem inexistente (F1-F3),
-conteiner sem rede (F4), C# que nao compila (F5) e SDK em pt-BR (F6). Nenhuma linha do prumo muda.
+conteiner sem rede (F4), C# que nao compila (F5) e SDK em pt-BR (F6). Nenhuma linha do depsnitch muda.
 """
 from __future__ import annotations
 
@@ -16,13 +16,13 @@ from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from prumo import envelope as E
-from prumo import ferramentas as F
-from prumo import gates as G
-from prumo import nucleo as N
-from prumo import relatorio as R
-from prumo import relatorio_do_envelope as RE
-from prumo.nucleo import Estado, Resultado
+from depsnitch import envelope as E
+from depsnitch import ferramentas as F
+from depsnitch import gates as G
+from depsnitch import nucleo as N
+from depsnitch import relatorio as R
+from depsnitch import relatorio_do_envelope as RE
+from depsnitch.nucleo import Estado, Resultado
 
 from .fixtures import criar_fx
 from .gravacao import Gravador
@@ -144,7 +144,7 @@ def _falhas(alvo_main: Path, alvo_q: Path, saida: Path) -> list[Resultado]:
 # No fx-falhas a ferramenta vem como "F1 ... :: gitleaks": a etapa e a da ferramenta depois do "::".
 ETAPA_DA_FERRAMENTA = {"gitleaks": "segredos", "osv-scanner": "dependencias", "dotnet-vulnerable": "dependencias-dotnet",
                        "semgrep": "sast", "roslyn": "sast-dotnet", "dotnet-test": "testes", "cyclonedx-dotnet": "sbom",
-                       "prumo-estrutura": "estrutura"}
+                       "depsnitch-estrutura": "estrutura"}
 INICIO_FX = datetime(2026, 11, 26, 10, 15, 0, tzinfo=timezone.utc)
 
 
@@ -175,8 +175,8 @@ def executar(cenario: str, trabalho: Path, modo: str, ao_terminar=None) -> tuple
         if cenario == "fx-falhas":
             resultados = _falhas(alvo, caminhos["ALVO_Q"], saida)
         elif cenario == "fx-env-vaza":
-            # SEG-002: o build do repositorio analisado ve o ambiente de quem chamou o prumo
-            with _env(PRUMO_GIT_TOKEN="FAKE-token-de-teste-0000"):
+            # SEG-002: o build do repositorio analisado ve o ambiente de quem chamou o depsnitch
+            with _env(DEPSNITCH_GIT_TOKEN="FAKE-token-de-teste-0000"):
                 resultados = _etapas(alvo, PERFIL_FX, saida, ["testes"])
             lido = fx.espiao.read_text(encoding="utf-8").strip() if fx.espiao.exists() else None
             g.observar("espiao", lido)

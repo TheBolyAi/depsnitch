@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import re
 
-from prumo import ajuda
-from prumo import relatorio as R
-from prumo.nucleo import Achado, Estado, Resultado, Severidade
+from depsnitch import ajuda
+from depsnitch import relatorio as R
+from depsnitch.nucleo import Achado, Estado, Resultado, Severidade
 
 
 def _ca(regra: str, arquivo: str, linha: int = 1, sev: Severidade = Severidade.BAIXA) -> Achado:

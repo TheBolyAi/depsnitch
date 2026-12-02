@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from prumo import ferramentas, nucleo
+from depsnitch import ferramentas, nucleo
 
 from .gravacao import MARCA_SEGREDO, Gravador, GravacaoAusente
 

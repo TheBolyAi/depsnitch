@@ -12,14 +12,14 @@ from pathlib import Path
 
 import pytest
 
-from prumo import etapa_estrutura as E
-from prumo import linha_de_base as LB
-from prumo import nucleo
-from prumo import relatorio_arquitetura as RA
-from prumo.arquitetura import analise
-from prumo.arquitetura import camadas as CAM
-from prumo.linha_de_base import Base
-from prumo.nucleo import Estado
+from depsnitch import etapa_estrutura as E
+from depsnitch import linha_de_base as LB
+from depsnitch import nucleo
+from depsnitch import relatorio_arquitetura as RA
+from depsnitch.arquitetura import analise
+from depsnitch.arquitetura import camadas as CAM
+from depsnitch.linha_de_base import Base
+from depsnitch.nucleo import Estado
 
 FIXTURE = Path(__file__).parent / "fixtures" / "arq"
 ESTRUTURA = json.loads((FIXTURE / "estrutura.json").read_text(encoding="utf-8"))
@@ -146,7 +146,7 @@ def test_a_pasta_do_cache_vem_da_variavel_ou_da_pasta_do_usuario(monkeypatch, tm
     monkeypatch.setenv(LB.VARIAVEL_DO_CACHE, str(tmp_path / "x"))
     assert LB.pasta_do_cache() == tmp_path / "x"
     monkeypatch.delenv(LB.VARIAVEL_DO_CACHE)
-    assert LB.pasta_do_cache().parts[-2:] == ("prumo", "linhas-de-base")
+    assert LB.pasta_do_cache().parts[-2:] == ("depsnitch", "linhas-de-base")
 
 
 def test_a_versao_do_leitor_muda_com_o_fonte_e_nao_com_o_fim_de_linha(tmp_path):
@@ -223,7 +223,7 @@ def test_com_base_a_arquitetura_dela_e_gravada_com_as_regras_da_branch(produto, 
     # o commit analisado sai igual ao de uma corrida sem base, a menos do campo novo
     sem = analise.analisar(ESTRUTURA, camadas=doc and E.configuracao.camadas_de_arquitetura(PERFIL),
                            proibido=E.configuracao.proibido_de_arquitetura(PERFIL))
-    from prumo.arquitetura import comparacao
+    from depsnitch.arquitetura import comparacao
     assert {k: v for k, v in doc.items() if k not in ("linhaDeBase", "tendencia", "pontosQuentes")} == comparacao.comparar(sem, base)
     # e a comparacao so acrescenta campos: tirando-os, e o documento de uma corrida sem base
     puro = analise.analisar(ESTRUTURA, camadas=E.configuracao.camadas_de_arquitetura(PERFIL),

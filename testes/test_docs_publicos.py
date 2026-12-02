@@ -1,4 +1,4 @@
-"""Os documentos publicos do prumo nao citam produto, repositorio nem endereco interno (AB#10927).
+"""Os documentos publicos do depsnitch nao citam produto, repositorio nem endereco interno (AB#10927).
 
 O repositorio vai ser aberto. O README e a pasta `docs/` sao o que o dev de fora le primeiro: exemplo ali e
 sempre ficticio ("Loja"). Este teste falha se um nome interno voltar.

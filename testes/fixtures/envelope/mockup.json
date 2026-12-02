@@ -3,7 +3,7 @@
   "schemaVersion": "1.1.0",
   "corrida": {
     "id": "20261110-153012-pedidos-api",
-    "perfil": ".prumo.yml",
+    "perfil": ".depsnitch.yml",
     "modo": "completo",
     "inicio": "2026-11-10T15:30:12-03:00",
     "fim": "2026-11-10T15:41:57-03:00",
@@ -12,10 +12,10 @@
       "so": "Linux 6.6 (WSL2)",
       "runtimeConteiner": "Docker Engine 27.4.0"
     },
-    "prumo": {
+    "depsnitch": {
       "versao": "0.5.0",
       "commit": "9f8e7d6",
-      "imagem": "registry.exemplo/prumo@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+      "imagem": "registry.exemplo/depsnitch@sha256:1111111111111111111111111111111111111111111111111111111111111111"
     },
     "alvo": {
       "repositorio": "exemplo/pedidos-api",
@@ -252,7 +252,7 @@
       ],
       "duracaoS": 0.2,
       "ferramenta": {
-        "nome": "politica do prumo sobre CycloneDX",
+        "nome": "politica do depsnitch sobre CycloneDX",
         "versao": "0.5.0",
         "imagem": null
       },
@@ -597,7 +597,7 @@
   },
   "licencas": {
     "politica": {
-      "fonte": "padrão da Arquitetura 2026-11 (proposta, a confirmar com o jurídico) + .prumo.yml",
+      "fonte": "padrão da Arquitetura 2026-11 (proposta, a confirmar com o jurídico) + .depsnitch.yml",
       "excecoes": 1
     },
     "contagem": {
@@ -664,7 +664,7 @@
           }
         },
         "properties": {
-          "prumo/etapa": "segredos"
+          "depsnitch/etapa": "segredos"
         },
         "results": [
           {
@@ -687,13 +687,13 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000001"
+              "depsnitch/v1": "c0ffee0000000001"
             },
             "properties": {
-              "prumo/severidade": "critica",
-              "prumo/categoria": "segredos",
-              "prumo/oQueFazer": "1) Revogue a chave no provedor agora: ela já está no histórico da branch. 2) Troque a leitura por user-secrets ou variável de ambiente. 3) Antes do push, reescreva os commits da branch (a chave ainda não chegou na main).",
-              "prumo/commit": "a1b2c3d4"
+              "depsnitch/severidade": "critica",
+              "depsnitch/categoria": "segredos",
+              "depsnitch/oQueFazer": "1) Revogue a chave no provedor agora: ela já está no histórico da branch. 2) Troque a leitura por user-secrets ou variável de ambiente. 3) Antes do push, reescreva os commits da branch (a chave ainda não chegou na main).",
+              "depsnitch/commit": "a1b2c3d4"
             }
           },
           {
@@ -716,13 +716,13 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000002"
+              "depsnitch/v1": "c0ffee0000000002"
             },
             "properties": {
-              "prumo/severidade": "critica",
-              "prumo/categoria": "segredos",
-              "prumo/oQueFazer": "Segredo existente: continua válido até ser rotacionado. Revogue o token no GitLab e registre a rotação. Reescrever o histórico da main e decisão do dono do repositório.",
-              "prumo/commit": "77aa1c02"
+              "depsnitch/severidade": "critica",
+              "depsnitch/categoria": "segredos",
+              "depsnitch/oQueFazer": "Segredo existente: continua válido até ser rotacionado. Revogue o token no GitLab e registre a rotação. Reescrever o histórico da main e decisão do dono do repositório.",
+              "depsnitch/commit": "77aa1c02"
             }
           }
         ]
@@ -749,7 +749,7 @@
           }
         },
         "properties": {
-          "prumo/etapa": "dependencias"
+          "depsnitch/etapa": "dependencias"
         },
         "results": [
           {
@@ -769,12 +769,12 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000003"
+              "depsnitch/v1": "c0ffee0000000003"
             },
             "properties": {
-              "prumo/severidade": "alta",
-              "prumo/categoria": "dependencias",
-              "prumo/oQueFazer": "Atualize exemplo-parser para 2.0.4 ou superior (npm install exemplo-parser@^2.0.4). A branch introduziu está versão."
+              "depsnitch/severidade": "alta",
+              "depsnitch/categoria": "dependencias",
+              "depsnitch/oQueFazer": "Atualize exemplo-parser para 2.0.4 ou superior (npm install exemplo-parser@^2.0.4). A branch introduziu está versão."
             }
           },
           {
@@ -794,12 +794,12 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000004"
+              "depsnitch/v1": "c0ffee0000000004"
             },
             "properties": {
-              "prumo/severidade": "media",
-              "prumo/categoria": "dependencias",
-              "prumo/oQueFazer": "Atualize exemplo-datas para 1.4.3."
+              "depsnitch/severidade": "media",
+              "depsnitch/categoria": "dependencias",
+              "depsnitch/oQueFazer": "Atualize exemplo-datas para 1.4.3."
             }
           },
           {
@@ -810,11 +810,11 @@
               "text": "exemplo-http 3.1.0: vazamento de cabeçalho em redirecionamento"
             },
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000005"
+              "depsnitch/v1": "c0ffee0000000005"
             },
             "properties": {
-              "prumo/severidade": "media",
-              "prumo/categoria": "dependencias"
+              "depsnitch/severidade": "media",
+              "depsnitch/categoria": "dependencias"
             }
           }
         ]
@@ -833,7 +833,7 @@
           }
         },
         "properties": {
-          "prumo/etapa": "dependencias-dotnet"
+          "depsnitch/etapa": "dependencias-dotnet"
         },
         "results": [
           {
@@ -853,12 +853,12 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000006"
+              "depsnitch/v1": "c0ffee0000000006"
             },
             "properties": {
-              "prumo/severidade": "alta",
-              "prumo/categoria": "dependencias",
-              "prumo/oQueFazer": "Atualize Exemplo.Sip para 6.0.3 no Directory.Packages.props."
+              "depsnitch/severidade": "alta",
+              "depsnitch/categoria": "dependencias",
+              "depsnitch/oQueFazer": "Atualize Exemplo.Sip para 6.0.3 no Directory.Packages.props."
             }
           }
         ]
@@ -877,7 +877,7 @@
           }
         },
         "properties": {
-          "prumo/etapa": "sast-front"
+          "depsnitch/etapa": "sast-front"
         },
         "results": [
           {
@@ -885,7 +885,7 @@
             "level": "error",
             "baselineState": "new",
             "message": {
-              "text": "HTML vindo da API vai direto para dangerouslySetInnerHTML: <script>alert('prumo')</script> seria executado"
+              "text": "HTML vindo da API vai direto para dangerouslySetInnerHTML: <script>alert('depsnitch')</script> seria executado"
             },
             "locations": [
               {
@@ -900,12 +900,12 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000007"
+              "depsnitch/v1": "c0ffee0000000007"
             },
             "properties": {
-              "prumo/severidade": "alta",
-              "prumo/categoria": "sast",
-              "prumo/oQueFazer": "Renderize como texto ({descrição}) ou sanitize com DOMPurify antes. Se o HTML for necessário, documente de onde ele vem."
+              "depsnitch/severidade": "alta",
+              "depsnitch/categoria": "sast",
+              "depsnitch/oQueFazer": "Renderize como texto ({descrição}) ou sanitize com DOMPurify antes. Se o HTML for necessário, documente de onde ele vem."
             }
           }
         ]
@@ -932,7 +932,7 @@
           }
         },
         "properties": {
-          "prumo/etapa": "sast-dotnet"
+          "depsnitch/etapa": "sast-dotnet"
         },
         "results": [
           {
@@ -955,12 +955,12 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000008"
+              "depsnitch/v1": "c0ffee0000000008"
             },
             "properties": {
-              "prumo/severidade": "alta",
-              "prumo/categoria": "sast",
-              "prumo/oQueFazer": "Use parâmetro (SqlParameter ou o Dapper com @filtro) em vez de concatenar."
+              "depsnitch/severidade": "alta",
+              "depsnitch/categoria": "sast",
+              "depsnitch/oQueFazer": "Use parâmetro (SqlParameter ou o Dapper com @filtro) em vez de concatenar."
             }
           },
           {
@@ -983,11 +983,11 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000009"
+              "depsnitch/v1": "c0ffee0000000009"
             },
             "properties": {
-              "prumo/severidade": "nota",
-              "prumo/categoria": "sast"
+              "depsnitch/severidade": "nota",
+              "depsnitch/categoria": "sast"
             }
           },
           {
@@ -1010,11 +1010,11 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000010"
+              "depsnitch/v1": "c0ffee0000000010"
             },
             "properties": {
-              "prumo/severidade": "nota",
-              "prumo/categoria": "sast"
+              "depsnitch/severidade": "nota",
+              "depsnitch/categoria": "sast"
             }
           },
           {
@@ -1037,12 +1037,12 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000011"
+              "depsnitch/v1": "c0ffee0000000011"
             },
             "properties": {
-              "prumo/severidade": "media",
-              "prumo/categoria": "sast",
-              "prumo/oQueFazer": "Use RandomNumberGenerator para gerar código de cupom."
+              "depsnitch/severidade": "media",
+              "depsnitch/categoria": "sast",
+              "depsnitch/oQueFazer": "Use RandomNumberGenerator para gerar código de cupom."
             }
           },
           {
@@ -1065,12 +1065,12 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000012"
+              "depsnitch/v1": "c0ffee0000000012"
             },
             "properties": {
-              "prumo/severidade": "nota",
-              "prumo/categoria": "sast",
-              "prumo/ocorrencias": 41
+              "depsnitch/severidade": "nota",
+              "depsnitch/categoria": "sast",
+              "depsnitch/ocorrencias": 41
             }
           },
           {
@@ -1081,11 +1081,11 @@
               "text": "A consulta SQL e montada com texto externo"
             },
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000013"
+              "depsnitch/v1": "c0ffee0000000013"
             },
             "properties": {
-              "prumo/severidade": "alta",
-              "prumo/categoria": "sast"
+              "depsnitch/severidade": "alta",
+              "depsnitch/categoria": "sast"
             }
           },
           {
@@ -1096,12 +1096,12 @@
               "text": "Use LoggerMessage delegates"
             },
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000014"
+              "depsnitch/v1": "c0ffee0000000014"
             },
             "properties": {
-              "prumo/severidade": "nota",
-              "prumo/categoria": "sast",
-              "prumo/ocorrencias": 2
+              "depsnitch/severidade": "nota",
+              "depsnitch/categoria": "sast",
+              "depsnitch/ocorrencias": 2
             }
           }
         ]
@@ -1124,7 +1124,7 @@
           }
         },
         "properties": {
-          "prumo/etapa": "iac"
+          "depsnitch/etapa": "iac"
         },
         "results": [
           {
@@ -1147,12 +1147,12 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000015"
+              "depsnitch/v1": "c0ffee0000000015"
             },
             "properties": {
-              "prumo/severidade": "alta",
-              "prumo/categoria": "configuracao",
-              "prumo/oQueFazer": "Remova privileged: true. Se o serviço precisa de uma capacidade específica, use cap_add com só ela (ex.: cap_add: [NET_BIND_SERVICE])."
+              "depsnitch/severidade": "alta",
+              "depsnitch/categoria": "configuracao",
+              "depsnitch/oQueFazer": "Remova privileged: true. Se o serviço precisa de uma capacidade específica, use cap_add com só ela (ex.: cap_add: [NET_BIND_SERVICE])."
             }
           },
           {
@@ -1175,12 +1175,12 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000016"
+              "depsnitch/v1": "c0ffee0000000016"
             },
             "properties": {
-              "prumo/severidade": "alta",
-              "prumo/categoria": "configuracao",
-              "prumo/oQueFazer": "Acrescente USER app (a imagem aspnet já traz o usuario app, UID 1654) antes do ENTRYPOINT."
+              "depsnitch/severidade": "alta",
+              "depsnitch/categoria": "configuracao",
+              "depsnitch/oQueFazer": "Acrescente USER app (a imagem aspnet já traz o usuario app, UID 1654) antes do ENTRYPOINT."
             }
           }
         ]
@@ -1199,8 +1199,8 @@
           }
         },
         "properties": {
-          "prumo/etapa": "imagem",
-          "prumo/semCorrecao": 37
+          "depsnitch/etapa": "imagem",
+          "depsnitch/semCorrecao": 37
         },
         "results": [
           {
@@ -1220,12 +1220,12 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000017"
+              "depsnitch/v1": "c0ffee0000000017"
             },
             "properties": {
-              "prumo/severidade": "media",
-              "prumo/categoria": "imagem",
-              "prumo/oQueFazer": "Reconstrua a imagem com a tag atual da base (docker build --pull). O Dockerfile não precisa mudar."
+              "depsnitch/severidade": "media",
+              "depsnitch/categoria": "imagem",
+              "depsnitch/oQueFazer": "Reconstrua a imagem com a tag atual da base (docker build --pull). O Dockerfile não precisa mudar."
             }
           }
         ]
@@ -1233,7 +1233,7 @@
       {
         "tool": {
           "driver": {
-            "name": "prumo-licencas",
+            "name": "depsnitch-licencas",
             "version": "0.5.0",
             "rules": [
               {
@@ -1243,7 +1243,7 @@
           }
         },
         "properties": {
-          "prumo/etapa": "licencas"
+          "depsnitch/etapa": "licencas"
         },
         "results": [
           {
@@ -1263,12 +1263,12 @@
               }
             ],
             "partialFingerprints": {
-              "prumo/v1": "c0ffee0000000018"
+              "depsnitch/v1": "c0ffee0000000018"
             },
             "properties": {
-              "prumo/severidade": "media",
-              "prumo/categoria": "licencas",
-              "prumo/oQueFazer": "Peça revisão a Arquitetura antes do merge. Aprovada, ela vira exceção no .prumo.yml com pacote@versão, motivo e data."
+              "depsnitch/severidade": "media",
+              "depsnitch/categoria": "licencas",
+              "depsnitch/oQueFazer": "Peça revisão a Arquitetura antes do merge. Aprovada, ela vira exceção no .depsnitch.yml com pacote@versão, motivo e data."
             }
           }
         ]

@@ -1,6 +1,6 @@
 # Comportamentos errados congelados de propósito
 
-A Onda 0 congela o que o prumo faz **hoje**, inclusive o que está errado. Cada item abaixo é uma
+A Onda 0 congela o que o depsnitch faz **hoje**, inclusive o que está errado. Cada item abaixo é uma
 diferença que uma onda posterior vai produzir **de propósito**. Quando o golden ou um teste mudar,
 a mudança tem de estar nesta lista, com a onda que a causou. Nada fora da lista pode mudar.
 
@@ -28,7 +28,7 @@ quebrado) também acerta: é a única etapa que se denuncia.
 | segredo: o detalhe do achado traz "autor fixture" | dado pessoal no HTML (o golden não guarda o detalhe, só o HTML mostra) | SEG-004 / ADR-0008 | 2-3 |
 | osv: Newtonsoft (NuGet) não aparece | sem `packages.lock.json` o osv não lê NuGet; só o `dotnet-vulnerable` pega | MOD-002 | 4 |
 | semgrep: "N arquivos lidos" conta arquivo que nenhuma regra abriu | a nota de alcance mente para cima | C3 da Fase 1 | 4 |
-| semgrep: `eval` em `App.tsx` não é pego | `p/typescript` + `p/react` não têm a regra | (limite da ferramenta, não do prumo) | — |
+| semgrep: `eval` em `App.tsx` não é pego | `p/typescript` + `p/react` não têm a regra | (limite da ferramenta, não do depsnitch) | — |
 | sbom: só o NuGet (1 componente); o lodash não entra | não há SBOM npm | ALV-001 | 4 |
 | licenças: lista negra por substring | ver `test_funcoes_puras.py` (`CONHECIDO`) | ADR-0011 | 4 |
 
@@ -36,7 +36,7 @@ quebrado) também acerta: é a única etapa que se denuncia.
 
 | o quê | hoje | achado | onda |
 |---|---|---|---|
-| ~~o build do repositório analisado lê o `PRUMO_GIT_TOKEN` de quem chamou~~ | **corrigido em 24/11** (ambiente mínimo, ver o fim deste arquivo): a gravação registra `token_visivel=0` | SEG-002 a | 1 |
+| ~~o build do repositório analisado lê o `DEPSNITCH_GIT_TOKEN` de quem chamou~~ | **corrigido em 24/11** (ambiente mínimo, ver o fim deste arquivo): a gravação registra `token_visivel=0` | SEG-002 a | 1 |
 
 ## Testes de funções puras (`test_funcoes_puras.py`, marcados `CONHECIDO`)
 
@@ -79,7 +79,7 @@ desta fase cobre só as duas etapas de gate. O resto é da Onda 1.
 
 ## Relatório em painel (2026-11-12): diferenças esperadas, escritas ANTES do código
 
-O `prumo/relatorio.py` plano é substituído pelo painel (abas, achados agrupados por regra, gráficos).
+O `depsnitch/relatorio.py` plano é substituído pelo painel (abas, achados agrupados por regra, gráficos).
 Decisão do Daniel em 12/11: "1 - aprovado | 2 - a". O extrator (`extrair.py`) passa a ler o HTML novo.
 O **conteúdo** congelado não pode mudar; só a forma:
 
@@ -234,7 +234,7 @@ Feature AB#10810. Três mudanças fora da interpretação das ferramentas, sem d
 
 | o quê | antes | depois | achado |
 |---|---|---|---|
-| ambiente dos processos filhos | herdavam tudo de quem chamou | só a lista permitida de `prumo/nucleo.py`, mais `ambiente.permitir` do perfil; `PRUMO_*` nunca | SEG-002 a |
+| ambiente dos processos filhos | herdavam tudo de quem chamou | só a lista permitida de `depsnitch/nucleo.py`, mais `ambiente.permitir` do perfil; `DEPSNITCH_*` nunca | SEG-002 a |
 | token do clone | dentro da URL (linha de comando do git e `.git/config`) | cabeçalho passado por variável de ambiente, só para o servidor do repositório; gerenciador de credenciais desligado | SEG-001 d |
 | limpeza do clone | `rmtree(ignore_errors=True)`: os objetos somente-leitura do `.git` sobravam | tira o atributo, remove, confere e avisa se sobrar; `git clone --no-hardlinks` | SEG-001 a |
 
@@ -246,7 +246,7 @@ gravação mudaram só duração, identificadores do TRX e horários.
 Conferido fora dos testes, em 24/11:
 
 - piloto TextAnalyzer, `--so testes`, com o ambiente mínimo: G1 `PASSOU`, igual à corrida de antes da mudança;
-- a corrida não deixou pasta `prumo-*` no `%TEMP%`. As quatro corridas do mesmo dia, anteriores à correção, tinham deixado 7 arquivos cada;
+- a corrida não deixou pasta `depsnitch-*` no `%TEMP%`. As quatro corridas do mesmo dia, anteriores à correção, tinham deixado 7 arquivos cada;
 - clone com token falso contra o servidor real: cabeçalho `Authorization` enviado, resposta 401, falha sem cair no gerenciador de credenciais, token ausente da saída.
 
 Não conferido: clone com um token **válido**.
@@ -259,7 +259,7 @@ pré-condição da Onda 2, que vai gravar a saída crua de cada ferramenta.
 **O comando muda, então as gravações `fx-main`, `fx-quebrado-cs` e `fx-falhas` são refeitas.** A
 `fx-env-vaza` não chama o gitleaks e fica como está.
 
-Diferença de golden esperada: **nenhuma**. O prumo nunca usou os campos `Secret` e `Match`; regra, arquivo,
+Diferença de golden esperada: **nenhuma**. O depsnitch nunca usou os campos `Secret` e `Match`; regra, arquivo,
 linha, fingerprint e contagem não dependem deles.
 
 Risco conhecido de regravar: as respostas do osv-scanner e do semgrep dependem da base online e do registro
@@ -297,7 +297,7 @@ Não ensaiado: push de várias refs de uma vez, e `git push --delete`.
 
 ## Configuração no repositório do produto (V1 #1, 2026-11-24): escrito ANTES do código
 
-Feature AB#10822, `docs/v1/04-como-roda-local.md`. O prumo passa a rodar sem `--perfil`: lê o `.prumo.yml` do
+Feature AB#10822, `docs/v1/04-como-roda-local.md`. O depsnitch passa a rodar sem `--perfil`: lê o `.depsnitch.yml` do
 repositório analisado, no commit analisado. A forma com `--perfil` continua igual.
 
 Diferença de golden esperada: **nenhuma**. Os cenários da fixture chamam as etapas direto, com o perfil em
@@ -312,7 +312,7 @@ Uma mudança de comportamento, fora dos golden:
 
 ## Métricas de arquitetura pela definição do NDepend (2026-11-26): escrito ANTES do código
 
-Task AB#10872. A conferência manual dos números no piloto achou quatro pontos em que o prumo se afasta da
+Task AB#10872. A conferência manual dos números no piloto achou quatro pontos em que o depsnitch se afasta da
 definição do NDepend (`ndepend.com/docs/code-metrics`, relida em 26/11). Cada correção entra separada.
 
 Diferença de golden esperada: **nenhuma** nos quatro cenários (`fx-*`), que não rodam a etapa `estrutura`.
@@ -335,7 +335,7 @@ continuam sendo o total. `gruposDeCoesao` não muda: já ignorava acessor.
 ### 2. Linhas lógicas (`pontosDeSequencia`)
 
 O NDepend conta os pontos de sequência do PDB e avisa: "sequence points which correspond to C# braces open
-and close '{' and '}' are not taken account". O prumo contava todos os pontos visíveis.
+and close '{' and '}' are not taken account". O depsnitch contava todos os pontos visíveis.
 
 | o quê | antes | depois (NDepend) |
 |---|---|---|
@@ -450,14 +450,14 @@ pasta do build e nas pastas do runtime do .NET em que ele mesmo está rodando.
 
 A fixture `arq` ganha `Fx.Exe/Heranca.cs`, com cinco tipos e o valor esperado no nome. Total: 23 tipos. Os números de `Fx.Nucleo` e `Fx.App` não mudam.
 
-### Limiares declarados no `.prumo.yml` (2026-11-30, AB#10892, ADR-0018)
+### Limiares declarados no `.depsnitch.yml` (2026-11-30, AB#10892, ADR-0018)
 
 Escrito antes do código. Os limiares das métricas de arquitetura deixam de ser fixos: o repositório do produto
 pode declarar os seus em `arquitetura.limiares`. Quem não declara fica com os de hoje, os do NDepend.
 
 | o quê | antes | depois |
 |---|---|---|
-| `.prumo.yml` | sem bloco `arquitetura` | `arquitetura.limiares`, com cinco chaves opcionais: `complexidade_de_fonte`, `complexidade_il`, `linhas_logicas`, `parametros`, `distancia` |
+| `.depsnitch.yml` | sem bloco `arquitetura` | `arquitetura.limiares`, com cinco chaves opcionais: `complexidade_de_fonte`, `complexidade_il`, `linhas_logicas`, `parametros`, `distancia` |
 | `arquitetura.json` | não dizia com que limiar foi calculado | `limiares`: os cinco números usados na corrida, declarados ou não |
 | `arquitetura.json`, `metodos` e as zonas dos pacotes | sempre pelos limiares do NDepend | pelos limiares da corrida |
 | relatório, aba Arquitetura | os números 15, 20, 20, 5 e 0,7 escritos no texto | os números da corrida, e uma frase dizendo quando não são os do NDepend |
@@ -475,7 +475,7 @@ Escrito antes do código. Aprovado pelo Daniel em 30/11 ("Siga com a 1").
 
 | o quê | antes | depois |
 |---|---|---|
-| `.prumo.yml`, `arquitetura.limiares` | cinco chaves | mais quatro: `profundidade_de_heranca`, `dependencias_do_tipo`, `lcom`, `lcom_hs` |
+| `.depsnitch.yml`, `arquitetura.limiares` | cinco chaves | mais quatro: `profundidade_de_heranca`, `dependencias_do_tipo`, `lcom`, `lcom_hs` |
 | `arquitetura.json`, `limiares` | cinco números | nove: entram `profundidadeDeHeranca` (6), `dependenciasDoTipo` (50), `lcom` (0,8) e `lcomHs` (1) |
 | `arquitetura.json`, cada tipo | sem o campo | `acima`: em quais desses quatro limiares o tipo passa. Lista vazia quando não passa de nenhum |
 | `arquitetura.json`, `resumo` | sem o campo | `tiposAcimaDoLimiar`: quantos tipos passam de algum, sem contar os gerados por ferramenta |
@@ -491,7 +491,7 @@ Como cada limiar de tipo é lido (definições do NDepend, "Code Metrics Definit
 
 **O que não pode mudar:** nenhuma métrica, e nada do que já existia nos tipos, pacotes, métodos e ciclos. Só entram os campos novos.
 
-### Camadas declaradas no `.prumo.yml` (2026-11-30, AB#10904, ADR-0019)
+### Camadas declaradas no `.depsnitch.yml` (2026-11-30, AB#10904, ADR-0019)
 
 Escrito antes do código. Formato aprovado pelo Daniel em 30/11: cada camada se define por assemblies, por
 namespaces, ou pelos dois; `.*` no fim do namespace pega o que está abaixo; tipo em duas camadas é erro; tipo em
@@ -499,7 +499,7 @@ nenhuma fica de fora e é contado.
 
 | o quê | antes | depois |
 |---|---|---|
-| `.prumo.yml`, bloco `arquitetura` | só `limiares` | também `camadas`: nome da camada para `assemblies` e/ou `namespaces` |
+| `.depsnitch.yml`, bloco `arquitetura` | só `limiares` | também `camadas`: nome da camada para `assemblies` e/ou `namespaces` |
 | `arquitetura.json` | sem camadas | `camadas`: uma linha por camada declarada (tipos, quem ela usa, quem a usa). Lista vazia sem declaração |
 | `arquitetura.json`, cada tipo | sem o campo | `camada`: o nome, ou `null` quando nenhuma camada pega o tipo |
 | `arquitetura.json`, `dependencias` | `assemblies` e `namespaces` | também `camadas`: de, para e quantas ligações entre tipos |
@@ -510,7 +510,7 @@ nenhuma fica de fora e é contado.
 
 **O que não pode mudar:** nenhuma métrica, lista ou ciclo. Sem o bloco `camadas`, só entram os campos novos, vazios.
 
-Nesta entrega **não há regra**: o prumo só mostra as dependências entre camadas. A dependência proibida é a entrega seguinte.
+Nesta entrega **não há regra**: o depsnitch só mostra as dependências entre camadas. A dependência proibida é a entrega seguinte.
 
 ### Dependência proibida entre camadas (2026-11-30, AB#10905, ADR-0020)
 
@@ -519,7 +519,7 @@ que é permitido.
 
 | o quê | antes | depois |
 |---|---|---|
-| `.prumo.yml`, bloco `arquitetura` | `limiares` e `camadas` | também `proibido`: lista de regras, cada uma com `de` e `para` (um nome de camada ou uma lista) |
+| `.depsnitch.yml`, bloco `arquitetura` | `limiares` e `camadas` | também `proibido`: lista de regras, cada uma com `de` e `para` (um nome de camada ou uma lista) |
 | `arquitetura.json` | sem regras | `regrasDeCamada`: uma linha por par de camadas proibido, com `violacoes` (quantas ligações quebram a regra) e `ligacoes` (quais) |
 | `arquitetura.json`, `resumo` | sem os campos | `regrasDeCamada`, `regrasQuebradas` e `ligacoesProibidas` |
 | relatório, cartão "Camadas" | só as camadas | também as regras: cumprida ou quebrada, e as ligações que quebram |
@@ -535,12 +535,12 @@ que é permitido.
 
 ### Exceção a uma regra de dependência proibida (2026-11-30, AB#10906, ADR-0021)
 
-Escrito antes do código. Formato escolhido pelo Daniel em 30/11: exceção dentro da regra, no `.prumo.yml`, com
+Escrito antes do código. Formato escolhido pelo Daniel em 30/11: exceção dentro da regra, no `.depsnitch.yml`, com
 motivo obrigatório (e não atributo no código do produto).
 
 | o quê | antes | depois |
 |---|---|---|
-| `.prumo.yml`, cada regra de `arquitetura.proibido` | `de` e `para` | também `exceto`: lista de exceções, cada uma com `tipo` (o tipo que pode quebrar a regra) e `motivo` |
+| `.depsnitch.yml`, cada regra de `arquitetura.proibido` | `de` e `para` | também `exceto`: lista de exceções, cada uma com `tipo` (o tipo que pode quebrar a regra) e `motivo` |
 | `arquitetura.json`, cada linha de `regrasDeCamada` | `violacoes`, `ligacoes`, `ligacoesDeGerados` | também `excecoes` (tipo, motivo e quantas ligações cobre) e `ligacoesEmExcecao` (o total) |
 | `violacoes` e `ligacoes` de uma regra | toda ligação de `de` para `para` | sem as que saem de um tipo em exceção |
 | `arquitetura.json`, `resumo` | sem os campos | `excecoesDeCamada`, `excecoesSemUso` e `ligacoesEmExcecao` |
@@ -555,7 +555,7 @@ motivo obrigatório (e não atributo no código do produto).
 
 ### Linha de base de arquitetura (2026-11-30, AB#10907, ADR-0022)
 
-Escrito antes do código. Escolha do Daniel em 30/11: o prumo calcula a linha de base sozinho, no commit em que a
+Escrito antes do código. Escolha do Daniel em 30/11: o depsnitch calcula a linha de base sozinho, no commit em que a
 branch saiu da principal, e guarda em cache na máquina (e não um arquivo commitado no repositório do produto).
 
 | o quê | antes | depois |
@@ -564,7 +564,7 @@ branch saiu da principal, e guarda em cache na máquina (e não um arquivo commi
 | pasta da corrida | `estrutura.json` e `arquitetura.json` | também `arquitetura-base.json`, quando há base: a arquitetura do commit base, com as camadas, regras e limiares **da branch** |
 | `arquitetura.json` | sem o campo | `linhaDeBase`: `estado` (`comBase` ou `semBase`), e `commit`, `ramo` e `origem` (`cache` ou `calculada`) ou `motivo` |
 | mensagem da etapa e relatório | sem linha de base | dizem o commit base e de onde veio, ou por que não há base |
-| máquina do dev | — | cache em `%LOCALAPPDATA%\prumo\linhas-de-base` (Windows) ou `~/.cache/prumo/linhas-de-base`; `PRUMO_CACHE` troca a pasta |
+| máquina do dev | — | cache em `%LOCALAPPDATA%\depsnitch\linhas-de-base` (Windows) ou `~/.cache/depsnitch/linhas-de-base`; `DEPSNITCH_CACHE` troca a pasta |
 
 - Sem base (corrida no commit da branch principal, base sem a solution, base que não compila, repositório sem branch
   principal): `estado: semBase` com o motivo. **Não falha a etapa**, e nunca diz que comparou.
@@ -673,7 +673,7 @@ faz o item aparecer como quem cruzou.
 
 Escrito antes do código. Decidido com o Daniel em 30/11: a unidade é tempo estimado, com nota de A a E; e a tabela de
 tempo por problema (fórmulas das regras do NDepend onde existem; 30 min por ligação proibida e 1 h por tipo com
-dependências demais, que são do prumo).
+dependências demais, que são do depsnitch).
 
 | o quê | antes | depois |
 |---|---|---|
@@ -699,15 +699,15 @@ abaixo de 20%, D abaixo de 50%, E com 50% ou mais. Código gerado por ferramenta
 
 **O que não pode mudar:** nenhum número que já existia, a comparação e o gate `G3`. A dívida não entra em gate.
 
-Nesta entrega os tempos **não** são trocáveis pelo `.prumo.yml`, e não há tendência.
+Nesta entrega os tempos **não** são trocáveis pelo `.depsnitch.yml`, e não há tendência.
 
-### Números da dívida declarados no `.prumo.yml` (2026-11-30, AB#10913, ADR-0027)
+### Números da dívida declarados no `.depsnitch.yml` (2026-11-30, AB#10913, ADR-0027)
 
 Escrito antes do código. Formato aprovado pelo Daniel em 30/11. Era a parte que tinha ficado de fora do AB#10912.
 
 | o quê | antes | depois |
 |---|---|---|
-| `.prumo.yml`, bloco `arquitetura` | `limiares`, `camadas`, `proibido` | também `divida`, com quatro chaves opcionais: `dias_por_mil_linhas`, `horas_por_dia`, `minutos_por_ligacao_proibida`, `minutos_por_tipo_com_dependencias_demais` |
+| `.depsnitch.yml`, bloco `arquitetura` | `limiares`, `camadas`, `proibido` | também `divida`, com quatro chaves opcionais: `dias_por_mil_linhas`, `horas_por_dia`, `minutos_por_ligacao_proibida`, `minutos_por_tipo_com_dependencias_demais` |
 | `arquitetura.json`, `divida.constantes` | sempre os números de partida | os números da corrida |
 | relatório, cartão "Dívida técnica" | "30 min por ligação" e "1 h por tipo" escritos no texto | os números da corrida, e uma frase quando o repositório trocou algum |
 | chave desconhecida, valor que não é número maior que zero, ou `horas_por_dia` acima de 24 | — | erro de configuração |
@@ -723,8 +723,8 @@ Escrito antes do código. Escolha do Daniel em 30/11: o histórico fica num arqu
 
 | o quê | antes | depois |
 |---|---|---|
-| linha de comando | `executar` sem registro | `executar --historico`: depois da corrida, grava o ponto do commit analisado em `prumo-historico.json`, na raiz do repositório do dev |
-| repositório do produto | — | `prumo-historico.json`: `formato` e `pontos`; um ponto por commit, com data do commit, nota, razão, dívida, custo, linhas, contagens e a régua (limiares, números da dívida, número de regras) |
+| linha de comando | `executar` sem registro | `executar --historico`: depois da corrida, grava o ponto do commit analisado em `depsnitch-historico.json`, na raiz do repositório do dev |
+| repositório do produto | — | `depsnitch-historico.json`: `formato` e `pontos`; um ponto por commit, com data do commit, nota, razão, dívida, custo, linhas, contagens e a régua (limiares, números da dívida, número de regras) |
 | `arquitetura.json` | sem o campo | `tendencia`: `estado` (`comHistorico`, `semHistorico` ou `ilegivel`), os `pontos` do arquivo do commit analisado (cada um com `outraRegua`) e o ponto `atual` |
 | relatório, aba Arquitetura | sem série | cartão "Tendência": desenho da razão de dívida, tabela dos pontos e a corrida atual como último ponto |
 
@@ -779,7 +779,7 @@ achados"); ele aprovou começar por esta parte.
 | o quê | antes | depois |
 |---|---|---|
 | grupo de achados, aberto | a tabela de ocorrências | antes da tabela, um bloco: o que é, por que importa e como corrigir, e onde ler mais |
-| de onde vem a ajuda | — | `prumo/ajuda.py`: uma entrada por regra que o prumo emite; uma por família para as regras das ferramentas (segredos, avisos de pacote, `CAxxxx`, semgrep) |
+| de onde vem a ajuda | — | `depsnitch/ajuda.py`: uma entrada por regra que o depsnitch emite; uma por família para as regras das ferramentas (segredos, avisos de pacote, `CAxxxx`, semgrep) |
 | achado sem entrada no catálogo | — | sem bloco: aparece como antes |
 
 **O que não pode mudar:** ferramentas, achados, contagens, gates e os golden. O extrator dos golden lê os grupos por
@@ -811,7 +811,7 @@ mudar nenhum golden, e a suíte confirmou.
 |---|---|---|
 | achado do `dotnet list`, numa corrida com `sbom` e Docker | a linha do `dotnet list` | mais: em uso, corrige na, direto ou transitivo, projeto e o comando |
 | observação da etapa `dependencias-dotnet` | os projetos conferidos | mais uma frase: quantos achados ganharam versão, ou por que não houve consulta |
-| `envelope.json` | achado sem `prumo/detalhe` | `prumo/detalhe` com a frase da correção. O schema não muda |
+| `envelope.json` | achado sem `depsnitch/detalhe` | `depsnitch/detalhe` com a frase da correção. O schema não muda |
 | texto da ajuda de pacote vulnerável | "abra o aviso e ache a versão" | "veja a linha do achado"; o aviso fica para quando não há versão |
 | caixa de um grupo de achados aberto | até 420 px de altura | até 600 px (a ajuda mais a correção não cabiam) |
 
@@ -865,7 +865,7 @@ Item 4 da V1, segunda parte. A etapa `dependencias-dotnet` passa a conferir a ve
 
 **O que não pode mudar:** os achados do `dotnet list`, o veredito dos gates.
 
-### Base de avisos local e `prumo atualizar` (2026-11-30, AB#10926, ADR-0037)
+### Base de avisos local e `depsnitch atualizar` (2026-11-30, AB#10926, ADR-0037)
 
 Item 6 da V1, no jeito de rodar de hoje. Não muda nenhum golden: a conferência no OSV fica no `__main__`.
 
@@ -873,13 +873,13 @@ Item 6 da V1, no jeito de rodar de hoje. Não muda nenhum golden: a conferência
 |---|---|---|
 | conferência no OSV, com a base local de menos de 24 h | sempre pela rede | sem rede (`--network none`), com a base montada só para leitura |
 | conferência com a base velha, ausente ou que não funcionou | pela rede | igual, pela rede |
-| observação da etapa `dependencias-dotnet` | "Conferência no OSV, a partir do SBOM: ..." | diz de onde veio: "(sem rede, base local de ...)" ou "(pela rede, porque ...: rode `prumo atualizar`)" |
-| `prumo doutor` | sem a base | linha "Base de avisos" |
+| observação da etapa `dependencias-dotnet` | "Conferência no OSV, a partir do SBOM: ..." | diz de onde veio: "(sem rede, base local de ...)" ou "(pela rede, porque ...: rode `depsnitch atualizar`)" |
+| `depsnitch doutor` | sem a base | linha "Base de avisos" |
 
 Medido no piloto: 72 achados sem rede e 72 pela rede, idênticos.
 
 **O que não pode mudar:** os achados e o veredito, com ou sem a base. **Os testes não dependem da base de quem roda:**
-`PRUMO_BASES` aponta para uma pasta vazia nos testes da conferência e do doutor.
+`DEPSNITCH_BASES` aponta para uma pasta vazia nos testes da conferência e do doutor.
 
 ### Números de alcance de cada etapa (2026-12-01, AB#10928, ADR-0038)
 
@@ -899,7 +899,7 @@ nem gate.
 
 - `segredos`: no piloto o gitleaks disse "283 commits scanned"; o git conta 324 commits ao todo e 284 sem os de merge.
   O gitleaks conta o commit que tem diferença para ler, e não há comando do git que dê o mesmo número.
-- `dependencias`: o osv-scanner diz quais arquivos leu; a lista de nomes de arquivo que ele reconhece não é do prumo.
+- `dependencias`: o osv-scanner diz quais arquivos leu; a lista de nomes de arquivo que ele reconhece não é do depsnitch.
 - `sast`: o semgrep decide o que é alvo; a saída dá o que ele leu e o que leu só em parte.
 - `sbom`: componente não tem "quanto devia".
 
@@ -913,8 +913,8 @@ Escrito antes do código. Fatia 1 de 4 do "HTML gerado do JSON" (opção A, esco
 | o quê | antes (1.2.0) | depois (1.3.0) |
 |---|---|---|
 | `schemaVersion` | `1.2.0` | `1.3.0` |
-| achado de pacote com a versão que corrige | só a frase em `prumo/detalhe` | mais `prumo/correcao`, em campos |
-| achado cuja ferramenta não é a da etapa | nada | `prumo/ferramenta` |
+| achado de pacote com a versão que corrige | só a frase em `depsnitch/detalhe` | mais `depsnitch/correcao`, em campos |
+| achado cuja ferramenta não é a da etapa | nada | `depsnitch/ferramenta` |
 | etapa `naoExecutada` | só o estado e o motivo | mais `naoExecutadaPor`: `ferramentaIndisponivel` ou `pulada` |
 | `politica` | sem as etapas de aviso que não terminaram | `incompletas` |
 | arquivos da pasta da corrida | não listados | `artefatos` |
@@ -954,7 +954,7 @@ Escrito antes do código. Fatia 3 de 4 do "HTML gerado do JSON".
 **Os golden não mudam:** a faixa nova tem classe própria (`limites`), e o extrator lê `aviso`, `ferr` e os grupos.
 **O que não pode mudar:** as duas faixas que já existiam ("Leitura incompleta" e "Leitura com lacuna"), que vêm antes.
 
-### `prumo relatorio`: refazer o relatório de uma corrida guardada (2026-12-01, AB#10933, ADR-0042)
+### `depsnitch relatorio`: refazer o relatório de uma corrida guardada (2026-12-01, AB#10933, ADR-0042)
 
 Fatia 4 de 4. Comando novo; não muda nenhuma saída da corrida, e os golden não mudam.
 
@@ -965,7 +965,7 @@ hora em que foi gerado. Uma corrida guardada no formato 1.2.0 também é lida; e
 ### Projeto de teste no executor novo do .NET, o Microsoft.Testing.Platform (2026-12-01, AB#10934, ADR-0043)
 
 Escrito antes do código. Achado no primeiro produto fora do piloto: os 9 projetos de teste dele usam o executor novo
-(`global.json` com `test.runner = Microsoft.Testing.Platform`) e nenhum executava pelo prumo.
+(`global.json` com `test.runner = Microsoft.Testing.Platform`) e nenhum executava pelo depsnitch.
 
 | o quê | antes | depois |
 |---|---|---|
@@ -982,26 +982,26 @@ Escrito antes do código. Decisão do Daniel (opção B) depois do primeiro test
 
 | o quê | antes | depois |
 |---|---|---|
-| `.prumo.yml` | só na raiz do repositório | também na pasta de um módulo; vale o mais perto de onde o prumo foi chamado |
-| caminhos do `.prumo.yml` de um módulo | — | relativos à pasta do módulo |
+| `.depsnitch.yml` | só na raiz do repositório | também na pasta de um módulo; vale o mais perto de onde o depsnitch foi chamado |
+| caminhos do `.depsnitch.yml` de um módulo | — | relativos à pasta do módulo |
 | corrida de um módulo: projetos de teste | todos os do repositório | só os de dentro da pasta do módulo |
 | corrida de um módulo: segredos, arquivos de dependência, versão do .NET | o repositório inteiro | só o que está dentro da pasta do módulo; o que ficou de fora é dito na observação |
 | nome da corrida de um módulo | o do repositório | `<repositório>-<módulo>` |
-| raiz sem `.prumo.yml`, com módulos | "não existe `.prumo.yml`" | o mesmo erro, com a lista dos módulos |
+| raiz sem `.depsnitch.yml`, com módulos | "não existe `.depsnitch.yml`" | o mesmo erro, com a lista dos módulos |
 
-**Na raiz nada muda** (módulo vazio): mesmos comandos, mesmos achados. Os golden são de repositório com `.prumo.yml`
+**Na raiz nada muda** (módulo vazio): mesmos comandos, mesmos achados. Os golden são de repositório com `.depsnitch.yml`
 na raiz e não mudam.
 
-### gitleaks 8.30.1 e `.prumo.yml` sem solution (2026-12-01, AB#10936, ADR-0045)
+### gitleaks 8.30.1 e `.depsnitch.yml` sem solution (2026-12-01, AB#10936, ADR-0045)
 
 Achado no primeiro produto fora do piloto. O `.gitleaks.toml` dele libera um arquivo com `[[allowlists]]`, sintaxe que o
-gitleaks 8.21.2 não entende: o prumo acusava 2 segredos críticos que o CI do produto (8.30.1) não acusa.
+gitleaks 8.21.2 não entende: o depsnitch acusava 2 segredos críticos que o CI do produto (8.30.1) não acusa.
 
 | o quê | antes | depois |
 |---|---|---|
 | imagem do gitleaks | `v8.21.2` | `v8.30.1` |
 | opção do relatório | `--report-path /dev/stdout` | `--report-path -` |
-| `.prumo.yml` sem `dotnet.solution` | sempre inválido | válido quando nenhuma etapa pedida lê a solution (só `segredos`, por exemplo) |
+| `.depsnitch.yml` sem `dotnet.solution` | sempre inválido | válido quando nenhuma etapa pedida lê a solution (só `segredos`, por exemplo) |
 
 **Medido antes de trocar:** com `/dev/stdout` a 8.30.1 não escreve nada na saída. Na primeira regravação a etapa saiu
 "falhou: a saída do gitleaks não é JSON", e o gate `G2` "não executado". A prova de leitura (ADR-0013) pegou; a opção foi
@@ -1115,7 +1115,7 @@ Nenhum achado muda. Cenário com achado de dependência ganha o cartão: diferen
 | o quê | antes | depois |
 |---|---|---|
 | achado de pacote do front (`osv-scanner`) | título e resumo do aviso | bloco de correção: em uso, corrige na, e o caminho para atualizar (sem comando) |
-| `envelope.json` | 1.3.0; achado do front sem `prumo/correcao` | 1.4.0; `prumo/correcao` com `ecossistema` |
+| `envelope.json` | 1.3.0; achado do front sem `depsnitch/correcao` | 1.4.0; `depsnitch/correcao` com `ecossistema` |
 | tabela "Por pacote" | "atualizar para" só em .NET | também nos pacotes do front |
 
 **Golden regravados:** `fx-main` e `fx-quebrado-cs`. A única diferença são as 5 linhas do `lodash 4.17.15` em cada um: o texto da linha passou a ser o bloco de correção. Conferido campo a campo antes de gravar; severidade, contagem e gates não mudaram.
@@ -1141,7 +1141,7 @@ O schema `envelope-1.4.0.schema.json` foi alterado no mesmo dia em que nasceu, a
 
 | o quê | antes | depois |
 |---|---|---|
-| ponto do `prumo-historico.json` | só os números da arquitetura | também `assuntos`, com a nota de cada assunto (opcional; formato continua `prumo-historico/1`) |
+| ponto do `depsnitch-historico.json` | só os números da arquitetura | também `assuntos`, com a nota de cada assunto (opcional; formato continua `depsnitch-historico/1`) |
 | cartão do painel | nota e motivo | mais uma linha: melhorou, piorou ou igual, contra o último ponto do histórico que tem as notas |
 
 Sem histórico, ou com histórico antigo, o painel sai como antes, com uma frase dizendo como registrar.

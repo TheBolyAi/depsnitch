@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from prumo import __main__ as M
-from prumo import etapa_estrutura as E
-from prumo import historico as H
-from prumo import nucleo
-from prumo import relatorio_arquitetura as RA
-from prumo.arquitetura import analise
-from prumo.nucleo import Estado
+from depsnitch import __main__ as M
+from depsnitch import etapa_estrutura as E
+from depsnitch import historico as H
+from depsnitch import nucleo
+from depsnitch import relatorio_arquitetura as RA
+from depsnitch.arquitetura import analise
+from depsnitch.nucleo import Estado
 
 ESTRUTURA = json.loads((Path(__file__).parent / "fixtures" / "arq" / "estrutura.json").read_text(encoding="utf-8"))
 DOC = analise.analisar(ESTRUTURA)
@@ -55,11 +55,11 @@ def test_sem_arquivo_nao_ha_ponto_e_nao_e_erro():
 
 @pytest.mark.parametrize("texto, trecho", [
     ("{ isto nao e json", "nao e JSON valido"),
-    ("[]", "nao esta no formato prumo-historico/1"),
+    ("[]", "nao esta no formato depsnitch-historico/1"),
     ('{"formato": "outro/9", "pontos": []}', "nao esta no formato"),
-    ('{"formato": "prumo-historico/1"}', "nao tem a lista de pontos"),
-    ('{"formato": "prumo-historico/1", "pontos": [{"commit": "abc"}]}', "o ponto 1 nao tem commit e data"),
-    ('{"formato": "prumo-historico/1", "pontos": [{"commit": "abc", "data": "2026-01-01", "razao": "muita"}]}', "o ponto 1 tem numero que nao e numero"),
+    ('{"formato": "depsnitch-historico/1"}', "nao tem a lista de pontos"),
+    ('{"formato": "depsnitch-historico/1", "pontos": [{"commit": "abc"}]}', "o ponto 1 nao tem commit e data"),
+    ('{"formato": "depsnitch-historico/1", "pontos": [{"commit": "abc", "data": "2026-01-01", "razao": "muita"}]}', "o ponto 1 tem numero que nao e numero"),
 ])
 def test_arquivo_que_nao_serve_diz_o_motivo_e_nao_devolve_ponto(texto, trecho):
     pontos, problema = H.ler(texto)
@@ -95,7 +95,7 @@ def test_o_texto_gravado_e_estavel_e_termina_em_quebra_de_linha():
 # ------------------------------------------------------------------ a tendencia que vai para o documento
 def test_sem_arquivo_a_tendencia_tem_so_o_ponto_desta_corrida():
     t = H.tendencia(None, DOC, C3, "2026-11-30")
-    assert (t["estado"], t["pontos"], t["arquivo"]) == ("semHistorico", [], "prumo-historico.json")
+    assert (t["estado"], t["pontos"], t["arquivo"]) == ("semHistorico", [], "depsnitch-historico.json")
     assert t["atual"]["commit"] == C3 and t["atual"]["nota"] == "C"
 
 
@@ -176,7 +176,7 @@ def test_historico_grava_o_ponto_no_repositorio_do_dev_e_diz_para_commitar(tmp_p
     gravou, o_que = M.registrar_no_historico(tmp_path, _com_tendencia())
     dados = json.loads((tmp_path / H.ARQUIVO).read_text(encoding="utf-8"))
     assert gravou and [p["commit"] for p in dados["pontos"]] == [C3]
-    assert f"ponto do commit {C3[:12]} gravado em" in o_que and "git add prumo-historico.json" in o_que
+    assert f"ponto do commit {C3[:12]} gravado em" in o_que and "git add depsnitch-historico.json" in o_que
     # o arquivo nao tem a pasta do dev, nem nada alem de numeros, commit e data
     assert str(tmp_path) not in (tmp_path / H.ARQUIVO).read_text(encoding="utf-8")
 
@@ -205,7 +205,7 @@ def test_sem_o_commit_analisado_nao_registra(tmp_path):
 
 
 def test_historico_com_perfil_e_recusado_antes_de_clonar(monkeypatch, capsys):
-    monkeypatch.setattr(M.sys, "argv", ["prumo", "executar", "--perfil", "qualquer", "--historico"])
+    monkeypatch.setattr(M.sys, "argv", ["depsnitch", "executar", "--perfil", "qualquer", "--historico"])
     monkeypatch.setattr(M, "_corrida_por_perfil", lambda args: (_ for _ in ()).throw(AssertionError("nao pode clonar")))
     with pytest.raises(SystemExit):
         M.main()
@@ -221,7 +221,7 @@ def _doc_com(*pontos, atual_razao=0.10):
 
 def test_sem_historico_o_cartao_ensina_a_comecar():
     html = RA.tendencia_html(_doc_com())
-    assert "ainda não tem histórico" in html and "python -m prumo executar --historico" in html and "<svg" not in html
+    assert "ainda não tem histórico" in html and "python -m depsnitch executar --historico" in html and "<svg" not in html
 
 
 def test_historico_ilegivel_o_cartao_diz_o_motivo():
@@ -234,7 +234,7 @@ def test_cartao_desenha_a_serie_e_diz_para_onde_a_divida_foi():
     html = RA.tendencia_html(_doc_com(_ponto(C1, "2026-01-15", razao=0.20, nota="D"), _ponto(C2, "2026-06-15", razao=0.14), atual_razao=0.10))
     assert "<b>Desde 2026-01-15, a razão de dívida desceu: de 20,0% para 10,0%.</b>" in html
     assert html.count("<circle") == 3 and "<polyline class='arq-serie'" in html
-    assert "São 2 ponto(s) do <code>prumo-historico.json</code> deste repositório, mais esta corrida." in html
+    assert "São 2 ponto(s) do <code>depsnitch-historico.json</code> deste repositório, mais esta corrida." in html
     # a tabela vem da mais nova para a mais antiga, com a corrida atual marcada
     assert html.index("esta corrida</span> 2026-11-30") < html.index("2026-06-15<div") < html.index("2026-01-15<div")
     assert "<b>D</b>" in html and "20,0%" in html

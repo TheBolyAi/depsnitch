@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import json
 
-from prumo import envelope as E
-from prumo import relatorio_do_envelope as RE
-from prumo import relatorio_sbom as B
-from prumo.nucleo import Estado, Resultado
+from depsnitch import envelope as E
+from depsnitch import relatorio_do_envelope as RE
+from depsnitch import relatorio_sbom as B
+from depsnitch.nucleo import Estado, Resultado
 from testes.test_envelope import VEREDITO, _corrida, _resultados
 
 
@@ -101,7 +101,7 @@ def test_a_secao_escapa_o_que_vem_do_sbom_e_resume_caminho_longo():
 
 def _envelope() -> dict:
     etapas = [*_resultados()[:2], ("sbom", Resultado("cyclonedx-dotnet", "sbom", Estado.OK, 2.0, "7 componentes"))]
-    return E.montar(_corrida(), etapas, VEREDITO, [("prumo", "0" * 40)])
+    return E.montar(_corrida(), etapas, VEREDITO, [("depsnitch", "0" * 40)])
 
 
 def test_o_cartao_entra_na_aba_do_sbom_antes_da_lista_de_achados_e_so_com_o_resumo(tmp_path):
@@ -124,5 +124,5 @@ def test_relatorio_refeito_le_o_sbom_da_pasta_e_sbom_ilegivel_nao_derruba(tmp_pa
 
 
 def test_o_nome_do_arquivo_do_sbom_e_o_mesmo_que_a_etapa_grava():
-    from prumo import correcao
+    from depsnitch import correcao
     assert RE.ARQUIVO_DO_SBOM == correcao.SBOM

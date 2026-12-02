@@ -1,6 +1,6 @@
 ---
 name: merge-review
-description: Revisar um merge/MR antes de integrar, com veredito de APROVA ou REPROVA e o porquê de cada um. Roda no terminal do Daniel, nunca no CI (o GitLab não tem runner). Use quando o usuário pedir "revisa esse merge", "olha essa diff", "posso mergear?", "code review disso", "revisa o MR do Torini", "essa branch está pronta pra main?", "analisa o que mudou antes de subir". Também aplica antes de qualquer merge que o próprio Claude for propor. Cobre verificação factual (a afirmação bate com o código?), superfície de risco (o que muda no runtime, qual o rollback) e qualidade com catraca (só o que a diff introduz ou piora). Mede com o prumo em vez de opinar.
+description: Revisar um merge/MR antes de integrar, com veredito de APROVA ou REPROVA e o porquê de cada um. Roda no terminal do Daniel, nunca no CI (o GitLab não tem runner). Use quando o usuário pedir "revisa esse merge", "olha essa diff", "posso mergear?", "code review disso", "revisa o MR do Torini", "essa branch está pronta pra main?", "analisa o que mudou antes de subir". Também aplica antes de qualquer merge que o próprio Claude for propor. Cobre verificação factual (a afirmação bate com o código?), superfície de risco (o que muda no runtime, qual o rollback) e qualidade com catraca (só o que a diff introduz ou piora). Mede com o depsnitch em vez de opinar.
 ---
 
 # Revisão de merge — AgentFlow
@@ -153,19 +153,19 @@ mente sobre o que a coisa faz.
 
 ---
 
-## A medição — prumo, e por que sempre nos dois lados
+## A medição — depsnitch, e por que sempre nos dois lados
 
-A catraca precisa de número. O número vem do `prumo` (`E:\Teleperformance CRM SA\Arquitetura\Fontes\prumo`),
+A catraca precisa de número. O número vem do `depsnitch` (`E:\Teleperformance CRM SA\Arquitetura\Fontes\depsnitch`),
 que roda contra **clone limpo**, nunca contra o worktree.
 
-**Meça os dois lados agora, na mesma máquina, com a mesma versão do prumo:**
+**Meça os dois lados agora, na mesma máquina, com a mesma versão do depsnitch:**
 
 ```bash
-cd "E:/Teleperformance CRM SA/Arquitetura/Fontes/prumo"
+cd "E:/Teleperformance CRM SA/Arquitetura/Fontes/depsnitch"
 REPO="E:/Teleperformance CRM SA/Arquitetura/Fontes/AgentFlowMonolitico/agentflow"
 
-python -m prumo executar --perfil agentflow --so testes --repo "$REPO" --ref <merge-base>
-python -m prumo executar --perfil agentflow --so testes --repo "$REPO" --ref <branch>
+python -m depsnitch executar --perfil agentflow --so testes --repo "$REPO" --ref <merge-base>
+python -m depsnitch executar --perfil agentflow --so testes --repo "$REPO" --ref <branch>
 ```
 
 > ⚠️ **Nunca compare contra um número anotado antes.** Baseline guardada não carrega o método com
@@ -189,7 +189,7 @@ Referência atual: **41 warnings distintos** e **625 testes verdes** em `0056375
 Para o relatório completo (segredo, SAST, dependência, SBOM), rode sem `--so`. Leva dezenas de
 minutos e é isso mesmo — é o retrato do nível, não um gate de MR.
 
-> ⚠️ Sem `PRUMO_GIT_TOKEN` no ambiente o clone do GitLab falha (`terminal prompts disabled`). Use
+> ⚠️ Sem `DEPSNITCH_GIT_TOKEN` no ambiente o clone do GitLab falha (`terminal prompts disabled`). Use
 > `--repo` com o caminho local: continua sendo clone limpo, mas só enxerga o que o local já buscou —
 > então `git fetch` antes, sempre.
 
@@ -201,7 +201,7 @@ Qualquer um destes, sozinho, reprova. Sem ponderação, sem "mas o resto está b
 
 | # | condição | como conferir |
 |---|---|---|
-| 1 | **segredo novo** na diff | `gitleaks` / etapa `segredos` do prumo |
+| 1 | **segredo novo** na diff | `gitleaks` / etapa `segredos` do depsnitch |
 | 2 | **teste vermelho** | `Failed: 0` na saída do `dotnet test` |
 | 3 | **build quebrado** | código de saída do `dotnet build` |
 | 4 | **warnings distintos aumentaram** | dois runs de hoje, mesmo método (acima) |
@@ -261,6 +261,6 @@ justifica a confiança. Foi pedido explicitamente em 04/08 — "ambos com descri
 
 ## Sincronia deste arquivo
 
-Canônico: `skills/merge-review/SKILL.md` **no repo do prumo**. `~/.claude/skills/merge-review` é uma
+Canônico: `skills/merge-review/SKILL.md` **no repo do depsnitch**. `~/.claude/skills/merge-review` é uma
 junction para cá — é o mesmo arquivo, não uma cópia. Se um dia a junction virar cópia de verdade,
 o repo é que manda.

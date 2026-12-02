@@ -4,7 +4,7 @@ Para quem viu no relatório a linha "Alcance: leu 5 de 6 projetos", ou a faixa "
 
 ## O que é
 
-Cada etapa do prumo diz **quanto leu** e, quando dá para saber, **quanto devia ler**. A diferença entre os dois é uma **lacuna**: algo que a etapa devia ter olhado e não olhou.
+Cada etapa do depsnitch diz **quanto leu** e, quando dá para saber, **quanto devia ler**. A diferença entre os dois é uma **lacuna**: algo que a etapa devia ter olhado e não olhou.
 
 **Por que existe.** "Nenhum achado" só quer dizer alguma coisa se a etapa leu tudo. Uma etapa que pulou um projeto e não achou nada nele não provou que o projeto está limpo. Sem o número, as duas situações são iguais na tela.
 
@@ -53,10 +53,10 @@ Ausência de achado no que não foi lido não é ausência de problema.
 
 ### Por que "devia ler" às vezes não é informado
 
-O prumo só mostra número que a ferramenta dá. Ele não estima.
+O depsnitch só mostra número que a ferramenta dá. Ele não estima.
 
 - **`segredos`:** o gitleaks conta os commits que têm alguma diferença para ler. O git não tem um comando que dê o mesmo número. Medido num repositório real: o gitleaks leu 283 commits; o git contava 324 ao todo e 284 sem os de merge.
-- **`dependencias` e `sast`:** é a própria ferramenta que decide o que é alvo. O prumo sabe o que ela leu, não o que ela deixou de considerar.
+- **`dependencias` e `sast`:** é a própria ferramenta que decide o que é alvo. O depsnitch sabe o que ela leu, não o que ela deixou de considerar.
 - **`sbom`:** componente não tem "quanto devia".
 
 Nesses casos o `envelope.json` traz `null`, que quer dizer "não registrado", nunca zero.
@@ -69,12 +69,12 @@ Nesses casos o `envelope.json` traz `null`, que quer dizer "não registrado", nu
    | lacuna | causa provável | o que fazer |
    |---|---|---|
    | "o projeto X devia ter sido lido e não foi", em `sast-dotnet` | o projeto está na solution mas não compila nesta configuração (desligado no build, plataforma diferente) | confira o projeto no Configuration Manager da solution, ou tire-o da solution |
-   | o mesmo, em `dependencias-dotnet` | o `dotnet list` não cita o projeto: quase sempre projeto que não é de SDK (formato antigo) | veja a observação da etapa; projeto antigo fica fora do que o prumo atende |
+   | o mesmo, em `dependencias-dotnet` | o `dotnet list` não cita o projeto: quase sempre projeto que não é de SDK (formato antigo) | veja a observação da etapa; projeto antigo fica fora do que o depsnitch atende |
    | "o projeto de teste X não executou nenhum teste" | o projeto não tem teste, ou o executor de testes não subiu | rode `dotnet test` no projeto e veja a mensagem |
 
 3. **Rode de novo.** Sem a lacuna, a linha volta a "leu 6 de 6".
 
-Se a lacuna estiver errada (o projeto foi lido e o prumo diz que não), leve para a Arquitetura: é defeito do prumo.
+Se a lacuna estiver errada (o projeto foi lido e o depsnitch diz que não), leve para a Arquitetura: é defeito do depsnitch.
 
 ## As três faixas do que não foi olhado
 
@@ -93,7 +93,7 @@ O que as ferramentas desta corrida nunca cobrem (11)
   gitleaks  Segredos
     - segredo fora do repositório git (variáveis de ambiente, cofres, pipelines)
     - segredo cifrado ou codificado de um jeito que nenhuma regra reconhece
-  prumo-estrutura  Arquitetura
+  depsnitch-estrutura  Arquitetura
     - projetos fora da solution configurada
     - dependência criada só em tempo de execução (reflexão, injeção por nome)
 ```

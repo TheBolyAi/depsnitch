@@ -31,7 +31,7 @@ O grupo de segurança ganha o selo **segurança** ao lado do identificador.
 O arquivo que está dentro da pasta de um projeto de teste **que a etapa de testes desta corrida rodou**. Não é adivinhação pelo nome da pasta. Por isso:
 
 - corrida sem a etapa de testes não tem como dizer o que é teste, e o cartão avisa;
-- projeto de teste que não está no `.prumo.yml` não conta como teste.
+- projeto de teste que não está no `.depsnitch.yml` não conta como teste.
 
 Cada grupo diz quantas das ocorrências estão em código de teste ("734 ocorrências em 173 arquivos · 561 em código de teste").
 
@@ -61,6 +61,6 @@ Um grupo mostra as **30 primeiras** ocorrências. Havendo mais, aparece o botão
 3. Desmarque, marque **esconder código de teste** e olhe o que sobra por severidade.
 4. Regra de estilo com milhares de ocorrências não se corrige à mão: ou o time adota a regra e corrige com a ferramenta do editor, ou desliga a regra no `.editorconfig`, com o motivo escrito. Essa decisão é do time com a Arquitetura.
 
-## Para quem mantém o prumo
+## Para quem mantém o depsnitch
 
-`prumo/relatorio.py`: `resumo_do_codigo`, `pastas_de_teste`, `_grupo_html` (o limite `A_VISTA` e a compactação) e `_barra_de_ferramentas`. A regra do que é segurança está em `prumo/ajuda.py` (`de_seguranca`). Testes em `testes/test_relatorio_codigo.py`. Decisão: ADR-0049.
+`depsnitch/relatorio.py`: `resumo_do_codigo`, `pastas_de_teste`, `_grupo_html` (o limite `A_VISTA` e a compactação) e `_barra_de_ferramentas`. A regra do que é segurança está em `depsnitch/ajuda.py` (`de_seguranca`). Testes em `testes/test_relatorio_codigo.py`. Decisão: ADR-0049.

@@ -1,9 +1,9 @@
 """A aba Dependencias por pacote (AB#10949): uma linha por pacote, com todos os avisos dele."""
 from __future__ import annotations
 
-from prumo import relatorio as R
-from prumo import relatorio_dependencias as D
-from prumo.nucleo import Achado, Estado, Resultado, Severidade
+from depsnitch import relatorio as R
+from depsnitch import relatorio_dependencias as D
+from depsnitch.nucleo import Achado, Estado, Resultado, Severidade
 
 
 def _osv(pacote: str, versao: str, aviso: str, sev: Severidade = Severidade.ALTA, arquivo: str = "web/package-lock.json") -> Achado:

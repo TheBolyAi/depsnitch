@@ -5,11 +5,11 @@ from datetime import date
 
 import pytest
 
-from prumo import ajuda as A
-from prumo import gates as G
-from prumo import relatorio as R
-from prumo import suporte_dotnet as S
-from prumo.nucleo import Severidade
+from depsnitch import ajuda as A
+from depsnitch import gates as G
+from depsnitch import relatorio as R
+from depsnitch import suporte_dotnet as S
+from depsnitch.nucleo import Severidade
 
 HOJE = date(2026, 11, 30)
 
@@ -102,7 +102,7 @@ def test_versao_com_suporte_ou_fora_da_tabela_nao_vira_achado():
 
 
 def test_sem_nenhuma_versao_viva_na_tabela_o_achado_diz_que_a_tabela_envelheceu():
-    assert "A tabela do prumo não tem versão com suporte hoje" in S.achado("Loja.Api", "a.csproj", "net10.0", date(2030, 1, 1)).detalhe
+    assert "A tabela do depsnitch não tem versão com suporte hoje" in S.achado("Loja.Api", "a.csproj", "net10.0", date(2030, 1, 1)).detalhe
 
 
 # ------------------------------------------------------------------ conferir o clone
@@ -157,7 +157,7 @@ def test_o_aviso_nao_decide_gate_nenhum():
 
 
 def test_o_aviso_tem_ajuda_propria_e_nao_a_de_pacote_vulneravel():
-    achada = A.para("dependencias", S.REGRA, "prumo-suporte")
+    achada = A.para("dependencias", S.REGRA, "depsnitch-suporte")
     assert achada is A.POR_REGRA[S.REGRA] and achada is not A.PACOTE_VULNERAVEL
     assert any("TargetFramework" in passo for passo in achada.como)
 

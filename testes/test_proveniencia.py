@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from prumo import proveniencia as P
-from prumo import relatorio as R
-from prumo.nucleo import Saida
+from depsnitch import proveniencia as P
+from depsnitch import relatorio as R
+from depsnitch.nucleo import Saida
 
 
 def test_primeira_linha_ignora_linha_em_branco_e_falha_vira_nao_identificado():
@@ -40,13 +40,13 @@ def test_coletar_so_inclui_as_ferramentas_das_etapas_pedidas(monkeypatch, tmp_pa
     monkeypatch.setattr(P.nucleo, "rodar", fake)
 
     nomes = [n for n, _ in P.coletar(tmp_path, tmp_path / "alvo", ["testes"])]
-    assert nomes == ["prumo", "sistema", "python", "git", "SDK do .NET (no clone)"]
+    assert nomes == ["depsnitch", "sistema", "python", "git", "SDK do .NET (no clone)"]
     # o SDK e lido dentro do clone: um global.json do repositorio analisado muda a resposta
     assert (("dotnet", "--version"), tmp_path / "alvo") in chamadas
     assert not any(c[0][0] == "docker" for c in chamadas)
 
     nomes = [n for n, _ in P.coletar(tmp_path, tmp_path / "alvo", ["segredos", "sbom"])]
-    assert nomes == ["prumo", "sistema", "python", "git", "SDK do .NET (no clone)", "CycloneDX .NET", "docker", "gitleaks"]
+    assert nomes == ["depsnitch", "sistema", "python", "git", "SDK do .NET (no clone)", "CycloneDX .NET", "docker", "gitleaks"]
 
 
 def test_bloco_do_relatorio_escapa_e_some_sem_itens():

@@ -1,4 +1,4 @@
-"""A base de avisos do OSV guardada na maquina, e o `prumo atualizar` (AB#10926, ADR-0037)."""
+"""A base de avisos do OSV guardada na maquina, e o `depsnitch atualizar` (AB#10926, ADR-0037)."""
 from __future__ import annotations
 
 import json
@@ -8,10 +8,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from prumo import bases as B
-from prumo import correcao as C
-from prumo import doutor as D
-from prumo import ferramentas as F
+from depsnitch import bases as B
+from depsnitch import correcao as C
+from depsnitch import doutor as D
+from depsnitch import ferramentas as F
 
 AGORA = datetime(2026, 11, 30, 22, 0, tzinfo=timezone.utc)
 LEU = "Scanned /alvo/sbom-dotnet.json as CycloneDX SBOM and found 217 packages\n"
@@ -23,7 +23,7 @@ def saida(out="", err="", codigo=0, expirou=False):
 
 
 def base(onde: Path, quando: datetime | None = AGORA, conteudo: bytes = b"zip", marca: str | None = None) -> Path:
-    """Monta uma base na pasta, como o `prumo atualizar` deixaria."""
+    """Monta uma base na pasta, como o `depsnitch atualizar` deixaria."""
     arq = B.arquivo(onde)
     arq.parent.mkdir(parents=True, exist_ok=True)
     arq.write_bytes(conteudo)
@@ -37,16 +37,16 @@ def base(onde: Path, quando: datetime | None = AGORA, conteudo: bytes = b"zip", 
 @pytest.fixture
 def pasta(tmp_path, monkeypatch):
     onde = tmp_path / "bases"
-    monkeypatch.setenv("PRUMO_BASES", str(onde))
+    monkeypatch.setenv("DEPSNITCH_BASES", str(onde))
     return onde
 
 
 # ------------------------------------------------------------------ onde fica
 def test_a_pasta_vem_da_variavel_e_sem_ela_fica_ao_lado_do_cache(monkeypatch, tmp_path):
-    monkeypatch.setenv("PRUMO_BASES", str(tmp_path / "x"))
+    monkeypatch.setenv("DEPSNITCH_BASES", str(tmp_path / "x"))
     assert B.pasta() == tmp_path / "x"
-    monkeypatch.delenv("PRUMO_BASES")
-    assert B.pasta().name == "bases" and B.pasta().parent.name == "prumo"
+    monkeypatch.delenv("DEPSNITCH_BASES")
+    assert B.pasta().name == "bases" and B.pasta().parent.name == "depsnitch"
     assert B.arquivo(tmp_path).relative_to(tmp_path).as_posix() == "osv-scanner/NuGet/all.zip"
 
 
@@ -64,7 +64,7 @@ def test_a_base_vale_menos_de_24_horas(tmp_path):
 
 
 def test_marca_com_data_no_futuro_nao_e_fresca(tmp_path):
-    """Relogio errado ou arquivo mexido a mao: o prumo nao confia."""
+    """Relogio errado ou arquivo mexido a mao: o depsnitch nao confia."""
     assert not B.estado(base(tmp_path, AGORA + timedelta(hours=2))).fresca(AGORA)
 
 
@@ -79,7 +79,7 @@ def test_marca_com_data_no_futuro_nao_e_fresca(tmp_path):
     lambda p: (p / B.MARCA).parent.mkdir(parents=True, exist_ok=True) or (p / B.MARCA).write_text(
         json.dumps({"quando": AGORA.isoformat(), "ecossistemas": ["NuGet"]}), encoding="utf-8"),            # marca sem o arquivo
 ])
-def test_o_que_o_prumo_nao_consegue_ler_conta_como_base_que_nao_existe(tmp_path, montar):
+def test_o_que_o_depsnitch_nao_consegue_ler_conta_como_base_que_nao_existe(tmp_path, montar):
     montar(tmp_path)
     e = B.estado(tmp_path)
     assert not e.existe and not e.fresca(AGORA) and B.descricao(e) == "a base local não existe"
@@ -105,7 +105,7 @@ def test_le_do_stderr_quais_bases_o_osv_carregou():
     assert B.carregou(LEU + CARREGOU) == ["NuGet"] and B.carregou(LEU) == [] and B.carregou(None) == []
 
 
-# ------------------------------------------------------------------ prumo atualizar
+# ------------------------------------------------------------------ depsnitch atualizar
 def _docker(monkeypatch, responde, ok=(True, "27.4.0")):
     rodados = []
     monkeypatch.setattr(B.nucleo, "docker_disponivel", lambda: ok)
@@ -148,7 +148,7 @@ def test_sem_docker_nao_atualiza_e_diz_por_que(monkeypatch, tmp_path):
 
 
 def test_o_comando_atualizar_devolve_0_ou_1(monkeypatch, capsys):
-    from prumo import __main__ as M
+    from depsnitch import __main__ as M
 
     monkeypatch.setattr(M.bases, "atualizar", lambda: (True, "base de avisos atualizada"))
     assert M.cmd_atualizar(SimpleNamespace()) == 0 and "base de avisos atualizada" in capsys.readouterr().out
@@ -176,7 +176,7 @@ def test_com_a_base_fresca_a_conferencia_roda_sem_rede_e_diz_de_quando_e_a_base(
 
 def test_sem_base_a_conferencia_vai_pela_rede_e_manda_atualizar(monkeypatch, pasta, tmp_path):
     rodados = _consulta(monkeypatch, pela_rede=saida(json.dumps({"results": []}), LEU, 0))
-    assert C.consultar(tmp_path) == ({"results": []}, "", "pela rede, porque a base local não existe: rode `prumo atualizar`")
+    assert C.consultar(tmp_path) == ({"results": []}, "", "pela rede, porque a base local não existe: rode `depsnitch atualizar`")
     assert rodados == ["rede"]
 
 
@@ -185,7 +185,7 @@ def test_com_a_base_velha_a_conferencia_vai_pela_rede_e_diz_a_data_da_base(monke
     base(pasta, quando)
     rodados = _consulta(monkeypatch, pela_rede=saida(json.dumps({"results": []}), LEU, 0))
     _, _, origem = C.consultar(tmp_path)
-    assert origem == f"pela rede, porque a base local é de {B.dia_e_hora(quando)}, com mais de 24 h: rode `prumo atualizar`"
+    assert origem == f"pela rede, porque a base local é de {B.dia_e_hora(quando)}, com mais de 24 h: rode `depsnitch atualizar`"
     assert rodados == ["rede"]
 
 
@@ -199,7 +199,7 @@ def test_base_que_nao_funciona_nao_esconde_aviso_a_conferencia_cai_para_a_rede(m
     base(pasta, datetime.now(timezone.utc) - timedelta(hours=1))
     achou = {"results": [{"packages": []}]}
     rodados = _consulta(monkeypatch, sem_rede=resposta, pela_rede=saida(json.dumps(achou), LEU, 1))
-    assert C.consultar(tmp_path) == (achou, "", f"pela rede, porque {motivo}: rode `prumo atualizar`")
+    assert C.consultar(tmp_path) == (achou, "", f"pela rede, porque {motivo}: rode `depsnitch atualizar`")
     assert rodados == ["sem rede", "rede"]
 
 
@@ -218,6 +218,6 @@ def test_o_doutor_mostra_a_base_fresca_como_pronta(pasta):
 
 def test_o_doutor_avisa_base_ausente_ou_velha_e_diz_o_comando(pasta):
     ausente = D.base_de_avisos()
-    assert ausente.estado == "aviso" and ausente.detalhe == "a base local não existe" and ausente.resolver.endswith("python -m prumo atualizar")
+    assert ausente.estado == "aviso" and ausente.detalhe == "a base local não existe" and ausente.resolver.endswith("python -m depsnitch atualizar")
     base(pasta, datetime.now(timezone.utc) - timedelta(days=5))
     assert D.base_de_avisos().estado == "aviso" and "com mais de 24 h" in D.base_de_avisos().detalhe

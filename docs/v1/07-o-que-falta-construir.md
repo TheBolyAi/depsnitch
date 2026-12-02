@@ -13,13 +13,13 @@ Tudo na `main`, salvo onde diz "aguardando merge".
 | Etapas de segredos, dependências, análise de C#, testes e SBOM; toda etapa prova que leu | |
 | Versão que corrige e comando pronto em cada pacote vulnerável; aviso que só o OSV conhece vira achado | AB#10921, AB#10922 |
 | Extrator de estrutura e métricas de arquitetura, em JSON | AB#10812 |
-| Regras de arquitetura no `.prumo.yml`: limiares, camadas, dependência proibida e exceção | AB#10814 |
+| Regras de arquitetura no `.depsnitch.yml`: limiares, camadas, dependência proibida e exceção | AB#10814 |
 | Linha de base e gate G3: só reprova o que a branch piorou | AB#10814 |
 | Dívida técnica com nota de A a E, e tendência | AB#10814 |
 | Aba Arquitetura em seções, grafo legível com muitos projetos e visão de um projeto só | AB#10918, AB#10920 |
-| **Item 1:** `.prumo.yml` no repositório do produto | AB#10822 |
+| **Item 1:** `.depsnitch.yml` no repositório do produto | AB#10822 |
 | **Item 2:** diagramas de arquitetura no relatório | AB#10813 |
-| **Item 3:** `envelope.json` em toda corrida (formato 1.3.0, validado contra o schema), com os números de alcance de cada etapa; a pasta `brutos/`; o relatório desenhado a partir do JSON, com "o que não foi olhado" antes dos números; e `prumo relatorio`, que refaz o relatório de uma corrida guardada | AB#10811 |
+| **Item 3:** `envelope.json` em toda corrida (formato 1.3.0, validado contra o schema), com os números de alcance de cada etapa; a pasta `brutos/`; o relatório desenhado a partir do JSON, com "o que não foi olhado" antes dos números; e `depsnitch relatorio`, que refaz o relatório de uma corrida guardada | AB#10811 |
 | **Item 4:** `junit.xml` e aviso de projeto em versão do .NET sem suporte. **Aguardando merge** (branches `10923-junit-xml` e `10924-dotnet-sem-suporte`) | AB#10823 |
 
 ## Falta, em ordem
@@ -28,9 +28,9 @@ O item 3 foi concluído em 01/12. Como ler e usar: [`envelope.md`](../envelope.m
 
 | # | O quê | Tamanho | Depende de fora? | Card |
 |---|---|---|---|---|
-| 5 | **Imagem do prumo:** ferramentas como programas dentro dela, SDK e runtimes com versão fixa | grande | registro de imagens | AB#10824 |
-| 6 | **Base de vulnerabilidades local:** falta o volume `prumo-bases` na imagem e a regra da esteira (base velha, etapa sem resultado). O `prumo atualizar` já existe, numa pasta local (AB#10926, aguardando merge) | pequeno | a imagem (item 5) | AB#10825 |
-| 7 | **Lançador** para a máquina do dev. O `prumo doutor` já existe, para o jeito de rodar de hoje (AB#10925) | pequeno | o lançador chama a imagem (item 5) | AB#10826 |
+| 5 | **Imagem do depsnitch:** ferramentas como programas dentro dela, SDK e runtimes com versão fixa | grande | registro de imagens | AB#10824 |
+| 6 | **Base de vulnerabilidades local:** falta o volume `depsnitch-bases` na imagem e a regra da esteira (base velha, etapa sem resultado). O `depsnitch atualizar` já existe, numa pasta local (AB#10926, aguardando merge) | pequeno | a imagem (item 5) | AB#10825 |
+| 7 | **Lançador** para a máquina do dev. O `depsnitch doutor` já existe, para o jeito de rodar de hoje (AB#10925) | pequeno | o lançador chama a imagem (item 5) | AB#10826 |
 | 8 | **Piloto local em contêiner:** um produto, com o resultado comparado ao de hoje | pequeno | um dev com Docker Engine no WSL2 ou Podman | AB#10827 |
 | 9 | **Esteira:** modelo de pipeline, instalação do runner, namespace, volume e CronJob | médio | cluster, rede e token do runner | AB#10828 |
 | 10 | **Piloto na esteira:** um produto, primeiro só mostrando, depois barrando | pequeno | as respostas da página 5 | AB#10829 |

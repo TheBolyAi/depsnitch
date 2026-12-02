@@ -1,6 +1,6 @@
-# Testes do prumo (Onda 0: rede de segurança)
+# Testes do depsnitch (Onda 0: rede de segurança)
 
-A Onda 0 congela o que o prumo conclui **hoje** a partir das respostas das ferramentas, inclusive o
+A Onda 0 congela o que o depsnitch conclui **hoje** a partir das respostas das ferramentas, inclusive o
 que está errado. As ondas seguintes mudam o comportamento de propósito, e cada mudança aparece no diff
 de um teste ou de um golden, listada antes em `golden/CONHECIDOS.md`.
 
@@ -50,11 +50,11 @@ Toda regravação muda `gravacoes/` e `golden/`. A diferença precisa ser explic
 
 ## Conferir no Linux (só quando o extrator em C# mudar)
 
-O prumo roda numa imagem Linux. Depois de mexer em `estrutura/`, confira que o resultado é o mesmo lá:
+O depsnitch roda numa imagem Linux. Depois de mexer em `estrutura/`, confira que o resultado é o mesmo lá:
 
 ```powershell
 .venv\Scripts\python -m testes.gravar_estrutura
-$env:PRUMO_TESTE_LINUX = "1"; .venv\Scripts\python -m pytest testes/test_linux.py
+$env:DEPSNITCH_TESTE_LINUX = "1"; .venv\Scripts\python -m pytest testes/test_linux.py
 ```
 
 Precisa de Docker ligado e de rede. O teste compila a fixture e o extrator num contêiner do SDK do .NET e exige

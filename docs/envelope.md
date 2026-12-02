@@ -6,12 +6,12 @@ O relatório HTML continua sendo o que você abre para ler. O JSON é para a est
 
 ## Onde ele fica
 
-Ao terminar, o prumo mostra o caminho:
+Ao terminar, o depsnitch mostra o caminho:
 
 ```text
-[prumo] relatorio: ...\relatorios\meu-produto-20261126-141012.html
-[prumo] json     : ...\relatorios\meu-produto-20261126-141012\envelope.json
-[prumo] brutos   : ...\relatorios\meu-produto-20261126-141012\brutos
+[depsnitch] relatorio: ...\relatorios\meu-produto-20261126-141012.html
+[depsnitch] json     : ...\relatorios\meu-produto-20261126-141012\envelope.json
+[depsnitch] brutos   : ...\relatorios\meu-produto-20261126-141012\brutos
 ```
 
 ## Como conferir uma corrida pelo JSON
@@ -34,20 +34,20 @@ O relatório HTML é desenhado a partir do `envelope.json`, e de mais nada (para
 **Para que serve.** Como o relatório sai do `envelope.json`, quem tem a pasta de uma corrida tem como desenhar o relatório de novo, sem rodar ferramenta nenhuma. Dois usos:
 
 - **reabrir uma corrida antiga** cujo HTML se perdeu (a esteira guarda a pasta, não necessariamente o HTML);
-- **ver uma corrida antiga com o desenho de hoje**, depois de atualizar o prumo.
+- **ver uma corrida antiga com o desenho de hoje**, depois de atualizar o depsnitch.
 
 **Como rodar:**
 
 ```text
-python -m prumo relatorio C:\src\prumo\relatorios\loja-20261130-101500
+python -m depsnitch relatorio C:\src\depsnitch\relatorios\loja-20261130-101500
 ```
 
 Sai assim:
 
 ```text
-[prumo] relatorio: C:\src\prumo\relatorios\loja-20261130-101500\relatorio.html
-[prumo] corrida  : loja-20261130-101500 · commit 0123456789ab · formato 1.4.0
-[prumo] veredito da corrida: NAO MERGEAR: reprovado (codigo 1)
+[depsnitch] relatorio: C:\src\depsnitch\relatorios\loja-20261130-101500\relatorio.html
+[depsnitch] corrida  : loja-20261130-101500 · commit 0123456789ab · formato 1.4.0
+[depsnitch] veredito da corrida: NAO MERGEAR: reprovado (codigo 1)
 ```
 
 Passo a passo:
@@ -75,8 +75,8 @@ Para gravar em outro lugar: `--saida C:\temp\relatorio.html`.
 |---|---|---|
 | "não há envelope.json em ..." | a pasta não é de uma corrida, ou é de antes de 26/11/2026 | aponte a pasta certa; corrida sem o arquivo não tem como ser refeita |
 | "não é um JSON legível" | o arquivo está truncado ou foi trocado | recupere a pasta de onde ela foi guardada |
-| "versão ..., que este prumo não conhece" | a corrida foi feita por um prumo mais novo que o seu | atualize o prumo |
-| "não passa no schema da versão ..." | o arquivo foi alterado depois da corrida | não confie nele. O prumo não desenha relatório de arquivo que não confere |
+| "versão ..., que este depsnitch não conhece" | a corrida foi feita por um depsnitch mais novo que o seu | atualize o depsnitch |
+| "não passa no schema da versão ..." | o arquivo foi alterado depois da corrida | não confie nele. O depsnitch não desenha relatório de arquivo que não confere |
 
 A última recusa é de propósito: um relatório com cara de oficial, desenhado de um arquivo mexido à mão, seria pior do que nenhum.
 
@@ -90,8 +90,8 @@ A última recusa é de propósito: um relatório com cara de oficial, desenhado 
 | `resumo` | se a leitura foi completa, o que ficou incompleto e a contagem por categoria e severidade |
 | `politica` | os gates, o veredito e o código de saída |
 | `achados` | tudo o que foi achado, no padrão SARIF 2.1.0, com um `run` por etapa |
-| `pesos` | as severidades que o prumo fixa, e o motivo de cada uma |
-| `versoes` | com o que a corrida rodou: prumo, sistema, SDK e ferramentas |
+| `pesos` | as severidades que o depsnitch fixa, e o motivo de cada uma |
+| `versoes` | com o que a corrida rodou: depsnitch, sistema, SDK e ferramentas |
 | `artefatos` | os arquivos e as pastas da corrida, ao lado deste arquivo: `junit.xml`, `sbom-dotnet.json`, `arquitetura.json`, `brutos/` |
 
 ## Estado de uma etapa
@@ -109,20 +109,20 @@ Toda etapa que não está `ok` traz o campo `motivo`.
 
 ## Regras do formato
 
-- **`null` quer dizer "não registrado", nunca zero.** Em `etapas[].alcance`, `analisados` é quanto a etapa leu e `elegiveis` é quanto devia ler. Onde a ferramenta não dá o número, o campo sai `null`; o prumo não estima. O que devia ter sido lido e não foi vem em `lacunas`, e reunido em `resumo.lacunasDeAlcance`. Tabela por etapa e o que fazer: [`alcance.md`](alcance.md).
+- **`null` quer dizer "não registrado", nunca zero.** Em `etapas[].alcance`, `analisados` é quanto a etapa leu e `elegiveis` é quanto devia ler. Onde a ferramenta não dá o número, o campo sai `null`; o depsnitch não estima. O que devia ter sido lido e não foi vem em `lacunas`, e reunido em `resumo.lacunasDeAlcance`. Tabela por etapa e o que fazer: [`alcance.md`](alcance.md).
 - **Nenhum dado pessoal.** Autor e data de commit, nome da máquina e caminho de pasta local não entram. Caminho de arquivo é sempre relativo à raiz do repositório.
 - **Segredo nunca aparece.** O achado de segredo traz a regra, o arquivo, a linha e o commit. O valor, não.
-- **Cada achado tem uma identidade**, em `partialFingerprints["prumo/v1"]`. Ela não usa o número da linha, então o mesmo achado continua o mesmo quando o arquivo é editado acima dele.
+- **Cada achado tem uma identidade**, em `partialFingerprints["depsnitch/v1"]`. Ela não usa o número da linha, então o mesmo achado continua o mesmo quando o arquivo é editado acima dele.
 
 ## O schema
 
-O formato está descrito em [`prumo/schema/envelope-1.4.0.schema.json`](../prumo/schema/envelope-1.4.0.schema.json).
+O formato está descrito em [`depsnitch/schema/envelope-1.4.0.schema.json`](../depsnitch/schema/envelope-1.4.0.schema.json).
 
 ### O que mudou da 1.3.0 para a 1.4.0
 
 Dois campos novos, e só.
 
-**1. `ecossistema`, no bloco de correção.** Em cada achado de pacote vulnerável, o bloco `prumo/correcao` ganhou **`ecossistema`**:
+**1. `ecossistema`, no bloco de correção.** Em cada achado de pacote vulnerável, o bloco `depsnitch/correcao` ganhou **`ecossistema`**:
 
 | situação | como vem |
 |---|---|
@@ -140,7 +140,7 @@ Antes, o achado de pacote do front não tinha o bloco: o envelope dizia que o pa
   { "assunto": "dependencias", "nome": "Dependências", "nota": "A",  "motivo": "nenhum pacote com aviso" },
   { "assunto": "testes",       "nome": "Testes",       "nota": "B",  "motivo": "todos passaram; 2 testes pulados de 100" },
   { "assunto": "arquitetura",  "nome": "Arquitetura",  "nota": "C",  "motivo": "nota B de dívida técnica, um degrau abaixo porque a branch piorou: ..." },
-  { "assunto": "higiene",      "nome": "Higiene do repositório", "nota": null, "motivo": "o prumo ainda não verifica este assunto" }
+  { "assunto": "higiene",      "nome": "Higiene do repositório", "nota": null, "motivo": "o depsnitch ainda não verifica este assunto" }
 ]
 ```
 
@@ -156,7 +156,7 @@ Para quem consome o arquivo: **a nota não é o veredito.** O que aprova ou repr
 
 O relatório mostra a nota que está no envelope, sem refazer a conta. Envelope sem o campo (corrida antiga) continua valendo: aí o relatório calcula na hora.
 
-Quem lê um arquivo 1.3.0 lê um 1.4.0 do mesmo jeito, desde que não recuse campo que não conhece. O schema da 1.3.0 continua no repositório, e o `prumo relatorio <pasta>` continua refazendo corrida guardada nas duas versões.
+Quem lê um arquivo 1.3.0 lê um 1.4.0 do mesmo jeito, desde que não recuse campo que não conhece. O schema da 1.3.0 continua no repositório, e o `depsnitch relatorio <pasta>` continua refazendo corrida guardada nas duas versões.
 
 ### O que mudou da 1.2.0 para a 1.3.0
 
@@ -164,25 +164,25 @@ Só campos novos. Nenhum campo mudou de nome, de tipo ou de sentido: quem lê um
 
 | campo novo | onde | o que traz |
 |---|---|---|
-| `prumo/correcao` | em cada achado de pacote vulnerável, nas `properties` | a correção em campos: `pacote`, `versaoEmUso`, `corrige`, `atualizarPara`, `referencia` (`direta` ou `transitiva`), `projeto`, `comando`, `ondeTrocar`, `fonte` e `resumo`. Como usar: [`pacote-vulneravel.md`](pacote-vulneravel.md) |
-| `prumo/ferramenta` | em achado cuja ferramenta não é a da etapa | o nome dela. Exemplo: aviso do OSV dentro da etapa do `dotnet list` |
+| `depsnitch/correcao` | em cada achado de pacote vulnerável, nas `properties` | a correção em campos: `pacote`, `versaoEmUso`, `corrige`, `atualizarPara`, `referencia` (`direta` ou `transitiva`), `projeto`, `comando`, `ondeTrocar`, `fonte` e `resumo`. Como usar: [`pacote-vulneravel.md`](pacote-vulneravel.md) |
+| `depsnitch/ferramenta` | em achado cuja ferramenta não é a da etapa | o nome dela. Exemplo: aviso do OSV dentro da etapa do `dotnet list` |
 | `naoExecutadaPor` | em `etapas[]` | por que a etapa não executou |
 | `incompletas` | em `politica` | as etapas fora dos gates que não terminaram: não bloqueiam, mas a leitura ficou incompleta |
 | `artefatos` | na raiz | os arquivos da pasta da corrida |
 
-Em `prumo/correcao`, `corrige` vazio quer dizer que o aviso não publicou versão que corrige; aí não há `comando`. `fonte: osv` quer dizer que só o OSV conhece o aviso; aí não há `referencia` nem `projeto`, porque o SBOM não diz.
+Em `depsnitch/correcao`, `corrige` vazio quer dizer que o aviso não publicou versão que corrige; aí não há `comando`. `fonte: osv` quer dizer que só o OSV conhece o aviso; aí não há `referencia` nem `projeto`, porque o SBOM não diz.
 
-Toda corrida valida o próprio arquivo contra o schema antes de gravar. Se não passar, o arquivo **não** é gravado, o prumo diz em que campo está o problema e sai com o código 3 (erro do prumo). A mensagem não repete o valor recusado, porque ele pode ser justamente um caminho local.
+Toda corrida valida o próprio arquivo contra o schema antes de gravar. Se não passar, o arquivo **não** é gravado, o depsnitch diz em que campo está o problema e sai com o código 3 (erro do depsnitch). A mensagem não repete o valor recusado, porque ele pode ser justamente um caminho local.
 
 Para validar um arquivo à mão:
 
 ```powershell
-.venv\Scripts\python -c "import json,sys; from prumo import envelope; print(envelope.validar(json.load(open(sys.argv[1], encoding='utf-8'))) or 'valido')" caminho\envelope.json
+.venv\Scripts\python -c "import json,sys; from depsnitch import envelope; print(envelope.validar(json.load(open(sys.argv[1], encoding='utf-8'))) or 'valido')" caminho\envelope.json
 ```
 
 ## A pasta `brutos/`
 
-Ao lado do `envelope.json` fica a pasta `brutos/`, com o que cada ferramenta respondeu antes de o prumo interpretar. Use quando o número do relatório parecer estranho e você quiser ver o que a ferramenta disse.
+Ao lado do `envelope.json` fica a pasta `brutos/`, com o que cada ferramenta respondeu antes de o depsnitch interpretar. Use quando o número do relatório parecer estranho e você quiser ver o que a ferramenta disse.
 
 | Arquivo | O que é |
 |---|---|

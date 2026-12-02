@@ -15,7 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from prumo import etapa_estrutura, nucleo
+from depsnitch import etapa_estrutura, nucleo
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "arq"
 ESPERADA = FIXTURE / "estrutura.json"
@@ -46,7 +46,7 @@ def extrair(trabalho: Path) -> bytes:
 
 
 def main() -> int:
-    trabalho = Path(tempfile.mkdtemp(prefix="prumo-arq-"))
+    trabalho = Path(tempfile.mkdtemp(prefix="depsnitch-arq-"))
     try:
         novo = extrair(trabalho)
     finally:

@@ -5,7 +5,7 @@ model {
 
   // =====================================================================================  C1: gente
   dev = pessoa 'Dev' {
-    description 'Roda o prumo na própria máquina antes do merge e corrige o que ele aponta.'
+    description 'Roda o depsnitch na própria máquina antes do merge e corrige o que ele aponta.'
   }
   arquiteto = pessoa 'Arquitetura' {
     description 'Define as regras (camadas, limiares, gates) e recebe o que sai da alçada do dev.'
@@ -16,18 +16,18 @@ model {
 
   // =====================================================================================  C1: de fora
   repositorio = externo 'Repositório do produto' {
-    description 'O código .NET (e o front) que vai ser analisado. Traz o .prumo.yml, o .gitleaksignore e o prumo-historico.json.'
+    description 'O código .NET (e o front) que vai ser analisado. Traz o .depsnitch.yml, o .gitleaksignore e o depsnitch-historico.json.'
     technology 'Git'
     icon tech:git
 
-    prumoYml = artefato '.prumo.yml' {
+    depsnitchYml = artefato '.depsnitch.yml' {
       #formatoPublico
       description 'O que rodar e com que regras: etapas, solution, gates, camadas, limiares.'
     }
     gitleaksignore = artefato '.gitleaksignore' {
       description 'Os segredos já conhecidos e aceitos, com dono e data de revisão.'
     }
-    historico = artefato 'prumo-historico.json' {
+    historico = artefato 'depsnitch-historico.json' {
       #formatoPublico
       description 'Um ponto por commit registrado: dívida técnica e a nota de cada assunto.'
     }
@@ -74,7 +74,7 @@ model {
 
   osv = externo 'Base de avisos OSV' {
     #usaRede
-    description 'A base pública de vulnerabilidades. O prumo consulta na rede, ou usa a cópia local baixada pelo `prumo atualizar`.'
+    description 'A base pública de vulnerabilidades. O depsnitch consulta na rede, ou usa a cópia local baixada pelo `depsnitch atualizar`.'
     technology 'osv.dev'
   }
 
@@ -85,17 +85,17 @@ model {
     }
   }
 
-  // =====================================================================================  C1: o prumo
-  prumo = sistema 'Prumo' {
+  // =====================================================================================  C1: o depsnitch
+  depsnitch = sistema 'Depsnitch' {
     description 'CI local para .NET: roda as verificações na máquina do dev, decide pelos gates e grava um relatório e um JSON da corrida.'
 
     // ---------------------------------------------------------------------------------  C2: linha de comando
     cli = conteiner 'Linha de comando' {
       #python
-      description 'A entrada do prumo. Lê a configuração, roda as etapas em ordem e chama quem decide e quem grava.'
+      description 'A entrada do depsnitch. Lê a configuração, roda as etapas em ordem e chama quem decide e quem grava.'
       technology 'Python 3.11+'
       icon tech:python
-      link ../../prumo/__main__.py 'prumo/__main__.py'
+      link ../../depsnitch/__main__.py 'depsnitch/__main__.py'
 
       executar = componente 'executar' {
         #baldeacao
@@ -104,7 +104,7 @@ model {
           color noite
           size large
         }
-        link ../../prumo/__main__.py
+        link ../../depsnitch/__main__.py
       }
       relatorioCmd = componente 'relatorio' {
         description 'Refaz o relatório de uma corrida guardada, só com os arquivos da pasta dela.'
@@ -112,24 +112,24 @@ model {
       doutor = componente 'doutor' {
         #semRede
         description 'Confere se a máquina está pronta: Python, git, SDK, motor de contêiner, imagens. Não altera nada.'
-        link ../../prumo/doutor.py
+        link ../../depsnitch/doutor.py
       }
       atualizar = componente 'atualizar' {
         #usaRede
         description 'Baixa a base de avisos para a máquina, para as corridas seguintes rodarem sem rede.'
-        link ../../prumo/bases.py
+        link ../../depsnitch/bases.py
       }
       configuracao = componente 'Configuração' {
-        description 'Lê e valida o .prumo.yml (ou um perfil): etapas, solution, política, arquitetura.'
-        link ../../prumo/configuracao.py
+        description 'Lê e valida o .depsnitch.yml (ou um perfil): etapas, solution, política, arquitetura.'
+        link ../../depsnitch/configuracao.py
       }
       modulo = componente 'Módulo de monorepo' {
-        description 'Acha o .prumo.yml mais perto e restringe a corrida à pasta dele.'
-        link ../../prumo/modulo.py
+        description 'Acha o .depsnitch.yml mais perto e restringe a corrida à pasta dele.'
+        link ../../depsnitch/modulo.py
       }
       proveniencia = componente 'Proveniência' {
-        description 'Anota com o que a corrida rodou: versão do prumo, do SDK e o sha256 de cada imagem.'
-        link ../../prumo/proveniencia.py
+        description 'Anota com o que a corrida rodou: versão do depsnitch, do SDK e o sha256 de cada imagem.'
+        link ../../depsnitch/proveniencia.py
       }
     }
 
@@ -142,7 +142,7 @@ model {
         size large
       }
       technology 'Python'
-      link ../../prumo/nucleo.py 'prumo/nucleo.py'
+      link ../../depsnitch/nucleo.py 'depsnitch/nucleo.py'
 
       achado = tipo 'Achado' {
         description 'Uma coisa que uma ferramenta apontou: ferramenta, categoria, severidade, título, arquivo, linha, regra, detalhe e dados.'
@@ -182,7 +182,7 @@ model {
       #python
       description 'Uma função por verificação. Cada uma chama a ferramenta, lê a resposta, prova que leu e devolve um Resultado.'
       technology 'Python'
-      link ../../prumo/ferramentas.py 'prumo/ferramentas.py'
+      link ../../depsnitch/ferramentas.py 'depsnitch/ferramentas.py'
 
       segredos = componente 'segredos' {
         description 'Segredo no histórico do git.'
@@ -207,16 +207,16 @@ model {
       }
       correcao = componente 'Versão que corrige' {
         description 'Para cada pacote com aviso, a versão que resolve; pacote .NET ganha o comando pronto.'
-        link ../../prumo/correcao.py
+        link ../../depsnitch/correcao.py
       }
       bases = componente 'Base local de avisos' {
         #semRede
         description 'A cópia da base OSV na máquina, com validade de 24 h.'
-        link ../../prumo/bases.py
+        link ../../depsnitch/bases.py
       }
       suporte = componente 'Suporte do .NET' {
         description 'Avisa projeto em versão do .NET que não recebe mais correção.'
-        link ../../prumo/suporte_dotnet.py
+        link ../../depsnitch/suporte_dotnet.py
       }
     }
 
@@ -226,7 +226,7 @@ model {
       description 'Lê os binários compilados e grava FATOS: tipos, métodos, quem depende de quem. Não calcula métrica.'
       technology 'C#, Mono.Cecil e Roslyn (só sintaxe)'
       icon tech:csharp
-      link ../../estrutura/Prumo.Estrutura 'estrutura/Prumo.Estrutura'
+      link ../../estrutura/Depsnitch.Estrutura 'estrutura/Depsnitch.Estrutura'
 
       programa = componente 'Program' {
         description 'Recebe a lista de assemblies e grava o estrutura.json.'
@@ -247,7 +247,7 @@ model {
       #python
       description 'Calcula tudo o que é derivado dos fatos do extrator: métricas, ciclos, camadas, dívida, e o que a branch mudou.'
       technology 'Python, funções puras'
-      link ../../prumo/arquitetura 'prumo/arquitetura'
+      link ../../depsnitch/arquitetura 'depsnitch/arquitetura'
 
       etapaEstrutura = componente 'etapa estrutura' {
         #baldeacao
@@ -256,39 +256,39 @@ model {
           color noite
           size large
         }
-        link ../../prumo/etapa_estrutura.py
+        link ../../depsnitch/etapa_estrutura.py
       }
       analise = componente 'analise' {
         description 'Do estrutura.json para o arquitetura.json.'
-        link ../../prumo/arquitetura/analise.py
+        link ../../depsnitch/arquitetura/analise.py
       }
       grafo = componente 'grafo' {
         description 'Ciclos, camadas, níveis e importância, sobre o grafo de dependência.'
-        link ../../prumo/arquitetura/grafo.py
+        link ../../depsnitch/arquitetura/grafo.py
       }
       metricas = componente 'metricas' {
         description 'Instabilidade, abstração, distância, coesão (LCOM), complexidade. Fórmulas com a fonte escrita.'
-        link ../../prumo/arquitetura/metricas.py
+        link ../../depsnitch/arquitetura/metricas.py
       }
       camadas = componente 'camadas' {
         description 'As camadas que o time declarou e as dependências proibidas entre elas.'
-        link ../../prumo/arquitetura/camadas.py
+        link ../../depsnitch/arquitetura/camadas.py
       }
       divida = componente 'divida' {
         description 'Dívida técnica em tempo de trabalho, e a nota de A a E.'
-        link ../../prumo/arquitetura/divida.py
+        link ../../depsnitch/arquitetura/divida.py
       }
       comparacao = componente 'comparacao' {
         description 'O que a branch piorou em relação ao commit de onde saiu.'
-        link ../../prumo/arquitetura/comparacao.py
+        link ../../depsnitch/arquitetura/comparacao.py
       }
       linhaDeBase = componente 'Linha de base' {
         description 'Qual é o commit base, e o cache da estrutura dele.'
-        link ../../prumo/linha_de_base.py
+        link ../../depsnitch/linha_de_base.py
       }
       tendencia = componente 'Histórico' {
-        description 'Lê e grava os pontos do prumo-historico.json.'
-        link ../../prumo/historico.py
+        description 'Lê e grava os pontos do depsnitch-historico.json.'
+        link ../../depsnitch/historico.py
       }
     }
 
@@ -297,7 +297,7 @@ model {
       #python #decisao
       description 'Decide se a corrida aprova. Só olha o que a branch piorou: herança não reprova ninguém.'
       technology 'Python, funções puras'
-      link ../../prumo/gates.py 'prumo/gates.py'
+      link ../../depsnitch/gates.py 'depsnitch/gates.py'
 
       g1 = componente 'G1 · build e testes' {
         #decisao
@@ -329,7 +329,7 @@ model {
       #python #formatoPublico
       description 'Monta, limpa, valida e grava o JSON da corrida. É a fonte: o relatório é desenhado a partir dele.'
       technology 'Python, JSON Schema, SARIF 2.1.0'
-      link ../../prumo/envelope.py 'prumo/envelope.py'
+      link ../../depsnitch/envelope.py 'depsnitch/envelope.py'
 
       montar = componente 'montar' {
         #baldeacao
@@ -348,15 +348,15 @@ model {
       esquema = artefato 'Schema do envelope' {
         #formatoPublico
         description 'Um arquivo por versão do formato (1.2.0, 1.3.0, 1.4.0).'
-        link ../../prumo/schema
+        link ../../depsnitch/schema
       }
       brutos = componente 'Respostas brutas' {
         description 'Guarda, já limpa, a resposta de cada ferramenta, para conferência.'
-        link ../../prumo/brutos.py
+        link ../../depsnitch/brutos.py
       }
       junit = componente 'junit.xml' {
         description 'Converte os TRX dos testes para o formato que toda esteira lê.'
-        link ../../prumo/junit.py
+        link ../../depsnitch/junit.py
       }
     }
 
@@ -365,7 +365,7 @@ model {
       #python #javascript
       description 'Desenha o HTML só com os arquivos da corrida. Um arquivo, sem internet, com tema claro e escuro.'
       technology 'Python gera; JavaScript sem biblioteca no navegador'
-      link ../../prumo/relatorio.py 'prumo/relatorio.py'
+      link ../../depsnitch/relatorio.py 'depsnitch/relatorio.py'
 
       doEnvelope = componente 'Leitor do envelope' {
         #baldeacao
@@ -374,42 +374,42 @@ model {
           color noite
           size large
         }
-        link ../../prumo/relatorio_do_envelope.py
+        link ../../depsnitch/relatorio_do_envelope.py
       }
       pagina = componente 'Página' {
         description 'O cabeçalho, o veredito, as abas e a lista de achados por regra, com ajuda em cada um.'
-        link ../../prumo/relatorio.py
+        link ../../depsnitch/relatorio.py
       }
       painel = componente 'Painel por assunto' {
         description 'Uma nota de A a E por assunto: o pior item presente.'
-        link ../../prumo/relatorio_painel.py
+        link ../../depsnitch/relatorio_painel.py
       }
       abaArquitetura = componente 'Aba Arquitetura' {
         description 'O que a branch mudou, dívida e tendência, camadas, estrutura, onde mexer.'
-        link ../../prumo/relatorio_arquitetura.py
+        link ../../depsnitch/relatorio_arquitetura.py
       }
       mapa = componente 'Mapa de dependência' {
         #javascript
         description 'Grafo navegável: assembly, namespace, classe.'
-        link ../../prumo/relatorio_mapa.py
+        link ../../depsnitch/relatorio_mapa.py
       }
       calor = componente 'Mapa de calor' {
         #javascript
         description 'Um retângulo por tipo: área pelo tamanho, cor pela métrica.'
-        link ../../prumo/relatorio_calor.py
+        link ../../depsnitch/relatorio_calor.py
       }
       abaTestes = componente 'Aba de testes' {
-        link ../../prumo/relatorio_testes.py
+        link ../../depsnitch/relatorio_testes.py
       }
       abaSbom = componente 'Aba de SBOM' {
-        link ../../prumo/relatorio_sbom.py
+        link ../../depsnitch/relatorio_sbom.py
       }
       abaDependencias = componente 'Dependências por pacote' {
-        link ../../prumo/relatorio_dependencias.py
+        link ../../depsnitch/relatorio_dependencias.py
       }
       ajuda = componente 'Ajuda por achado' {
         description 'O catálogo que diz, em português, o que é o achado e como resolver.'
-        link ../../prumo/ajuda.py
+        link ../../depsnitch/ajuda.py
       }
     }
   }
@@ -456,117 +456,117 @@ model {
   }
 
   // =====================================================================================  ligacoes: gente
-  dev -[gente]-> prumo.cli.executar 'roda antes do merge'
-  dev -[gente]-> prumo.cli.doutor 'confere a máquina'
-  dev -[gente]-> prumo.cli.atualizar 'baixa a base de avisos'
+  dev -[gente]-> depsnitch.cli.executar 'roda antes do merge'
+  dev -[gente]-> depsnitch.cli.doutor 'confere a máquina'
+  dev -[gente]-> depsnitch.cli.atualizar 'baixa a base de avisos'
   dev -[gente]-> navegador 'abre o relatório'
   revisor -[gente]-> navegador 'lê o veredito'
   navegador -[le]-> pastaDaCorrida.relatorioHtml
-  arquiteto -[gente]-> repositorio.prumoYml 'define as regras'
+  arquiteto -[gente]-> repositorio.depsnitchYml 'define as regras'
   arquiteto -[gente]-> repositorio.gitleaksignore 'aprova o que é aceito'
   dev -[gente]-> arquiteto 'leva o que sai da alçada dele'
 
   // =====================================================================================  ligacoes: linha de comando
-  prumo.cli.executar -[comanda]-> prumo.cli.configuracao 'lê as regras'
-  prumo.cli.configuracao -[le]-> repositorio.prumoYml
-  prumo.cli.configuracao -[comanda]-> prumo.cli.modulo 'acha o módulo'
-  prumo.cli.executar -[le]-> repositorio 'copia o commit'
-  prumo.cli.executar -[comanda]-> prumo.etapas 'roda cada etapa, em ordem'
-  prumo.cli.executar -[comanda]-> prumo.arquitetura.etapaEstrutura 'roda a etapa estrutura'
-  prumo.cli.executar -[comanda]-> prumo.politica 'pede o veredito'
-  prumo.cli.executar -[comanda]-> prumo.relatorio.painel 'calcula a nota de cada assunto'
-  prumo.cli.executar -[comanda]-> prumo.envelope.montar 'entrega os resultados e as notas'
-  prumo.cli.executar -[comanda]-> prumo.relatorio.doEnvelope 'pede o relatório'
-  prumo.cli.executar -[comanda]-> prumo.cli.proveniencia 'anota as versões'
-  prumo.cli.executar -[comanda]-> prumo.arquitetura.tendencia 'registra o ponto (--historico)'
-  prumo.cli.relatorioCmd -[comanda]-> prumo.relatorio.doEnvelope 'refaz'
-  prumo.cli.relatorioCmd -[comanda]-> prumo.envelope.validar 'confere antes de refazer'
-  prumo.cli.atualizar -[comanda]-> prumo.etapas.bases 'atualiza'
-  prumo.etapas.bases -[le]-> osv 'baixa a base'
-  prumo.etapas.bases -[grava]-> cacheLocal
+  depsnitch.cli.executar -[comanda]-> depsnitch.cli.configuracao 'lê as regras'
+  depsnitch.cli.configuracao -[le]-> repositorio.depsnitchYml
+  depsnitch.cli.configuracao -[comanda]-> depsnitch.cli.modulo 'acha o módulo'
+  depsnitch.cli.executar -[le]-> repositorio 'copia o commit'
+  depsnitch.cli.executar -[comanda]-> depsnitch.etapas 'roda cada etapa, em ordem'
+  depsnitch.cli.executar -[comanda]-> depsnitch.arquitetura.etapaEstrutura 'roda a etapa estrutura'
+  depsnitch.cli.executar -[comanda]-> depsnitch.politica 'pede o veredito'
+  depsnitch.cli.executar -[comanda]-> depsnitch.relatorio.painel 'calcula a nota de cada assunto'
+  depsnitch.cli.executar -[comanda]-> depsnitch.envelope.montar 'entrega os resultados e as notas'
+  depsnitch.cli.executar -[comanda]-> depsnitch.relatorio.doEnvelope 'pede o relatório'
+  depsnitch.cli.executar -[comanda]-> depsnitch.cli.proveniencia 'anota as versões'
+  depsnitch.cli.executar -[comanda]-> depsnitch.arquitetura.tendencia 'registra o ponto (--historico)'
+  depsnitch.cli.relatorioCmd -[comanda]-> depsnitch.relatorio.doEnvelope 'refaz'
+  depsnitch.cli.relatorioCmd -[comanda]-> depsnitch.envelope.validar 'confere antes de refazer'
+  depsnitch.cli.atualizar -[comanda]-> depsnitch.etapas.bases 'atualiza'
+  depsnitch.etapas.bases -[le]-> osv 'baixa a base'
+  depsnitch.etapas.bases -[grava]-> cacheLocal
 
   // =====================================================================================  ligacoes: etapas
-  prumo.etapas -[comanda]-> prumo.nucleo 'usa os tipos e o jeito de chamar programa'
-  prumo.arquitetura -[comanda]-> prumo.nucleo 'usa'
-  prumo.politica -[comanda]-> prumo.nucleo 'lê Resultados'
-  prumo.envelope -[comanda]-> prumo.nucleo 'lê Resultados'
-  prumo.nucleo.rodarConteiner -[chama]-> motorDeConteiner
-  prumo.nucleo.rodar -[chama]-> sdkDotnet
+  depsnitch.etapas -[comanda]-> depsnitch.nucleo 'usa os tipos e o jeito de chamar programa'
+  depsnitch.arquitetura -[comanda]-> depsnitch.nucleo 'usa'
+  depsnitch.politica -[comanda]-> depsnitch.nucleo 'lê Resultados'
+  depsnitch.envelope -[comanda]-> depsnitch.nucleo 'lê Resultados'
+  depsnitch.nucleo.rodarConteiner -[chama]-> motorDeConteiner
+  depsnitch.nucleo.rodar -[chama]-> sdkDotnet
 
-  prumo.etapas.segredos -[chama]-> motorDeConteiner.gitleaks
-  prumo.etapas.dependencias -[chama]-> motorDeConteiner.osvScanner
-  prumo.etapas.sast -[chama]-> motorDeConteiner.semgrep
-  prumo.etapas.dependenciasDotnet -[chama]-> sdkDotnet.listPackage
-  prumo.etapas.sastDotnet -[chama]-> sdkDotnet.build 'com os analisadores ligados'
-  prumo.etapas.testes -[chama]-> sdkDotnet.build
-  prumo.etapas.testes -[chama]-> sdkDotnet.test
-  prumo.etapas.sbom -[chama]-> sdkDotnet.cyclonedx
-  prumo.etapas.sbom -[grava]-> pastaDaCorrida.sbomJson
-  prumo.etapas.dependencias -[comanda]-> prumo.etapas.correcao 'versão que corrige, da própria resposta'
-  prumo.etapas.dependenciasDotnet -[comanda]-> prumo.etapas.correcao 'versão que corrige'
-  prumo.etapas.correcao -[le]-> pastaDaCorrida.sbomJson
-  prumo.etapas.correcao -[chama]-> motorDeConteiner.osvScanner 'confere o SBOM'
-  prumo.etapas.correcao -[comanda]-> prumo.etapas.bases 'usa a base local, se estiver fresca'
-  prumo.etapas.sastDotnet -[comanda]-> prumo.etapas.suporte 'versão do .NET de cada projeto'
+  depsnitch.etapas.segredos -[chama]-> motorDeConteiner.gitleaks
+  depsnitch.etapas.dependencias -[chama]-> motorDeConteiner.osvScanner
+  depsnitch.etapas.sast -[chama]-> motorDeConteiner.semgrep
+  depsnitch.etapas.dependenciasDotnet -[chama]-> sdkDotnet.listPackage
+  depsnitch.etapas.sastDotnet -[chama]-> sdkDotnet.build 'com os analisadores ligados'
+  depsnitch.etapas.testes -[chama]-> sdkDotnet.build
+  depsnitch.etapas.testes -[chama]-> sdkDotnet.test
+  depsnitch.etapas.sbom -[chama]-> sdkDotnet.cyclonedx
+  depsnitch.etapas.sbom -[grava]-> pastaDaCorrida.sbomJson
+  depsnitch.etapas.dependencias -[comanda]-> depsnitch.etapas.correcao 'versão que corrige, da própria resposta'
+  depsnitch.etapas.dependenciasDotnet -[comanda]-> depsnitch.etapas.correcao 'versão que corrige'
+  depsnitch.etapas.correcao -[le]-> pastaDaCorrida.sbomJson
+  depsnitch.etapas.correcao -[chama]-> motorDeConteiner.osvScanner 'confere o SBOM'
+  depsnitch.etapas.correcao -[comanda]-> depsnitch.etapas.bases 'usa a base local, se estiver fresca'
+  depsnitch.etapas.sastDotnet -[comanda]-> depsnitch.etapas.suporte 'versão do .NET de cada projeto'
   motorDeConteiner.osvScanner -[le]-> osv 'consulta, quando não há base local'
   motorDeConteiner.gitleaks -[le]-> repositorio 'lê o histórico'
   motorDeConteiner.semgrep -[le]-> repositorio
   sdkDotnet -[le]-> repositorio 'compila e testa'
 
   // =====================================================================================  ligacoes: arquitetura
-  prumo.arquitetura.etapaEstrutura -[chama]-> sdkDotnet.build
-  prumo.arquitetura.etapaEstrutura -[chama]-> prumo.extrator.programa 'dotnet run'
-  prumo.extrator.programa -[comanda]-> prumo.extrator.leitorDeIl 'para cada assembly'
-  prumo.extrator.leitorDeIl -[comanda]-> prumo.extrator.fonte 'complexidade no fonte'
-  prumo.extrator.leitorDeIl -[comanda]-> prumo.extrator.modeloDoExtrator 'preenche'
-  prumo.extrator.programa -[grava]-> pastaDaCorrida.estruturaJson
-  prumo.arquitetura.etapaEstrutura -[le]-> pastaDaCorrida.estruturaJson
-  prumo.arquitetura.etapaEstrutura -[comanda]-> prumo.arquitetura.analise 'calcula'
-  prumo.arquitetura.analise -[comanda]-> prumo.arquitetura.grafo
-  prumo.arquitetura.analise -[comanda]-> prumo.arquitetura.metricas
-  prumo.arquitetura.analise -[comanda]-> prumo.arquitetura.camadas
-  prumo.arquitetura.analise -[comanda]-> prumo.arquitetura.divida
-  prumo.arquitetura.etapaEstrutura -[comanda]-> prumo.arquitetura.linhaDeBase 'qual é o commit base'
-  prumo.arquitetura.linhaDeBase -[le]-> cacheLocal 'estrutura do commit base'
-  prumo.arquitetura.linhaDeBase -[grava]-> cacheLocal
-  prumo.arquitetura.etapaEstrutura -[comanda]-> prumo.arquitetura.comparacao 'branch contra a base'
-  prumo.arquitetura.etapaEstrutura -[comanda]-> prumo.arquitetura.tendencia 'lê os pontos'
-  prumo.arquitetura.tendencia -[le]-> repositorio.historico
-  prumo.arquitetura.tendencia -[grava]-> repositorio.historico 'com --historico'
-  prumo.arquitetura.etapaEstrutura -[grava]-> pastaDaCorrida.arquiteturaJson
-  prumo.arquitetura.etapaEstrutura -[comanda]-> prumo.cli.configuracao 'camadas e limiares declarados'
+  depsnitch.arquitetura.etapaEstrutura -[chama]-> sdkDotnet.build
+  depsnitch.arquitetura.etapaEstrutura -[chama]-> depsnitch.extrator.programa 'dotnet run'
+  depsnitch.extrator.programa -[comanda]-> depsnitch.extrator.leitorDeIl 'para cada assembly'
+  depsnitch.extrator.leitorDeIl -[comanda]-> depsnitch.extrator.fonte 'complexidade no fonte'
+  depsnitch.extrator.leitorDeIl -[comanda]-> depsnitch.extrator.modeloDoExtrator 'preenche'
+  depsnitch.extrator.programa -[grava]-> pastaDaCorrida.estruturaJson
+  depsnitch.arquitetura.etapaEstrutura -[le]-> pastaDaCorrida.estruturaJson
+  depsnitch.arquitetura.etapaEstrutura -[comanda]-> depsnitch.arquitetura.analise 'calcula'
+  depsnitch.arquitetura.analise -[comanda]-> depsnitch.arquitetura.grafo
+  depsnitch.arquitetura.analise -[comanda]-> depsnitch.arquitetura.metricas
+  depsnitch.arquitetura.analise -[comanda]-> depsnitch.arquitetura.camadas
+  depsnitch.arquitetura.analise -[comanda]-> depsnitch.arquitetura.divida
+  depsnitch.arquitetura.etapaEstrutura -[comanda]-> depsnitch.arquitetura.linhaDeBase 'qual é o commit base'
+  depsnitch.arquitetura.linhaDeBase -[le]-> cacheLocal 'estrutura do commit base'
+  depsnitch.arquitetura.linhaDeBase -[grava]-> cacheLocal
+  depsnitch.arquitetura.etapaEstrutura -[comanda]-> depsnitch.arquitetura.comparacao 'branch contra a base'
+  depsnitch.arquitetura.etapaEstrutura -[comanda]-> depsnitch.arquitetura.tendencia 'lê os pontos'
+  depsnitch.arquitetura.tendencia -[le]-> repositorio.historico
+  depsnitch.arquitetura.tendencia -[grava]-> repositorio.historico 'com --historico'
+  depsnitch.arquitetura.etapaEstrutura -[grava]-> pastaDaCorrida.arquiteturaJson
+  depsnitch.arquitetura.etapaEstrutura -[comanda]-> depsnitch.cli.configuracao 'camadas e limiares declarados'
 
   // =====================================================================================  ligacoes: gates
-  prumo.politica.g1 -[decide]-> prumo.politica.veredito
-  prumo.politica.g2 -[decide]-> prumo.politica.veredito
-  prumo.politica.g3 -[decide]-> prumo.politica.veredito
-  prumo.politica.g1 -[le]-> prumo.etapas.testes 'o Resultado dos testes'
-  prumo.politica.g2 -[le]-> prumo.etapas.segredos 'o Resultado dos segredos'
-  prumo.politica.ignore -[le]-> repositorio.gitleaksignore
-  prumo.politica.g3 -[le]-> pastaDaCorrida.arquiteturaJson 'o que a branch mudou'
+  depsnitch.politica.g1 -[decide]-> depsnitch.politica.veredito
+  depsnitch.politica.g2 -[decide]-> depsnitch.politica.veredito
+  depsnitch.politica.g3 -[decide]-> depsnitch.politica.veredito
+  depsnitch.politica.g1 -[le]-> depsnitch.etapas.testes 'o Resultado dos testes'
+  depsnitch.politica.g2 -[le]-> depsnitch.etapas.segredos 'o Resultado dos segredos'
+  depsnitch.politica.ignore -[le]-> repositorio.gitleaksignore
+  depsnitch.politica.g3 -[le]-> pastaDaCorrida.arquiteturaJson 'o que a branch mudou'
 
   // =====================================================================================  ligacoes: envelope e relatorio
-  prumo.envelope.montar -[comanda]-> prumo.envelope.limpador 'todo texto passa por aqui'
-  prumo.envelope.montar -[comanda]-> prumo.envelope.validar
-  prumo.envelope.validar -[le]-> prumo.envelope.esquema
-  prumo.envelope.montar -[grava]-> pastaDaCorrida.envelopeJson
-  prumo.envelope.brutos -[comanda]-> prumo.envelope.limpador
-  prumo.envelope.brutos -[grava]-> pastaDaCorrida.brutosDir
-  prumo.envelope.junit -[grava]-> pastaDaCorrida.junitXml
-  prumo.envelope.montar -[comanda]-> prumo.politica.veredito 'grava a política'
+  depsnitch.envelope.montar -[comanda]-> depsnitch.envelope.limpador 'todo texto passa por aqui'
+  depsnitch.envelope.montar -[comanda]-> depsnitch.envelope.validar
+  depsnitch.envelope.validar -[le]-> depsnitch.envelope.esquema
+  depsnitch.envelope.montar -[grava]-> pastaDaCorrida.envelopeJson
+  depsnitch.envelope.brutos -[comanda]-> depsnitch.envelope.limpador
+  depsnitch.envelope.brutos -[grava]-> pastaDaCorrida.brutosDir
+  depsnitch.envelope.junit -[grava]-> pastaDaCorrida.junitXml
+  depsnitch.envelope.montar -[comanda]-> depsnitch.politica.veredito 'grava a política'
 
-  prumo.relatorio.doEnvelope -[le]-> pastaDaCorrida.envelopeJson
-  prumo.relatorio.doEnvelope -[le]-> pastaDaCorrida.arquiteturaJson
-  prumo.relatorio.doEnvelope -[le]-> pastaDaCorrida.junitXml
-  prumo.relatorio.doEnvelope -[le]-> pastaDaCorrida.sbomJson
-  prumo.relatorio.doEnvelope -[comanda]-> prumo.relatorio.pagina 'entrega os dados'
-  prumo.relatorio.pagina -[comanda]-> prumo.relatorio.painel
-  prumo.relatorio.pagina -[comanda]-> prumo.relatorio.abaArquitetura
-  prumo.relatorio.pagina -[comanda]-> prumo.relatorio.abaTestes
-  prumo.relatorio.pagina -[comanda]-> prumo.relatorio.abaSbom
-  prumo.relatorio.pagina -[comanda]-> prumo.relatorio.abaDependencias
-  prumo.relatorio.pagina -[comanda]-> prumo.relatorio.ajuda 'o texto de cada achado'
-  prumo.relatorio.abaArquitetura -[comanda]-> prumo.relatorio.mapa
-  prumo.relatorio.abaArquitetura -[comanda]-> prumo.relatorio.calor
-  prumo.relatorio.pagina -[grava]-> pastaDaCorrida.relatorioHtml
+  depsnitch.relatorio.doEnvelope -[le]-> pastaDaCorrida.envelopeJson
+  depsnitch.relatorio.doEnvelope -[le]-> pastaDaCorrida.arquiteturaJson
+  depsnitch.relatorio.doEnvelope -[le]-> pastaDaCorrida.junitXml
+  depsnitch.relatorio.doEnvelope -[le]-> pastaDaCorrida.sbomJson
+  depsnitch.relatorio.doEnvelope -[comanda]-> depsnitch.relatorio.pagina 'entrega os dados'
+  depsnitch.relatorio.pagina -[comanda]-> depsnitch.relatorio.painel
+  depsnitch.relatorio.pagina -[comanda]-> depsnitch.relatorio.abaArquitetura
+  depsnitch.relatorio.pagina -[comanda]-> depsnitch.relatorio.abaTestes
+  depsnitch.relatorio.pagina -[comanda]-> depsnitch.relatorio.abaSbom
+  depsnitch.relatorio.pagina -[comanda]-> depsnitch.relatorio.abaDependencias
+  depsnitch.relatorio.pagina -[comanda]-> depsnitch.relatorio.ajuda 'o texto de cada achado'
+  depsnitch.relatorio.abaArquitetura -[comanda]-> depsnitch.relatorio.mapa
+  depsnitch.relatorio.abaArquitetura -[comanda]-> depsnitch.relatorio.calor
+  depsnitch.relatorio.pagina -[grava]-> pastaDaCorrida.relatorioHtml
 }

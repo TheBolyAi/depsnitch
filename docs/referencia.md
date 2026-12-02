@@ -1,39 +1,39 @@
-# Prumo: referência
+# Depsnitch: referência
 
-Para quem mantém perfis, revisa MRs com o prumo ou mexe no código dele. Para só rodar, veja o [`guia-rapido.md`](guia-rapido.md).
+Para quem mantém perfis, revisa MRs com o depsnitch ou mexe no código dele. Para só rodar, veja o [`guia-rapido.md`](guia-rapido.md).
 
 Tudo aqui foi conferido contra o código da `main` em 2026-11-12 (`1a6866f`). As decisões estão nos ADRs, em `prumo-notas-ci-local/03-adr/` (fora deste repositório): ADR-0013 (gates) e ADR-0014 (relatório em painel).
 
 ## 1. Como uma corrida funciona
 
 1. **Perfil.** `perfis/<nome>.yml` é lido e a política é validada. Perfil inexistente ou inválido encerra com código 3.
-2. **Clone limpo.** `git clone --no-hardlinks --branch <ref>` num diretório temporário (`%TEMP%\prumo-*\alvo`), apagado ao fim da corrida. O clone é **completo**, porque o gitleaks precisa do histórico. O hash completo do HEAD é guardado.
+2. **Clone limpo.** `git clone --no-hardlinks --branch <ref>` num diretório temporário (`%TEMP%\depsnitch-*\alvo`), apagado ao fim da corrida. O clone é **completo**, porque o gitleaks precisa do histórico. O hash completo do HEAD é guardado.
 3. **Etapas.** Cada etapa do perfil roda em sequência. Uma etapa nunca derruba a corrida: ferramenta indisponível, timeout ou exceção vira um resultado com estado e motivo.
-4. **Veredito.** As funções de `prumo/gates.py` avaliam os gates a partir dos resultados, do inventário do clone e do `.gitleaksignore`.
-5. **Relatório.** `prumo/relatorio.py` grava `relatorios/<perfil>-<AAAAMMDD-HHMMSS>.html`. O SBOM fica em `relatorios/<perfil>-<carimbo>/sbom-dotnet.json`.
+4. **Veredito.** As funções de `depsnitch/gates.py` avaliam os gates a partir dos resultados, do inventário do clone e do `.gitleaksignore`.
+5. **Relatório.** `depsnitch/relatorio.py` grava `relatorios/<perfil>-<AAAAMMDD-HHMMSS>.html`. O SBOM fica em `relatorios/<perfil>-<carimbo>/sbom-dotnet.json`.
 6. **Saída.** O processo termina com o código do veredito (seção 5).
 
 | módulo | papel |
 |---|---|
-| `prumo/__main__.py` | CLI, laço das etapas, código de saída |
-| `prumo/nucleo.py` | modelo (`Achado`, `Resultado`, `Estado`, `Severidade`), execução de processo, clone |
-| `prumo/ferramentas.py` | uma função por ferramenta; prova de execução; inventário do clone |
-| `prumo/gates.py` | política, G1, G2, G3, baseline, código de saída. Só funções puras |
-| `prumo/ajuda.py` | o catálogo de ajuda por achado. Para acrescentar a ajuda de uma regra: uma entrada em `POR_REGRA`, com a chave igual ao `regra=` do achado |
-| `prumo/relatorio.py` | o painel HTML |
+| `depsnitch/__main__.py` | CLI, laço das etapas, código de saída |
+| `depsnitch/nucleo.py` | modelo (`Achado`, `Resultado`, `Estado`, `Severidade`), execução de processo, clone |
+| `depsnitch/ferramentas.py` | uma função por ferramenta; prova de execução; inventário do clone |
+| `depsnitch/gates.py` | política, G1, G2, G3, baseline, código de saída. Só funções puras |
+| `depsnitch/ajuda.py` | o catálogo de ajuda por achado. Para acrescentar a ajuda de uma regra: uma entrada em `POR_REGRA`, com a chave igual ao `regra=` do achado |
+| `depsnitch/relatorio.py` | o painel HTML |
 
 Estados de uma etapa: `ok`, `falhou`, `indisponivel`, `timeout`, `pulada`. Severidades: `critica`, `alta`, `media`, `baixa`, `info`.
 
 ## 2. Linha de comando
 
 ```
-python -m prumo executar [--repo <pasta>] [--so <etapa>] [--saida <pasta>] [--manter-clone]
-python -m prumo executar --perfil <nome> [--ref <branch|tag>] [--repo <url|caminho>] [--so <etapa>] [--manter-clone]
-python -m prumo plano    --perfil <nome>
-python -m prumo gancho   --instalar <caminho do repo>
-python -m prumo doutor   [--repo <pasta>]
-python -m prumo atualizar
-python -m prumo relatorio <pasta da corrida> [--saida <arquivo.html>]
+python -m depsnitch executar [--repo <pasta>] [--so <etapa>] [--saida <pasta>] [--manter-clone]
+python -m depsnitch executar --perfil <nome> [--ref <branch|tag>] [--repo <url|caminho>] [--so <etapa>] [--manter-clone]
+python -m depsnitch plano    --perfil <nome>
+python -m depsnitch gancho   --instalar <caminho do repo>
+python -m depsnitch doutor   [--repo <pasta>]
+python -m depsnitch atualizar
+python -m depsnitch relatorio <pasta da corrida> [--saida <arquivo.html>]
 ```
 
 `relatorio` refaz o relatório de uma corrida guardada, a partir do `envelope.json` dela, sem rodar ferramenta: [`envelope.md`](envelope.md), "Refazer o relatório de uma corrida guardada".
@@ -44,10 +44,10 @@ python -m prumo relatorio <pasta da corrida> [--saida <arquivo.html>]
 
 **Duas formas de rodar.**
 
-- **Sem `--perfil` (a da V1):** o prumo analisa o repositório da pasta atual, ou o de `--repo`. A configuração vem do arquivo `.prumo.yml` na raiz desse repositório. Num monorepo, vale o `.prumo.yml` da pasta do módulo, e a corrida olha só essa pasta: [`monorepo.md`](monorepo.md). Ele olha **o que está commitado** no commit atual; alteração não commitada fica de fora, com aviso no terminal. O relatório vai para `prumo\relatorios` na pasta do usuário, ou para `--saida`.
-- **Com `--perfil` (a antiga):** a configuração vem de `perfis/<nome>.yml`, no repositório do prumo, e o clone é feito pela URL do perfil. O relatório vai para `relatorios\` do prumo.
+- **Sem `--perfil` (a da V1):** o depsnitch analisa o repositório da pasta atual, ou o de `--repo`. A configuração vem do arquivo `.depsnitch.yml` na raiz desse repositório. Num monorepo, vale o `.depsnitch.yml` da pasta do módulo, e a corrida olha só essa pasta: [`monorepo.md`](monorepo.md). Ele olha **o que está commitado** no commit atual; alteração não commitada fica de fora, com aviso no terminal. O relatório vai para `depsnitch\relatorios` na pasta do usuário, ou para `--saida`.
+- **Com `--perfil` (a antiga):** a configuração vem de `perfis/<nome>.yml`, no repositório do depsnitch, e o clone é feito pela URL do perfil. O relatório vai para `relatorios\` do depsnitch.
 
-O `.prumo.yml` mínimo:
+O `.depsnitch.yml` mínimo:
 
 ```yaml
 dotnet:
@@ -57,7 +57,7 @@ politica:
   regras: [G1, G2]
 ```
 
-Sem `etapas`, rodam todas as de .NET: `segredos`, `dependencias`, `dependencias-dotnet`, `sast-dotnet`, `testes`, `sbom` e `estrutura`. Sem `dotnet.test_projects`, roda todo projeto de teste do repositório. Etapa com nome errado, arquivo ausente ou inválido: o prumo para com código 3 e diz o que corrigir.
+Sem `etapas`, rodam todas as de .NET: `segredos`, `dependencias`, `dependencias-dotnet`, `sast-dotnet`, `testes`, `sbom` e `estrutura`. Sem `dotnet.test_projects`, roda todo projeto de teste do repositório. Etapa com nome errado, arquivo ausente ou inválido: o depsnitch para com código 3 e diz o que corrigir.
 
 | opção | efeito |
 |---|---|
@@ -66,11 +66,11 @@ Sem `etapas`, rodam todas as de .NET: `segredos`, `dependencias`, `dependencias-
 | `--repo` | sobrescreve `repo.url`. Aceita URL https ou caminho local |
 | `--so` | roda só uma etapa. Com política de portão, os gates cujas etapas não rodaram ficam NÃO EXECUTADO (código 4) |
 | `--manter-clone` | não tenta apagar o clone no fim |
-| `--historico` | só sem `--perfil`. Depois da corrida, grava o ponto do commit analisado em `prumo-historico.json`, na raiz do repositório. O commit do arquivo é seu. Ver `docs/arquitetura.md`, "Tendência" |
+| `--historico` | só sem `--perfil`. Depois da corrida, grava o ponto do commit analisado em `depsnitch-historico.json`, na raiz do repositório. O commit do arquivo é seu. Ver `docs/arquitetura.md`, "Tendência" |
 
 `plano` só mostra o que rodaria e se o Docker responde.
 
-Autenticação do clone: o Git Credential Manager da máquina, ou a variável `PRUMO_GIT_TOKEN` (um PAT com `read_repository`), que vai para o git como cabeçalho `Authorization`, fora da URL. Veja a seção 9.
+Autenticação do clone: o Git Credential Manager da máquina, ou a variável `DEPSNITCH_GIT_TOKEN` (um PAT com `read_repository`), que vai para o git como cabeçalho `Authorization`, fora da URL. Veja a seção 9.
 
 `gancho --instalar` copia `ganchos/pre-push` para o repositório alvo. Ele varre segredo **só nos commits que estão saindo** naquele push, com o gitleaks em contêiner. Funciona no Git for Windows (ensaiado em 24/11/2026). Tem três resultados:
 
@@ -80,7 +80,7 @@ Autenticação do clone: o Git Credential Manager da máquina, ou a variável `P
 | `nenhum segredo nos commits que estao saindo` | varreu e não achou | liberado |
 | `o gitleaks NAO rodou` ou `Docker fechado ou ausente` | a varredura não aconteceu | liberado, com o aviso |
 
-Segredo antigo, que já está no servidor, não bloqueia o push: ele aparece no relatório completo (G2). Para pular uma vez: `PRUMO_PULAR=1 git push`.
+Segredo antigo, que já está no servidor, não bloqueia o push: ele aparece no relatório completo (G2). Para pular uma vez: `DEPSNITCH_PULAR=1 git push`.
 
 ## 3. Perfil
 
@@ -157,7 +157,7 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 - apontar `solution` para um `.csproj` só: build, Roslyn e SBOM cobrem só aquele projeto;
 - estranhar a primeira corrida de uma branch mais lenta: a etapa `estrutura` lê também o commit base, uma vez, e guarda em cache (`docs/arquitetura.md`, "Linha de base");
 - declarar em `arquitetura.camadas` uma camada que não pega tipo nenhum (nome digitado errado), ou duas camadas que pegam o mesmo tipo: a etapa `estrutura` sai **falhou** e diz qual. Correção de cada caso: `docs/camadas.md`, "Deu erro";
-- errar o nome de um limiar em `arquitetura.limiares` (por exemplo `complexidade`): o perfil é inválido (código 3). O prumo não ignora limiar que não conhece. Como usar: `docs/arquitetura.md`, "Trocar os limiares".
+- errar o nome de um limiar em `arquitetura.limiares` (por exemplo `complexidade`): o perfil é inválido (código 3). O depsnitch não ignora limiar que não conhece. Como usar: `docs/arquitetura.md`, "Trocar os limiares".
 
 ## 4. Etapas
 
@@ -165,7 +165,7 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 |---|---|---|---|---|
 | `segredos` | gitleaks `v8.30.1` (imagem pinada) | `detect` sobre o clone, somente leitura | o histórico inteiro, qualquer linguagem | sempre `critica` |
 | `dependencias` | osv-scanner `v1.9.1` (imagem pinada) | `--recursive` sobre o clone | os lockfiles que ele reconhece (`package-lock.json` etc.). Prova de leitura: saída em JSON, ao menos um arquivo lido e código coerente; a observação lista os arquivos lidos | a do advisory; sem rótulo vira `media` |
-| `dependencias-dotnet` | `dotnet list package --vulnerable --include-transitive` | nativo, depois de `dotnet restore` | o grafo restaurado da `solution`. Prova de leitura: código 0 e ao menos um projeto citado; a observação lista os projetos. Com a etapa `sbom` na mesma corrida, o prumo confere os pacotes no OSV: cada achado ganha a versão que corrige e o comando para atualizar, e o aviso que só o OSV conhece entra como achado desta etapa. Guia: [`pacote-vulneravel.md`](pacote-vulneravel.md). A etapa também avisa, por projeto, a versão do .NET que já saiu de suporte (regra `dotnet-sem-suporte`, média): [`dotnet-sem-suporte.md`](dotnet-sem-suporte.md) | a que o comando informa (`Critical`, `High`, `Moderate`, `Low`); palavra desconhecida vira `alta` |
+| `dependencias-dotnet` | `dotnet list package --vulnerable --include-transitive` | nativo, depois de `dotnet restore` | o grafo restaurado da `solution`. Prova de leitura: código 0 e ao menos um projeto citado; a observação lista os projetos. Com a etapa `sbom` na mesma corrida, o depsnitch confere os pacotes no OSV: cada achado ganha a versão que corrige e o comando para atualizar, e o aviso que só o OSV conhece entra como achado desta etapa. Guia: [`pacote-vulneravel.md`](pacote-vulneravel.md). A etapa também avisa, por projeto, a versão do .NET que já saiu de suporte (regra `dotnet-sem-suporte`, média): [`dotnet-sem-suporte.md`](dotnet-sem-suporte.md) | a que o comando informa (`Critical`, `High`, `Moderate`, `Low`); palavra desconhecida vira `alta` |
 | `sast` | semgrep `1.97.0` (imagem pinada) | `scan` em `sast.caminho` com `sast.regras` | TypeScript/React. **Não C#:** regra de C# ou `.cs` lido em parte = `falhou` | `ERROR` alta, `WARNING` média, `INFO` baixa |
 | `sast-dotnet` | analisadores do .NET SDK (Roslyn) | `dotnet build` com `AnalysisMode=All` | C# da `solution`. Prova de leitura: build com código 0 e ao menos uma linha `Projeto -> ….dll` | `CA5xxx` e regras de injeção/cripto alta; correção média; estilo baixa |
 | `testes` | `dotnet build --no-incremental` e `dotnet test --logger trx`. Projeto no executor novo do .NET (Microsoft.Testing.Platform, pedido no `global.json`) roda com `dotnet test --project`, da pasta do `global.json`: ver [`junit.md`](junit.md), "O executor novo de testes do .NET" | nativo | a `solution` e cada projeto de `test_projects` | ver G1 |
@@ -194,7 +194,7 @@ Decisão: ADR-0013. Princípio: **gate que não rodou nunca passa.**
 | **NÃO EXECUTADO** | o clone tem `.csproj` e o perfil não declara `dotnet.solution`; a etapa `testes` não rodou; timeout de build ou de teste; build que falha sem erro de C# (por exemplo `NU1301`, restore sem rede); `dotnet test` sem TRX (testhost que não sobe); TRX com 0 executados; projeto de `test_projects` ausente no clone; projeto de teste do clone fora de `test_projects`; repositório .NET sem nenhum projeto de teste |
 | **PASSOU** | build ok e pelo menos um projeto de teste verde, com TRX |
 
-Projeto de teste, para o prumo, é um `.csproj` que referencia `Microsoft.NET.Test.Sdk`. O resultado vem dos contadores do TRX (`total`, `executed`, `passed`, `failed`), não do texto do console, então não depende do idioma do SDK.
+Projeto de teste, para o depsnitch, é um `.csproj` que referencia `Microsoft.NET.Test.Sdk`. O resultado vem dos contadores do TRX (`total`, `executed`, `passed`, `failed`), não do texto do console, então não depende do idioma do SDK.
 
 ### G2: segredos
 
@@ -235,7 +235,7 @@ Decisões: ADR-0024, ADR-0025 e ADR-0026. Compara com o commit base três coisas
 | 0 | gates aprovados (ou não se aplicam) e todas as etapas completas | PODE MERGEAR |
 | 1 | algum gate reprovado | NAO MERGEAR: reprovado |
 | 2 | gates aprovados, alguma etapa de aviso não terminou `ok` | PODE MERGEAR; ver os avisos que nao rodaram |
-| 3 | erro do prumo: perfil inexistente ou inválido, clone que falhou, erro interno | (não há relatório) |
+| 3 | erro do depsnitch: perfil inexistente ou inválido, clone que falhou, erro interno | (não há relatório) |
 | 4 | algum gate não executado | NAO MERGEAR: verificacao incompleta, veja o motivo em cada gate |
 
 - Precedência: **3 > 1 > 4 > 2 > 0**.
@@ -245,7 +245,7 @@ Decisões: ADR-0024, ADR-0025 e ADR-0026. Compara com o commit base três coisas
 
 ## 6. Segredos: `.gitleaksignore`, baseline e rotação
 
-O gitleaks lê o `.gitleaksignore` da **raiz** do repositório, na ref analisada. Como o prumo clona, o arquivo precisa estar **commitado**.
+O gitleaks lê o `.gitleaksignore` da **raiz** do repositório, na ref analisada. Como o depsnitch clona, o arquivo precisa estar **commitado**.
 
 Cada linha é um fingerprint, no formato `commit:arquivo:regra:linha`. O fingerprint de cada achado aparece no detalhe dele, na aba Segredos do relatório.
 
@@ -254,7 +254,7 @@ Cada linha é um fingerprint, no formato `commit:arquivo:regra:linha`. O fingerp
 Segredo achado na primeira verificação de um repositório entra num bloco de baseline, por MR:
 
 ```
-# prumo:baseline card=AB#1234 valido-ate=2026-12-31
+# depsnitch:baseline card=AB#1234 valido-ate=2026-12-31
 3e0b8424038ba4963372f35b70a2302142498f26:config/app.settings.json:gitlab-pat:3
 ```
 
@@ -275,7 +275,7 @@ O fingerprint sai do bloco de baseline e fica numa linha comum, com o comentári
 
 ### Duas armadilhas medidas
 
-- **Comentário na mesma linha do fingerprint não funciona.** O gitleaks trata a linha inteira como chave (medido no 8.21.2; não refeito no 8.30.1), não suprime nada e não avisa. O prumo lista essa linha como aviso no cartão do G2.
+- **Comentário na mesma linha do fingerprint não funciona.** O gitleaks trata a linha inteira como chave (medido no 8.21.2; não refeito no 8.30.1), não suprime nada e não avisa. O depsnitch lista essa linha como aviso no cartão do G2.
 - **O mesmo MR pode trazer o segredo e a linha que o ignora.** O cartão do G2 lista as linhas do `.gitleaksignore` **alteradas nesta branch** em relação à branch principal. Quem confere é o revisor.
 
 O fingerprint inclui a linha. Se o arquivo mudar e o segredo trocar de linha, a supressão deixa de casar.
@@ -295,7 +295,7 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 | o que nunca é coberto | no topo, antes dos números, recolhido: os limites de desenho de cada ferramenta que executou. Guia: [`alcance.md`](alcance.md), "As três faixas do que não foi olhado" |
 | ajuda do achado | ao abrir um grupo, antes da lista de ocorrências: **o que é**, **por que importa** e **como corrigir**, em passos, e onde ler mais |
 
-- **Ajuda do achado.** O texto vem de um catálogo do prumo (`prumo/ajuda.py`). Toda regra que o prumo emite tem a sua (build quebrado, teste vermelho, dependência proibida, ciclo, licença...). As regras das ferramentas têm ajuda por família: segredo, pacote com vulnerabilidade, regra do analisador do .NET (`CA…`; as de segurança têm texto próprio) e regra do semgrep. Achado sem entrada no catálogo aparece sem o bloco. A ajuda diz o caminho geral; o detalhe daquela regra está no link do identificador, na linha do grupo.
+- **Ajuda do achado.** O texto vem de um catálogo do depsnitch (`depsnitch/ajuda.py`). Toda regra que o depsnitch emite tem a sua (build quebrado, teste vermelho, dependência proibida, ciclo, licença...). As regras das ferramentas têm ajuda por família: segredo, pacote com vulnerabilidade, regra do analisador do .NET (`CA…`; as de segurança têm texto próprio) e regra do semgrep. Achado sem entrada no catálogo aparece sem o bloco. A ajuda diz o caminho geral; o detalhe daquela regra está no link do identificador, na linha do grupo.
 - **Links** (só `href`, nada é carregado): regra `CA…` na Microsoft; `GHSA-…` no GitHub Advisories; `CVE-…` na NVD; outros ids no OSV; regra do semgrep; arquivo no GitLab, na linha e no commit analisado. O link de arquivo só existe para repositório GitLab por https.
 - **Sem script** (pré-visualização do Teams e do e-mail): a página aparece empilhada, com os grupos recolhidos, sem abas nem busca.
 - **"Leitura incompleta":** faixa que lista toda etapa que não terminou `ok`. Ausência de achado numa etapa que não rodou não é ausência de problema.
@@ -309,7 +309,7 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 
 ### Revisor de um MR
 
-1. Rode: `python -m prumo executar --perfil <produto> --ref <branch do MR>`. Se o MR toca back e front, rode os dois perfis.
+1. Rode: `python -m depsnitch executar --perfil <produto> --ref <branch do MR>`. Se o MR toca back e front, rode os dois perfis.
 2. Confira que o **hash do topo** é o último commit do MR.
 3. Leia o veredito:
    - código 0: siga;
@@ -323,7 +323,7 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 
 ### Primeira verificação de um repositório com segredo antigo
 
-1. Rode o prumo. O G2 reprova e lista os segredos, com os fingerprints.
+1. Rode o depsnitch. O G2 reprova e lista os segredos, com os fingerprints.
 2. Abra o card de rotação no ADO, com dono e data.
 3. Num MR, crie o `.gitleaksignore` com o bloco de baseline (`card=` e `valido-ate=` do card) e os fingerprints.
 4. O revisor confere o diff desse arquivo. O G2 passa a mostrar a baseline em vigor.
@@ -333,14 +333,14 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 
 1. Copie `perfis/_modelo-dotnet.yml` ou `_modelo-react.yml` para `perfis/<produto>.yml`.
 2. Preencha `repo.url`, `repo.ref`, `dotnet.solution` e **todos** os projetos de teste.
-3. `python -m prumo plano --perfil <produto>` e depois uma corrida completa na branch principal.
+3. `python -m depsnitch plano --perfil <produto>` e depois uma corrida completa na branch principal.
 4. Trate os segredos antigos pelo protocolo acima.
 
 ## 9. Segurança ao rodar
 
-- **O clone é apagado ao fim da corrida.** O prumo tira o atributo somente-leitura dos arquivos do `.git` antes de remover e confere que a pasta sumiu. Se não sumir, sai o aviso `nao consegui apagar o clone em <pasta>`: apague à mão, porque ela tem o histórico inteiro e os segredos dele. Com `--manter-clone` a pasta fica de propósito.
-- **`PRUMO_GIT_TOKEN` não vai para a URL nem para o disco.** O git recebe o token como cabeçalho `Authorization`, só para o servidor do repositório, por configuração passada em variável de ambiente (`GIT_CONFIG_COUNT`). Nada é gravado no `.git/config`, e o Gerenciador de Credenciais do Windows fica desligado nesse clone. Conferido em 24/11/2026 com um token falso: o cabeçalho é enviado, o servidor responde 401 e o clone falha sem cair no gerenciador. **Ainda não conferido com um token válido.** Use só `read_repository`, com validade curta.
-- **O build e os testes do repositório analisado executam código desse repositório**, com o seu usuário. Eles recebem só uma lista fixa de variáveis de ambiente (as que git, dotnet, MSBuild, NuGet e Docker precisam; a lista está em `prumo/nucleo.py`). `PRUMO_GIT_TOKEN`, credenciais de nuvem e tokens de outras ferramentas não passam. Medido em 24/11/2026: o espião da fixture passou de `token_visivel=24` para `token_visivel=0`. Isso reduz o que o código vê no ambiente; não impede que ele leia arquivos do seu usuário. Rode o prumo só contra repositórios em que você confia para executar código.
+- **O clone é apagado ao fim da corrida.** O depsnitch tira o atributo somente-leitura dos arquivos do `.git` antes de remover e confere que a pasta sumiu. Se não sumir, sai o aviso `nao consegui apagar o clone em <pasta>`: apague à mão, porque ela tem o histórico inteiro e os segredos dele. Com `--manter-clone` a pasta fica de propósito.
+- **`DEPSNITCH_GIT_TOKEN` não vai para a URL nem para o disco.** O git recebe o token como cabeçalho `Authorization`, só para o servidor do repositório, por configuração passada em variável de ambiente (`GIT_CONFIG_COUNT`). Nada é gravado no `.git/config`, e o Gerenciador de Credenciais do Windows fica desligado nesse clone. Conferido em 24/11/2026 com um token falso: o cabeçalho é enviado, o servidor responde 401 e o clone falha sem cair no gerenciador. **Ainda não conferido com um token válido.** Use só `read_repository`, com validade curta.
+- **O build e os testes do repositório analisado executam código desse repositório**, com o seu usuário. Eles recebem só uma lista fixa de variáveis de ambiente (as que git, dotnet, MSBuild, NuGet e Docker precisam; a lista está em `depsnitch/nucleo.py`). `DEPSNITCH_GIT_TOKEN`, credenciais de nuvem e tokens de outras ferramentas não passam. Medido em 24/11/2026: o espião da fixture passou de `token_visivel=24` para `token_visivel=0`. Isso reduz o que o código vê no ambiente; não impede que ele leia arquivos do seu usuário. Rode o depsnitch só contra repositórios em que você confia para executar código.
 - **Se o build do produto precisar de uma variável que não está na lista**, declare no perfil:
 
   ```yaml
@@ -348,10 +348,10 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
     permitir: [NOME_DA_VARIAVEL]
   ```
 
-  Nomes que começam com `PRUMO_` nunca passam, nem declarados.
+  Nomes que começam com `DEPSNITCH_` nunca passam, nem declarados.
 - Os contêineres montam o clone como somente leitura.
 
-## 10. Testes do próprio prumo
+## 10. Testes do próprio depsnitch
 
 ```powershell
 .venv\Scripts\python -m pip install -r requirements-dev.txt
@@ -359,7 +359,7 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 ```
 
 - Não precisa de Docker, SDK nem rede: os testes reproduzem respostas gravadas das ferramentas (`testes/gravacoes/`).
-- `testes/golden/` congela o que o prumo conclui de cada cenário da fixture. Toda mudança de golden precisa estar listada **antes** em `testes/golden/CONHECIDOS.md`.
+- `testes/golden/` congela o que o depsnitch conclui de cada cenário da fixture. Toda mudança de golden precisa estar listada **antes** em `testes/golden/CONHECIDOS.md`.
 - `testes/test_gates.py` tem um teste por linha da tabela do veredito, mais a prova do gitleaks, o TRX, a baseline e o painel.
 - Regravar (`python -m testes.gravar`) precisa de Docker, SDK e rede, fora de proxy. Detalhes em `testes/LEIAME.md`.
 - O extrator dos golden lê a estrutura do HTML do painel: mudar a marcação quebra os golden mesmo sem mudar o conteúdo.
@@ -368,7 +368,7 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 
 - JSON da corrida (envelope SARIF/CycloneDX): Onda 2.
 - Comparação com a corrida anterior ("novo / já existia / corrigido"): Onda 4b.
-- Modo rápido, `.prumo.yml` no próprio repositório, cobertura de testes, IaC: Onda 4.
+- Modo rápido, `.depsnitch.yml` no próprio repositório, cobertura de testes, IaC: Onda 4.
 - Já entraram em 24/11 (Onda 1): pre-push no Windows, prova de execução em todas as etapas, clone apagado, token fora da URL, ambiente mínimo e gitleaks com `--redact` (o valor do segredo não sai da ferramenta).
 - Arquitetura: as métricas e os ciclos já saem em `arquitetura.json` (etapa `estrutura`, Onda 8). Diagramas no relatório: Onda 9. Regras, gate e dívida: Onda 10.
 - DAST: Onda 7.

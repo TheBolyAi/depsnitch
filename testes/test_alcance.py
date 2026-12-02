@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from prumo import alcance as A
-from prumo import envelope as E
-from prumo import ferramentas as F
-from prumo import relatorio as R
-from prumo.nucleo import Alcance, Estado, Resultado
+from depsnitch import alcance as A
+from depsnitch import envelope as E
+from depsnitch import ferramentas as F
+from depsnitch import relatorio as R
+from depsnitch.nucleo import Alcance, Estado, Resultado
 
 from .test_envelope import VEREDITO, _corrida
 
@@ -164,7 +164,7 @@ def test_etapa_que_nao_executou_nao_tem_alcance_mesmo_que_a_etapa_o_tenha_calcul
 
 
 def test_o_texto_da_lacuna_passa_pelo_limpador():
-    sujo = Alcance("projetos de teste", 0, 1, (), ("C:\\Users\\fulano\\AppData\\Local\\Temp\\prumo-abc123\\alvo\\tests\\Loja.Testes",))
+    sujo = Alcance("projetos de teste", 0, 1, (), ("C:\\Users\\fulano\\AppData\\Local\\Temp\\depsnitch-abc123\\alvo\\tests\\Loja.Testes",))
     env = E.montar(_corrida(), _etapas(("testes", "dotnet-test", "testes", Estado.OK, sujo)), VEREDITO, [])
     texto = env["etapas"][0]["alcance"]["lacunas"][0]
     assert "fulano" not in texto and "AppData" not in texto and texto.startswith("o projeto de teste tests\\Loja.Testes") and E.validar(env) == []
@@ -206,7 +206,7 @@ def test_o_que_vem_da_ferramenta_e_escapado():
 # ------------------------------------------------------------------ as etapas preenchem
 def test_a_etapa_de_testes_conta_quem_executou_entre_os_projetos_de_teste():
     """Verde e vermelho executaram; "nao executou" e "zero testes" nao."""
-    from prumo.nucleo import Achado, Severidade
+    from depsnitch.nucleo import Achado, Severidade
 
     achados = [Achado("dotnet-test", "testes", Severidade.INFO, "a: verde", arquivo="tests/A", regra="teste-verde"),
                Achado("dotnet-test", "testes", Severidade.CRITICA, "b: VERMELHO", arquivo="tests/B", regra="teste-vermelho"),

@@ -1,4 +1,4 @@
-// Arquitetura do prumo em LikeC4 (https://likec4.dev). Este arquivo diz QUAIS tipos de caixa e de linha existem.
+// Arquitetura do depsnitch em LikeC4 (https://likec4.dev). Este arquivo diz QUAIS tipos de caixa e de linha existem.
 // O modelo esta em modelo.c4; as vistas (C1 a C4 e os fluxos), em visoes.c4.
 //
 // O desenho segue a logica de um mapa de metro:
@@ -10,9 +10,9 @@
 specification {
 
   // ---- cores das caixas
-  color marca #005B4B        // verde do prumo: estacoes e paradas do proprio prumo
-  color tinta #1E4FA8        // azul: o que o prumo grava (arquivos e pastas)
-  color pedra #56606B        // cinza: o que e de fora e o prumo so usa
+  color marca #005B4B        // verde do depsnitch: estacoes e paradas do proprio depsnitch
+  color tinta #1E4FA8        // azul: o que o depsnitch grava (arquivos e pastas)
+  color pedra #56606B        // cinza: o que e de fora e o depsnitch so usa
   color uva #6B3FA0          // roxo: gente
   color noite #0E2238        // azul-noite: baldeacao, onde as linhas se cruzam
 
@@ -33,13 +33,13 @@ specification {
     }
   }
   element sistema {
-    notation 'Estação central: o prumo'
+    notation 'Estação central: o depsnitch'
     style {
       color marca
     }
   }
   element externo {
-    notation 'Estação de fora: o prumo só passa por ela'
+    notation 'Estação de fora: o depsnitch só passa por ela'
     style {
       color pedra
     }
@@ -47,7 +47,7 @@ specification {
 
   // ---- C2: estacoes
   element conteiner {
-    notation 'Estação: uma parte do prumo'
+    notation 'Estação: uma parte do depsnitch'
     style {
       color marca
     }
@@ -133,7 +133,7 @@ specification {
     color linhaRoxa
   }
   relationship comanda {
-    notation 'Linha verde · comando: quem aciona quem, dentro do prumo'
+    notation 'Linha verde · comando: quem aciona quem, dentro do depsnitch'
     line solid
     head normal
     color linhaVerde

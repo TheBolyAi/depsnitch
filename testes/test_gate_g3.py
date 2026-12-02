@@ -9,10 +9,10 @@ from datetime import date
 
 import pytest
 
-from prumo import configuracao as C
-from prumo import gates as G
-from prumo.arquitetura import comparacao as CP
-from prumo.nucleo import Estado, Resultado
+from depsnitch import configuracao as C
+from depsnitch import gates as G
+from depsnitch.arquitetura import comparacao as CP
+from depsnitch.nucleo import Estado, Resultado
 
 HOJE = date(2026, 11, 30)
 PERFIL = {"dotnet": {"solution": "App.sln"},
@@ -24,7 +24,7 @@ BASE = {"estado": "comBase", "commit": "b" * 40, "ramo": "origin/main", "origem"
 
 
 def estrutura(estado=Estado.OK, msg="3 de 3 projeto(s) lido(s)"):
-    return Resultado("prumo-estrutura", "arquitetura", estado, 1, msg)
+    return Resultado("depsnitch-estrutura", "arquitetura", estado, 1, msg)
 
 
 def regra(ligacoes, de="aplicacao", para="infra"):
@@ -111,7 +111,7 @@ def test_etapa_ok_sem_o_documento_nao_passa():
         assert g3(doc)[1].estado == G.NAO_EXECUTADO
 
 
-def test_documento_comparado_antes_de_o_prumo_olhar_ciclo_nao_passa():
+def test_documento_comparado_antes_de_o_depsnitch_olhar_ciclo_nao_passa():
     """Um arquitetura.json com a comparacao so de ligacoes (formato de antes do ADR-0025) nao prova nada sobre ciclo."""
     doc = arquitetura([regra([])], [regra([])])
     for chave in ("namespacesQueEntraramEmCiclo", "namespacesQueSairamDeCiclo", "namespacesQueJaEstavamEmCiclo"):
@@ -240,7 +240,7 @@ def test_g3_sem_nenhuma_regra_declarada_e_aceito():
     assert G.erros_de_politica(PERFIL) == []
 
 
-def test_o_prumo_yml_so_com_g3_na_politica_e_valido():
+def test_o_depsnitch_yml_so_com_g3_na_politica_e_valido():
     texto = "dotnet:\n  solution: P.sln\npolitica:\n  modo: portao\n  regras: [G1, G3]\n"
     assert C.ler(texto, frozenset(C.ETAPAS_PADRAO))["politica"]["regras"] == ["G1", "G3"]
     with pytest.raises(C.ErroDeConfiguracao, match="regras desconhecidas"):
@@ -303,7 +303,7 @@ def test_muitos_que_cruzaram_o_cartao_lista_dez_e_conta_o_resto():
     assert gate.detalhes[-1].startswith("e mais 4 metodo(s) ou tipo(s) que passaram de um limiar")
 
 
-def test_documento_comparado_antes_de_o_prumo_olhar_limiar_nao_passa():
+def test_documento_comparado_antes_de_o_depsnitch_olhar_limiar_nao_passa():
     doc = arquitetura([regra([])], [regra([])])
     for chave in [k for k in doc["comparacao"] if k.startswith(("metodos", "tipos"))]:
         doc["comparacao"].pop(chave)

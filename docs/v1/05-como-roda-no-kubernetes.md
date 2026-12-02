@@ -4,7 +4,7 @@ Definido em 24/11/2026. Descreve a V1; hoje o GitLab não tem runner.
 
 ## Em uma frase
 
-O GitLab dispara o prumo sozinho. Um runner no cluster sobe um pod com a imagem, roda a mesma análise da máquina do dev, devolve o relatório e apaga o pod.
+O GitLab dispara o depsnitch sozinho. Um runner no cluster sobe um pod com a imagem, roda a mesma análise da máquina do dev, devolve o relatório e apaga o pod.
 
 ## Quando dispara
 
@@ -15,34 +15,34 @@ O GitLab dispara o prumo sozinho. Um runner no cluster sobe um pod com a imagem,
 
 ## O que fica no cluster
 
-Tudo num namespace próprio, `prumo-ci`.
+Tudo num namespace próprio, `depsnitch-ci`.
 
 | Peça | Fica ligada? | O que faz |
 |---|---|---|
 | GitLab Runner | sim, 1 pod pequeno | pergunta ao GitLab se há job e cria o pod |
-| Pod do job | não, vive minutos | roda a imagem do prumo e é apagado no fim |
-| Volume `prumo-bases` | sim | base de vulnerabilidades; os jobs só leem |
-| CronJob `prumo atualizar` | roda 1 vez por dia | atualiza a base |
+| Pod do job | não, vive minutos | roda a imagem do depsnitch e é apagado no fim |
+| Volume `depsnitch-bases` | sim | base de vulnerabilidades; os jobs só leem |
+| CronJob `depsnitch atualizar` | roda 1 vez por dia | atualiza a base |
 
 ## O que o produto escreve
 
-Dois arquivos na raiz do repositório. O `.prumo.yml` é o mesmo da página 4. O outro liga o repositório à esteira:
+Dois arquivos na raiz do repositório. O `.depsnitch.yml` é o mesmo da página 4. O outro liga o repositório à esteira:
 
 ```yaml
 # .gitlab-ci.yml
 include:
-  - project: arquitetura/prumo
-    file: esteira/prumo.gitlab-ci.yml
+  - project: arquitetura/depsnitch
+    file: esteira/depsnitch.gitlab-ci.yml
 ```
 
-O que o job faz (imagem, quando dispara, o que guarda) fica no modelo, dentro do repositório do prumo. Mudar o modelo vale para todos os produtos de uma vez.
+O que o job faz (imagem, quando dispara, o que guarda) fica no modelo, dentro do repositório do depsnitch. Mudar o modelo vale para todos os produtos de uma vez.
 
 ## O caminho de um job
 
 1. O dev faz push; o GitLab cria o pipeline.
-2. O runner cria o pod com a imagem do prumo, pelo digest.
+2. O runner cria o pod com a imagem do depsnitch, pelo digest.
 3. O pod recebe o código do commit, com o histórico completo.
-4. O prumo roda as etapas, igual à página 4.
+4. O depsnitch roda as etapas, igual à página 4.
 5. O relatório e os arquivos da corrida voltam ao GitLab e ficam ligados ao MR.
 6. O código de saída vira o resultado do job: 0 e 2 passam; 1, 3 e 4 reprovam.
 7. O pod é apagado.
@@ -61,7 +61,7 @@ O job compila e testa o código do MR, ou seja, executa código de quem abriu o 
 
 | Pedido | A quem |
 |---|---|
-| Namespace `prumo-ci` com cota de CPU e memória | infra |
+| Namespace `depsnitch-ci` com cota de CPU e memória | infra |
 | Um volume persistente de cerca de 5 GB | infra |
 | Saída de rede para o GitLab, o NuGet e a fonte da base de vulnerabilidades | infra e segurança |
 | Registro de imagens acessível pelo cluster | infra |

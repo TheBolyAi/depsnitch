@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from prumo import __main__ as M
-from prumo import ferramentas as F
-from prumo import gates as G
-from prumo import relatorio as R
-from prumo.nucleo import Achado, Estado, Resultado, Saida, Severidade
+from depsnitch import __main__ as M
+from depsnitch import ferramentas as F
+from depsnitch import gates as G
+from depsnitch import relatorio as R
+from depsnitch.nucleo import Achado, Estado, Resultado, Saida, Severidade
 
 HOJE = date(2026, 11, 12)
 FP = "3e0b8424038ba4963372f35b70a2302142498f26:config/app.settings.json:gitlab-pat:3"
@@ -209,7 +209,7 @@ def test_19b_clone_falhou_sai_3(tmp_path, monkeypatch):
         raise RuntimeError("clone falhou: nao achei")
 
     monkeypatch.setattr(M, "clonar_limpo", falha)
-    monkeypatch.setattr(sys, "argv", ["prumo", "executar", "--perfil", "p"])
+    monkeypatch.setattr(sys, "argv", ["depsnitch", "executar", "--perfil", "p"])
     with pytest.raises(SystemExit) as e:
         M.main()
     assert e.value.code == 3
@@ -217,10 +217,10 @@ def test_19b_clone_falhou_sai_3(tmp_path, monkeypatch):
 
 def test_20_excecao_fora_das_etapas_sai_3_e_nao_1(monkeypatch):
     def explode(args):
-        raise ValueError("bug do prumo")
+        raise ValueError("bug do depsnitch")
 
     monkeypatch.setattr(M, "cmd_plano", explode)
-    monkeypatch.setattr(sys, "argv", ["prumo", "plano", "--perfil", "qualquer"])
+    monkeypatch.setattr(sys, "argv", ["depsnitch", "plano", "--perfil", "qualquer"])
     assert M.main() == 3
 
 
@@ -233,7 +233,7 @@ def test_21_sem_politica_e_modo_relatorio():
 
 
 # --------------------------------------------------------------------------- baseline, linhas 22-25
-BASE_OK = f"# prumo:baseline card=AB#1234 valido-ate=2026-12-31\n{FP}\n"
+BASE_OK = f"# depsnitch:baseline card=AB#1234 valido-ate=2026-12-31\n{FP}\n"
 
 
 def test_22_so_baseline_em_vigor_passa():
@@ -251,10 +251,10 @@ def test_23_baseline_vencida_reprova():
 
 
 @pytest.mark.parametrize("cabecalho", [
-    "# prumo:baseline valido-ate=2026-12-31",                 # sem card
-    "# prumo:baseline card=AB#1234",                          # sem data
-    "# prumo:baseline card=AB#1234 valido-ate=31/12/2026",    # data invalida
-    "# prumo:baseline card=1234 valido-ate=2026-12-31",       # card sem AB#
+    "# depsnitch:baseline valido-ate=2026-12-31",                 # sem card
+    "# depsnitch:baseline card=AB#1234",                          # sem data
+    "# depsnitch:baseline card=AB#1234 valido-ate=31/12/2026",    # data invalida
+    "# depsnitch:baseline card=1234 valido-ate=2026-12-31",       # card sem AB#
 ])
 def test_24_bloco_mal_formado_nao_executa(cabecalho):
     v = veredito([segredos(), res_testes(*VERDE)], ignore_txt=f"{cabecalho}\n{FP}\n")
@@ -359,7 +359,7 @@ def test_topo_do_html(tmp_path):
     bloco = html[ver:html.index("</section>", ver)]
     assert "NAO MERGEAR: reprovado" in bloco and "código de saída 1" in bloco
     assert "G1 · build e testes" in bloco and "G2 · segredos" in bloco
-    assert f"<title>prumo · p · {commit[:8]}</title>" in html
+    assert f"<title>depsnitch · p · {commit[:8]}</title>" in html
 
 
 def test_painel_e_autocontido(tmp_path):
@@ -373,7 +373,7 @@ def test_painel_e_autocontido(tmp_path):
 
 
 def test_painel_agrupa_por_regra_e_liga_para_a_fonte(tmp_path):
-    from prumo.nucleo import Achado, Resultado, Severidade as S
+    from depsnitch.nucleo import Achado, Resultado, Severidade as S
     ach = [Achado("roslyn", "sast", S.MEDIA, "msg a", arquivo="src\A.cs", linha=3, regra="CA2007"),
            Achado("roslyn", "sast", S.MEDIA, "msg b", arquivo="src\B.cs", linha=9, regra="CA2007"),
            Achado("roslyn", "sast", S.ALTA, "cripto", arquivo="src\A.cs", linha=7, regra="CA5351")]

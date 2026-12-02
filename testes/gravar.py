@@ -30,7 +30,7 @@ def trocas(trabalho: Path) -> dict[str, str]:
 
 
 def golden_de(cenario: str) -> dict:
-    trabalho = Path(tempfile.mkdtemp(prefix="prumo-onda0-"))
+    trabalho = Path(tempfile.mkdtemp(prefix="depsnitch-onda0-"))
     try:
         html, _ = executar(cenario, trabalho, "reproduzir")
         return extrair(html.read_text(encoding="utf-8"), trocas(trabalho))
@@ -45,7 +45,7 @@ def main() -> int:
     ap.add_argument("--sem-golden", action="store_true")
     a = ap.parse_args()
     for c in a.cenarios:
-        trabalho = Path(tempfile.mkdtemp(prefix="prumo-onda0-"))
+        trabalho = Path(tempfile.mkdtemp(prefix="depsnitch-onda0-"))
         try:
             print(f"[gravar] {c}...", flush=True)
             executar(c, trabalho, "gravar")

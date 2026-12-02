@@ -1,6 +1,6 @@
 # Pacote vulnerável: como corrigir
 
-Para quem viu, no relatório do prumo, um achado na aba **Dependências** e quer resolver.
+Para quem viu, no relatório do depsnitch, um achado na aba **Dependências** e quer resolver.
 
 ## O que é o achado
 
@@ -31,7 +31,7 @@ dotnet add src/Loja.Api/Loja.Api.csproj package Loja.Banco --version 7.0.7     [
 1. Clique em **copiar** na linha do achado.
 2. Cole no terminal, na raiz do repositório, e rode.
 3. Rode os testes: `dotnet test`.
-4. Commite e rode o prumo de novo. O achado some.
+4. Commite e rode o depsnitch de novo. O achado some.
 
 Se o mesmo pacote aparece em vários projetos, rode o comando de cada linha.
 
@@ -41,7 +41,7 @@ Se o mesmo pacote aparece em vários projetos, rode o comando de cada linha.
 
 O aviso só foi corrigido numa versão maior. Versão maior pode mudar o jeito de usar o pacote. Leia as notas de versão do pacote antes, e conte com ajuste no código.
 
-O prumo sempre escolhe a **menor** mudança possível. Exemplo: um aviso corrigido na `7.0.7` e na `8.0.3`. Quem usa a `7.0.4` recebe `7.0.7`, não `8.0.3`.
+O depsnitch sempre escolhe a **menor** mudança possível. Exemplo: um aviso corrigido na `7.0.7` e na `8.0.3`. Quem usa a `7.0.4` recebe `7.0.7`, não `8.0.3`.
 
 ### "outro aviso do mesmo pacote pede a ..."
 
@@ -71,11 +71,11 @@ Ainda não existe versão corrigida, ou o pacote foi abandonado. Abra o aviso (o
 
 ### A linha não mostra "Corrige na"
 
-O prumo não conseguiu consultar a versão. O motivo está na observação da etapa, no topo de `dotnet-vulnerable`:
+O depsnitch não conseguiu consultar a versão. O motivo está na observação da etapa, no topo de `dotnet-vulnerable`:
 
 | a observação diz | o que fazer |
 |---|---|
-| "a etapa sbom não rodou nesta corrida" | ponha `sbom` em `etapas` no `.prumo.yml`, ou rode sem `--so` |
+| "a etapa sbom não rodou nesta corrida" | ponha `sbom` em `etapas` no `.depsnitch.yml`, ou rode sem `--so` |
 | "Conferência no OSV: não foi feita, porque o Docker não está disponível" | abra o Docker Desktop e rode de novo |
 | "Conferência no OSV: não foi feita, porque o osv-scanner não leu o SBOM" | quase sempre é rede. Rode de novo |
 
@@ -83,7 +83,7 @@ Sem a consulta, o achado continua lá, com o link do aviso. Abra o aviso, procur
 
 ## De onde vem a versão que corrige
 
-O `dotnet list` diz o pacote e o aviso, mas não a versão que corrige. O prumo já gera a lista de componentes do produto (o SBOM, na etapa `sbom`). Ele entrega essa lista ao osv-scanner, que consulta a base pública de avisos (OSV) e devolve, para cada aviso, as versões corrigidas.
+O `dotnet list` diz o pacote e o aviso, mas não a versão que corrige. O depsnitch já gera a lista de componentes do produto (o SBOM, na etapa `sbom`). Ele entrega essa lista ao osv-scanner, que consulta a base pública de avisos (OSV) e devolve, para cada aviso, as versões corrigidas.
 
 O que sai da sua máquina nessa consulta: nomes e versões de pacotes públicos do NuGet. Nenhum código, nenhum nome de projeto.
 
@@ -91,7 +91,7 @@ Com a base de avisos guardada na máquina, nem isso sai: a conferência roda sem
 
 ## O achado que diz "aviso do OSV, lido do SBOM"
 
-As duas fontes nem sempre concordam. Quando o OSV conhece um aviso que o `dotnet list` não trouxe, o prumo cria um achado para ele, na mesma etapa. A linha fica assim:
+As duas fontes nem sempre concordam. Quando o OSV conhece um aviso que o `dotnet list` não trouxe, o depsnitch cria um achado para ele, na mesma etapa. A linha fica assim:
 
 ```text
 Loja.Mapa · em uso 12.0.1 · aviso do OSV, lido do SBOM
@@ -107,7 +107,7 @@ O dotnet list não listou este aviso. O SBOM não diz qual projeto usa o pacote:
 1. O comando vem com `<caminho do .csproj>`, porque o SBOM é do produto inteiro e não diz qual projeto usa o pacote.
 2. Ache o projeto: `dotnet list package --include-transitive` na raiz, e procure o nome do pacote.
 3. Troque `<caminho do .csproj>` pelo caminho desse projeto e rode. Se o pacote aparece em mais de um projeto, rode em cada um.
-4. Daí em diante é igual: testes, commit, prumo de novo.
+4. Daí em diante é igual: testes, commit, depsnitch de novo.
 
 O título do grupo é o identificador do aviso, com link. A última linha do achado é o resumo do aviso, nas palavras de quem o publicou (em inglês).
 
@@ -121,15 +121,15 @@ Aviso que o `dotnet list` já listou não aparece duas vezes.
 
 ## Perguntas comuns
 
-**Rodei o comando e o achado continua.** Confira se commitou: o prumo analisa o que está commitado. Depois veja se o pacote aparece em outro projeto: cada linha é um projeto.
+**Rodei o comando e o achado continua.** Confira se commitou: o depsnitch analisa o que está commitado. Depois veja se o pacote aparece em outro projeto: cada linha é um projeto.
 
 **Atualizei e apareceu outro aviso no mesmo pacote.** A versão nova tem um aviso próprio, que não atingia a antiga. Rode o comando da nova linha.
 
 **Posso ignorar um achado?** Hoje não há lista de exceção para pacote vulnerável. Leve o caso para a Arquitetura.
 
-**O comando mostra `<caminho do .csproj>`.** Ou o achado veio do OSV (ver "O achado que diz 'aviso do OSV, lido do SBOM'"), ou o prumo não achou um `.csproj` com o nome do projeto. Troque pelo caminho do seu `.csproj`.
+**O comando mostra `<caminho do .csproj>`.** Ou o achado veio do OSV (ver "O achado que diz 'aviso do OSV, lido do SBOM'"), ou o depsnitch não achou um `.csproj` com o nome do projeto. Troque pelo caminho do seu `.csproj`.
 
-**A contagem de achados subiu sem eu mexer em nada.** A partir desta versão do prumo, o aviso que só o OSV conhece também vira achado. E a base de avisos cresce todo dia: pacote que ontem estava limpo pode ter aviso hoje.
+**A contagem de achados subiu sem eu mexer em nada.** A partir desta versão do depsnitch, o aviso que só o OSV conhece também vira achado. E a base de avisos cresce todo dia: pacote que ontem estava limpo pode ter aviso hoje.
 
 ## A tabela "Por pacote"
 
@@ -158,7 +158,7 @@ A tabela não muda achado nem gate: é outra forma de ver a mesma lista.
 
 ## Pacote do front (npm)
 
-**O que mudou.** O aviso de um pacote do front também traz, agora, em que versão foi corrigido. A informação já vinha na resposta do `osv-scanner`, que lê o `package-lock.json`; o prumo só passou a mostrá-la. Nada é consultado a mais.
+**O que mudou.** O aviso de um pacote do front também traz, agora, em que versão foi corrigido. A informação já vinha na resposta do `osv-scanner`, que lê o `package-lock.json`; o depsnitch só passou a mostrá-la. Nada é consultado a mais.
 
 **Como aparece.** Na linha do achado:
 

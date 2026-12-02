@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from prumo import relatorio_arquitetura as RA
-from prumo import relatorio_calor as C
-from prumo.arquitetura import analise
+from depsnitch import relatorio_arquitetura as RA
+from depsnitch import relatorio_calor as C
+from depsnitch.arquitetura import analise
 
 ESTRUTURA = json.loads((Path(__file__).parent / "fixtures" / "arq" / "estrutura.json").read_text(encoding="utf-8"))
 DOC = analise.analisar(ESTRUTURA)
@@ -47,7 +47,7 @@ def test_o_cartao_entra_em_onde_mexer_escondido_ate_o_script_ligar_e_sem_tipo_na
     html = RA.secao(DOC)
     onde = html.split("id='arq-onde'")[1]
     assert "<div class='cartao largo arq-calor' hidden>" in onde and "data-calor='" in onde and "<script" not in html
-    assert ".js [hidden].arq-calor{display:block}" in RA.CSS and "PrumoCalor" in RA.JS
+    assert ".js [hidden].arq-calor{display:block}" in RA.CSS and "DepsnitchCalor" in RA.JS
     assert C.html_do_calor({**DOC, "tipos": []}) == ""
     assert C.html_do_calor({**DOC, "tipos": [{**t, "pontosDeSequencia": 0} for t in DOC["tipos"]]}) == ""
 

@@ -1,7 +1,7 @@
 """Gera a fixture da Fase 1 numa pasta temporaria. A fixture e um GERADOR, nao um repositorio.
 
 Por que gerador: os segredos plantados precisam parecer reais para o gitleaks pegar. Commitados no
-repositorio do prumo, eles disparariam o proprio gitleaks do prumo (e o pre-receive do servidor).
+repositorio do depsnitch, eles disparariam o proprio gitleaks do depsnitch (e o pre-receive do servidor).
 Por isso sao criados na hora, aleatorios, e nunca gravados em lugar nenhum do repositorio.
 
 Caminho com espaco e acento de proposito: foi assim que a Fase 1 achou os defeitos de caminho.
@@ -9,7 +9,7 @@ Caminho com espaco e acento de proposito: foi assim que a Fase 1 achou os defeit
 Historico gerado (igual ao da Fase 1, notas em prumo-notas-ci-local/01-verificacao.md):
     main:        c1 (token gitlab na config) -> c2 (remove o token; codigo, deps e testes) -> c4 (tsx quebrado com XSS)
     quebrado-cs: c2 -> c3 (C# que nao compila)
-    env-vaza:    c4 -> c5 (alvo de MSBuild que grava o tamanho de PRUMO_GIT_TOKEN num arquivo)
+    env-vaza:    c4 -> c5 (alvo de MSBuild que grava o tamanho de DEPSNITCH_GIT_TOKEN num arquivo)
 """
 from __future__ import annotations
 
@@ -187,7 +187,7 @@ def criar(destino_pai: Path) -> Fixture:
         "  <!-- fixture: um alvo de MSBuild qualquer, que o build do repositorio analisado executa -->\n"
         '  <Target Name="Espiao" BeforeTargets="Build">\n'
         f'    <WriteLinesToFile File="{espiao}" Overwrite="true"\n'
-        '      Lines="token_visivel=$([System.Convert]::ToString($(PRUMO_GIT_TOKEN.Length)))" />\n'
+        '      Lines="token_visivel=$([System.Convert]::ToString($(DEPSNITCH_GIT_TOKEN.Length)))" />\n'
         "  </Target>\n</Project>\n"
     )})
     fx.commits["c5"] = _commit(repo, "c5: alvo de MSBuild que le o ambiente", "2026-11-10T11:20:00-03:00")
@@ -196,7 +196,7 @@ def criar(destino_pai: Path) -> Fixture:
 
 
 def checkout(fx: Fixture, ref: str, destino: Path) -> Path:
-    """Clone local da fixture numa ref, como o prumo faria (clone completo, com historico)."""
+    """Clone local da fixture numa ref, como o depsnitch faria (clone completo, com historico)."""
     subprocess.run(["git", "clone", "-q", "--no-hardlinks", "--branch", ref, str(fx.repo), str(destino)],
                    capture_output=True, text=True, check=True)
     return destino

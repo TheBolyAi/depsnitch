@@ -1,4 +1,4 @@
-"""Monorepo: uma corrida por modulo, cada um com o seu `.prumo.yml` (AB#10935, ADR-0044)."""
+"""Monorepo: uma corrida por modulo, cada um com o seu `.depsnitch.yml` (AB#10935, ADR-0044)."""
 from __future__ import annotations
 
 import subprocess
@@ -7,11 +7,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from prumo import __main__ as M
-from prumo import doutor as D
-from prumo import ferramentas as F
-from prumo import modulo as MO
-from prumo.nucleo import Achado, Severidade
+from depsnitch import __main__ as M
+from depsnitch import doutor as D
+from depsnitch import ferramentas as F
+from depsnitch import modulo as MO
+from depsnitch.nucleo import Achado, Severidade
 
 YML = "dotnet:\n  solution: Loja.Pedidos.slnx\netapas: [testes]\n"
 
@@ -24,17 +24,17 @@ def arquivo(raiz: Path, caminho: str, texto: str = "") -> Path:
 
 
 # ------------------------------------------------------------------ qual e o modulo
-def test_o_modulo_e_a_pasta_do_prumo_yml_mais_perto_de_onde_o_prumo_foi_chamado(tmp_path):
-    arquivo(tmp_path, "pedidos/.prumo.yml", YML)
+def test_o_modulo_e_a_pasta_do_depsnitch_yml_mais_perto_de_onde_o_depsnitch_foi_chamado(tmp_path):
+    arquivo(tmp_path, "pedidos/.depsnitch.yml", YML)
     arquivo(tmp_path, "pedidos/src/Loja.Pedidos/Pedido.cs")
     assert MO.achar(tmp_path, tmp_path / "pedidos") == "pedidos"
     assert MO.achar(tmp_path, tmp_path / "pedidos" / "src" / "Loja.Pedidos") == "pedidos"       # de dentro de uma subpasta
-    assert MO.achar(tmp_path, tmp_path) == "" and MO.achar(tmp_path, tmp_path / "estoque") == ""   # sem .prumo.yml no caminho
+    assert MO.achar(tmp_path, tmp_path) == "" and MO.achar(tmp_path, tmp_path / "estoque") == ""   # sem .depsnitch.yml no caminho
 
 
-def test_na_raiz_com_prumo_yml_o_modulo_e_vazio_e_o_mais_perto_vence(tmp_path):
-    arquivo(tmp_path, ".prumo.yml", YML)
-    arquivo(tmp_path, "pedidos/.prumo.yml", YML)
+def test_na_raiz_com_depsnitch_yml_o_modulo_e_vazio_e_o_mais_perto_vence(tmp_path):
+    arquivo(tmp_path, ".depsnitch.yml", YML)
+    arquivo(tmp_path, "pedidos/.depsnitch.yml", YML)
     arquivo(tmp_path, "estoque/src/x.cs")
     assert MO.achar(tmp_path, tmp_path) == ""
     assert MO.achar(tmp_path, tmp_path / "estoque" / "src") == ""          # sobe ate a raiz
@@ -42,15 +42,15 @@ def test_na_raiz_com_prumo_yml_o_modulo_e_vazio_e_o_mais_perto_vence(tmp_path):
 
 
 def test_modulo_em_pasta_de_dois_niveis_e_pasta_fora_do_repositorio(tmp_path):
-    arquivo(tmp_path, "servicos/pedidos/.prumo.yml", YML)
+    arquivo(tmp_path, "servicos/pedidos/.depsnitch.yml", YML)
     assert MO.achar(tmp_path, tmp_path / "servicos" / "pedidos") == "servicos/pedidos"
     assert MO.achar(tmp_path / "servicos", tmp_path) == ""                 # pasta acima da raiz dada: nao e modulo
 
 
 def test_lista_os_modulos_do_repositorio_sem_as_pastas_de_build(tmp_path):
     for pasta in ("voz", "pedidos", "servicos/estoque", "pedidos/bin/Debug", "node_modules/pacote", ".git/x"):
-        arquivo(tmp_path, f"{pasta}/.prumo.yml", YML)
-    arquivo(tmp_path, ".prumo.yml", YML)                                   # o da raiz nao e modulo: e o repositorio
+        arquivo(tmp_path, f"{pasta}/.depsnitch.yml", YML)
+    arquivo(tmp_path, ".depsnitch.yml", YML)                                   # o da raiz nao e modulo: e o repositorio
     assert MO.outros(tmp_path) == ["pedidos", "servicos/estoque", "voz"]
 
 
@@ -64,8 +64,8 @@ def test_o_que_esta_dentro_do_modulo(modulo, caminho, esta):
     assert MO.dentro(modulo, caminho) is esta
 
 
-# ------------------------------------------------------------------ os caminhos do .prumo.yml do modulo
-def test_os_caminhos_do_prumo_yml_do_modulo_sao_relativos_a_pasta_dele():
+# ------------------------------------------------------------------ os caminhos do .depsnitch.yml do modulo
+def test_os_caminhos_do_depsnitch_yml_do_modulo_sao_relativos_a_pasta_dele():
     perfil = {"dotnet": {"solution": "Loja.Pedidos.slnx", "test_projects": ["tests/Loja.Testes", "tests\\Loja.Integracao"]},
               "sast": {"caminho": "web/src", "regras": ["p/react"]}, "etapas": ["testes"]}
     novo = MO.aplicar(perfil, "pedidos")
@@ -138,9 +138,9 @@ def _git(pasta: Path, *args: str) -> None:
 @pytest.fixture
 def monorepo(tmp_path):
     raiz = tmp_path / "loja"
-    arquivo(raiz, "pedidos/.prumo.yml", YML)
+    arquivo(raiz, "pedidos/.depsnitch.yml", YML)
     arquivo(raiz, "pedidos/Loja.Pedidos.slnx", "<Solution />")
-    arquivo(raiz, "estoque/.prumo.yml", YML.replace("Pedidos", "Estoque"))
+    arquivo(raiz, "estoque/.depsnitch.yml", YML.replace("Pedidos", "Estoque"))
     arquivo(raiz, "LEIAME.md", "loja")
     _git(raiz, "init", "-q")
     _git(raiz, "config", "user.email", "teste@exemplo.com")
@@ -154,36 +154,36 @@ def _corrida(pasta: Path, tmp_path: Path):
     return M._corrida_do_repositorio(SimpleNamespace(repo=str(pasta), ref=None, saida=str(tmp_path / "saida"), perfil=None))
 
 
-def test_chamado_de_dentro_do_modulo_o_prumo_usa_o_prumo_yml_dele(monorepo, tmp_path, capsys):
+def test_chamado_de_dentro_do_modulo_o_depsnitch_usa_o_depsnitch_yml_dele(monorepo, tmp_path, capsys):
     c = _corrida(monorepo / "pedidos", tmp_path)
     try:
         assert c.rotulo == "loja-pedidos" and c.perfil["modulo"] == "pedidos"
         assert c.perfil["dotnet"]["solution"] == "pedidos/Loja.Pedidos.slnx" and (c.alvo / c.perfil["dotnet"]["solution"]).is_file()
         assert c.raiz_local == monorepo / "pedidos"                           # e la que o --historico grava
-        assert "modulo pedidos: vale o .prumo.yml dessa pasta" in capsys.readouterr().out
+        assert "modulo pedidos: vale o .depsnitch.yml dessa pasta" in capsys.readouterr().out
     finally:
         M.apagar_arvore(c.alvo.parent)
 
 
-def test_na_raiz_de_um_monorepo_sem_prumo_yml_o_erro_lista_os_modulos(monorepo, tmp_path, capsys):
+def test_na_raiz_de_um_monorepo_sem_depsnitch_yml_o_erro_lista_os_modulos(monorepo, tmp_path, capsys):
     with pytest.raises(SystemExit) as saiu:
         _corrida(monorepo, tmp_path)
     erro = capsys.readouterr().err
-    assert saiu.value.code == M.ERRO_PRUMO
-    assert "Este repositorio tem .prumo.yml em 2 pasta(s): estoque, pedidos." in erro and "o prumo roda uma vez por modulo" in erro
+    assert saiu.value.code == M.ERRO_DEPSNITCH
+    assert "Este repositorio tem .depsnitch.yml em 2 pasta(s): estoque, pedidos." in erro and "o depsnitch roda uma vez por modulo" in erro
 
 
-def test_prumo_yml_de_modulo_que_nao_foi_commitado_nao_existe_para_o_prumo(monorepo, tmp_path, capsys):
-    """O prumo analisa o que esta commitado. Um `.prumo.yml` novo, so na pasta de trabalho, ainda nao vale."""
-    arquivo(monorepo, "voz/.prumo.yml", YML)
+def test_depsnitch_yml_de_modulo_que_nao_foi_commitado_nao_existe_para_o_depsnitch(monorepo, tmp_path, capsys):
+    """O depsnitch analisa o que esta commitado. Um `.depsnitch.yml` novo, so na pasta de trabalho, ainda nao vale."""
+    arquivo(monorepo, "voz/.depsnitch.yml", YML)
     with pytest.raises(SystemExit):
         _corrida(monorepo / "voz", tmp_path)
     assert "estoque, pedidos" in capsys.readouterr().err                       # e o erro mostra os que valem
 
 
-def test_o_doutor_confere_o_prumo_yml_do_modulo_e_na_raiz_aponta_os_modulos(monorepo):
+def test_o_doutor_confere_o_depsnitch_yml_do_modulo_e_na_raiz_aponta_os_modulos(monorepo):
     do_modulo = {i.nome: i for i in D.repositorio(monorepo / "pedidos")}
-    assert do_modulo[".prumo.yml"].estado == "pronto" and do_modulo[".prumo.yml"].detalhe.startswith("do módulo pedidos; válido")
+    assert do_modulo[".depsnitch.yml"].estado == "pronto" and do_modulo[".depsnitch.yml"].detalhe.startswith("do módulo pedidos; válido")
     assert (do_modulo["Solution"].estado, do_modulo["Solution"].detalhe) == ("pronto", "pedidos/Loja.Pedidos.slnx")
     da_raiz, = D.repositorio(monorepo)
     assert da_raiz.estado == "falta" and "que tem módulos: estoque, pedidos" in da_raiz.detalhe and "uma vez por módulo" in da_raiz.resolver

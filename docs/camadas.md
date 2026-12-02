@@ -1,6 +1,6 @@
 # Camadas: como declarar as do seu produto
 
-Este guia é para o dev do produto. Em dez minutos você declara as camadas do seu repositório, e o prumo passa a mostrar quanto cada uma depende das outras. Com mais cinco, você escreve as dependências que o time proíbe, e o prumo aponta cada lugar que as quebra.
+Este guia é para o dev do produto. Em dez minutos você declara as camadas do seu repositório, e o depsnitch passa a mostrar quanto cada uma depende das outras. Com mais cinco, você escreve as dependências que o time proíbe, e o depsnitch aponta cada lugar que as quebra.
 
 São três partes, nesta ordem: **declarar as camadas**, **proibir uma dependência** e **barrar o merge** com o gate `G3`. Dentro da segunda está como **abrir uma exceção** para o tipo que precisa quebrar a regra.
 
@@ -10,13 +10,13 @@ Vale para .NET 6 ou mais novo, com a etapa `estrutura` ligada (ver [`arquitetura
 
 Todo produto tem um desenho combinado: "o domínio não conhece o banco", "a API fala com a aplicação, não com a infraestrutura". Esse combinado costuma morar na cabeça do time ou num diagrama antigo. O código não sabe dele, e ninguém avisa quando um `using` novo o quebra.
 
-O prumo já lê o seu binário e sabe quem usa quem. O que ele não sabe é **o que você chama de camada**. Quando você conta isso a ele, em poucas linhas no `.prumo.yml`:
+O depsnitch já lê o seu binário e sabe quem usa quem. O que ele não sabe é **o que você chama de camada**. Quando você conta isso a ele, em poucas linhas no `.depsnitch.yml`:
 
 - o relatório mostra, a cada corrida, quantas ligações existem de uma camada para outra;
 - uma dependência no sentido errado aparece com número, em vez de aparecer num code review três meses depois;
 - o combinado deixa de ser opinião: está escrito no repositório, versionado, e muda por merge request como o resto do código.
 
-**O que esta versão faz.** O prumo **mostra** as dependências entre camadas, **aponta** as que quebram uma regra sua e, se você ligar o gate `G3`, **reprova** a corrida da branch que cria uma nova. Sem o gate, ele só mostra.
+**O que esta versão faz.** O depsnitch **mostra** as dependências entre camadas, **aponta** as que quebram uma regra sua e, se você ligar o gate `G3`, **reprova** a corrida da branch que cria uma nova. Sem o gate, ele só mostra.
 
 ## Passo a passo
 
@@ -24,7 +24,7 @@ O prumo já lê o seu binário e sabe quem usa quem. O que ele não sabe é **o 
 
 Você vai precisar dos nomes dos seus **assemblies** (os projetos, `.csproj`) ou dos seus **namespaces**.
 
-Se você já rodou o prumo uma vez, os nomes estão no relatório: aba **Arquitetura**, cartão "Equilíbrio dos pacotes", nas tabelas "assemblies" e "namespaces" (clique para abrir).
+Se você já rodou o depsnitch uma vez, os nomes estão no relatório: aba **Arquitetura**, cartão "Equilíbrio dos pacotes", nas tabelas "assemblies" e "namespaces" (clique para abrir).
 
 Se ainda não rodou, o nome do assembly é, quase sempre, o nome do arquivo `.csproj` sem a extensão: `Loja.Dominio.csproj` gera o assembly `Loja.Dominio`.
 
@@ -38,9 +38,9 @@ Se ainda não rodou, o nome do assembly é, quase sempre, o nome do arquivo `.cs
 
 Na dúvida, prefira `assemblies`: é mais difícil errar o nome.
 
-### 3. Escreva o bloco no `.prumo.yml`
+### 3. Escreva o bloco no `.depsnitch.yml`
 
-Abra o `.prumo.yml` na raiz do seu repositório e acrescente o bloco `arquitetura`. O nome de cada camada é você quem escolhe.
+Abra o `.depsnitch.yml` na raiz do seu repositório e acrescente o bloco `arquitetura`. O nome de cada camada é você quem escolhe.
 
 **Exemplo 1: um projeto por camada.**
 
@@ -97,21 +97,21 @@ Como o nome é lido:
 - O `.*` só vale no fim. `Loja.*.Dominio` e `Loja*` não são aceitos.
 - Ponha o nome com `.*` entre aspas, como nos exemplos. Sem aspas o YAML pode ler o `*` de outro jeito.
 - Uma camada pode ter `assemblies` e `namespaces` ao mesmo tempo: entra o que casar com qualquer um dos dois.
-- Projeto de teste não faz parte do produto para o prumo. Não declare camada para ele.
+- Projeto de teste não faz parte do produto para o depsnitch. Não declare camada para ele.
 
 ### 4. Faça commit
 
 ```powershell
-git add .prumo.yml
-git commit -m "chore: declara as camadas do produto no prumo"
+git add .depsnitch.yml
+git commit -m "chore: declara as camadas do produto no depsnitch"
 ```
 
-O prumo lê o `.prumo.yml` **do commit**, não o que está só salvo no disco. Sem commit, a mudança não vale.
+O depsnitch lê o `.depsnitch.yml` **do commit**, não o que está só salvo no disco. Sem commit, a mudança não vale.
 
 ### 5. Rode e leia o resultado
 
 ```powershell
-python -m prumo executar --so estrutura
+python -m depsnitch executar --so estrutura
 ```
 
 Abra o relatório, aba **Arquitetura**, cartão **Camadas**. Ele tem uma linha por camada:
@@ -152,7 +152,7 @@ Os mesmos dados estão no `arquitetura.json` da corrida:
 | cada item de `tipos` | o campo `camada`, com o nome da camada ou vazio (`null`) |
 | `resumo` | `camadas` (quantas) e `tiposSemCamada` |
 
-Para saber **quais** tipos fazem uma ligação que você não esperava, proíba essa dependência (próxima seção): o prumo passa a listar cada ligação, com arquivo e linha.
+Para saber **quais** tipos fazem uma ligação que você não esperava, proíba essa dependência (próxima seção): o depsnitch passa a listar cada ligação, com arquivo e linha.
 
 ## Proibir uma dependência
 
@@ -164,9 +164,9 @@ A tabela de camadas mostra números, mas não sabe quais deles são problema. `a
 
 Com a regra escrita:
 
-- o prumo confere a cada corrida e aponta **o tipo e o arquivo** que quebram o combinado;
+- o depsnitch confere a cada corrida e aponta **o tipo e o arquivo** que quebram o combinado;
 - uma ligação nova no sentido errado aparece no dia em que foi criada, quando custa minutos para desfazer;
-- quem chega no time lê o desenho no `.prumo.yml`, em vez de descobrir por tentativa e erro no code review.
+- quem chega no time lê o desenho no `.depsnitch.yml`, em vez de descobrir por tentativa e erro no code review.
 
 Você escreve **só o que quer barrar**. O que não estiver na lista continua permitido. Por isso dá para começar com uma regra só, a mais importante, e ir acrescentando.
 
@@ -174,7 +174,7 @@ Você escreve **só o que quer barrar**. O que não estiver na lista continua pe
 
 **1. Olhe a tabela de camadas do último relatório** e escolha uma dependência que não deveria existir. Comece pela mais clara. A mais comum de todas: o domínio não depende de ninguém.
 
-**2. Acrescente o bloco `proibido`** no `.prumo.yml`, no mesmo nível de `camadas`:
+**2. Acrescente o bloco `proibido`** no `.depsnitch.yml`, no mesmo nível de `camadas`:
 
 ```yaml
 arquitetura:
@@ -209,16 +209,16 @@ Como ler uma regra: **`de` não pode usar `para`**.
 **3. Faça commit e rode**, como antes:
 
 ```powershell
-git add .prumo.yml
+git add .depsnitch.yml
 git commit -m "chore: proibe a aplicacao de depender da infraestrutura"
-python -m prumo executar --so estrutura
+python -m depsnitch executar --so estrutura
 ```
 
 **4. Leia o resultado.** No relatório, aba **Arquitetura**, cartão **Camadas**, parte "Dependências proibidas". Cada regra aparece com um de dois estados:
 
 | estado | o que quer dizer |
 |---|---|
-| **cumprida** | o prumo conferiu e não achou nenhuma ligação. A regra aparece mesmo assim, para você saber que ela foi conferida |
+| **cumprida** | o depsnitch conferiu e não achou nenhuma ligação. A regra aparece mesmo assim, para você saber que ela foi conferida |
 | **quebrada** em N ligações | existem N lugares onde um tipo de `de` usa um tipo de `para`. Clique em "Ver as ligações" |
 
 Exemplo de uma regra quebrada:
@@ -237,7 +237,7 @@ Cada regra quebrada também vira um achado da etapa `estrutura`, de severidade m
 
 Num produto que já existe, a lista de uma regra quebrada mistura duas coisas: o que **você** acabou de criar e o que **já estava lá** quando você chegou. Só a primeira é sua para resolver agora.
 
-O prumo separa as duas sozinho. Ele compara a sua branch com o commit de onde ela saiu da principal (a linha de base; ver [`arquitetura.md`](arquitetura.md), "Linha de base") e marca cada ligação:
+O depsnitch separa as duas sozinho. Ele compara a sua branch com o commit de onde ela saiu da principal (a linha de base; ver [`arquitetura.md`](arquitetura.md), "Linha de base") e marca cada ligação:
 
 | marca | o que quer dizer | o que fazer |
 |---|---|---|
@@ -245,7 +245,7 @@ O prumo separa as duas sozinho. Ele compara a sua branch com o commit de onde el
 | *(sem marca)* existente | já existia no commit base. A branch herdou | nada agora. É dívida antiga, e não é culpa desta branch |
 | **corrigida** | existia no commit base e não existe mais | nada. É o que a branch consertou; aparece para ser visto |
 
-Você não precisa fazer nada para ligar a comparação. Ela acontece sempre que o prumo consegue achar o commit base.
+Você não precisa fazer nada para ligar a comparação. Ela acontece sempre que o depsnitch consegue achar o commit base.
 
 **Como aparece no relatório**, na parte "Dependências proibidas":
 
@@ -262,7 +262,7 @@ aplicacao não pode usar infra: quebrada em 2 ligação(ões). 1 nova(s) nesta b
 
 As novas vêm primeiro. Se a frase for "Nenhuma é desta branch: todas já existiam", a sua branch não piorou nada naquela regra.
 
-**Quando não há comparação.** Se o relatório disser "Sem linha de base, não dá para dizer quais ligações são desta branch", nenhuma ligação sai marcada. Acontece, por exemplo, quando você roda na própria branch principal. O prumo prefere não marcar a dizer que tudo é novo (culparia a branch pelo que ela herdou) ou que nada é novo (esconderia o que ela criou).
+**Quando não há comparação.** Se o relatório disser "Sem linha de base, não dá para dizer quais ligações são desta branch", nenhuma ligação sai marcada. Acontece, por exemplo, quando você roda na própria branch principal. O depsnitch prefere não marcar a dizer que tudo é novo (culparia a branch pelo que ela herdou) ou que nada é novo (esconderia o que ela criou).
 
 **Três coisas que podem surpreender:**
 
@@ -282,14 +282,14 @@ No `arquitetura.json`:
 
 ### A regra quebrou. E agora?
 
-**Sem o gate `G3`, a corrida não é reprovada:** a regra quebrada aparece no relatório e nos achados, e o prumo segue. Com o gate ligado, reprova a ligação que a branch criou; veja "Barrar o merge: o gate G3".
+**Sem o gate `G3`, a corrida não é reprovada:** a regra quebrada aparece no relatório e nos achados, e o depsnitch segue. Com o gate ligado, reprova a ligação que a branch criou; veja "Barrar o merge: o gate G3".
 
 O que fazer com cada ligação:
 
 | situação | o que fazer |
 |---|---|
 | é um desvio de verdade | corrija. O caminho mais comum: criar uma interface na camada que usa (ou no domínio), implementar na outra, e injetar |
-| são muitas, de código antigo | não tente zerar de uma vez. Mantenha a regra e use a lista como fila de trabalho. O prumo marca como **nova** a que cada branch cria, então dá para não deixar o número subir |
+| são muitas, de código antigo | não tente zerar de uma vez. Mantenha a regra e use a lista como fila de trabalho. O depsnitch marca como **nova** a que cada branch cria, então dá para não deixar o número subir |
 | a ligação é legítima | declare uma exceção, com o motivo. Veja "Abrir uma exceção", logo abaixo |
 
 ### Abrir uma exceção
@@ -323,7 +323,7 @@ Copie inteiro, com o namespace. Se o nome vier com o assembly entre parênteses,
 ```
 
 - `tipo` é **o tipo que usa**, o que está na camada `de`. Não é o tipo usado.
-- `motivo` é **obrigatório**. Sem ele o prumo não aceita o arquivo. Escreva para quem vai ler daqui a um ano: "ponto de montagem da injeção de dependência" serve; "legado" ou "depois a gente vê" não diz nada.
+- `motivo` é **obrigatório**. Sem ele o depsnitch não aceita o arquivo. Escreva para quem vai ler daqui a um ano: "ponto de montagem da injeção de dependência" serve; "legado" ou "depois a gente vê" não diz nada.
 - Um tipo por exceção, pelo nome exato. Não há `*`: se um namespace inteiro precisa de exceção, a regra é que está errada, ou a camada foi declarada larga demais.
 - A exceção vale só para a regra em que está escrita. O mesmo tipo continua sujeito às outras regras.
 
@@ -343,11 +343,11 @@ As ligações em exceção saem da contagem de violações. A regra só fica "qu
 
 | caso | o que fazer |
 |---|---|
-| o tipo foi corrigido e não quebra mais a regra | apague a exceção do `.prumo.yml` |
+| o tipo foi corrigido e não quebra mais a regra | apague a exceção do `.depsnitch.yml` |
 | o tipo foi apagado ou renomeado | apague, ou atualize o nome |
 | o nome foi digitado errado | corrija. Você vai notar porque as violações do tipo continuam aparecendo |
 
-Exceção sem uso não quebra a corrida. Consertar o código nunca deve fazer o prumo falhar.
+Exceção sem uso não quebra a corrida. Consertar o código nunca deve fazer o depsnitch falhar.
 
 **Quando não usar exceção:**
 
@@ -371,7 +371,7 @@ A conta fecha: `violacoes` + `ligacoesEmExcecao` + `ligacoesDeGerados` é o tota
 
 ## Barrar o merge: o gate G3
 
-Até aqui o prumo mostra. Com o gate `G3` ele **barra**: a corrida sai reprovada quando a branch piora a arquitetura. Ele olha três coisas:
+Até aqui o depsnitch mostra. Com o gate `G3` ele **barra**: a corrida sai reprovada quando a branch piora a arquitetura. Ele olha três coisas:
 
 - **dependência proibida nova**, pelas regras que você declarou em `proibido`;
 - **namespace que entrou em ciclo**, que não depende de regra nenhuma ([`arquitetura.md`](arquitetura.md), "Ciclo novo");
@@ -391,7 +391,7 @@ O `G3` foi desenhado para ser ligado num produto que **já tem** violações:
 
 **1. Declare as camadas e as regras** em `arquitetura.proibido` (as duas partes anteriores deste guia). O gate funciona sem elas, mas aí confere só os ciclos entre namespaces e os limiares.
 
-**2. Confira que a etapa `estrutura` roda.** Se o seu `.prumo.yml` não tem a chave `etapas`, ela já roda. Se tem, `estrutura` precisa estar na lista.
+**2. Confira que a etapa `estrutura` roda.** Se o seu `.depsnitch.yml` não tem a chave `etapas`, ela já roda. Se tem, `estrutura` precisa estar na lista.
 
 **3. Ponha `G3` na política:**
 
@@ -406,16 +406,16 @@ Se você ainda não usa gate nenhum, pode começar só com `regras: [G3]`.
 **4. Faça commit e rode numa branch**, não na principal:
 
 ```powershell
-git add .prumo.yml
+git add .depsnitch.yml
 git commit -m "chore: liga o gate de arquitetura"
-python -m prumo executar
+python -m depsnitch executar
 ```
 
 **5. Leia o veredito** no fim do terminal e no topo do relatório:
 
 ```
-[prumo] G3: REPROVADO - 1 ligacao(oes) proibida(s) nova(s) nesta branch, em relacao ao commit base 1a2b3c4d5e6f
-[prumo] veredito: NAO MERGEAR: reprovado (codigo 1)
+[depsnitch] G3: REPROVADO - 1 ligacao(oes) proibida(s) nova(s) nesta branch, em relacao ao commit base 1a2b3c4d5e6f
+[depsnitch] veredito: NAO MERGEAR: reprovado (codigo 1)
 ```
 
 ### O que cada estado quer dizer, e o que fazer
@@ -424,7 +424,7 @@ python -m prumo executar
 |---|---|---|
 | **PASSOU** | a branch não criou nenhuma ligação proibida, não pôs nenhum namespace em ciclo e não fez nenhum método ou tipo passar de um limiar. O que já existia não conta, e o que só piorou também não | nada. O motivo diz quantas já existiam e quantas a branch corrigiu |
 | **REPROVADO** (código 1) | a branch criou ao menos uma ligação proibida, pôs ao menos um namespace em ciclo, ou fez ao menos um método ou tipo passar de um limiar | o cartão do gate lista cada uma. Ligação (`NOVA:`): desfaça a dependência, ou declare a exceção com o motivo. Ciclo (`CICLO NOVO:`): corte uma das setas; veja [`arquitetura.md`](arquitetura.md), "Ciclo novo". Limiar (`LIMIAR:`): o cartão diz o número e o limiar; divida o método ou o tipo até voltar para baixo. Não há exceção para ciclo nem para limiar |
-| **NÃO EXECUTADO** (código 4) | o prumo não conseguiu comparar | leia o motivo no cartão. A tabela abaixo traz os casos |
+| **NÃO EXECUTADO** (código 4) | o depsnitch não conseguiu comparar | leia o motivo no cartão. A tabela abaixo traz os casos |
 
 Motivos de **NÃO EXECUTADO**:
 
@@ -436,7 +436,7 @@ Motivos de **NÃO EXECUTADO**:
 | `a etapa estrutura nao rodou nesta corrida` | `estrutura` não está em `etapas`, ou você usou `--so` com outra etapa | ponha `estrutura` na lista, ou rode sem `--so` |
 | `estrutura falhou: ...` | o build quebrou, ou as camadas não batem com o produto | corrija o que a mensagem diz |
 
-**Não executado nunca vira aprovado.** Se o prumo não conseguiu comparar, ele não sabe se a branch piorou, e diz isso.
+**Não executado nunca vira aprovado.** Se o depsnitch não conseguiu comparar, ele não sabe se a branch piorou, e diz isso.
 
 ### Renomear não reprova
 
@@ -469,13 +469,13 @@ Cada corrigida cobre uma nova só. E o tipo usado tem de ser o mesmo: tirar a li
 
 **Mexi num método enorme e fui reprovado.** Só se você fez ele passar de um limiar de que ele ainda não passava (por exemplo, o sexto parâmetro). Se ele só ficou maior no que já era grande, o gate marca "piorou" e passa.
 
-**O limiar padrão é apertado demais para o meu produto.** Troque no `.prumo.yml` ([`arquitetura.md`](arquitetura.md), "Trocar os limiares"). O gate usa os limiares da sua branch.
+**O limiar padrão é apertado demais para o meu produto.** Troque no `.depsnitch.yml` ([`arquitetura.md`](arquitetura.md), "Trocar os limiares"). O gate usa os limiares da sua branch.
 
 **Posso abrir exceção para um ciclo ou para um limiar?** Não. A exceção é das regras de dependência proibida.
 
 ## Deu erro
 
-O prumo prefere parar a seguir com uma declaração que não bate. A mensagem diz o que corrigir.
+O depsnitch prefere parar a seguir com uma declaração que não bate. A mensagem diz o que corrigir.
 
 ### Erros no arquivo (a corrida nem começa, código 3)
 
@@ -499,7 +499,7 @@ O prumo prefere parar a seguir com uma declaração que não bate. A mensagem di
 
 ### Erros que só aparecem depois de ler o produto (a etapa `estrutura` sai **falhou**)
 
-Estes o prumo só descobre depois de compilar e ler o binário. A mensagem aparece no relatório, na etapa `estrutura`.
+Estes o depsnitch só descobre depois de compilar e ler o binário. A mensagem aparece no relatório, na etapa `estrutura`.
 
 | mensagem | o que aconteceu | como corrigir |
 |---|---|---|
@@ -514,36 +514,36 @@ Por que tipo em duas camadas é erro: a camada dele dependeria da ordem das linh
 
 **Preciso pôr todos os tipos em alguma camada?** Não. O que ficar de fora é contado e mostrado, e as dependências dele não entram na tabela.
 
-**Posso ter camadas que não são "em pilha"?** Pode. O prumo não assume ordem nenhuma entre as camadas; ele só conta quem usa quem, e só reclama do que você proibiu. A ordem em que você declara é a ordem em que elas aparecem no relatório.
+**Posso ter camadas que não são "em pilha"?** Pode. O depsnitch não assume ordem nenhuma entre as camadas; ele só conta quem usa quem, e só reclama do que você proibiu. A ordem em que você declara é a ordem em que elas aparecem no relatório.
 
 **Código gerado (cliente de serviço, scaffold) entra?** Entra, na camada em que estiver. Outros tipos dependem dele, então ele faz parte do desenho.
 
 **Dependência de biblioteca de terceiros entra?** Não. Camada é sobre o código do seu produto. Usar `EntityFrameworkCore` no domínio não aparece aqui.
 
-**E os "níveis" que o relatório já mostrava?** São coisas diferentes. Nível é o que o prumo mede sozinho no código como ele está. Camada é o que **você diz** que o código deveria ser. A comparação entre os dois é que revela o desvio.
+**E os "níveis" que o relatório já mostrava?** São coisas diferentes. Nível é o que o depsnitch mede sozinho no código como ele está. Camada é o que **você diz** que o código deveria ser. A comparação entre os dois é que revela o desvio.
 
 **Posso dizer o que é permitido, em vez do que é proibido?** Não. A lista é só do que é proibido. Num código que já existe, uma lista de "permitidos" nasceria com dezenas de violações no primeiro dia; a de "proibidos" deixa adotar uma regra por vez.
 
 **A regra quebrada reprova o meu merge?** Só se o repositório ligou o gate `G3`, e só pelo que a sua branch criou. Sem o gate, ela aparece no relatório e nos achados, com a marca de **nova**.
 
-**Herdei cinquenta violações. Vou ser cobrado por elas?** Não. O prumo separa o que a sua branch criou do que já existia. Veja "O que a sua branch mudou".
+**Herdei cinquenta violações. Vou ser cobrado por elas?** Não. O depsnitch separa o que a sua branch criou do que já existia. Veja "O que a sua branch mudou".
 
 **Tenho uma ligação que é legítima. Como marco exceção?** Com `exceto` dentro da regra, e o motivo. Veja "Abrir uma exceção", acima.
 
-**Posso marcar a exceção com um atributo no código, em vez do `.prumo.yml`?** Não. O produto teria de referenciar um pacote do prumo só para isso, e as exceções ficariam espalhadas pelo código. No arquivo elas ficam juntas, ao lado da regra, e o revisor vê todas de uma vez.
+**Posso marcar a exceção com um atributo no código, em vez do `.depsnitch.yml`?** Não. O produto teria de referenciar um pacote do depsnitch só para isso, e as exceções ficariam espalhadas pelo código. No arquivo elas ficam juntas, ao lado da regra, e o revisor vê todas de uma vez.
 
-**A exceção tem prazo de validade?** Não. Ela vale até alguém tirar. O que o prumo faz é avisar quando ela ficou sem uso.
+**A exceção tem prazo de validade?** Não. Ela vale até alguém tirar. O que o depsnitch faz é avisar quando ela ficou sem uso.
 
-**Mudei o nome de um projeto e a corrida falhou.** É o erro "camada sem nenhum tipo". Atualize o nome no `.prumo.yml` no mesmo merge request da renomeação.
+**Mudei o nome de um projeto e a corrida falhou.** É o erro "camada sem nenhum tipo". Atualize o nome no `.depsnitch.yml` no mesmo merge request da renomeação.
 
-## Para quem mantém o prumo
+## Para quem mantém o depsnitch
 
-- Leitura e validação do formato: `prumo/configuracao.py` (`_erros_de_camadas`, `camadas_de_arquitetura`).
-- Classificação dos tipos, os dois erros que dependem do produto e a conferência das regras: `prumo/arquitetura/camadas.py` (`classificar`, `conferir`).
-- Leitura e validação das regras e das exceções: `prumo/configuracao.py` (`_erros_de_proibido`, `_erros_de_exceto`, `proibido_de_arquitetura`).
-- Linhas de camada e dependências: `prumo/arquitetura/analise.py` (`_camadas`).
-- Cartão do relatório: `prumo/relatorio_arquitetura.py` (`camadas_html`, `regras_de_camada_html`).
-- Achado por regra quebrada: `prumo/etapa_estrutura.py` (`achados_da_analise`).
-- Comparação com a linha de base (nova, existente, corrigida): `prumo/arquitetura/comparacao.py`.
-- Gate `G3` e a regra da renomeação: `prumo/gates.py` (`avaliar_g3`, `renomeacoes`).
+- Leitura e validação do formato: `depsnitch/configuracao.py` (`_erros_de_camadas`, `camadas_de_arquitetura`).
+- Classificação dos tipos, os dois erros que dependem do produto e a conferência das regras: `depsnitch/arquitetura/camadas.py` (`classificar`, `conferir`).
+- Leitura e validação das regras e das exceções: `depsnitch/configuracao.py` (`_erros_de_proibido`, `_erros_de_exceto`, `proibido_de_arquitetura`).
+- Linhas de camada e dependências: `depsnitch/arquitetura/analise.py` (`_camadas`).
+- Cartão do relatório: `depsnitch/relatorio_arquitetura.py` (`camadas_html`, `regras_de_camada_html`).
+- Achado por regra quebrada: `depsnitch/etapa_estrutura.py` (`achados_da_analise`).
+- Comparação com a linha de base (nova, existente, corrigida): `depsnitch/arquitetura/comparacao.py`.
+- Gate `G3` e a regra da renomeação: `depsnitch/gates.py` (`avaliar_g3`, `renomeacoes`).
 - Decisões: ADR-0019 (camadas), ADR-0020 (dependência proibida) ADR-0021 (exceção), ADR-0022 (linha de base), ADR-0023 (comparação) e ADR-0024 (gate G3), nas notas do projeto.

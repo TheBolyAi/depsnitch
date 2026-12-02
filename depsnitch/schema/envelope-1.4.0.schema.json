@@ -1,0 +1,2166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "depsnitch-envelope-1.4.0.schema.json",
+  "title": "Envelope de uma corrida do depsnitch (1.4.0)",
+  "description": "O JSON de uma corrida: etapas, estado de cada uma, achados, gates e versoes usadas. Regras de leitura: null = nao registrado, nunca zero; achados em SARIF 2.1.0; nenhum dado pessoal (autor, e-mail, mensagem de commit, nome de maquina, caminho local) em lugar nenhum. 1.2.0 acrescenta a 1.1.0: categoria 'arquitetura', etapas[].nota, politica.gates/codigo/frase e versoes. 1.3.0 acrescenta a 1.2.0, sem mudar campo nenhum: artefatos, etapas[].naoExecutadaPor, politica.incompletas e, nos achados, depsnitch/correcao e depsnitch/ferramenta. 1.4.0 e aditiva sobre a 1.3.0: nos achados, depsnitch/correcao ganha 'ecossistema', para o pacote que nao e do NuGet (ADR-0051); e o envelope ganha 'notas', a nota de A a E de cada assunto (ADR-0053).",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "corrida",
+    "etapas",
+    "pesos",
+    "resumo",
+    "politica",
+    "achados"
+  ],
+  "propertyNames": {
+    "anyOf": [
+      {
+        "pattern": "^\\$"
+      },
+      {
+        "enum": [
+          "schemaVersion",
+          "corrida",
+          "etapas",
+          "testes",
+          "pesos",
+          "resumo",
+          "politica",
+          "licencas",
+          "achados",
+          "sbom",
+          "versoes",
+          "artefatos",
+          "notas"
+        ]
+      }
+    ]
+  },
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "$comentario": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.[1-9][0-9]*\\.[0-9]+$",
+      "description": "SemVer. 1.0.x e recusado aqui: era rascunho e nunca foi emitido."
+    },
+    "corrida": {
+      "$ref": "#/$defs/corrida"
+    },
+    "etapas": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/etapa"
+      }
+    },
+    "testes": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/testes"
+        }
+      ]
+    },
+    "pesos": {
+      "$ref": "#/$defs/pesos"
+    },
+    "resumo": {
+      "$ref": "#/$defs/resumo"
+    },
+    "politica": {
+      "$ref": "#/$defs/politica"
+    },
+    "licencas": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/licencas"
+        }
+      ]
+    },
+    "achados": {
+      "$ref": "#/$defs/achados"
+    },
+    "sbom": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/sbom"
+      }
+    },
+    "versoes": {
+      "type": "array",
+      "description": "Com o que a corrida rodou: depsnitch, sistema, SDK e cada ferramenta.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "nome",
+          "versao"
+        ],
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "versao": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "artefatos": {
+      "type": "array",
+      "description": "1.3.0. Os arquivos e as pastas da corrida, ao lado deste envelope. Pasta termina em '/'.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "arquivo"
+        ],
+        "properties": {
+          "arquivo": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*/?$"
+          }
+        }
+      }
+    },
+    "notas": {
+      "type": "array",
+      "description": "1.4.0. A nota de cada assunto, de A (melhor) a E. A regua e a do painel do relatorio (ADR-0052): a nota e o pior item presente, nao uma media. E leitura, nao e gate: quem aprova ou reprova esta em 'politica'. Ausente = envelope escrito antes de o campo existir.",
+      "items": {
+        "$ref": "#/$defs/nota"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "properties": {
+        "corrida": {
+          "$ref": "#/$defs/semDadoPessoal"
+        },
+        "etapas": {
+          "$ref": "#/$defs/semDadoPessoal"
+        },
+        "testes": {
+          "$ref": "#/$defs/semDadoPessoal"
+        },
+        "pesos": {
+          "$ref": "#/$defs/semDadoPessoal"
+        },
+        "resumo": {
+          "$ref": "#/$defs/semDadoPessoal"
+        },
+        "politica": {
+          "$ref": "#/$defs/semDadoPessoal"
+        },
+        "licencas": {
+          "$ref": "#/$defs/semDadoPessoal"
+        },
+        "achados": {
+          "$ref": "#/$defs/semDadoPessoal"
+        },
+        "versoes": {
+          "$ref": "#/$defs/semDadoPessoal"
+        },
+        "artefatos": {
+          "$ref": "#/$defs/semDadoPessoal"
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "corrida"
+        ],
+        "properties": {
+          "corrida": {
+            "required": [
+              "linhaDeBase"
+            ],
+            "properties": {
+              "linhaDeBase": {
+                "required": [
+                  "estado"
+                ],
+                "properties": {
+                  "estado": {
+                    "const": "comparada"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "resumo": {
+            "properties": {
+              "porEstadoDeBase": {
+                "type": "object"
+              }
+            }
+          },
+          "achados": {
+            "properties": {
+              "runs": {
+                "items": {
+                  "properties": {
+                    "results": {
+                      "items": {
+                        "required": [
+                          "baselineState"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "corrida"
+        ],
+        "properties": {
+          "corrida": {
+            "required": [
+              "linhaDeBase"
+            ],
+            "properties": {
+              "linhaDeBase": {
+                "required": [
+                  "estado"
+                ],
+                "properties": {
+                  "estado": {
+                    "const": "semBase"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "resumo": {
+            "properties": {
+              "porEstadoDeBase": {
+                "type": "null"
+              }
+            }
+          },
+          "achados": {
+            "properties": {
+              "runs": {
+                "items": {
+                  "properties": {
+                    "results": {
+                      "items": {
+                        "not": {
+                          "required": [
+                            "baselineState"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "semDadoPessoal": {
+      "description": "Recursivo. Recusa as chaves de dado pessoal em qualquer profundidade e texto com caminho local.",
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "autor",
+            "author",
+            "authors",
+            "authorName",
+            "authorEmail",
+            "email",
+            "e-mail",
+            "emailAutor",
+            "committer",
+            "committerName",
+            "committerEmail",
+            "commitMessage",
+            "mensagemCommit",
+            "mensagemDoCommit",
+            "hostname",
+            "hostName",
+            "nomeMaquina",
+            "machineName",
+            "computerName",
+            "usuario",
+            "userName",
+            "username"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/semDadoPessoal"
+      },
+      "items": {
+        "$ref": "#/$defs/semDadoPessoal"
+      },
+      "if": {
+        "type": "string"
+      },
+      "then": {
+        "not": {
+          "pattern": "(^|[^A-Za-z0-9])[A-Za-z]:[\\\\/]|file:/|^\\\\\\\\|(^|[\\s\\\"'=(\\[:,;])/(home|Users)/|[\\\\/]AppData[\\\\/]"
+        }
+      }
+    },
+    "corrida": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "perfil",
+        "modo",
+        "inicio",
+        "fim",
+        "duracaoTotalS",
+        "depsnitch",
+        "alvo",
+        "linhaDeBase"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "perfil": {
+          "type": "string"
+        },
+        "modo": {
+          "enum": [
+            "rapido",
+            "completo"
+          ]
+        },
+        "inicio": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "fim": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "duracaoTotalS": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Inclui o clone."
+        },
+        "maquina": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "So SO e runtime. Nome da maquina nao existe neste schema (resposta 7-a).",
+          "properties": {
+            "so": {
+              "type": "string"
+            },
+            "runtimeConteiner": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "depsnitch": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "versao",
+            "commit"
+          ],
+          "properties": {
+            "versao": {
+              "type": "string"
+            },
+            "commit": {
+              "type": "string"
+            },
+            "imagem": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "alvo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "repositorio",
+            "ref",
+            "commit",
+            "clone"
+          ],
+          "properties": {
+            "repositorio": {
+              "type": "string",
+              "description": "Nome do repositorio (grupo/projeto) ou URL remota sem credencial. Nunca caminho local.",
+              "allOf": [
+                {
+                  "not": {
+                    "pattern": "://[^/\\s]*@"
+                  }
+                },
+                {
+                  "not": {
+                    "pattern": "^(/|\\.|~)"
+                  }
+                }
+              ]
+            },
+            "ref": {
+              "type": "string"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "clone": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tipo",
+                "duracaoS"
+              ],
+              "properties": {
+                "tipo": {
+                  "enum": [
+                    "completo",
+                    "raso"
+                  ]
+                },
+                "commits": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "duracaoS": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "linhaDeBase": {
+          "$ref": "#/$defs/linhaDeBase"
+        }
+      }
+    },
+    "linhaDeBase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origem",
+        "estado"
+      ],
+      "description": "ADR-0005. Base local em cache por commit da base; sem runner nao ha envelope guardado.",
+      "properties": {
+        "origem": {
+          "enum": [
+            "cacheLocal",
+            "nenhuma"
+          ]
+        },
+        "ref": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "estado": {
+          "enum": [
+            "comparada",
+            "semBase",
+            "baseIncompleta"
+          ]
+        },
+        "motivo": {
+          "type": "string"
+        },
+        "geradaEm": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reaproveitada": {
+          "type": "boolean"
+        },
+        "duracaoS": {
+          "type": "number",
+          "minimum": 0
+        },
+        "commitsNaBranch": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "chave": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "sha256(commit da base | versao do depsnitch | versoes das ferramentas | sha256 do .depsnitch.yml)."
+        },
+        "etapasSemBase": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "description": "Com estado baseIncompleta: etapas cujos runs ficam sem baselineState."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "comparada"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "ref",
+              "commit",
+              "geradaEm",
+              "reaproveitada"
+            ],
+            "properties": {
+              "origem": {
+                "const": "cacheLocal"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "baseIncompleta"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "ref",
+              "commit",
+              "motivo",
+              "etapasSemBase"
+            ],
+            "properties": {
+              "etapasSemBase": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "semBase"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "motivo"
+            ],
+            "properties": {
+              "origem": {
+                "const": "nenhuma"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "etapa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "categoria",
+        "estado",
+        "duracaoS",
+        "alcance"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "Chave de ligacao com achados.runs[].properties['depsnitch/etapa'] e resumo.lacunasDeAlcance[].etapa. Sem acento: o mockup da Fase 2 mostrou que um id acentuado some em silencio."
+        },
+        "categoria": {
+          "enum": [
+            "segredos",
+            "dependencias",
+            "sast",
+            "testes",
+            "sbom",
+            "dast",
+            "configuracao",
+            "imagem",
+            "licencas",
+            "arquitetura"
+          ]
+        },
+        "ferramenta": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "nome": {
+              "type": "string"
+            },
+            "versao": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "imagem": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^([^@\\s]+@)?sha256:[0-9a-f]{64}$"
+                }
+              ],
+              "description": "digest efetivamente executado"
+            },
+            "parametros": {
+              "type": "string"
+            }
+          }
+        },
+        "base": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "nome",
+            "data"
+          ],
+          "description": "Base de vulnerabilidade ou conjunto de regras usado (volume depsnitch-bases, ADR-0007).",
+          "properties": {
+            "nome": {
+              "type": "string"
+            },
+            "data": {
+              "type": "string",
+              "format": "date"
+            },
+            "sha256": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              ]
+            }
+          }
+        },
+        "alvo": {
+          "$ref": "#/$defs/alvoImagem"
+        },
+        "estado": {
+          "enum": [
+            "ok",
+            "falhou",
+            "naoExecutada",
+            "naoAplicavel",
+            "timeout"
+          ],
+          "description": "ok exige prova: codigo em codigosAceitos, saida legivel e sinal positivo de leitura da propria ferramenta."
+        },
+        "motivo": {
+          "type": "string",
+          "minLength": 1
+        },
+        "codigoSaida": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "codigosAceitos": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "duracaoS": {
+          "type": "number",
+          "minimum": 0
+        },
+        "alcance": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/alcance"
+            }
+          ],
+          "description": "Renomeado de 'cobertura' (resposta 6-a): e o alcance da leitura, nao cobertura de testes."
+        },
+        "nota": {
+          "type": "string",
+          "description": "O que a etapa registrou sobre a propria leitura. Diferente de motivo, que explica um estado que nao e ok."
+        },
+        "naoExecutadaPor": {
+          "enum": [
+            "ferramentaIndisponivel",
+            "pulada"
+          ],
+          "description": "1.3.0. Por que a etapa nao executou: a ferramenta nao estava disponivel (Docker fechado, SDK ausente) ou a etapa foi pulada (nada a ler, configuracao incompleta). So com estado naoExecutada."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "not": {
+                  "const": "ok"
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "motivo"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "ok"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "alcance": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "categoria": {
+                "const": "imagem"
+              },
+              "estado": {
+                "const": "ok"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "alvo",
+              "base"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "alvo"
+            ],
+            "properties": {
+              "alvo": {
+                "properties": {
+                  "comprovada": {
+                    "const": false
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "alcance": {
+                "type": "object",
+                "required": [
+                  "lacunas"
+                ],
+                "properties": {
+                  "lacunas": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "naoExecutadaPor"
+            ]
+          },
+          "then": {
+            "properties": {
+              "estado": {
+                "const": "naoExecutada"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "alcance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unidade",
+        "elegiveis",
+        "analisados",
+        "naoCobre"
+      ],
+      "properties": {
+        "unidade": {
+          "type": "string"
+        },
+        "elegiveis": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "analisados": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "falhasParse": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "ecossistemas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lacunas": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "O que a etapa deveria ter lido e nao leu nesta corrida. Vai para a faixa 'antes dos numeros'."
+        },
+        "naoCobre": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "O que a etapa nunca cobre, por desenho. Decisao 7."
+        }
+      }
+    },
+    "alvoImagem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "referencia",
+        "id",
+        "comprovada"
+      ],
+      "description": "ADR-0006. Imagem que o dev construiu, lida de um docker save montado so-leitura.",
+      "properties": {
+        "referencia": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "criadaEm": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "revisao": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            }
+          ],
+          "description": "rotulo org.opencontainers.image.revision da imagem"
+        },
+        "comprovada": {
+          "type": "boolean",
+          "description": "true so se revisao == corrida.alvo.commit (conferido pelo normalizador; o schema so exige a revisao)."
+        }
+      },
+      "if": {
+        "properties": {
+          "comprovada": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "revisao"
+        ],
+        "properties": {
+          "revisao": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "testes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "warningsDistintos",
+            "metodo"
+          ],
+          "properties": {
+            "estado": {
+              "enum": [
+                "ok",
+                "falhou",
+                "naoExecutada"
+              ]
+            },
+            "warningsDistintos": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "warningsDistintosBase": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "null = base nao comparada. Nunca 0 por falta de base."
+            },
+            "metodo": {
+              "type": "string"
+            }
+          }
+        },
+        "projetos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/projetoTeste"
+          }
+        },
+        "coberturaCodigo": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/coberturaCodigo"
+            }
+          ]
+        }
+      }
+    },
+    "projetoTeste": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "projeto",
+        "total",
+        "passaram",
+        "falharam",
+        "ignorados"
+      ],
+      "properties": {
+        "projeto": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passaram": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "falharam": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ignorados": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duracaoS": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "falhas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "teste",
+              "mensagem"
+            ],
+            "properties": {
+              "teste": {
+                "type": "string"
+              },
+              "estadoDeBase": {
+                "enum": [
+                  "new",
+                  "unchanged"
+                ],
+                "description": "Ausente sem base. Decidido por reexecucao do teste na base (ADR-0005)."
+              },
+              "mensagem": {
+                "type": "string",
+                "maxLength": 1000,
+                "description": "Truncada pelo normalizador: stack trace pode carregar string de conexao."
+              }
+            }
+          }
+        },
+        "instaveis": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "teste",
+              "detalhe"
+            ],
+            "properties": {
+              "teste": {
+                "type": "string"
+              },
+              "detalhe": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "coberturaCodigo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ferramenta",
+        "formato",
+        "linhas",
+        "linhasAlteradas",
+        "naoCobre"
+      ],
+      "description": "Cobertura de testes e uma medida, nao um achado: fica fora do SARIF.",
+      "properties": {
+        "ferramenta": {
+          "type": "string"
+        },
+        "formato": {
+          "const": "cobertura"
+        },
+        "linhas": {
+          "$ref": "#/$defs/fracao"
+        },
+        "ramos": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/fracao"
+            }
+          ]
+        },
+        "linhasBase": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/fracao"
+            }
+          ],
+          "description": "null no rapido: a base nao roda testes."
+        },
+        "porProjeto": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "projeto",
+              "linhas"
+            ],
+            "properties": {
+              "projeto": {
+                "type": "string"
+              },
+              "linhas": {
+                "$ref": "#/$defs/fracao"
+              }
+            }
+          }
+        },
+        "linhasAlteradas": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "cobertas",
+                "validas",
+                "arquivos"
+              ],
+              "properties": {
+                "cobertas": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validas": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "arquivos": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "caminho",
+                      "cobertas",
+                      "validas",
+                      "naoCobertas"
+                    ],
+                    "properties": {
+                      "caminho": {
+                        "$ref": "#/$defs/caminhoRelativo"
+                      },
+                      "cobertas": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "validas": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "naoCobertas": {
+                        "type": "string",
+                        "pattern": "^$|^[0-9]+(-[0-9]+)?(, [0-9]+(-[0-9]+)?)*$"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "arquivo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "caminho",
+            "sha256"
+          ],
+          "description": "O XML Cobertura fica ao lado do envelope (19,7 MB no AgentFlow), nunca dentro.",
+          "properties": {
+            "caminho": {
+              "$ref": "#/$defs/caminhoRelativo"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "naoCobre": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "fracao": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cobertas",
+        "validas"
+      ],
+      "properties": {
+        "cobertas": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "validas": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "caminhoRelativo": {
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "pattern": "^(/|[A-Za-z]:|\\\\|file:|\\.\\./)"
+      },
+      "description": "Relativo a raiz do repositorio analisado."
+    },
+    "pesos": {
+      "type": "object",
+      "required": [
+        "versao",
+        "regras"
+      ],
+      "properties": {
+        "versao": {
+          "type": "string"
+        },
+        "regras": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "ferramenta",
+              "padrao",
+              "severidade",
+              "motivo"
+            ],
+            "properties": {
+              "ferramenta": {
+                "type": "string"
+              },
+              "padrao": {
+                "type": "string"
+              },
+              "severidade": {
+                "enum": [
+                  "critica",
+                  "alta",
+                  "media",
+                  "baixa",
+                  "nota"
+                ]
+              },
+              "motivo": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "resumo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "completo",
+        "etapasOk",
+        "etapasIncompletas",
+        "lacunasDeAlcance",
+        "porCategoria",
+        "porEstadoDeBase"
+      ],
+      "properties": {
+        "completo": {
+          "type": "boolean",
+          "description": "true so se toda etapa pedida terminou em ok ou naoAplicavel."
+        },
+        "etapasOk": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "etapasIncompletas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "estado",
+              "motivo"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "estado": {
+                "enum": [
+                  "falhou",
+                  "naoExecutada",
+                  "timeout"
+                ]
+              },
+              "motivo": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "lacunasDeAlcance": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "etapa",
+              "texto"
+            ],
+            "properties": {
+              "etapa": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "texto": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "porCategoria": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "segredos",
+              "dependencias",
+              "sast",
+              "testes",
+              "sbom",
+              "dast",
+              "configuracao",
+              "imagem",
+              "licencas",
+              "arquitetura"
+            ]
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "critica",
+              "alta",
+              "media",
+              "baixa",
+              "nota"
+            ],
+            "properties": {
+              "critica": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "alta": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "media": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "baixa": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "nota": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "description": "Abertos (novos + existentes, sem os corrigidos), contando depsnitch/ocorrencias. Existe com ou sem base."
+        },
+        "porEstadoDeBase": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "novos",
+                "existentes",
+                "corrigidos"
+              ],
+              "properties": {
+                "novos": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "critica",
+                    "alta",
+                    "media",
+                    "baixa",
+                    "nota"
+                  ],
+                  "properties": {
+                    "critica": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "alta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "media": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "baixa": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "nota": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "existentes": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "critica",
+                        "alta",
+                        "media",
+                        "baixa",
+                        "nota"
+                      ],
+                      "properties": {
+                        "critica": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "alta": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "media": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "baixa": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "nota": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  ],
+                  "description": "null no rapido para segredos antigos nao olhados nao cabe aqui: ver a faixa."
+                },
+                "corrigidos": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "completo": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "etapasIncompletas": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "completo": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "etapasIncompletas": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "politica": {
+      "type": "object",
+      "required": [
+        "modo",
+        "violacoes"
+      ],
+      "properties": {
+        "modo": {
+          "enum": [
+            "relatorio",
+            "portao"
+          ]
+        },
+        "violacoes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "regra",
+              "detalhe"
+            ],
+            "properties": {
+              "regra": {
+                "type": "string"
+              },
+              "detalhe": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "gates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "nome",
+              "estado",
+              "motivo"
+            ],
+            "properties": {
+              "nome": {
+                "type": "string"
+              },
+              "estado": {
+                "enum": [
+                  "PASSOU",
+                  "REPROVADO",
+                  "NAO EXECUTADO",
+                  "NAO SE APLICA"
+                ]
+              },
+              "motivo": {
+                "type": "string"
+              },
+              "detalhes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "codigo": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Codigo de saida da corrida: 0 pode mergear, 1 reprovado, 2 aviso incompleto, 3 erro do depsnitch, 4 gate nao executado."
+        },
+        "frase": {
+          "type": "string"
+        },
+        "incompletas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "1.3.0. Etapas fora dos gates que nao terminaram ok: nao bloqueiam, mas a leitura ficou incompleta."
+        }
+      }
+    },
+    "licencas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "politica",
+        "contagem",
+        "componentes"
+      ],
+      "description": "ADR-0011. So o que nao e permitido aparece em componentes; o resto e contagem.",
+      "properties": {
+        "politica": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "fonte"
+          ],
+          "properties": {
+            "fonte": {
+              "type": "string"
+            },
+            "versao": {
+              "type": "string"
+            },
+            "excecoes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "contagem": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "permitida",
+            "proibida",
+            "aRevisar",
+            "desconhecida"
+          ],
+          "properties": {
+            "permitida": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "proibida": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "aRevisar": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "desconhecida": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "componentes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "nome",
+              "versao",
+              "ecossistema",
+              "licenca",
+              "estado"
+            ],
+            "properties": {
+              "nome": {
+                "type": "string"
+              },
+              "versao": {
+                "type": "string"
+              },
+              "ecossistema": {
+                "enum": [
+                  "nuget",
+                  "npm"
+                ]
+              },
+              "licenca": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "estado": {
+                "enum": [
+                  "proibida",
+                  "aRevisar",
+                  "desconhecida"
+                ]
+              },
+              "estadoDeBase": {
+                "enum": [
+                  "new",
+                  "unchanged"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "achados": {
+      "type": "object",
+      "required": [
+        "version",
+        "runs"
+      ],
+      "description": "Log SARIF 2.1.0, um run por etapa com achados. O schema oficial do SARIF valida o resto; aqui so o que o depsnitch exige.",
+      "properties": {
+        "version": {
+          "const": "2.1.0"
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/run"
+          }
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "required": [
+        "tool",
+        "results",
+        "properties"
+      ],
+      "properties": {
+        "properties": {
+          "type": "object",
+          "required": [
+            "depsnitch/etapa"
+          ],
+          "properties": {
+            "depsnitch/etapa": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          }
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/resultado"
+          }
+        }
+      },
+      "anyOf": [
+        {
+          "properties": {
+            "results": {
+              "items": {
+                "required": [
+                  "baselineState"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "results": {
+              "items": {
+                "not": {
+                  "required": [
+                    "baselineState"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "resultado": {
+      "type": "object",
+      "required": [
+        "ruleId",
+        "message",
+        "partialFingerprints",
+        "properties"
+      ],
+      "properties": {
+        "baselineState": {
+          "enum": [
+            "new",
+            "unchanged",
+            "updated",
+            "absent"
+          ]
+        },
+        "partialFingerprints": {
+          "type": "object",
+          "required": [
+            "depsnitch/v1"
+          ],
+          "description": "SARIF 3.27.17: nomes sao strings hierarquicas versionadas. Recusa author/email/commitMessage/date do gitleaks.",
+          "propertyNames": {
+            "pattern": "^[A-Za-z][A-Za-z0-9]*(/[A-Za-z][A-Za-z0-9]*)*/v[0-9]+$"
+          },
+          "properties": {
+            "depsnitch/v1": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            }
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "properties": {
+          "type": "object",
+          "required": [
+            "depsnitch/severidade",
+            "depsnitch/categoria"
+          ],
+          "properties": {
+            "depsnitch/severidade": {
+              "enum": [
+                "critica",
+                "alta",
+                "media",
+                "baixa",
+                "nota"
+              ]
+            },
+            "depsnitch/categoria": {
+              "enum": [
+                "segredos",
+                "dependencias",
+                "sast",
+                "testes",
+                "sbom",
+                "dast",
+                "configuracao",
+                "imagem",
+                "licencas",
+                "arquitetura"
+              ]
+            },
+            "depsnitch/oQueFazer": {
+              "type": "string"
+            },
+            "depsnitch/ocorrencias": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "depsnitch/commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{7,40}$"
+            },
+            "depsnitch/ferramenta": {
+              "type": "string",
+              "minLength": 1,
+              "description": "1.3.0. A ferramenta que deu este achado, quando nao e a da etapa (run.tool.driver.name)."
+            },
+            "depsnitch/correcao": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "pacote",
+                "versaoEmUso",
+                "corrige",
+                "fonte"
+              ],
+              "description": "1.3.0. Pacote vulneravel com a versao que corrige (ADR-0032). O relatorio desenha o bloco de correcao com isto. 1.4.0: tambem para pacote de outro ecossistema, lido de arquivo de dependencia.",
+              "properties": {
+                "pacote": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "versaoEmUso": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "corrige": {
+                  "type": "string",
+                  "description": "A versao que corrige este aviso. Vazio = o aviso nao publicou versao que corrige."
+                },
+                "atualizarPara": {
+                  "type": "string",
+                  "description": "A versao do comando: a maior que corrige entre todos os avisos do pacote."
+                },
+                "referencia": {
+                  "enum": [
+                    "direta",
+                    "transitiva"
+                  ]
+                },
+                "projeto": {
+                  "type": "string"
+                },
+                "comando": {
+                  "type": "string",
+                  "description": "O comando para atualizar. Ausente com versoes centralizadas ou sem versao que corrige."
+                },
+                "ondeTrocar": {
+                  "$ref": "#/$defs/caminhoRelativo",
+                  "description": "Com versoes centralizadas: o arquivo em que a versao e trocada."
+                },
+                "fonte": {
+                  "enum": [
+                    "dotnet-list",
+                    "osv"
+                  ],
+                  "description": "Quem listou o aviso. 'osv' = so o OSV conhece (ADR-0033); em pacote de outro ecossistema (1.4.0), e sempre 'osv': quem lista e o osv-scanner, lendo o arquivo de dependencia."
+                },
+                "resumo": {
+                  "type": "string",
+                  "description": "O resumo do aviso, nas palavras de quem o publicou."
+                },
+                "ecossistema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "1.4.0. De onde e o pacote, como o OSV escreve: 'npm', 'PyPI'... Ausente = NuGet (era o unico ate a 1.3.0)."
+                }
+              }
+            }
+          }
+        },
+        "locations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "physicalLocation": {
+                "type": "object",
+                "properties": {
+                  "artifactLocation": {
+                    "type": "object",
+                    "properties": {
+                      "uri": {
+                        "type": "string",
+                        "not": {
+                          "pattern": "^(/|[A-Za-z]:|\\\\|file:)"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "depsnitch/categoria": {
+                    "const": "segredos"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "locations": {
+                "items": {
+                  "properties": {
+                    "physicalLocation": {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "contextRegion"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "region"
+                            ],
+                            "properties": {
+                              "region": {
+                                "required": [
+                                  "snippet"
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "baselineState": {
+                "enum": [
+                  "new",
+                  "unchanged",
+                  "updated"
+                ]
+              }
+            },
+            "required": [
+              "baselineState"
+            ]
+          },
+          "then": {
+            "required": [
+              "locations"
+            ]
+          }
+        }
+      ]
+    },
+    "sbom": {
+      "type": "object",
+      "required": [
+        "ecossistema",
+        "formato",
+        "specVersion",
+        "documento"
+      ],
+      "properties": {
+        "ecossistema": {
+          "enum": [
+            "nuget",
+            "npm"
+          ]
+        },
+        "formato": {
+          "const": "CycloneDX"
+        },
+        "specVersion": {
+          "type": "string"
+        },
+        "componentes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "documento": {
+          "type": "object",
+          "description": "Como a ferramenta gerou; validado pelo schema oficial do CycloneDX."
+        }
+      }
+    },
+    "nota": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assunto",
+        "nome",
+        "nota",
+        "motivo"
+      ],
+      "properties": {
+        "assunto": {
+          "enum": [
+            "seguranca",
+            "dependencias",
+            "testes",
+            "arquitetura",
+            "higiene"
+          ]
+        },
+        "nome": {
+          "type": "string",
+          "minLength": 1,
+          "description": "O nome do assunto, como o relatorio escreve."
+        },
+        "nota": {
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            null
+          ],
+          "description": "null = sem nota: a etapa que daria a nota nao rodou, nao terminou bem, ou a verificacao ainda nao existe. Nunca 'A' por falta de dado."
+        },
+        "motivo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Por que esta nota, ou por que nao ha nota."
+        },
+        "base": {
+          "type": "string",
+          "description": "Em que a nota se baseou, quando so parte das etapas do assunto rodou."
+        }
+      }
+    }
+  }
+}

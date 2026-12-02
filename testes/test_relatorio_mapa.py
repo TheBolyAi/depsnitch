@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from prumo import relatorio_arquitetura as RA
-from prumo import relatorio_mapa as M
-from prumo.arquitetura import analise
+from depsnitch import relatorio_arquitetura as RA
+from depsnitch import relatorio_mapa as M
+from depsnitch.arquitetura import analise
 
 ESTRUTURA = json.loads((Path(__file__).parent / "fixtures" / "arq" / "estrutura.json").read_text(encoding="utf-8"))
 DOC = analise.analisar(ESTRUTURA)
@@ -82,7 +82,7 @@ def test_a_aba_traz_o_mapa_escondido_ate_o_script_ligar_e_o_grafo_fixo_para_quem
     assert "<div class='arq-mapa' hidden data-mapa-dados='" in html and "<script" not in html
     assert "<div class='arq-sem-mapa-js'>" in html and "class='arq-grafo'" in html       # o fixo continua na pagina
     assert ".js [hidden].arq-mapa{display:block}" in RA.CSS and ".js .arq-sem-mapa-js{display:none}" in RA.CSS
-    assert "PrumoMapa" in RA.JS
+    assert "DepsnitchMapa" in RA.JS
 
 
 def test_corrida_gravada_antes_do_campo_fica_com_o_grafo_fixo_e_sem_mapa():
@@ -222,7 +222,7 @@ def _base_sem(nomes_de_tipo: set[str], ligacoes: set[tuple[str, str]]) -> dict:
 
 def _comparado(base: dict) -> dict:
     import copy
-    from prumo.arquitetura import comparacao
+    from depsnitch.arquitetura import comparacao
     return comparacao.comparar(copy.deepcopy(DOC), base)
 
 
@@ -264,7 +264,7 @@ def test_base_calculada_antes_do_campo_usa_nao_e_comparada_e_o_mapa_sai_sem_o_de
 
 
 def test_sem_base_o_documento_nao_guarda_marca_de_novo():
-    from prumo.arquitetura import comparacao
+    from depsnitch.arquitetura import comparacao
     doc = _comparado(_base_sem(set(), set()))
     comparacao.comparar(doc, None)
     assert not any("novo" in t or "usaNovo" in t for t in doc["tipos"]) and "comp" not in M.dados(doc)

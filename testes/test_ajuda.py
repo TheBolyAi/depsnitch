@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from prumo import ajuda as A
-from prumo import gates as G
-from prumo import relatorio as R
-from prumo.nucleo import Achado, Severidade
+from depsnitch import ajuda as A
+from depsnitch import gates as G
+from depsnitch import relatorio as R
+from depsnitch.nucleo import Achado, Severidade
 
 RAIZ = Path(__file__).resolve().parent.parent
 
@@ -18,7 +18,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 @pytest.mark.parametrize("regra", sorted(G.G1_REPROVA | G.G1_NAO_EXECUTOU))
 def test_toda_regra_que_decide_o_g1_tem_ajuda_propria(regra):
     """Regra nova de gate sem ajuda falha aqui: quem e barrado tem de saber o que fazer."""
-    assert regra in A.POR_REGRA, f"falta a ajuda da regra {regra} em prumo/ajuda.py"
+    assert regra in A.POR_REGRA, f"falta a ajuda da regra {regra} em depsnitch/ajuda.py"
 
 
 @pytest.mark.parametrize("regra", ["dependencia-proibida", "ciclo-de-namespace"])
@@ -26,14 +26,14 @@ def test_as_regras_de_arquitetura_que_viram_achado_tem_ajuda(regra):
     assert regra in A.POR_REGRA
 
 
-def test_toda_regra_escrita_no_codigo_do_prumo_tem_ajuda_ou_e_so_informativa():
+def test_toda_regra_escrita_no_codigo_do_depsnitch_tem_ajuda_ou_e_so_informativa():
     """Varre o `regra="..."` do codigo: o que nao tem ajuda tem de estar nesta lista, de proposito."""
     so_informam = {"build-ok", "teste-verde", "estrutura-lida"}        # dizem que deu certo: nao ha o que corrigir
     no_codigo = set()
-    for arquivo in (RAIZ / "prumo").glob("*.py"):
+    for arquivo in (RAIZ / "depsnitch").glob("*.py"):
         no_codigo |= set(re.findall(r'regra="([a-z0-9-]+)"', arquivo.read_text(encoding="utf-8")))
     sem_ajuda = no_codigo - set(A.POR_REGRA) - so_informam
-    assert not sem_ajuda, f"regras sem ajuda em prumo/ajuda.py: {sorted(sem_ajuda)}"
+    assert not sem_ajuda, f"regras sem ajuda em depsnitch/ajuda.py: {sorted(sem_ajuda)}"
     assert not (so_informam & set(A.POR_REGRA))
 
 
@@ -82,7 +82,7 @@ def test_cada_achado_cai_na_ajuda_certa(categoria, regra, ferramenta, esperado):
 
 
 @pytest.mark.parametrize("categoria, regra, ferramenta", [
-    ("arquitetura", "estrutura-lida", "prumo-estrutura"), ("testes", "build-ok", "dotnet-test"), ("sbom", "", "cyclonedx-dotnet"),
+    ("arquitetura", "estrutura-lida", "depsnitch-estrutura"), ("testes", "build-ok", "dotnet-test"), ("sbom", "", "cyclonedx-dotnet"),
     ("sast", "regra-que-ninguem-conhece", "outra"),
 ])
 def test_sem_entrada_no_catalogo_nao_ha_ajuda(categoria, regra, ferramenta):
@@ -100,7 +100,7 @@ def test_o_grupo_aberto_mostra_a_ajuda_antes_da_tabela():
     assert "<b>Por que importa.</b>" in html and "<b>Como corrigir.</b></p><ol><li>" in html
     assert html.index("class='ajuda'") < html.index("<table>")
     assert html.count("<li>") == len(A.POR_REGRA["teste-vermelho"].como)
-    assert "Para ler mais, na documentação do prumo: docs/referencia.md, seção 5" in html
+    assert "Para ler mais, na documentação do depsnitch: docs/referencia.md, seção 5" in html
 
 
 def test_codigo_e_negrito_do_catalogo_viram_html_e_o_resto_e_escapado():
@@ -117,7 +117,7 @@ def test_achado_sem_ajuda_nao_ganha_bloco_vazio():
 
 def test_a_ajuda_nao_tem_nada_que_o_extrator_dos_golden_leia():
     """O extrator separa os grupos por `<details class='grp'`, le o `grp-tit` e as linhas `<tr>` da tabela."""
-    bloco = R._ajuda_html(_achado("dependencia-proibida", "arquitetura", "prumo-estrutura"))
+    bloco = R._ajuda_html(_achado("dependencia-proibida", "arquitetura", "depsnitch-estrutura"))
     assert bloco and "<tr" not in bloco and "grp-tit" not in bloco and "<details" not in bloco
 
 

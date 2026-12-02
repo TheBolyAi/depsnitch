@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from prumo import brutos
-from prumo.envelope import CAMINHO_LOCAL, Limpador
+from depsnitch import brutos
+from depsnitch.envelope import CAMINHO_LOCAL, Limpador
 
 from .cenarios import CENARIOS, apagar, executar
 
-CLONE = Path("C:/Users/fulano/AppData/Local/Temp/prumo-abc123/alvo")
+CLONE = Path("C:/Users/fulano/AppData/Local/Temp/depsnitch-abc123/alvo")
 PESSOAIS = ("Author", "Email", "Message", "Date")
 SIGILOSAS = ("Secret", "Match")
 

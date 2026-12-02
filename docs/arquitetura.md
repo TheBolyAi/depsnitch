@@ -18,10 +18,10 @@ Vale só para .NET 6 ou mais novo.
 2. Rode normalmente, ou só esta etapa:
 
    ```powershell
-   .venv\Scripts\python -m prumo executar --perfil <produto> --so estrutura
+   .venv\Scripts\python -m depsnitch executar --perfil <produto> --so estrutura
    ```
 
-3. Confira no terminal: `estrutura... ok`. Na primeira vez numa máquina demora mais, porque o prumo compila o extrator (precisa do NuGet uma vez).
+3. Confira no terminal: `estrutura... ok`. Na primeira vez numa máquina demora mais, porque o depsnitch compila o extrator (precisa do NuGet uma vez).
 
 ## O que sai
 
@@ -94,11 +94,11 @@ Sobre o destaque da branch, três coisas para não ler errado:
 2. **Tipo que mudou de namespace aparece como novo** no lugar novo e conta como removido no antigo.
 3. **Tipo gerado por ferramenta fica de fora**, dos dois lados: o nome dele pode mudar de um build para o outro.
 
-No `arquitetura.json`, os campos são `novo` e `usaNovo` em cada tipo, e `tiposNovos`, `tiposRemovidos`, `ligacoesEntreTiposNovas` e `ligacoesEntreTiposRemovidas` em `comparacao`. Se o commit base foi calculado por uma versão do prumo anterior ao campo `usa`, a comparação de estrutura não é feita e o mapa sai sem o destaque; apagar o cache da linha de base resolve.
+No `arquitetura.json`, os campos são `novo` e `usaNovo` em cada tipo, e `tiposNovos`, `tiposRemovidos`, `ligacoesEntreTiposNovas` e `ligacoesEntreTiposRemovidas` em `comparacao`. Se o commit base foi calculado por uma versão do depsnitch anterior ao campo `usa`, a comparação de estrutura não é feita e o mapa sai sem o destaque; apagar o cache da linha de base resolve.
 
 O que o mapa ainda não faz: descer até método e campo.
 
-**Corrida antiga.** O mapa usa o campo `usa` de cada tipo, que o `arquitetura.json` passou a ter nesta versão. Relatório refeito (`prumo relatorio <pasta>`) de uma corrida gravada antes disso sai com o grafo fixo, sem o mapa. Para ter o mapa, rode a corrida de novo.
+**Corrida antiga.** O mapa usa o campo `usa` de cada tipo, que o `arquitetura.json` passou a ter nesta versão. Relatório refeito (`depsnitch relatorio <pasta>`) de uma corrida gravada antes disso sai com o grafo fixo, sem o mapa. Para ter o mapa, rode a corrida de novo.
 
 ### O grafo com muitos projetos
 
@@ -154,7 +154,7 @@ Retângulo **grande e escuro** é muito código com muito problema: comece por e
 | tipos de que depende | o mesmo, com o limiar de dependências do tipo |
 | falta de coesão (LCOM) | o mesmo, com o limiar de LCOM |
 
-Os limiares são os da corrida: se o `.prumo.yml` trocou algum, a escala acompanha. A legenda ao lado do seletor mostra as faixas com o número.
+Os limiares são os da corrida: se o `.depsnitch.yml` trocou algum, a escala acompanha. A legenda ao lado do seletor mostra as faixas com o número.
 
 **Como usar.** Passe o mouse num retângulo para ver o tipo e os números. Clique para fixar o nome embaixo do desenho; clique de novo para soltar.
 
@@ -194,7 +194,7 @@ A ordem é **mudanças vezes dívida**. O primeiro da lista é o que mais vale a
 
 **"O histórico desta cópia está incompleto".** Aparece quando o repositório foi copiado sem o histórico inteiro (clone raso, comum em esteira). Os números de mudança ficam baixos. Na máquina do dev isso não acontece.
 
-**"Não calculado nesta corrida".** O prumo não conseguiu ler o histórico do git. O resto da aba não é afetado.
+**"Não calculado nesta corrida".** O depsnitch não conseguiu ler o histórico do git. O resto da aba não é afetado.
 
 No `arquitetura.json`, o campo é `pontosQuentes`: `estado`, `janelaMeses`, `desde`, `commits`, `arquivosAlterados`, `historicoParcial` e `arquivos` (até 30, com `mudancas`, `linhasMexidas`, `dividaMinutos`, `maiorComplexidade`, `linhasLogicas`, `tipos` e `pontuacao`).
 
@@ -278,7 +278,7 @@ Há também `instabilidade`, `distancia` e `zona` sem o sufixo. São os mesmos c
 | `profundidadeDeHeranca` | quantas classes base o tipo tem, contando `object` | 1 é quem só herda de `object`; 6 ou mais é herança funda demais. Vazio em interface, enum e delegate, e quando a classe base não foi achada em disco |
 | `rank` | importância pelo grafo: sobe quando muitos dependem dele, ou quando tipos importantes dependem | média 1; os maiores são onde um defeito se espalha mais |
 | `acima` | em quais limiares de tipo ele passa | lista vazia: não passa de nenhum. Ver a tabela abaixo |
-| `camada` | a camada do tipo, pelas camadas declaradas no `.prumo.yml` | vazio (`null`): nenhuma camada pega o tipo, ou o repositório não declarou camadas. Ver [`camadas.md`](camadas.md) |
+| `camada` | a camada do tipo, pelas camadas declaradas no `.depsnitch.yml` | vazio (`null`): nenhuma camada pega o tipo, ou o repositório não declarou camadas. Ver [`camadas.md`](camadas.md) |
 
 **Quando um tipo entra em `acima`.** São quatro limiares, cada um lido como o NDepend escreve:
 
@@ -318,7 +318,7 @@ Lambda e função local contam no método que os contém.
 
 ### Trocar os limiares
 
-Os limiares de partida são os do NDepend. O repositório do produto pode trocar os nove no `.prumo.yml`:
+Os limiares de partida são os do NDepend. O repositório do produto pode trocar os nove no `.depsnitch.yml`:
 
 ```yaml
 arquitetura:
@@ -339,10 +339,10 @@ arquitetura:
 
 Passo a passo:
 
-1. Abra o `.prumo.yml` na raiz do repositório do produto.
+1. Abra o `.depsnitch.yml` na raiz do repositório do produto.
 2. Acrescente o bloco `arquitetura`, só com os limiares que quer trocar. Os outros ficam no padrão.
-3. Faça commit. O prumo lê o arquivo do commit analisado, não o que está só no disco.
-4. Rode o prumo. Na aba Arquitetura, os cartões "Tipos acima do limiar" e "Métodos que merecem olhar" dizem os números usados e avisam que não são os do NDepend.
+3. Faça commit. O depsnitch lê o arquivo do commit analisado, não o que está só no disco.
+4. Rode o depsnitch. Na aba Arquitetura, os cartões "Tipos acima do limiar" e "Métodos que merecem olhar" dizem os números usados e avisam que não são os do NDepend.
 
 O que muda e o que não muda:
 
@@ -353,11 +353,11 @@ O que muda e o que não muda:
 
 O `arquitetura.json` grava em `limiares` os nove números da corrida, declarados ou não, em camelCase: `complexidadeDeFonte`, `complexidadeIl`, `linhasLogicas`, `parametros`, `profundidadeDeHeranca`, `dependenciasDoTipo`, `lcom`, `lcomHs` e `distancia`. São os mesmos nomes que aparecem em `acima`.
 
-Nome de limiar errado, valor que não é número maior que zero, ou valor acima do teto da métrica (`distancia` e `lcom` até 1, `lcom_hs` até 2) é erro de configuração: o prumo para com código 3 e diz qual chave corrigir. Com `--perfil` (forma antiga), a etapa `estrutura` sai **falhou** com o mesmo motivo, antes do build.
+Nome de limiar errado, valor que não é número maior que zero, ou valor acima do teto da métrica (`distancia` e `lcom` até 1, `lcom_hs` até 2) é erro de configuração: o depsnitch para com código 3 e diz qual chave corrigir. Com `--perfil` (forma antiga), a etapa `estrutura` sai **falhou** com o mesmo motivo, antes do build.
 
 ### Camadas
 
-Nível é o que o prumo mede sozinho. Camada é o que o time declara: "isto é domínio, isto é infraestrutura". O repositório declara as suas em `arquitetura.camadas`, no `.prumo.yml`, e o `arquitetura.json` ganha:
+Nível é o que o depsnitch mede sozinho. Camada é o que o time declara: "isto é domínio, isto é infraestrutura". O repositório declara as suas em `arquitetura.camadas`, no `.depsnitch.yml`, e o `arquitetura.json` ganha:
 
 | onde | o que tem |
 |---|---|
@@ -380,7 +380,7 @@ Ciclo entre **tipos** de um mesmo namespace é comum e muitas vezes aceitável (
 
 Num produto que já existe, dezenas de métodos passam de algum limiar. Ninguém vai refatorar todos antes do próximo merge. O que dá para garantir é que **nenhum método ou tipo novo passe**, e ver quando um que já passava piora.
 
-O prumo compara cada método e cada tipo da sua branch com o mesmo método ou tipo no commit de onde ela saiu (ver "Linha de base", abaixo). Há duas marcas:
+O depsnitch compara cada método e cada tipo da sua branch com o mesmo método ou tipo no commit de onde ela saiu (ver "Linha de base", abaixo). Há duas marcas:
 
 | marca | o que quer dizer | o que fazer |
 |---|---|---|
@@ -402,9 +402,9 @@ Nesta branch, 1 método(s) passaram de um limiar e 1 que já estavam acima piora
 
 Se a frase for "Nenhum passou do limiar nem piorou nesta branch", a sua branch não mexeu em nada disso.
 
-**Os limiares são os da sua branch.** Se você apertou um limiar no `.prumo.yml` (ver "Trocar os limiares"), a base é medida com o mesmo limiar. O método que já passava do limiar novo no commit base não aparece como "passou nesta branch".
+**Os limiares são os da sua branch.** Se você apertou um limiar no `.depsnitch.yml` (ver "Trocar os limiares"), a base é medida com o mesmo limiar. O método que já passava do limiar novo no commit base não aparece como "passou nesta branch".
 
-**O que o prumo entende como o mesmo método.** Ele casa o método da branch com o do commit base nesta ordem:
+**O que o depsnitch entende como o mesmo método.** Ele casa o método da branch com o do commit base nesta ordem:
 
 1. mesmo tipo e mesmo nome com os mesmos parâmetros;
 2. mesmo tipo e mesmo nome, com outros parâmetros (você acrescentou ou tirou um), desde que a versão antiga não exista mais;
@@ -431,7 +431,7 @@ No `arquitetura.json`:
 
 Um produto antigo costuma ter ciclos, e desfazer um ciclo é trabalho de semanas. O que dá para garantir a partir de hoje é que **nenhum namespace novo entre em ciclo**.
 
-O prumo compara a sua branch com o commit de onde ela saiu (ver "Linha de base", abaixo) e responde, para cada namespace: **ele estava em algum ciclo antes?**
+O depsnitch compara a sua branch com o commit de onde ela saiu (ver "Linha de base", abaixo) e responde, para cada namespace: **ele estava em algum ciclo antes?**
 
 | situação | é ciclo novo? |
 |---|---|
@@ -531,21 +531,21 @@ Exemplo: um produto com 10.000 linhas lógicas custa 180 dias para reescrever. S
 
 ### De onde vêm os números
 
-O modelo (dívida, custo de reescrever, razão e nota) e as fórmulas de tempo vêm das regras padrão do NDepend. Dois tempos são do prumo, porque o NDepend não tem regra padrão para eles: a dependência proibida (30 min) e o tipo com dependências demais (1 h).
+O modelo (dívida, custo de reescrever, razão e nota) e as fórmulas de tempo vêm das regras padrão do NDepend. Dois tempos são do depsnitch, porque o NDepend não tem regra padrão para eles: a dependência proibida (30 min) e o tipo com dependências demais (1 h).
 
-**A nota do prumo não é a nota que o NDepend daria.** O prumo marca um método a partir de complexidade 16 ou de 6 parâmetros; as regras do NDepend só a partir de 18 e de 8. Como o prumo aponta mais coisa, a dívida aqui sai maior para o mesmo código.
+**A nota do depsnitch não é a nota que o NDepend daria.** O depsnitch marca um método a partir de complexidade 16 ou de 6 parâmetros; as regras do NDepend só a partir de 18 e de 8. Como o depsnitch aponta mais coisa, a dívida aqui sai maior para o mesmo código.
 
 ### O que fica de fora
 
 - **Código gerado por ferramenta** não deve nada e não entra no custo de reescrever: ninguém o escreveu e ninguém vai reescrever.
 - **Segurança, testes e dependências de pacote** não entram. Esta dívida é só de arquitetura e de forma do código.
-- **O aninhamento**, que no NDepend aumenta o tempo do método complexo: o prumo não mede.
+- **O aninhamento**, que no NDepend aumenta o tempo do método complexo: o depsnitch não mede.
 
-Código gerado que o prumo não reconhece conta como escrito à mão. O caso típico é o `OnModelCreating` criado pelo scaffold do EF Core: ele aparece entre os maiores devedores e também aumenta o custo de reescrever.
+Código gerado que o depsnitch não reconhece conta como escrito à mão. O caso típico é o `OnModelCreating` criado pelo scaffold do EF Core: ele aparece entre os maiores devedores e também aumenta o custo de reescrever.
 
 ### Trocar os números da conta
 
-Quatro números da conta podem ser trocados no `.prumo.yml` do produto:
+Quatro números da conta podem ser trocados no `.depsnitch.yml` do produto:
 
 ```yaml
 arquitetura:
@@ -565,9 +565,9 @@ arquitetura:
 
 Passo a passo:
 
-1. Abra o `.prumo.yml` na raiz do repositório do produto.
+1. Abra o `.depsnitch.yml` na raiz do repositório do produto.
 2. Acrescente `divida` dentro de `arquitetura`, só com os números que quer trocar. Os outros ficam no padrão.
-3. Faça commit e rode o prumo.
+3. Faça commit e rode o depsnitch.
 4. No cartão "Dívida técnica", abra "Como a conta é feita": o relatório diz quais números este repositório trocou e qual era o padrão.
 
 O que saber antes de trocar:
@@ -575,7 +575,7 @@ O que saber antes de trocar:
 - **Trocar um número muda a nota sem mudar o código.** A nota de antes e a de depois não são comparáveis. Troque uma vez, no começo, e deixe.
 - **A comparação com o commit base usa os números da sua branch** nos dois lados. Trocar um número não faz a dívida "aparecer" como aumento da branch.
 - As fórmulas que vêm das regras do NDepend (método, parâmetros, coesão, herança) e o tempo por ciclo **não** podem ser trocados. Para mudar o que conta como problema, troque os limiares ("Trocar os limiares", acima).
-- Chave com nome errado, valor que não é número maior que zero, ou `horas_por_dia` acima de 24 é erro de configuração: o prumo para e diz qual chave corrigir.
+- Chave com nome errado, valor que não é número maior que zero, ou `horas_por_dia` acima de 24 é erro de configuração: o depsnitch para e diz qual chave corrigir.
 
 ### No `arquitetura.json`
 
@@ -585,7 +585,7 @@ O que saber antes de trocar:
 | `divida.linhasLogicas`, `divida.custoDeReescreverMinutos` | as linhas contadas (sem as de código gerado) e o custo |
 | `divida.razao`, `divida.nota` | a razão como fração (`0.0254` é 2,54%) e a nota. Vazios (`null`) quando não há linha para medir |
 | `divida.porProblema` | para cada problema: `itens` e `minutos` |
-| `divida.constantes` | os números usados na conta, trocados pelo `.prumo.yml` ou não |
+| `divida.constantes` | os números usados na conta, trocados pelo `.depsnitch.yml` ou não |
 | cada item de `metodos` e de `tipos` | `dividaMinutos`: a parcela dele |
 
 A dívida não entra em gate: ela não reprova a corrida. Quem barra o merge é o `G3`, que olha o que a branch piorou ([`camadas.md`](camadas.md), "Barrar o merge: o gate G3").
@@ -604,7 +604,7 @@ O `G3` barra o que cada branch piora; a tendência mostra o resultado somado de 
 
 ### Como funciona
 
-O histórico mora num arquivo do próprio repositório do produto: `prumo-historico.json`, na raiz. Cada ponto é um commit, com a data do commit, a nota, a razão de dívida e as contagens.
+O histórico mora num arquivo do próprio repositório do produto: `depsnitch-historico.json`, na raiz. Cada ponto é um commit, com a data do commit, a nota, a razão de dívida e as contagens.
 
 Por ficar no repositório, o histórico:
 
@@ -612,7 +612,7 @@ Por ficar no repositório, o histórico:
 - é o mesmo para todo mundo, e não depende de servidor nem da máquina de ninguém;
 - muda por merge request, como o resto.
 
-O prumo **não grava o ponto sozinho**. Você pede, e depois faz commit do arquivo.
+O depsnitch **não grava o ponto sozinho**. Você pede, e depois faz commit do arquivo.
 
 ### Passo a passo
 
@@ -623,23 +623,23 @@ git checkout main
 git pull
 ```
 
-**2. Rode o prumo pedindo o registro:**
+**2. Rode o depsnitch pedindo o registro:**
 
 ```powershell
-python -m prumo executar --historico
+python -m depsnitch executar --historico
 ```
 
 No fim da corrida aparece:
 
 ```
-[prumo] historico: ponto do commit 1a2b3c4d5e6f gravado em ...\prumo-historico.json. Faca commit desse arquivo: git add prumo-historico.json
+[depsnitch] historico: ponto do commit 1a2b3c4d5e6f gravado em ...\depsnitch-historico.json. Faca commit desse arquivo: git add depsnitch-historico.json
 ```
 
 **3. Faça commit do arquivo**, numa branch e por merge request, como qualquer mudança:
 
 ```powershell
 git checkout -b registra-ponto-do-historico
-git add prumo-historico.json
+git add depsnitch-historico.json
 git commit -m "chore: registra o ponto do historico de arquitetura"
 git push -u origin registra-ponto-do-historico
 ```
@@ -664,7 +664,7 @@ Registrar duas vezes o mesmo commit não duplica: o ponto é trocado.
 
 ```
 Desde 2026-03-02, a razão de dívida subiu: de 8,1% para 11,4%.
-São 6 ponto(s) do prumo-historico.json deste repositório, mais esta corrida.
+São 6 ponto(s) do depsnitch-historico.json deste repositório, mais esta corrida.
 ```
 
 - **O desenho** mostra a razão de dívida, um ponto por registro, do mais antigo para o mais novo. O último ponto é a corrida que você acabou de fazer. Passe o mouse num ponto para ver a data, o commit e a nota.
@@ -685,9 +685,9 @@ Por isso vale decidir os limiares e as regras cedo, e mexer pouco depois. Quando
 
 | o que aparece | o que aconteceu | o que fazer |
 |---|---|---|
-| `Este repositório ainda não tem histórico` | o commit analisado não tem o `prumo-historico.json` | siga o passo a passo acima. Se você já rodou com `--historico`, faltou o commit do arquivo |
-| `Não consegui ler o histórico: prumo-historico.json nao e JSON valido` | o arquivo foi editado à mão, ou um conflito de merge deixou marcas dentro dele | resolva o conflito ficando com os pontos dos dois lados, ou restaure a versão anterior com `git checkout main -- prumo-historico.json` |
-| `historico: nao registrei o ponto: ... Corrija ou apague o arquivo` | o arquivo que está na sua pasta não serve, e o prumo não grava por cima | o mesmo da linha acima |
+| `Este repositório ainda não tem histórico` | o commit analisado não tem o `depsnitch-historico.json` | siga o passo a passo acima. Se você já rodou com `--historico`, faltou o commit do arquivo |
+| `Não consegui ler o histórico: depsnitch-historico.json nao e JSON valido` | o arquivo foi editado à mão, ou um conflito de merge deixou marcas dentro dele | resolva o conflito ficando com os pontos dos dois lados, ou restaure a versão anterior com `git checkout main -- depsnitch-historico.json` |
+| `historico: nao registrei o ponto: ... Corrija ou apague o arquivo` | o arquivo que está na sua pasta não serve, e o depsnitch não grava por cima | o mesmo da linha acima |
 | `historico: nao registrei o ponto: a etapa estrutura nao terminou` | o build quebrou, ou a etapa `estrutura` não está na lista | corrija o que a etapa disse e rode de novo |
 | `--historico so vale sem --perfil` | você usou a forma antiga da linha de comando | rode de dentro do repositório do produto, sem `--perfil` |
 
@@ -697,7 +697,7 @@ Histórico ilegível não derruba nada: o resto da aba sai inteiro, e o cartão 
 
 ### No arquivo e no `arquitetura.json`
 
-`prumo-historico.json`: `formato` (`prumo-historico/1`) e `pontos`. Cada ponto tem `data` e `commit`; `nota`, `razao`, `dividaMinutos`, `custoDeReescreverMinutos`, `linhasLogicas`, `tipos`, `ciclosDeNamespace`, `namespacesEmCiclo`, `metodosAcimaDoLimiar`, `tiposAcimaDoLimiar`, `ligacoesProibidas`; e `regua`. Não tem usuário, máquina nem caminho.
+`depsnitch-historico.json`: `formato` (`depsnitch-historico/1`) e `pontos`. Cada ponto tem `data` e `commit`; `nota`, `razao`, `dividaMinutos`, `custoDeReescreverMinutos`, `linhasLogicas`, `tipos`, `ciclosDeNamespace`, `namespacesEmCiclo`, `metodosAcimaDoLimiar`, `tiposAcimaDoLimiar`, `ligacoesProibidas`; e `regua`. Não tem usuário, máquina nem caminho.
 
 `arquitetura.json`, campo `tendencia`: `estado` (`comHistorico`, `semHistorico` ou `ilegivel`), `pontos` (os do arquivo, cada um com `outraRegua`) e `atual` (o ponto desta corrida).
 
@@ -707,13 +707,13 @@ A tendência não entra em gate: ela não reprova a corrida.
 
 ## Linha de base
 
-A linha de base responde a uma pergunta: **o que esta branch mudou na arquitetura?** Para responder, o prumo precisa saber como o produto estava antes da branch.
+A linha de base responde a uma pergunta: **o que esta branch mudou na arquitetura?** Para responder, o depsnitch precisa saber como o produto estava antes da branch.
 
-**Você não precisa fazer nada.** O prumo descobre sozinho o commit em que a sua branch saiu da principal, lê o produto nesse commit e guarda o que leu em cache, na sua máquina.
+**Você não precisa fazer nada.** O depsnitch descobre sozinho o commit em que a sua branch saiu da principal, lê o produto nesse commit e guarda o que leu em cache, na sua máquina.
 
 ### O que acontece numa corrida
 
-1. O prumo acha a **branch principal**: a que o remoto aponta (`origin/HEAD`). Se o repositório não diz, ele usa a primeira que existir entre `origin/main`, `origin/master`, `main` e `master`.
+1. O depsnitch acha a **branch principal**: a que o remoto aponta (`origin/HEAD`). Se o repositório não diz, ele usa a primeira que existir entre `origin/main`, `origin/master`, `main` e `master`.
 2. Acha o **commit base**: o ponto em que a sua branch saiu da principal (`git merge-base`).
 3. Lê o produto nesse commit, numa cópia à parte: compila e roda o extrator, como faz com o seu commit.
 4. Guarda o resultado em cache. Nas próximas corridas com a mesma base, o passo 3 não se repete.
@@ -721,7 +721,7 @@ A linha de base responde a uma pergunta: **o que esta branch mudou na arquitetur
 
 O passo 5 é o que torna a comparação justa: se você apertou um limiar ou criou uma regra na branch, a base é medida com a mesma régua.
 
-Com as duas arquiteturas lado a lado, o prumo **compara** as regras de dependência proibida: cada ligação que quebra uma regra sai marcada como nova (a branch criou) ou existente (a branch herdou), e o que saiu aparece como corrigido. Como ler isso está em [`camadas.md`](camadas.md), "O que a sua branch mudou". Ele compara também os **ciclos entre namespaces** (quem entrou em ciclo nesta branch e quem saiu; "Ciclo novo", acima) e os **limiares** (que método ou tipo passou de um limiar nesta branch, e qual já passava e piorou; "Limiar", acima). Para qualquer um dos três reprovar a corrida, o repositório liga o gate `G3` ([`camadas.md`](camadas.md), "Barrar o merge: o gate G3").
+Com as duas arquiteturas lado a lado, o depsnitch **compara** as regras de dependência proibida: cada ligação que quebra uma regra sai marcada como nova (a branch criou) ou existente (a branch herdou), e o que saiu aparece como corrigido. Como ler isso está em [`camadas.md`](camadas.md), "O que a sua branch mudou". Ele compara também os **ciclos entre namespaces** (quem entrou em ciclo nesta branch e quem saiu; "Ciclo novo", acima) e os **limiares** (que método ou tipo passou de um limiar nesta branch, e qual já passava e piorou; "Limiar", acima). Para qualquer um dos três reprovar a corrida, o repositório liga o gate `G3` ([`camadas.md`](camadas.md), "Barrar o merge: o gate G3").
 
 ### O que você vê
 
@@ -736,7 +736,7 @@ No terminal e no relatório, aba **Arquitetura**, logo abaixo dos números:
 | `Sem linha de base: o commit base ... nao tem a solution ...` | a solution foi criada ou renomeada na branch |
 | `Sem linha de base: nao consegui ler o commit base ...` | a base não compila, ou o extrator falhou nela. O motivo vem junto |
 
-**Sem linha de base não é erro.** A análise do seu commit sai inteira, e o relatório diz que nada foi comparado. O prumo nunca finge que comparou.
+**Sem linha de base não é erro.** A análise do seu commit sai inteira, e o relatório diz que nada foi comparado. O depsnitch nunca finge que comparou.
 
 No `arquitetura.json`, o campo `comparacao` diz se houve comparação (`comparado` ou `semBase`), os totais de ligações novas, existentes e corrigidas, os namespaces que entraram e saíram de ciclo, e quantos métodos e tipos cruzaram um limiar, pioraram ou saíram dele. O campo `linhaDeBase` traz o resto: `estado` (`comBase` ou `semBase`) e, conforme o caso, `commit`, `ramo`, `origem` (`cache` ou `calculada`) ou `motivo`.
 
@@ -748,19 +748,19 @@ A primeira corrida de cada commit base paga um build a mais. Num produto de mil 
 
 | sistema | pasta |
 |---|---|
-| Windows | `%LOCALAPPDATA%\prumo\linhas-de-base` |
-| Linux e macOS | `~/.cache/prumo/linhas-de-base` (ou `$XDG_CACHE_HOME/prumo/linhas-de-base`) |
-| qualquer um | a pasta que estiver na variável de ambiente `PRUMO_CACHE` |
+| Windows | `%LOCALAPPDATA%\depsnitch\linhas-de-base` |
+| Linux e macOS | `~/.cache/depsnitch/linhas-de-base` (ou `$XDG_CACHE_HOME/depsnitch/linhas-de-base`) |
+| qualquer um | a pasta que estiver na variável de ambiente `DEPSNITCH_CACHE` |
 
 Há um arquivo por commit base. Ele guarda o que o extrator leu daquele commit: nomes de tipos, métodos e dependências, com caminhos relativos ao repositório. Não guarda código-fonte.
 
 **Apagar é sempre seguro.** A próxima corrida lê a base de novo. Apague a pasta se quiser liberar espaço: cada arquivo tem alguns megabytes.
 
 ```powershell
-Remove-Item -Recurse "$env:LOCALAPPDATA\prumo\linhas-de-base"
+Remove-Item -Recurse "$env:LOCALAPPDATA\depsnitch\linhas-de-base"
 ```
 
-O cache vale para o mesmo commit base, a mesma solution e a mesma versão do extrator do prumo. Mudou qualquer um dos três, a base é lida de novo. Mudar o `.prumo.yml` **não** invalida o cache: o que fica guardado são os fatos do commit, e as regras são aplicadas na hora.
+O cache vale para o mesmo commit base, a mesma solution e a mesma versão do extrator do depsnitch. Mudou qualquer um dos três, a base é lida de novo. Mudar o `.depsnitch.yml` **não** invalida o cache: o que fica guardado são os fatos do commit, e as regras são aplicadas na hora.
 
 ### Perguntas comuns
 
@@ -768,7 +768,7 @@ O cache vale para o mesmo commit base, a mesma solution e a mesma versão do ext
 
 **Fiz `git fetch` e a principal andou. Muda alguma coisa?** Só se você fizer merge ou rebase. A base é o ponto de saída da sua branch.
 
-**Preciso estar conectado?** Não. O prumo usa o que já está no seu repositório local.
+**Preciso estar conectado?** Não. O depsnitch usa o que já está no seu repositório local.
 
 ## O que esta etapa não vê
 
@@ -780,7 +780,7 @@ Está escrito também no `naoCobre` de cada `arquitetura.json`.
 - **Lambda, `async`, iterador ou função local em método com sobrecarga:** o código gerado é somado a todas as sobrecargas de mesmo nome.
 - **Complexidade de método `async` ou iterador:** no binário, os desvios ficam na máquina de estados, e o número sai baixo.
 - **Código de `Program.cs` sem classe declarada:** entra. O compilador cria a classe `Program`, que aparece no namespace global (nome vazio no JSON, "(namespace global)" no relatório). É por ela que um serviço registrado só na inicialização aparece como usado.
-- **Código gerado por ferramenta** (cliente de serviço gerado, saída de `[GeneratedRegex]`): entra no grafo e nas métricas dos pacotes, porque outros tipos dependem dele, mas sai das listas de "tipos que merecem olhar". No JSON cada tipo traz `gerado`, e os pacotes e o resumo trazem `tiposGerados`. O prumo reconhece pelo atributo `[GeneratedCode]`, no tipo ou em quem o contém; código gerado sem marca nenhuma, como entidades de scaffold do EF Core, conta como escrito à mão.
+- **Código gerado por ferramenta** (cliente de serviço gerado, saída de `[GeneratedRegex]`): entra no grafo e nas métricas dos pacotes, porque outros tipos dependem dele, mas sai das listas de "tipos que merecem olhar". No JSON cada tipo traz `gerado`, e os pacotes e o resumo trazem `tiposGerados`. O depsnitch reconhece pelo atributo `[GeneratedCode]`, no tipo ou em quem o contém; código gerado sem marca nenhuma, como entidades de scaffold do EF Core, conta como escrito à mão.
 - **Projeto de teste:** fica fora das métricas de propósito. Um projeto de teste depende do produto inteiro, e faria todo assembly parecer mais estável do que é.
 
 ## Deu problema
@@ -791,31 +791,31 @@ Está escrito também no `naoCobre` de cada `arquitetura.json`.
 | `nao consegui compilar o extrator` | faltou rede para o NuGet na primeira vez, ou não há SDK do .NET 8 ou mais novo | confira a rede e o `dotnet --list-sdks`, e rode de novo |
 | `Sem assembly compilado: <projeto>` | um projeto da solution não gerou DLL | veja se ele está fora da configuração de build da solution |
 | `sem PDB` na observação | o projeto compila sem símbolos | as métricas saem, mas sem arquivo, linha e linhas lógicas |
-| `saida incoerente do extrator` | o arquivo lido não é o desta corrida | rode de novo; se repetir, é defeito do prumo |
+| `saida incoerente do extrator` | o arquivo lido não é o desta corrida | rode de novo; se repetir, é defeito do depsnitch |
 
-## Para quem mantém o prumo
+## Para quem mantém o depsnitch
 
-- Tendência: `prumo/historico.py` (o ponto, ler e registrar o arquivo), `__main__.registrar_no_historico` (a opção `--historico`) e `relatorio_arquitetura.tendencia_html`. Decisão: ADR-0028.
-- Dívida: `prumo/arquitetura/divida.py` (as fórmulas, cada uma com a regra do NDepend de onde veio) e `relatorio_arquitetura.divida_html`. Decisão: ADR-0027.
-- Pontos quentes: `prumo/arquitetura/mudancas.py` (a leitura do `git log` e o cruzamento, funções puras) e `etapa_estrutura.pontos_quentes_do_repositorio`. Decisão: ADR-0056.
-- Mapa de calor: `prumo/relatorio_calor.py`. A conta dos retângulos é o `PrumoCalor` (JavaScript puro), testado pelo Node em `testes/test_relatorio_calor.py`. Decisão: ADR-0055.
-- Mapa de dependência: `prumo/relatorio_mapa.py`. O Python prepara o dado (`dados`) e a moldura; a conta do desenho é o `PrumoMapa` (JavaScript puro, sem página), testado pelo Node em `testes/test_relatorio_mapa.py` (sem Node, esses testes são pulados). Decisão: ADR-0046.
-- Linha de base: `prumo/linha_de_base.py` (qual é o commit base, chave e pasta do cache) e `prumo/etapa_estrutura.py` (`ler_produto`, `estrutura_da_base`). Decisões: ADR-0005 e ADR-0022.
+- Tendência: `depsnitch/historico.py` (o ponto, ler e registrar o arquivo), `__main__.registrar_no_historico` (a opção `--historico`) e `relatorio_arquitetura.tendencia_html`. Decisão: ADR-0028.
+- Dívida: `depsnitch/arquitetura/divida.py` (as fórmulas, cada uma com a regra do NDepend de onde veio) e `relatorio_arquitetura.divida_html`. Decisão: ADR-0027.
+- Pontos quentes: `depsnitch/arquitetura/mudancas.py` (a leitura do `git log` e o cruzamento, funções puras) e `etapa_estrutura.pontos_quentes_do_repositorio`. Decisão: ADR-0056.
+- Mapa de calor: `depsnitch/relatorio_calor.py`. A conta dos retângulos é o `DepsnitchCalor` (JavaScript puro), testado pelo Node em `testes/test_relatorio_calor.py`. Decisão: ADR-0055.
+- Mapa de dependência: `depsnitch/relatorio_mapa.py`. O Python prepara o dado (`dados`) e a moldura; a conta do desenho é o `DepsnitchMapa` (JavaScript puro, sem página), testado pelo Node em `testes/test_relatorio_mapa.py` (sem Node, esses testes são pulados). Decisão: ADR-0046.
+- Linha de base: `depsnitch/linha_de_base.py` (qual é o commit base, chave e pasta do cache) e `depsnitch/etapa_estrutura.py` (`ler_produto`, `estrutura_da_base`). Decisões: ADR-0005 e ADR-0022.
 
 
 | peça | onde | o que faz |
 |---|---|---|
-| extrator | `estrutura/Prumo.Estrutura` (C#, Mono.Cecil) | lê o binário e grava **fatos**. Não calcula métrica derivada |
-| contador de fonte | `estrutura/Prumo.Estrutura/Fonte.cs` (Roslyn, só sintaxe) | conta a complexidade de fonte do método que o PDB aponta. Não carrega projeto nem solution |
-| métricas | `prumo/arquitetura` (Python, funções puras) | calcula tudo o que é derivado. Cada fórmula tem a fonte no docstring e um teste com valor feito à mão |
-| etapa | `prumo/etapa_estrutura.py` | build, descoberta das DLLs, chamada do extrator e prova de leitura |
+| extrator | `estrutura/Depsnitch.Estrutura` (C#, Mono.Cecil) | lê o binário e grava **fatos**. Não calcula métrica derivada |
+| contador de fonte | `estrutura/Depsnitch.Estrutura/Fonte.cs` (Roslyn, só sintaxe) | conta a complexidade de fonte do método que o PDB aponta. Não carrega projeto nem solution |
+| métricas | `depsnitch/arquitetura` (Python, funções puras) | calcula tudo o que é derivado. Cada fórmula tem a fonte no docstring e um teste com valor feito à mão |
+| etapa | `depsnitch/etapa_estrutura.py` | build, descoberta das DLLs, chamada do extrator e prova de leitura |
 | fixture | `testes/fixtures/arq` | solution mínima com o grafo esperado escrito à mão em `testes/test_arquitetura.py` |
 
 Mudou o extrator ou a fixture? Regrave e explique a diferença no commit:
 
 ```powershell
 .venv\Scripts\python -m testes.gravar_estrutura
-$env:PRUMO_TESTE_DOTNET = "1"; .venv\Scripts\python -m pytest testes/test_etapa_estrutura.py
+$env:DEPSNITCH_TESTE_DOTNET = "1"; .venv\Scripts\python -m pytest testes/test_etapa_estrutura.py
 ```
 
-As definições das métricas seguem a documentação do NDepend (<https://www.ndepend.com/docs/code-metrics>) e Robert C. Martin. Onde o prumo se afasta, o docstring da função diz onde e por quê.
+As definições das métricas seguem a documentação do NDepend (<https://www.ndepend.com/docs/code-metrics>) e Robert C. Martin. Onde o depsnitch se afasta, o docstring da função diz onde e por quê.

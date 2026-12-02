@@ -27,7 +27,7 @@ A mesma tabela está no relatório, em "Como cada nota é dada".
 
 **Arquitetura.** Parte da nota de dívida técnica que a aba Arquitetura já mostra. Cai um degrau se a branch piorou o que o gate G3 olha: dependência proibida nova, namespace que entrou em ciclo, ou método ou tipo que passou de um limiar. Tipo novo e ligação nova entre tipos são trabalho normal de uma branch e não rebaixam.
 
-**Higiene do repositório.** Ainda sem nota: o prumo não verifica este assunto. O cartão está lá para dizer isso.
+**Higiene do repositório.** Ainda sem nota: o depsnitch não verifica este assunto. O cartão está lá para dizer isso.
 
 ## A nota melhorou ou piorou?
 
@@ -41,11 +41,11 @@ Cada cartão pode trazer uma linha de comparação com o ponto anterior do hist�
 | "no ponto de 28/11/2026 este assunto não tinha nota" | naquele dia a etapa não rodou; não há com o que comparar |
 | "foi medido com outra régua" (só em Arquitetura) | os limiares ou os números da dívida mudaram desde então |
 
-**De onde vem.** Do `prumo-historico.json` do repositório, o mesmo arquivo da tendência da dívida (ver [`arquitetura.md`](arquitetura.md), seção "Tendência"). Quando você registra um ponto, ele passa a guardar também a nota de cada assunto daquela corrida.
+**De onde vem.** Do `depsnitch-historico.json` do repositório, o mesmo arquivo da tendência da dívida (ver [`arquitetura.md`](arquitetura.md), seção "Tendência"). Quando você registra um ponto, ele passa a guardar também a nota de cada assunto daquela corrida.
 
 **Como ter a comparação.**
 
-1. Na `main`, rode `prumo --historico`. O prumo grava o ponto no `prumo-historico.json`.
+1. Na `main`, rode `depsnitch --historico`. O depsnitch grava o ponto no `depsnitch-historico.json`.
 2. Faça commit do arquivo.
 3. A partir da corrida seguinte, o painel compara com esse ponto.
 
@@ -63,10 +63,10 @@ O cartão mostra um traço no lugar da letra, com o motivo:
 
 | motivo | o que fazer |
 |---|---|
-| a corrida não rodou a etapa que dá a nota | é o `.prumo.yml`: a etapa não está na lista |
+| a corrida não rodou a etapa que dá a nota | é o `.depsnitch.yml`: a etapa não está na lista |
 | a etapa não terminou bem (falhou, estourou o tempo) | veja o aviso da etapa na aba dela e rode de novo |
 
-Nota em cima de etapa que não leu o código enganaria: "A em Segurança" com a etapa de segredos fora do ar seria mentira. Por isso o prumo prefere não dar nota.
+Nota em cima de etapa que não leu o código enganaria: "A em Segurança" com a etapa de segredos fora do ar seria mentira. Por isso o depsnitch prefere não dar nota.
 
 ## Perguntas comuns
 
@@ -80,6 +80,6 @@ Nota em cima de etapa que não leu o código enganaria: "A em Segurança" com a 
 
 **Corrida antiga refeita tem o painel?** Tem, com o que a pasta da corrida guardou. Sem o `junit.xml`, Testes sai D ("nenhum teste executado para contar") se a etapa rodou; refaça a corrida para ter o número certo.
 
-## Para quem mantém o prumo
+## Para quem mantém o depsnitch
 
-`prumo/relatorio_painel.py`: `notas` (a régua) e `secao` (a tela). Testes em `testes/test_relatorio_painel.py`. Decisão: ADR-0052.
+`depsnitch/relatorio_painel.py`: `notas` (a régua) e `secao` (a tela). Testes em `testes/test_relatorio_painel.py`. Decisão: ADR-0052.

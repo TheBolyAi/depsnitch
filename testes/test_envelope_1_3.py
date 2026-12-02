@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from prumo import correcao as C
-from prumo import envelope as E
-from prumo import gates as G
-from prumo import relatorio as R
-from prumo.nucleo import Achado, Estado, Resultado, Severidade
+from depsnitch import correcao as C
+from depsnitch import envelope as E
+from depsnitch import gates as G
+from depsnitch import relatorio as R
+from depsnitch.nucleo import Achado, Estado, Resultado, Severidade
 
 from .test_correcao import achado, aviso, osv
 from .test_envelope import CLONE, VEREDITO, _corrida
@@ -63,22 +63,22 @@ def test_a_1_3_0_so_acrescenta_o_envelope_antigo_tambem_passa_no_schema_novo():
 # ------------------------------------------------------------------ a correcao em campos
 def test_pacote_com_versao_que_corrige_traz_a_correcao_em_campos():
     p = _props(_env(_marcado()))
-    assert p["prumo/correcao"] == {
+    assert p["depsnitch/correcao"] == {
         "pacote": "Loja.Json", "versaoEmUso": "12.0.1", "corrige": "13.0.1", "fonte": "dotnet-list", "atualizarPara": "13.0.1",
         "referencia": "direta", "projeto": "Loja.Api",
         "comando": "dotnet add src/Loja.Api/Loja.Api.csproj package Loja.Json --version 13.0.1"}
-    assert p["prumo/detalhe"].endswith(p["prumo/correcao"]["comando"])        # a frase continua, para quem le so o texto
+    assert p["depsnitch/detalhe"].endswith(p["depsnitch/correcao"]["comando"])        # a frase continua, para quem le so o texto
 
 
 def test_o_comando_do_envelope_e_o_mesmo_que_o_relatorio_mostra():
     a = _marcado(direto=False)
-    c = _props(_env(a))["prumo/correcao"]
+    c = _props(_env(a))["depsnitch/correcao"]
     assert c["referencia"] == "transitiva" and c["comando"] == C.comando(a.dados)
     assert f"<code>{c['comando']}</code>" in R._linha(a, "", "", False)
 
 
 def test_com_versoes_centralizadas_vem_onde_trocar_e_nao_vem_comando():
-    c = _props(_env(_marcado(central="Directory.Packages.props")))["prumo/correcao"]
+    c = _props(_env(_marcado(central="Directory.Packages.props")))["depsnitch/correcao"]
     assert c["ondeTrocar"] == "Directory.Packages.props" and "comando" not in c
 
 
@@ -86,7 +86,7 @@ def test_aviso_sem_versao_corrigida_traz_corrige_vazio_e_nenhum_comando():
     a = achado("Loja.Velho", "1.0.0", "GHSA-aaaa-bbbb-cccc")
     C.marcar([a], C.tabela_do_osv(osv(("Loja.Velho", "1.0.0", [aviso("GHSA-aaaa-bbbb-cccc", "Loja.Velho", ("0", None))]))))
     env = _env(a)
-    c = _props(env)["prumo/correcao"]
+    c = _props(env)["depsnitch/correcao"]
     assert c["corrige"] == "" and "comando" not in c and "atualizarPara" not in c and E.validar(env) == []
 
 
@@ -96,28 +96,28 @@ def test_aviso_que_so_o_osv_ve_diz_a_fonte_traz_o_resumo_e_nao_inventa_referenci
     novo, = C.so_no_osv([], osv(("Loja.Json", "12.0.1", [so_osv])))
     env = _env(novo)
     p = _props(env)
-    assert p["prumo/correcao"] == {"pacote": "Loja.Json", "versaoEmUso": "12.0.1", "corrige": "13.0.2", "fonte": "osv", "atualizarPara": "13.0.2",
+    assert p["depsnitch/correcao"] == {"pacote": "Loja.Json", "versaoEmUso": "12.0.1", "corrige": "13.0.2", "fonte": "osv", "atualizarPara": "13.0.2",
                                    "comando": "dotnet add <caminho do .csproj> package Loja.Json --version 13.0.2", "resumo": "Estouro de pilha ao ler JSON"}
-    assert p["prumo/ferramenta"] == "osv-scanner" and E.validar(env) == []      # o achado veio do osv, dentro da etapa do dotnet list
+    assert p["depsnitch/ferramenta"] == "osv-scanner" and E.validar(env) == []      # o achado veio do osv, dentro da etapa do dotnet list
 
 
 def test_achado_sem_a_consulta_nao_tem_correcao_e_o_da_propria_ferramenta_nao_repete_o_nome():
     p = _props(_env(achado("Loja.Json", "12.0.1", "GHSA-aaaa-bbbb-cccc")))
-    assert "prumo/correcao" not in p and "prumo/ferramenta" not in p
+    assert "depsnitch/correcao" not in p and "depsnitch/ferramenta" not in p
 
 
 def test_a_correcao_nao_leva_caminho_da_maquina():
     a = _marcado(central=str(CLONE / "Directory.Packages.props"))
     a.dados["projeto"] = f"{CLONE}\\src\\Loja.Api"
     env = _env(a)
-    texto = json.dumps(_props(env)["prumo/correcao"], ensure_ascii=False)
-    assert "fulano" not in texto and "AppData" not in texto and _props(env)["prumo/correcao"]["ondeTrocar"] == "Directory.Packages.props"
+    texto = json.dumps(_props(env)["depsnitch/correcao"], ensure_ascii=False)
+    assert "fulano" not in texto and "AppData" not in texto and _props(env)["depsnitch/correcao"]["ondeTrocar"] == "Directory.Packages.props"
     assert E.validar(env) == []
 
 
 def test_o_schema_recusa_correcao_com_campo_que_ele_nao_conhece():
     env = _env(_marcado())
-    _props(env)["prumo/correcao"]["autor"] = "Fulano"
+    _props(env)["depsnitch/correcao"]["autor"] = "Fulano"
     assert E.validar(env) != []
 
 
@@ -169,5 +169,5 @@ def test_a_impressao_digital_do_achado_nao_depende_dos_campos_novos():
     cru = achado("Loja.Json", "12.0.1", "GHSA-aaaa-bbbb-cccc")
     marcado = copy.deepcopy(cru)
     C.marcar([marcado], C.tabela_do_osv(osv(("Loja.Json", "12.0.1", [aviso("GHSA-aaaa-bbbb-cccc", "Loja.Json", ("0", "13.0.1"))]))))
-    digital = lambda env: env["achados"]["runs"][0]["results"][0]["partialFingerprints"]["prumo/v1"]      # noqa: E731
+    digital = lambda env: env["achados"]["runs"][0]["results"][0]["partialFingerprints"]["depsnitch/v1"]      # noqa: E731
     assert digital(_env(cru)) == digital(_env(marcado))

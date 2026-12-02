@@ -6,12 +6,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from prumo import ferramentas as F
+from depsnitch import ferramentas as F
 
 NOVO = '{ "test": { "runner": "Microsoft.Testing.Platform" } }'
 XUNIT_V3 = '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="xunit.v3" Version="4.0.2" /></ItemGroup></Project>'
 MSTEST = '<Project Sdk="MSTest.Sdk/3.6.0"><ItemGroup><PackageReference Include="MSTest" /></ItemGroup></Project>'
-# o TRX minimo que o prumo aceita como prova: os contadores
+# o TRX minimo que o depsnitch aceita como prova: os contadores
 TRX = ('<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010"><ResultSummary outcome="Completed">'
        '<Counters total="3" executed="3" passed="3" failed="0" /></ResultSummary></TestRun>')
 
@@ -71,9 +71,9 @@ def test_projeto_xunit_v3_comeca_pela_opcao_do_xunit_e_os_outros_pela_da_extensa
 
 
 def test_o_comando_do_executor_novo(tmp_path):
-    cmd = F.comando_do_executor_novo(tmp_path / "p", tmp_path / "trx", "prumo-0.trx", F.TRX_DO_XUNIT)
+    cmd = F.comando_do_executor_novo(tmp_path / "p", tmp_path / "trx", "depsnitch-0.trx", F.TRX_DO_XUNIT)
     assert cmd == ["dotnet", "test", "--project", str(tmp_path / "p"), "--results-directory", str(tmp_path / "trx"), "--no-progress",
-                   "--report-xunit-trx", "--report-xunit-trx-filename", "prumo-0.trx"]
+                   "--report-xunit-trx", "--report-xunit-trx-filename", "depsnitch-0.trx"]
     assert "--logger" not in cmd                                              # a opcao do executor antigo, que o novo recusa
 
 
@@ -94,11 +94,11 @@ def test_roda_da_pasta_do_global_json_e_para_na_primeira_opcao_que_grava_o_trx(t
     trx_dir.mkdir()
 
     def responde(cmd):
-        (trx_dir / "prumo-0.trx").write_text(TRX, encoding="utf-8")
+        (trx_dir / "depsnitch-0.trx").write_text(TRX, encoding="utf-8")
         return saida(0)
 
     rodados = _maquina(monkeypatch, responde)
-    t, gasto = F.rodar_no_executor_novo(p, tmp_path / "pedidos", trx_dir, "prumo-0.trx")
+    t, gasto = F.rodar_no_executor_novo(p, tmp_path / "pedidos", trx_dir, "depsnitch-0.trx")
     assert len(rodados) == 1 and rodados[0][1] == tmp_path / "pedidos" and "--report-xunit-trx" in rodados[0][0]
     assert t.codigo == 0 and gasto == 1.5
 
@@ -110,11 +110,11 @@ def test_opcao_que_o_projeto_nao_conhece_faz_tentar_a_outra_uma_vez(tmp_path, mo
     def responde(cmd):
         if "--report-trx" in cmd:
             return saida(F.CODIGO_DE_OPCAO_INVALIDA, "Exit code: 5")
-        (trx_dir / "prumo-0.trx").write_text(TRX, encoding="utf-8")
+        (trx_dir / "depsnitch-0.trx").write_text(TRX, encoding="utf-8")
         return saida(0)
 
     rodados = _maquina(monkeypatch, responde)
-    t, gasto = F.rodar_no_executor_novo(p, tmp_path, trx_dir, "prumo-0.trx")
+    t, gasto = F.rodar_no_executor_novo(p, tmp_path, trx_dir, "depsnitch-0.trx")
     assert [c[0][7] for c in rodados] == ["--report-trx", "--report-xunit-trx"] and t.codigo == 0 and gasto == 3.0
 
 
@@ -123,7 +123,7 @@ def test_teste_vermelho_nao_e_confundido_com_opcao_invalida_e_nao_roda_duas_veze
     p, trx_dir = projeto(tmp_path, "tests/Loja.Testes"), tmp_path / "trx"
     trx_dir.mkdir()
     rodados = _maquina(monkeypatch, lambda cmd: saida(2, "Test run summary: Failed!"))
-    t, _ = F.rodar_no_executor_novo(p, tmp_path, trx_dir, "prumo-0.trx")
+    t, _ = F.rodar_no_executor_novo(p, tmp_path, trx_dir, "depsnitch-0.trx")
     assert len(rodados) == 1 and t.codigo == 2
 
 
@@ -131,21 +131,21 @@ def test_sem_nenhuma_opcao_que_grave_o_trx_ha_duas_tentativas_e_nao_mais(tmp_pat
     p, trx_dir = projeto(tmp_path, "tests/Loja.Testes"), tmp_path / "trx"
     trx_dir.mkdir()
     rodados = _maquina(monkeypatch, lambda cmd: saida(F.CODIGO_DE_OPCAO_INVALIDA, "Exit code: 5"))
-    t, _ = F.rodar_no_executor_novo(p, tmp_path, trx_dir, "prumo-0.trx")
-    assert len(rodados) == 2 and t.codigo == 5 and not (trx_dir / "prumo-0.trx").exists()
+    t, _ = F.rodar_no_executor_novo(p, tmp_path, trx_dir, "depsnitch-0.trx")
+    assert len(rodados) == 2 and t.codigo == 5 and not (trx_dir / "depsnitch-0.trx").exists()
 
 
 def test_tempo_esgotado_nao_tenta_de_novo(tmp_path, monkeypatch):
     p, trx_dir = projeto(tmp_path, "tests/Loja.Testes"), tmp_path / "trx"
     trx_dir.mkdir()
     rodados = _maquina(monkeypatch, lambda cmd: saida(F.CODIGO_DE_OPCAO_INVALIDA, expirou=True))
-    F.rodar_no_executor_novo(p, tmp_path, trx_dir, "prumo-0.trx")
+    F.rodar_no_executor_novo(p, tmp_path, trx_dir, "depsnitch-0.trx")
     assert len(rodados) == 1
 
 
 # ------------------------------------------------------------------ o achado
 def test_com_o_trx_o_projeto_do_executor_novo_da_o_mesmo_achado_que_o_do_antigo(tmp_path):
-    trx = tmp_path / "prumo-0.trx"
+    trx = tmp_path / "depsnitch-0.trx"
     trx.write_text(TRX, encoding="utf-8")
     a = F._achado_teste("tests/Loja.Testes", saida(0), trx)
     assert (a.regra, a.titulo, a.detalhe) == ("teste-verde", "tests/Loja.Testes: verde", "3/3 passaram, 0 falharam, 3 executados (TRX)")

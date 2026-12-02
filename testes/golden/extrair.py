@@ -1,4 +1,4 @@
-"""Le um HTML do prumo (o painel) e devolve um JSON estruturado, sem data, hora nem duracao.
+"""Le um HTML do depsnitch (o painel) e devolve um JSON estruturado, sem data, hora nem duracao.
 
 Golden estruturado e nao HTML cru: o HTML tem carimbo de data e duracoes, que mudam a cada corrida.
 Guarda so o que precisa ficar igual:

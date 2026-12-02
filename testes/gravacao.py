@@ -11,7 +11,7 @@ resposta seria o mesmo defeito que a Onda 1 corrige no produto (MOD-001).
 
 Na gravacao, os segredos plantados e qualquer coisa com formato de token sao trocados por um marcador,
 e o caminho do perfil do usuario vira <HOME>. A gravacao vai para o repositorio: ela nao pode ter
-segredo (mesmo falso: o gitleaks do prumo pegaria) nem dado pessoal.
+segredo (mesmo falso: o gitleaks do depsnitch pegaria) nem dado pessoal.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ import os
 import re
 from pathlib import Path
 
-from prumo import ferramentas, nucleo
+from depsnitch import ferramentas, nucleo
 
 ENV_NA_CHAVE = ("DOTNET_CLI_UI_LANGUAGE",)
 MARCA_SEGREDO = "REDIGIDO-NA-GRAVACAO"
@@ -115,7 +115,7 @@ class Gravador:
         return s
 
     def _arquivos_produzidos(self, cmd) -> dict[str, str]:
-        """Arquivo que a ferramenta escreve e o prumo le depois.
+        """Arquivo que a ferramenta escreve e o depsnitch le depois.
 
         - SBOM: `-o <dir> -f <nome>`;
         - TRX do `dotnet test` (gates, ADR-0013): `--logger trx;LogFileName=<nome> --results-directory <dir>`.
@@ -136,7 +136,7 @@ class Gravador:
         """O TRX traz usuario do dominio e nome da maquina em atributos: nao vao para o repositorio.
 
         So para XML (TRX): os marcadores (<ALVO>, <USUARIO>...) viram &lt;...&gt;, senao o XML fica
-        invalido e a reproducao le "sem TRX" (medido na 1a regravacao da Fase 4). O prumo so le os
+        invalido e a reproducao le "sem TRX" (medido na 1a regravacao da Fase 4). O depsnitch so le os
         contadores, entao o caminho nao precisa ser restaurado.
         """
         if not texto.lstrip("﻿").startswith("<?xml"):

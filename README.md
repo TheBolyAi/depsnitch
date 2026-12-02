@@ -1,22 +1,22 @@
-# prumo
+# depsnitch
 
-Prumo é o instrumento mais antigo de controle de qualidade: um peso na ponta de um fio que diz se a
-parede está reta — independente da opinião de quem construiu.
+O depsnitch é o dedo-duro das dependências (`dep` de dependência, `snitch` de quem entrega): conta o que
+o código deve, de quem depende e onde está o problema, independente da opinião de quem escreveu.
 
-Esta ferramenta faz o mesmo com uma solução: roda um conjunto de análises contra um **clone limpo**
-do repositório e produz um relatório único, sem filtro.
+Ele roda um conjunto de análises contra um **clone limpo** do repositório e produz um relatório único,
+sem filtro.
 
 ---
 
 ## Documentação
 
 - [`docs/guia-rapido.md`](docs/guia-rapido.md): o que é, o que precisa, como instalar, rodar e ler o relatório.
-- [`docs/atualizar.md`](docs/atualizar.md): o `prumo atualizar`, que guarda a base de avisos na máquina para a conferência rodar sem rede.
-- [`docs/doutor.md`](docs/doutor.md): o `prumo doutor`, que confere se a máquina está pronta e diz o que falta.
+- [`docs/atualizar.md`](docs/atualizar.md): o `depsnitch atualizar`, que guarda a base de avisos na máquina para a conferência rodar sem rede.
+- [`docs/doutor.md`](docs/doutor.md): o `depsnitch doutor`, que confere se a máquina está pronta e diz o que falta.
 - [`docs/referencia.md`](docs/referencia.md): perfil, etapas, gates, códigos de saída, baseline de segredos, protocolos do revisor e limites conhecidos.
 - [`docs/arquitetura.md`](docs/arquitetura.md): a análise de arquitetura (.NET): o que sai, como ler cada número e como trocar os limiares.
-- [`docs/camadas.md`](docs/camadas.md): como o dev declara as camadas do produto no `.prumo.yml`, e por quê.
-- [`docs/monorepo.md`](docs/monorepo.md): repositório com vários produtos: um `.prumo.yml` por módulo e uma corrida por módulo.
+- [`docs/camadas.md`](docs/camadas.md): como o dev declara as camadas do produto no `.depsnitch.yml`, e por quê.
+- [`docs/monorepo.md`](docs/monorepo.md): repositório com vários produtos: um `.depsnitch.yml` por módulo e uma corrida por módulo.
 - [`docs/pacote-vulneravel.md`](docs/pacote-vulneravel.md): como ler um achado de pacote vulnerável e corrigir com o comando que o relatório traz.
 - [`docs/dotnet-sem-suporte.md`](docs/dotnet-sem-suporte.md): o aviso de projeto em versão do .NET que saiu de suporte, e como subir de versão.
 - [`docs/junit.md`](docs/junit.md): o `junit.xml` da corrida, e como o GitLab mostra os testes no merge request com ele.
@@ -25,7 +25,7 @@ do repositório e produz um relatório único, sem filtro.
 - [`docs/painel.md`](docs/painel.md): o painel por assunto, com a nota de A a E de cada um, e como ela é dada.
 - [`docs/codigo.md`](docs/codigo.md): a aba Código: segurança separada de estilo, código de teste, e como chegar no que importa.
 - [`docs/sbom.md`](docs/sbom.md): o inventário de componentes e licenças, e de onde vem cada pacote.
-- [`docs/c4/`](docs/c4/README.md): a arquitetura do próprio prumo, do contexto ao código (modelo C4, em LikeC4), com as imagens.
+- [`docs/c4/`](docs/c4/README.md): a arquitetura do próprio depsnitch, do contexto ao código (modelo C4, em LikeC4), com as imagens.
 
 ---
 
@@ -36,13 +36,13 @@ do repositório e produz um relatório único, sem filtro.
 1. **Diagnóstico (modo relatório):** responder *"qual o estado real deste código?"* com evidência,
    num relatório que dá para mandar por e-mail. Roda o tempo que precisar.
 2. **Verificação do processo dos produtos (modo portão, ADR-0013):** enquanto não há CI, o revisor
-   do MR roda o prumo contra a branch do MR e decide o merge pelo **topo do relatório**, onde estão os
+   do MR roda o depsnitch contra a branch do MR e decide o merge pelo **topo do relatório**, onde estão os
    gates **G1** (build e testes) e **G2** (segredos). Ver "Gates do processo (G1 e G2)" abaixo.
 
-**Não substitui** a skill de review. Ela olha o *diff* e opina sobre o que mudou; o prumo olha a
-solução inteira e só bloqueia nos dois gates. Os outros achados do prumo são aviso.
+**Não substitui** a skill de review. Ela olha o *diff* e opina sobre o que mudou; o depsnitch olha a
+solução inteira e só bloqueia nos dois gates. Os outros achados do depsnitch são aviso.
 
-| | prumo (modo portão) | prumo (modo relatório) | skill de review |
+| | depsnitch (modo portão) | depsnitch (modo relatório) | skill de review |
 |---|---|---|---|
 | escopo | solução inteira | solução inteira | o diff |
 | quando | antes de cada merge, pelo revisor | agendado ou sob demanda | antes de cada MR |
@@ -54,7 +54,7 @@ solução inteira e só bloqueia nos dois gates. Os outros achados do prumo são
 ## Por que clone limpo
 
 Rodar contra a árvore de trabalho mede a máquina de quem rodou: arquivo não commitado, branch
-local, `bin/` de outro build. O prumo clona a ref alvo num diretório temporário e analisa aquilo.
+local, `bin/` de outro build. O depsnitch clona a ref alvo num diretório temporário e analisa aquilo.
 O número que sai é o do repositório, não o do notebook.
 
 ---
@@ -65,17 +65,17 @@ As ferramentas de segurança vivem em container com **tag pinada**. O resto é n
 
 | o quê | por quê | sem ele |
 |---|---|---|
-| Python 3.11+ e `pip install -r requirements.txt` (`pyyaml`) | o prumo | não roda |
+| Python 3.11+ e `pip install -r requirements.txt` (`pyyaml`) | o depsnitch | não roda |
 | Docker Desktop ligado | gitleaks, osv, semgrep | G2 **NÃO EXECUTADO**, código 4 |
 | .NET SDK **e o runtime do framework do produto** (ex.: `net7.0` precisa do runtime 7) | build, testes, Roslyn, SBOM | G1 **NÃO EXECUTADO** (o testhost não sobe) |
 | tool global `dotnet-CycloneDX` | SBOM .NET | etapa `falhou` (aviso) |
-| `git` com leitura no GitLab (Git Credential Manager ou `PRUMO_GIT_TOKEN`) | clone | código 3 |
+| `git` com leitura no GitLab (Git Credential Manager ou `DEPSNITCH_GIT_TOKEN`) | clone | código 3 |
 
-Testes do próprio prumo: `testes/LEIAME.md` (`pip install -r requirements-dev.txt` e `python -m pytest`,
+Testes do próprio depsnitch: `testes/LEIAME.md` (`pip install -r requirements-dev.txt` e `python -m pytest`,
 sem Docker).
 
 **O clone é apagado ao fim da corrida**, inclusive os arquivos somente-leitura do `.git`. Se a remoção
-falhar, o prumo avisa no terminal com o caminho. Com `PRUMO_GIT_TOKEN`, o token vai para o git como
+falhar, o depsnitch avisa no terminal com o caminho. Com `DEPSNITCH_GIT_TOKEN`, o token vai para o git como
 cabeçalho, por variável de ambiente: não entra na URL, não é gravado no `.git/config` e o Gerenciador de
 Credenciais do Windows não é consultado. O build e os testes do repositório analisado recebem só uma
 lista fixa de variáveis de ambiente, sem o token (detalhes na seção 9 de `docs/referencia.md`).
@@ -89,22 +89,22 @@ serve para comparar nada.
 
 ```bash
 # lista o que o perfil vai rodar, sem executar
-python -m prumo plano --perfil loja
+python -m depsnitch plano --perfil loja
 
-# de dentro do repositório do produto, que tem um .prumo.yml na raiz
-python -m prumo executar
+# de dentro do repositório do produto, que tem um .depsnitch.yml na raiz
+python -m depsnitch executar
 
-# forma antiga, com o perfil guardado no repositório do prumo: roda tudo
-python -m prumo executar --perfil loja
+# forma antiga, com o perfil guardado no repositório do depsnitch: roda tudo
+python -m depsnitch executar --perfil loja
 
 # só uma categoria, para iterar rápido
-python -m prumo executar --perfil loja --so segredos
+python -m depsnitch executar --perfil loja --so segredos
 
 # verificação de um MR: a branch do MR, pelo perfil do produto (modo portão)
-python -m prumo executar --perfil loja --ref 1234-correcao-login
+python -m depsnitch executar --perfil loja --ref 1234-correcao-login
 
 # instala o gancho de pre-push num repositorio alvo
-python -m prumo gancho --instalar "E:/caminho/do/repo"
+python -m depsnitch gancho --instalar "E:/caminho/do/repo"
 ```
 
 O relatório sai em `relatorios/<perfil>-<data>.html`, autocontido. É um **painel** (ADR-0014):
@@ -118,7 +118,7 @@ Nada é carregado de fora: os gráficos são HTML e CSS, e há um único script 
 pré-visualização do Teams ou do e-mail (sem script) a página aparece empilhada, sem abas nem busca:
 baixe o arquivo e abra no navegador.
 
-⚠️ `--ref` aceita **branch ou tag**, não hash de commit (`git clone --branch` recusa; o prumo sai com 3).
+⚠️ `--ref` aceita **branch ou tag**, não hash de commit (`git clone --branch` recusa; o depsnitch sai com 3).
 O hash que vale é o que aparece no topo do relatório: confira com o último commit do MR.
 
 ---
@@ -148,7 +148,7 @@ politica:
 | 0 | aprovado e completo | PODE MERGEAR |
 | 1 | gate reprovado | NAO MERGEAR: reprovado |
 | 2 | gates aprovados, alguma etapa de aviso não terminou | PODE MERGEAR; ver os avisos que nao rodaram |
-| 3 | erro do prumo: perfil inválido, clone que falhou, erro interno | — |
+| 3 | erro do depsnitch: perfil inválido, clone que falhou, erro interno | — |
 | 4 | gate não executado | NAO MERGEAR: verificacao incompleta |
 
 Precedência: 3 > 1 > 4 > 2 > 0. Sem `politica`, só 0, 2 e 3. Script que não conhece um código deve
@@ -160,7 +160,7 @@ Segredo antigo achado na primeira verificação entra numa **baseline com prazo*
 da raiz do repositório, commitado por MR:
 
 ```
-# prumo:baseline card=AB#1234 valido-ate=2026-12-31
+# depsnitch:baseline card=AB#1234 valido-ate=2026-12-31
 <fingerprint do gitleaks>
 <fingerprint do gitleaks>
 ```
@@ -170,7 +170,7 @@ da raiz do repositório, commitado por MR:
 - Depois de rotacionado, o fingerprint sai do bloco e fica com o comentário **na linha de cima**:
   `# AB#1234 rotacionado em 2026-11-20`.
 - ⚠️ **Comentário na mesma linha do fingerprint não funciona:** o gitleaks não suprime e não avisa
-  (medido no 8.21.2; o prumo usa o 8.30.1 desde 01/12/2026 e a medida não foi refeita). O prumo lista essa linha como aviso no topo do G2.
+  (medido no 8.21.2; o depsnitch usa o 8.30.1 desde 01/12/2026 e a medida não foi refeita). O depsnitch lista essa linha como aviso no topo do G2.
 - O topo do G2 lista as linhas do `.gitleaksignore` **alteradas nesta branch** em relação à principal:
   o mesmo MR pode trazer o segredo e a linha que o ignora. Quem confere é o revisor.
 
@@ -194,7 +194,7 @@ da raiz do repositório, commitado por MR:
 **Nativo para build e teste** — o SDK já está aí e container montando volume do Windows é lento.
 
 **DAST fica fora de propósito.** O alvo dele é a aplicação rodando, não o repositório, e misturar os
-dois faz o prumo depender de ambiente de pé. ZAP separado, contra a URL do deploy.
+dois faz o depsnitch depender de ambiente de pé. ZAP separado, contra a URL do deploy.
 
 ---
 
@@ -224,7 +224,7 @@ Testes e SAST no hook seriam desligados na primeira semana.
 ## Perfis
 
 Um arquivo por projeto alvo, em `perfis/`. Ele diz o que clonar, o que analisar e o que ignorar.
-O prumo não sabe nada sobre nenhum projeto específico: tudo vem do perfil.
+O depsnitch não sabe nada sobre nenhum projeto específico: tudo vem do perfil.
 
 Modelos: `perfis/_modelo-dotnet.yml` (produto .NET) e `perfis/_modelo-react.yml` (front React). O
 cabeçalho de cada um diz o que ele **não** cobre. Back e front em repositórios separados são dois
@@ -251,7 +251,7 @@ Então: **semgrep só no front** (onde funciona — foi lá que achou um XSS rea
 **Remedido em 13/11/2026 (ADR-0015).** Alvo: um produto .NET 10 com 201 arquivos `.cs`. O semgrep 1.97.0
 e o 1.184.0 deram o mesmo resultado: 41 arquivos lidos só em parte (`PartialParsing`), quase todos
 controllers e repositórios. O leitor novo de C# do semgrep é da versão paga ("Pro only") e vai só até o
-C# 13; o .NET 10 usa o C# 14. Desde então o prumo **recusa** C# no semgrep: regra de C# no perfil, ou
+C# 13; o .NET 10 usa o C# 14. Desde então o depsnitch **recusa** C# no semgrep: regra de C# no perfil, ou
 arquivo `.cs` lido em parte, fazem a etapa sair `falhou`. E o Roslyn passou a provar que leu: build
 com código diferente de 0, ou sem nenhum projeto compilado, também sai `falhou`, em vez de "0 achados".
 E o relatório mostra quantos arquivos cada um leu e quantos falharam no parsing, porque sem isso

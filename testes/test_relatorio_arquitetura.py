@@ -5,9 +5,9 @@ import json
 import re
 from pathlib import Path
 
-from prumo import relatorio as R
-from prumo import relatorio_arquitetura as RA
-from prumo.arquitetura import analise, grafo
+from depsnitch import relatorio as R
+from depsnitch import relatorio_arquitetura as RA
+from depsnitch.arquitetura import analise, grafo
 
 ESTRUTURA = json.loads((Path(__file__).parent / "fixtures" / "arq" / "estrutura.json").read_text(encoding="utf-8"))
 DOC = analise.analisar(ESTRUTURA)
@@ -208,8 +208,8 @@ def test_a_aba_nao_carrega_nada_de_fora_e_escapa_os_nomes():
 def test_relatorio_inteiro_so_inclui_os_desenhos_quando_ha_arquitetura(tmp_path):
     sem = R.gerar("fx", "main", "0" * 40, [], tmp_path / "sem.html", 1.0).read_text(encoding="utf-8")
     assert "arq-dsm" not in sem and "arq-grafo" not in sem
-    from prumo import etapa_estrutura as E
-    from prumo.nucleo import Estado, Resultado
+    from depsnitch import etapa_estrutura as E
+    from depsnitch.nucleo import Estado, Resultado
     r = Resultado(E.NOME, E.CATEGORIA, Estado.OK, 1.0, "ok", E.achados_da_analise(DOC))
     com = R.gerar("fx", "main", "0" * 40, [r], tmp_path / "com.html", 1.0, arquitetura=DOC).read_text(encoding="utf-8")
     assert "Matriz de dependência entre namespaces" in com and com.count("<script>") == 1
@@ -281,7 +281,7 @@ def test_o_relatorio_diz_o_limiar_que_a_corrida_usou():
     assert "complexidade de fonte acima de 10" in trocado and "mais de 30 linhas lógicas" in trocado
     assert "complexidade no binário acima de 20" in trocado           # o que nao foi trocado segue o de partida
     assert "acima de 10,5" in RA.metodos_que_merecem_olhar([metodo], limiares={"complexidadeDeFonte": 10.5})
-    assert "declarou no <code>.prumo.yml</code>" in trocado and "os do NDepend são 15, 20, 20 e 5" in trocado
+    assert "declarou no <code>.depsnitch.yml</code>" in trocado and "os do NDepend são 15, 20, 20 e 5" in trocado
 
 
 def test_documento_gravado_antes_dos_limiares_ainda_vira_relatorio():
@@ -329,7 +329,7 @@ def test_tipos_acima_do_limiar_diz_o_limiar_que_a_corrida_usou():
     html = RA.tipos_acima_do_limiar([_tipo_acima("Dominio.Tudo", ["dependenciasDoTipo"], ce=40)],
                                     limiares={"dependenciasDoTipo": 30, "profundidadeDeHeranca": 4})
     assert "4 ou mais classes base, mais de 30 dependências" in html
-    assert "declarou no <code>.prumo.yml</code>; os do NDepend são 6, 50, 0,8 e 1, na mesma ordem." in html
+    assert "declarou no <code>.depsnitch.yml</code>; os do NDepend são 6, 50, 0,8 e 1, na mesma ordem." in html
     assert "Acima de 30 no total é dependência demais." in RA.tipos_que_merecem_olhar(
         [_tipo_de_lista("Dominio.Pedido", 7)], limiar_de_dependencias=30)
 
@@ -438,7 +438,7 @@ def test_regra_so_com_ligacoes_em_excecao_sai_cumprida_dizendo_quantas():
 
 def test_excecao_sem_uso_e_marcada_para_sair_do_arquivo():
     html = RA.regras_de_camada_html({"regrasDeCamada": [_regra(0, [{"tipo": "Api.Antigo", "motivo": "legado", "ligacoes": 0}])]})
-    assert "<span class='arq-selo arq-aviso'>sem uso</span>" in html and "pode sair do <code>.prumo.yml</code>" in html
+    assert "<span class='arq-selo arq-aviso'>sem uso</span>" in html and "pode sair do <code>.depsnitch.yml</code>" in html
 
 
 def test_documento_gravado_antes_das_excecoes_ainda_mostra_as_regras():
@@ -450,7 +450,7 @@ def test_documento_gravado_antes_das_excecoes_ainda_mostra_as_regras():
 # ------------------------------------------------------------------ leitura da aba (AB#10918, ADR-0029)
 import pytest   # noqa: E402
 
-from prumo.arquitetura import comparacao as _CP   # noqa: E402
+from depsnitch.arquitetura import comparacao as _CP   # noqa: E402
 
 
 def _comparado(agora, antes):
@@ -539,7 +539,7 @@ def test_nome_curto_para_lista_estreita(nome, curto):
 
 
 def test_a_nota_tem_cor_e_rotulo():
-    from prumo.arquitetura import divida as _D
+    from depsnitch.arquitetura import divida as _D
     base = {"metodos": [], "tipos": [{"nome": "Loja.X", "gerado": False, "pontosDeSequencia": 1000, "acima": []}]}
     limpo = RA.divida_html(_D.calcular(dict(base)))
     assert "arq-heroi arq-n-ok'><b>A</b><span>nota, de A a E</span>" in limpo

@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import pytest
 
-from prumo import relatorio as R
-from prumo import relatorio_painel as P
-from prumo.nucleo import Achado, Estado, Resultado, Severidade
+from depsnitch import relatorio as R
+from depsnitch import relatorio_painel as P
+from depsnitch.nucleo import Achado, Estado, Resultado, Severidade
 
 S = Severidade
 
@@ -87,7 +87,7 @@ def test_testes_build_quebrado_e_E_mesmo_sem_resumo_e_sem_a_etapa_nao_ha_nota():
 
 
 # ------------------------------------------------------------------ Arquitetura
-ETAPA_ARQ = _r("prumo-estrutura", "arquitetura")
+ETAPA_ARQ = _r("depsnitch-estrutura", "arquitetura")
 
 
 def _doc(nota: str, **comparacao) -> dict:
@@ -117,7 +117,7 @@ def test_arquitetura_sem_o_documento_ou_sem_a_etapa_fica_sem_nota():
 
 # ------------------------------------------------------------------ o painel
 def test_higiene_ainda_nao_tem_nota_e_o_painel_diz_por_que():
-    assert _nota([CODIGO_LIMPO], "Higiene do repositório") == (None, "o prumo ainda não verifica este assunto")
+    assert _nota([CODIGO_LIMPO], "Higiene do repositório") == (None, "o depsnitch ainda não verifica este assunto")
 
 
 def test_a_secao_mostra_a_letra_o_motivo_o_caminho_para_a_aba_e_a_regua():
@@ -147,7 +147,7 @@ def test_no_relatorio_o_painel_abre_a_visao_geral_e_so_ela(tmp_path):
 
 # ------------------------------------------------------------------ a nota no envelope (AB#10952, ADR-0053)
 def _envelope_com_notas(resultados, arquitetura=None, testes=None) -> dict:
-    from prumo import envelope as E
+    from depsnitch import envelope as E
     from testes.test_envelope import VEREDITO, _corrida
     etapa = {"segredos": "segredos", "sast": "sast-dotnet", "dependencias": "dependencias", "testes": "testes", "arquitetura": "estrutura"}
     return E.montar(_corrida(), [(etapa[r.categoria], r) for r in resultados], VEREDITO, [],
@@ -155,7 +155,7 @@ def _envelope_com_notas(resultados, arquitetura=None, testes=None) -> dict:
 
 
 def test_o_envelope_leva_a_nota_de_cada_assunto_e_passa_no_schema():
-    from prumo import envelope as E
+    from depsnitch import envelope as E
     rs = [_r("gitleaks", "segredos", [_a("gitleaks", "segredos", S.CRITICA)]), CODIGO_LIMPO, _r("osv-scanner", "dependencias"),
           _r("dotnet-test", "testes"), ETAPA_ARQ]
     env = _envelope_com_notas(rs, _doc("B", ligacoesNovas=1), _resumo(100, pulados=2))
@@ -168,14 +168,14 @@ def test_o_envelope_leva_a_nota_de_cada_assunto_e_passa_no_schema():
 
 
 def test_sem_notas_o_campo_nao_sai_e_o_envelope_continua_valido():
-    from prumo import envelope as E
+    from depsnitch import envelope as E
     from testes.test_envelope import VEREDITO, _corrida
     env = E.montar(_corrida(), [("segredos", SEGREDOS_LIMPO)], VEREDITO, [])
     assert "notas" not in env and E.validar(env) == []
 
 
 def test_nota_fora_da_regua_e_recusada_pelo_schema():
-    from prumo import envelope as E
+    from depsnitch import envelope as E
     env = _envelope_com_notas([SEGREDOS_LIMPO])
     env["notas"][0]["nota"] = "F"
     assert E.validar(env) != []
@@ -185,7 +185,7 @@ def test_nota_fora_da_regua_e_recusada_pelo_schema():
 
 
 def test_o_relatorio_mostra_a_nota_que_esta_no_envelope_sem_refazer_a_conta(tmp_path):
-    from prumo import relatorio_do_envelope as RE
+    from depsnitch import relatorio_do_envelope as RE
     rs = [SEGREDOS_LIMPO, CODIGO_LIMPO, _r("osv-scanner", "dependencias")]
     env = _envelope_com_notas(rs)
     env["notas"][1].update(nota="D", motivo="motivo que só o envelope tem")       # se a tela refizesse a conta, daria A
@@ -194,7 +194,7 @@ def test_o_relatorio_mostra_a_nota_que_esta_no_envelope_sem_refazer_a_conta(tmp_
 
 
 def test_envelope_sem_o_campo_o_relatorio_calcula_e_o_cartao_so_aponta_para_aba_que_existe(tmp_path):
-    from prumo import relatorio_do_envelope as RE
+    from depsnitch import relatorio_do_envelope as RE
     rs = [CODIGO_LIMPO, _r("osv-scanner", "dependencias")]
     env = _envelope_com_notas(rs)
     com = RE.gerar(env, tmp_path / "com.html").read_text(encoding="utf-8")
@@ -206,7 +206,7 @@ def test_envelope_sem_o_campo_o_relatorio_calcula_e_o_cartao_so_aponta_para_aba_
 
 
 def test_o_motivo_passa_pelo_limpador_do_envelope():
-    from prumo import envelope as E
+    from depsnitch import envelope as E
     from testes.test_envelope import VEREDITO, _corrida
     c = _corrida()
     notas = [{"assunto": "seguranca", "nome": "Segurança", "nota": None, "motivo": f"falhou em {c.clone}/src/A.cs"}]
@@ -225,7 +225,7 @@ def _com_historico(*pontos, atual: str = "c" * 40) -> dict:
 
 
 def test_o_ponto_do_historico_leva_a_nota_de_cada_assunto_e_o_arquivo_continua_no_formato_1():
-    from prumo import historico as H
+    from depsnitch import historico as H
     notas = P.para_o_envelope(P.notas([SEGREDOS_LIMPO, CODIGO_LIMPO, _r("osv-scanner", "dependencias", [_a("osv-scanner", "dependencias", S.ALTA)])]))
     base = {"commit": "a" * 40, "data": "2026-12-01T10:00:00-03:00", "nota": "B", "razao": 0.07}
     novo = H.com_assuntos(base, notas)
@@ -243,7 +243,7 @@ def json_formato(texto: str) -> str:
 
 
 def test_historico_antigo_sem_as_notas_continua_valido_e_nota_que_nao_e_nota_e_recusada():
-    from prumo import historico as H
+    from depsnitch import historico as H
     antigo = H.registrar(None, {"commit": "a" * 40, "data": "2026-11-20T10:00:00-03:00", "nota": "B"})
     assert H.ler(antigo)[1] == ""
     import json
@@ -285,18 +285,18 @@ def test_o_painel_mostra_a_linha_de_comparacao_e_sem_historico_diz_como_ter():
     assert "<span class='pn-tend pn-caiu'>↓ piorou: era B em 28/11/2026</span>" in com
     assert "<span class='pn-tend'>= igual ao ponto de 28/11/2026</span>" in com and "usa o ponto mais recente" in com
     sem = P.secao(rs, _com_historico())
-    assert "pn-tend" not in sem and "prumo --historico" in sem
+    assert "pn-tend" not in sem and "depsnitch --historico" in sem
 
 
 def test_registrar_no_historico_grava_o_ponto_com_as_notas(tmp_path):
     import json
-    from prumo.__main__ import registrar_no_historico
+    from depsnitch.__main__ import registrar_no_historico
     arquitetura = {"tendencia": {"atual": {"commit": "a" * 40, "data": "2026-12-01T10:00:00-03:00", "nota": "B"}}}
     notas = [{"assunto": "seguranca", "nome": "Segurança", "nota": "E", "motivo": "2 segredos fora da lista de aceitos"}]
     gravou, _ = registrar_no_historico(tmp_path, arquitetura, notas)
-    ponto = json.loads((tmp_path / "prumo-historico.json").read_text(encoding="utf-8"))["pontos"][0]
+    ponto = json.loads((tmp_path / "depsnitch-historico.json").read_text(encoding="utf-8"))["pontos"][0]
     assert gravou and ponto["assuntos"] == {"seguranca": {"nota": "E", "motivo": "2 segredos fora da lista de aceitos"}}
     assert "assuntos" not in arquitetura["tendencia"]["atual"]                               # o documento da corrida nao muda
     gravou, _ = registrar_no_historico(tmp_path, arquitetura)                                # sem notas: o ponto como sempre foi
-    assert gravou and "assuntos" not in json.loads((tmp_path / "prumo-historico.json").read_text(encoding="utf-8"))["pontos"][0]
+    assert gravou and "assuntos" not in json.loads((tmp_path / "depsnitch-historico.json").read_text(encoding="utf-8"))["pontos"][0]
 

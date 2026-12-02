@@ -1,4 +1,4 @@
-"""`.prumo.yml` no repositorio do produto (V1 #1): leitura, validacao e a copia do commit analisado."""
+"""`.depsnitch.yml` no repositorio do produto (V1 #1): leitura, validacao e a copia do commit analisado."""
 from __future__ import annotations
 
 import subprocess
@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from prumo import configuracao as C
-from prumo import ferramentas as F
-from prumo import nucleo as N
-from prumo.nucleo import Saida
+from depsnitch import configuracao as C
+from depsnitch import ferramentas as F
+from depsnitch import nucleo as N
+from depsnitch.nucleo import Saida
 
 ETAPAS = frozenset({"segredos", "testes", "sbom", "estrutura"})
 MINIMO = "dotnet:\n  solution: Produto.sln\n"
@@ -18,7 +18,7 @@ MINIMO = "dotnet:\n  solution: Produto.sln\n"
 def test_minimo_recebe_as_etapas_padrao_e_fica_em_modo_relatorio():
     perfil = C.ler(MINIMO, frozenset(C.ETAPAS_PADRAO))
     assert perfil["etapas"] == list(C.ETAPAS_PADRAO)
-    assert perfil["dotnet"] == {"solution": "Produto.sln"}          # sem test_projects: o prumo acha sozinho
+    assert perfil["dotnet"] == {"solution": "Produto.sln"}          # sem test_projects: o depsnitch acha sozinho
     assert "politica" not in perfil                                  # sem politica, nenhum gate barra
 
 
@@ -33,7 +33,7 @@ def test_etapas_e_politica_do_arquivo_valem():
 
 
 @pytest.mark.parametrize("texto, trecho", [
-    (None, "nao tem .prumo.yml na raiz"),
+    (None, "nao tem .depsnitch.yml na raiz"),
     ("", "esta vazio"),
     ("- so\n- uma lista\n", "nao e um mapa"),
     ("dotnet: [", "nao e YAML valido"),
@@ -98,7 +98,7 @@ def repo(tmp_path):
     raiz = tmp_path / "meu produto"                      # espaco no nome, de proposito
     raiz.mkdir()
     _git(raiz, "init", "-q", "-b", "main")
-    (raiz / ".prumo.yml").write_text(MINIMO, encoding="utf-8")
+    (raiz / ".depsnitch.yml").write_text(MINIMO, encoding="utf-8")
     (raiz / "a.txt").write_text("commitado\n", encoding="utf-8")
     _git(raiz, "add", "-A")
     _git(raiz, "commit", "-q", "-m", "c1")
@@ -126,7 +126,7 @@ def test_a_copia_tem_so_o_que_esta_commitado_e_nao_mexe_na_origem(repo, tmp_path
     (repo / "novo.txt").write_text("x\n", encoding="utf-8")
     alvo = N.clonar_commit(repo, commit, tmp_path / "copia")
     assert (alvo / "a.txt").read_text(encoding="utf-8") == "commitado\n"
-    assert not (alvo / "novo.txt").exists() and (alvo / ".prumo.yml").exists()
+    assert not (alvo / "novo.txt").exists() and (alvo / ".depsnitch.yml").exists()
     assert _git(alvo, "rev-parse", "HEAD") == commit
     assert (repo / "a.txt").read_text(encoding="utf-8") == "mexido e nao commitado\n"   # a origem fica como estava
 
@@ -159,7 +159,7 @@ def test_limiar_declarado_troca_so_o_dele():
 
 def test_as_nove_chaves_do_arquivo_tem_limiar_de_partida_e_vice_versa():
     """Chave aceita sem limiar por tras seria promessa falsa; limiar sem chave nao poderia ser trocado."""
-    from prumo.arquitetura import metricas
+    from depsnitch.arquitetura import metricas
     assert sorted(C.LIMIARES_DE_ARQUITETURA.values()) == sorted(metricas.LIMIARES_PADRAO)
     assert len(C.LIMIARES_DE_ARQUITETURA) == 9
 
@@ -330,7 +330,7 @@ def test_numero_da_divida_declarado_troca_so_o_dele():
 
 
 def test_as_chaves_da_divida_no_arquivo_tem_numero_de_partida_e_vice_versa():
-    from prumo.arquitetura import divida
+    from depsnitch.arquitetura import divida
     assert sorted(C.NUMEROS_DA_DIVIDA.values()) == sorted(divida.CONSTANTES_PADRAO)
 
 
@@ -355,7 +355,7 @@ CONHECIDAS_TODAS = frozenset(C.ETAPAS_PADRAO) | {"sast"}
 
 
 @pytest.mark.parametrize("yml", ["etapas: [segredos]\n", "etapas: [segredos, dependencias]\n", "etapas: [segredos, sast]\nsast:\n  caminho: web\n"])
-def test_prumo_yml_sem_etapa_de_dotnet_nao_precisa_de_solution(yml):
+def test_depsnitch_yml_sem_etapa_de_dotnet_nao_precisa_de_solution(yml):
     """O da raiz de um monorepo: so segredos. Nao ha solution para declarar."""
     perfil = C.ler(yml, CONHECIDAS_TODAS)
     assert "dotnet" not in perfil and perfil["etapas"][0] == "segredos"

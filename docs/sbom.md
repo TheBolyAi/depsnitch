@@ -34,17 +34,17 @@ Sem JavaScript, a tabela aparece inteira, sem a busca e sem os botões.
 
 ## Três coisas para não ler errado
 
-1. **A licença é a que o pacote declara.** O prumo não lê o texto da licença e não julga se ela serve ao seu caso. Dúvida sobre licença volta para a Arquitetura, que encaminha a quem decide.
+1. **A licença é a que o pacote declara.** O depsnitch não lê o texto da licença e não julga se ela serve ao seu caso. Dúvida sobre licença volta para a Arquitetura, que encaminha a quem decide.
 2. **O inventário é do .NET.** Pacote do front-end (npm) não entra neste SBOM; as vulnerabilidades dele continuam na aba Dependências.
 3. **É uma foto do build desta corrida.** Mudou um `.csproj`, o inventário muda na próxima.
 
 ## Quando o cartão não aparece
 
 - A corrida não rodou a etapa `sbom`, ou ela falhou antes de gravar o arquivo.
-- O relatório foi refeito (`prumo relatorio <pasta>`) de uma pasta sem o `sbom-dotnet.json`, ou com ele ilegível.
+- O relatório foi refeito (`depsnitch relatorio <pasta>`) de uma pasta sem o `sbom-dotnet.json`, ou com ele ilegível.
 
 Nos dois casos a aba sai só com a lista de achados, como antes.
 
-## Para quem mantém o prumo
+## Para quem mantém o depsnitch
 
-`prumo/relatorio_sbom.py`: `resumo_do_sbom` (do CycloneDX para o resumo) e `secao` (a tela). Testes em `testes/test_relatorio_sbom.py`. Decisão: ADR-0048.
+`depsnitch/relatorio_sbom.py`: `resumo_do_sbom` (do CycloneDX para o resumo) e `secao` (a tela). Testes em `testes/test_relatorio_sbom.py`. Decisão: ADR-0048.

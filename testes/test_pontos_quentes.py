@@ -4,9 +4,9 @@ from __future__ import annotations
 import os
 import subprocess
 
-from prumo import etapa_estrutura as EE
-from prumo import relatorio_arquitetura as RA
-from prumo.arquitetura import mudancas as M
+from depsnitch import etapa_estrutura as EE
+from depsnitch import relatorio_arquitetura as RA
+from depsnitch.arquitetura import mudancas as M
 
 LOG = "\n".join([
     "@@" + "a" * 40, "", "10\t2\tsrc/Loja/Pedido.cs", "1\t1\tsrc/Loja/Cliente.cs", "-\t-\tdocs/logo.png",

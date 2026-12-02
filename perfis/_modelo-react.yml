@@ -2,7 +2,7 @@
 # Copie para perfis/<produto>-front.yml e troque os <...>. Decisao: ADR-0013 (prumo-notas-ci-local/03-adr).
 #
 # O QUE ESTE MODELO NAO COBRE (leia antes de confiar no relatorio):
-# - Testes do front: o prumo nao tem etapa npm. O G1 e "nao se aplica" so se o clone nao tiver .sln/.csproj.
+# - Testes do front: o depsnitch nao tem etapa npm. O G1 e "nao se aplica" so se o clone nao tiver .sln/.csproj.
 # - SBOM npm: a etapa nao existe (ALV-001, Onda 4).
 # - semgrep sem rede baixa 0 regras e diz "executou, 0 arquivos lidos" (F4c, fora do escopo dos gates).
 # - semgrep com p/typescript + p/react nao pega `eval` (limite da ferramenta, golden fx-main).
@@ -23,7 +23,7 @@ sast:
     - p/typescript
     - p/react
 
-# Lido a partir da Fase 4 (ADR-0013). Antes disso o prumo ignora este bloco.
+# Lido a partir da Fase 4 (ADR-0013). Antes disso o depsnitch ignora este bloco.
 politica:
   modo: portao
   regras: [G1, G2]

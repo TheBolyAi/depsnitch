@@ -1,6 +1,6 @@
-# A arquitetura do prumo, do contexto ao código
+# A arquitetura do depsnitch, do contexto ao código
 
-**Para que serve.** Entender como o prumo é feito por dentro, em quatro níveis de zoom (o modelo C4): quem usa e o que está em volta (C1), as partes que o compõem (C2), o que há dentro de cada parte (C3) e os tipos do código que atravessam tudo (C4). Um mapa da rede e dois fluxos mostram o caminho de uma corrida.
+**Para que serve.** Entender como o depsnitch é feito por dentro, em quatro níveis de zoom (o modelo C4): quem usa e o que está em volta (C1), as partes que o compõem (C2), o que há dentro de cada parte (C3) e os tipos do código que atravessam tudo (C4). Um mapa da rede e dois fluxos mostram o caminho de uma corrida.
 
 **De onde vem.** De três arquivos de texto nesta pasta, escritos em [LikeC4](https://likec4.dev). As imagens e a página navegável são geradas deles. O modelo é a fonte; a imagem é só uma foto.
 
@@ -18,8 +18,8 @@ O desenho segue a lógica de um mapa de metrô. Dá para seguir uma cor de ponta
 
 | linha | cor | quer dizer |
 |---|---|---|
-| comando | verde | quem aciona quem, dentro do prumo |
-| ferramenta de fora | índigo | o prumo chama um programa de terceiros (git, SDK do .NET, ferramenta em contêiner) |
+| comando | verde | quem aciona quem, dentro do depsnitch |
+| ferramenta de fora | índigo | o depsnitch chama um programa de terceiros (git, SDK do .NET, ferramenta em contêiner) |
 | gravação | laranja, com losango na ponta | o que vira arquivo |
 | leitura | azul, tracejada | quem lê o quê |
 | decisão | vermelha | os gates decidindo o veredito |
@@ -32,10 +32,10 @@ Quando duas caixas têm ligações de linhas diferentes entre si, a vista mostra
 
 | caixa | cor | o que é |
 |---|---|---|
-| estação | verde | uma parte do prumo (contêiner) |
+| estação | verde | uma parte do depsnitch (contêiner) |
 | parada | verde, menor | um componente dentro de uma parte |
 | **baldeação** | **azul-noite, maior** | onde três ou mais linhas se cruzam. São seis: `executar`, a etapa de estrutura, `montar` (o envelope), o leitor do envelope, o núcleo e a pasta da corrida |
-| estação de fora | cinza | o que o prumo só usa: repositório, SDK do .NET, motor de contêiner, base de avisos |
+| estação de fora | cinza | o que o depsnitch só usa: repositório, SDK do .NET, motor de contêiner, base de avisos |
 | arquivo | azul, com a base ondulada | o que a corrida grava |
 | pátio | azul, cilindro | onde as coisas ficam guardadas |
 | gente | roxo | quem usa |
@@ -78,26 +78,26 @@ O dev aciona o `executar`, que é a baldeação central. Dele sai a linha verde 
 
 ## C1 · Contexto
 
-**Pergunta:** quem usa o prumo, e de que ele depende?
+**Pergunta:** quem usa o depsnitch, e de que ele depende?
 
 ![C1](img/index.png)
 
 ## C2 · Contêineres
 
-**Pergunta:** de que partes o prumo é feito, e como elas se falam?
+**Pergunta:** de que partes o depsnitch é feito, e como elas se falam?
 
 ![C2 estações](img/conteineres.png)
 
 | parte | papel | onde está |
 |---|---|---|
-| Linha de comando | comanda a corrida | `prumo/__main__.py` |
-| Núcleo | os tipos comuns e o jeito único de chamar programa de fora | `prumo/nucleo.py` |
-| Etapas de análise | uma função por verificação | `prumo/ferramentas.py` |
-| Extrator de estrutura | lê os binários e grava fatos (C#) | `estrutura/Prumo.Estrutura` |
-| Análise de arquitetura | calcula métricas, ciclos, dívida e o que a branch mudou | `prumo/arquitetura/` |
-| Gates e veredito | decide se aprova | `prumo/gates.py` |
-| Envelope da corrida | grava o JSON da corrida, limpo e validado | `prumo/envelope.py` |
-| Relatório | desenha o HTML só com os arquivos da corrida | `prumo/relatorio*.py` |
+| Linha de comando | comanda a corrida | `depsnitch/__main__.py` |
+| Núcleo | os tipos comuns e o jeito único de chamar programa de fora | `depsnitch/nucleo.py` |
+| Etapas de análise | uma função por verificação | `depsnitch/ferramentas.py` |
+| Extrator de estrutura | lê os binários e grava fatos (C#) | `estrutura/Depsnitch.Estrutura` |
+| Análise de arquitetura | calcula métricas, ciclos, dívida e o que a branch mudou | `depsnitch/arquitetura/` |
+| Gates e veredito | decide se aprova | `depsnitch/gates.py` |
+| Envelope da corrida | grava o JSON da corrida, limpo e validado | `depsnitch/envelope.py` |
+| Relatório | desenha o HTML só com os arquivos da corrida | `depsnitch/relatorio*.py` |
 
 Três regras que o desenho mostra:
 
@@ -169,7 +169,7 @@ Todo texto passa pelo limpador (sem autor, sem nome de máquina, sem caminho loc
 
 ## C4 · Código
 
-O C4 não desenha o código inteiro: desenha os tipos que atravessam o prumo, que são os que valem a pena conhecer antes de mexer.
+O C4 não desenha o código inteiro: desenha os tipos que atravessam o depsnitch, que são os que valem a pena conhecer antes de mexer.
 
 ### Os tipos do núcleo
 
@@ -195,7 +195,7 @@ Toda etapa devolve um `Resultado`. Todo `Resultado` tem um `Estado`, os `Achado`
 
 ![Fluxo do relatório refeito](img/relatorioRefeito.png)
 
-O `prumo relatorio <pasta>` não roda etapa nenhuma: confere o envelope e redesenha.
+O `depsnitch relatorio <pasta>` não roda etapa nenhuma: confere o envelope e redesenha.
 
 ## Como manter
 

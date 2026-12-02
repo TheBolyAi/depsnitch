@@ -4,7 +4,7 @@ Definido em 24/11/2026.
 
 ## Em uma frase
 
-O prumo é **uma imagem de contêiner**. Quem a chama muda (o dev ou o GitLab); o que roda dentro é sempre igual.
+O depsnitch é **uma imagem de contêiner**. Quem a chama muda (o dev ou o GitLab); o que roda dentro é sempre igual.
 
 ## As peças
 
@@ -15,7 +15,7 @@ flowchart LR
         ci[GitLab Runner<br>no Kubernetes]
     end
 
-    subgraph img[Imagem do prumo]
+    subgraph img[Imagem do depsnitch]
         orq[Orquestrador<br>Python]
         fer[Ferramentas<br>SDK .NET, gitleaks, osv-scanner,<br>CycloneDX, extrator de estrutura]
         orq --> fer
@@ -24,7 +24,7 @@ flowchart LR
     dev --> img
     ci --> img
     codigo[(Código<br>somente leitura)] --> img
-    bases[(Volume prumo-bases<br>base de vulnerabilidades)] --> img
+    bases[(Volume depsnitch-bases<br>base de vulnerabilidades)] --> img
     img --> saida[(Pasta da corrida<br>relatório e arquivos)]
 ```
 
@@ -34,7 +34,7 @@ flowchart LR
 | **GitLab Runner** | recebe o job do GitLab e sobe um pod com a imagem | Kubernetes |
 | **Orquestrador** | roda as etapas, confere a prova de leitura, calcula os gates e monta o relatório | imagem |
 | **Ferramentas** | fazem a análise. Todas dentro da imagem, com versão fixa | imagem |
-| **Volume `prumo-bases`** | base de vulnerabilidades, atualizada 1 vez por dia | fora da imagem |
+| **Volume `depsnitch-bases`** | base de vulnerabilidades, atualizada 1 vez por dia | fora da imagem |
 | **Pasta da corrida** | tudo o que a corrida produziu | fora da imagem |
 
 ## O caminho de uma corrida
@@ -64,7 +64,7 @@ flowchart LR
 
 ## Onde fica a configuração do produto
 
-Decisão de 24/11: num arquivo `.prumo.yml` na raiz do **repositório do produto**. O dev e o job do Kubernetes leem o mesmo arquivo, e mudar a configuração passa por merge request do produto.
+Decisão de 24/11: num arquivo `.depsnitch.yml` na raiz do **repositório do produto**. O dev e o job do Kubernetes leem o mesmo arquivo, e mudar a configuração passa por merge request do produto.
 
 ## Em aberto
 

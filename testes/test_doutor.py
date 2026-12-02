@@ -1,4 +1,4 @@
-"""`prumo doutor`: confere se a maquina esta pronta, e diz o que falta (AB#10925, ADR-0036)."""
+"""`depsnitch doutor`: confere se a maquina esta pronta, e diz o que falta (AB#10925, ADR-0036)."""
 from __future__ import annotations
 
 import subprocess
@@ -7,13 +7,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from prumo import doutor as D
-from prumo import ferramentas as F
+from depsnitch import doutor as D
+from depsnitch import ferramentas as F
 
 
 @pytest.fixture(autouse=True)
 def sem_base_local(tmp_path, monkeypatch):
-    monkeypatch.setenv("PRUMO_BASES", str(tmp_path / "bases-vazias"))
+    monkeypatch.setenv("DEPSNITCH_BASES", str(tmp_path / "bases-vazias"))
 
 
 def saida(out="", codigo=0):
@@ -63,7 +63,7 @@ def test_python_abaixo_do_testado_e_aviso_e_abaixo_do_minimo_e_falta():
 
 def test_dependencia_do_python_que_falta_diz_qual_e_como_instalar():
     item = D.python((3, 13, 1), lambda m: m != "jsonschema")[1]
-    assert (item.estado, item.detalhe, item.resolver) == ("falta", "não instalado: jsonschema", "na pasta do prumo: pip install -r requirements.txt")
+    assert (item.estado, item.detalhe, item.resolver) == ("falta", "não instalado: jsonschema", "na pasta do depsnitch: pip install -r requirements.txt")
 
 
 # ------------------------------------------------------------------ git, dotnet e as ferramentas dele
@@ -109,7 +109,7 @@ def test_sem_a_ferramenta_do_sbom_falta_e_diz_o_comando(monkeypatch):
 
 
 def test_extrator_ja_compilado_esta_pronto(tmp_path):
-    dll = tmp_path / "prumo-estrutura.dll"
+    dll = tmp_path / "depsnitch-estrutura.dll"
     dll.write_bytes(b"x")
     assert D.extrator(True, dll).estado == "pronto"
 
@@ -147,7 +147,7 @@ def _repo(tmp_path: Path, yml: str | None, sln: bool = True) -> Path:
     _git(raiz, "config", "user.name", "Teste")
     (raiz / "LEIAME.md").write_text("loja", encoding="utf-8")
     if yml is not None:
-        (raiz / ".prumo.yml").write_text(yml, encoding="utf-8")
+        (raiz / ".depsnitch.yml").write_text(yml, encoding="utf-8")
     if sln:
         (raiz / "Loja.sln").write_text("", encoding="utf-8")
     _git(raiz, "add", "-A")
@@ -155,9 +155,9 @@ def _repo(tmp_path: Path, yml: str | None, sln: bool = True) -> Path:
     return raiz
 
 
-def test_repositorio_com_prumo_yml_valido_e_solution_esta_pronto(tmp_path):
+def test_repositorio_com_depsnitch_yml_valido_e_solution_esta_pronto(tmp_path):
     itens = por_nome(D.repositorio(_repo(tmp_path, "dotnet:\n  solution: Loja.sln\netapas: [testes, sbom]\n")))
-    assert itens[".prumo.yml"].estado == "pronto" and itens[".prumo.yml"].detalhe == "válido; etapas: testes, sbom"
+    assert itens[".depsnitch.yml"].estado == "pronto" and itens[".depsnitch.yml"].detalhe == "válido; etapas: testes, sbom"
     assert (itens["Solution"].estado, itens["Solution"].detalhe) == ("pronto", "Loja.sln") and "Alterações não commitadas" not in itens
 
 
@@ -166,13 +166,13 @@ def test_pasta_que_nao_e_repositorio_e_aviso(tmp_path):
     assert item.estado == "aviso" and "não é um repositório git" in item.detalhe
 
 
-def test_sem_prumo_yml_falta_e_diz_onde_esta_o_modelo(tmp_path):
+def test_sem_depsnitch_yml_falta_e_diz_onde_esta_o_modelo(tmp_path):
     item, = D.repositorio(_repo(tmp_path, None))
-    assert (item.nome, item.estado, item.trava) == (".prumo.yml", "falta", ("todas",)) and "perfis/_modelo-dotnet.yml" in item.resolver
+    assert (item.nome, item.estado, item.trava) == (".depsnitch.yml", "falta", ("todas",)) and "perfis/_modelo-dotnet.yml" in item.resolver
 
 
-def test_prumo_yml_invalido_diz_o_mesmo_erro_que_o_executar_diria(tmp_path):
-    from prumo import configuracao
+def test_depsnitch_yml_invalido_diz_o_mesmo_erro_que_o_executar_diria(tmp_path):
+    from depsnitch import configuracao
 
     yml = "dotnet:\n  solution: Loja.sln\netapas: [etapa-que-nao-existe]\n"
     with pytest.raises(configuracao.ErroDeConfiguracao) as erro:
@@ -186,7 +186,7 @@ def test_solution_que_nao_existe_falta(tmp_path):
     assert itens["Solution"].estado == "falta" and itens["Solution"].trava == D.ETAPAS_DOTNET
 
 
-def test_alteracao_nao_commitada_e_aviso_porque_o_prumo_analisa_o_commitado(tmp_path):
+def test_alteracao_nao_commitada_e_aviso_porque_o_depsnitch_analisa_o_commitado(tmp_path):
     raiz = _repo(tmp_path, "dotnet:\n  solution: Loja.sln\n")
     (raiz / "LEIAME.md").write_text("mudei", encoding="utf-8")
     item = por_nome(D.repositorio(raiz))["Alterações não commitadas"]
@@ -206,20 +206,20 @@ def test_o_texto_mostra_o_estado_o_que_trava_e_o_que_fazer():
     saida_ = D.texto(itens)
     assert "  pronto  git: 2.52.0\n" in saida_
     assert "  falta   Docker: daemon parado\n          sem isto não roda: segredos, sast\n          o que fazer: abra o Docker Desktop\n" in saida_
-    assert saida_.endswith('[prumo] doutor: falta(m) 1 item(ns) e há 1 aviso(s). Resolva o que está marcado como "falta" e rode de novo.')
-    assert D.texto(itens[:1]).endswith("[prumo] doutor: a máquina está pronta.")
-    assert D.texto([itens[0], itens[2]]).endswith("[prumo] doutor: a máquina está pronta, com 1 aviso(s).")
+    assert saida_.endswith('[depsnitch] doutor: falta(m) 1 item(ns) e há 1 aviso(s). Resolva o que está marcado como "falta" e rode de novo.')
+    assert D.texto(itens[:1]).endswith("[depsnitch] doutor: a máquina está pronta.")
+    assert D.texto([itens[0], itens[2]]).endswith("[depsnitch] doutor: a máquina está pronta, com 1 aviso(s).")
 
 
 def test_conferir_junta_tudo_e_pula_o_repositorio_quando_nao_ha_git(monkeypatch, tmp_path):
     Maquina(monkeypatch, no_path=("dotnet", "docker"))
     nomes = [i.nome for i in D.conferir(tmp_path)]
     assert nomes[:3] == ["Python", "Dependências do Python", "git"] and "Docker" in nomes
-    assert ".prumo.yml" not in nomes and "Repositório" not in nomes
+    assert ".depsnitch.yml" not in nomes and "Repositório" not in nomes
 
 
 def test_o_comando_devolve_o_codigo_e_imprime_o_texto(monkeypatch, tmp_path, capsys):
-    from prumo import __main__ as M
+    from depsnitch import __main__ as M
 
     monkeypatch.setattr(M.doutor, "conferir", lambda pasta: [D.Item("Docker", D.FALTA, "daemon parado")])
     assert M.cmd_doutor(SimpleNamespace(repo=str(tmp_path))) == 1

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from prumo.arquitetura import analise, grafo, metricas
+from depsnitch.arquitetura import analise, grafo, metricas
 
 ESTRUTURA = json.loads((Path(__file__).parent / "fixtures" / "arq" / "estrutura.json").read_text(encoding="utf-8"))
 
@@ -602,7 +602,7 @@ def test_tipo_gerado_acima_do_limiar_fica_marcado_e_fora_da_contagem():
 
 
 # ------------------------------------------------------------------ camadas (AB#10904, ADR-0019)
-from prumo.arquitetura import camadas as CAM   # noqa: E402
+from depsnitch.arquitetura import camadas as CAM   # noqa: E402
 
 FX_CAMADAS = {
     "dominio": {"assemblies": [], "namespaces": ["Fx.Nucleo.Dominio"]},

@@ -3,19 +3,19 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
-from prumo import envelope as E
-from prumo import junit
-from prumo import relatorio as R
-from prumo import relatorio_do_envelope as RE
-from prumo import relatorio_testes as T
-from prumo.nucleo import Estado, Resultado
+from depsnitch import envelope as E
+from depsnitch import junit
+from depsnitch import relatorio as R
+from depsnitch import relatorio_do_envelope as RE
+from depsnitch import relatorio_testes as T
+from depsnitch.nucleo import Estado, Resultado
 from testes.test_envelope import VEREDITO, _corrida, _resultados
 
 
 def _envelope() -> dict:
     """Uma corrida com a etapa de testes: e ela que da a aba onde o cartao entra."""
     etapas = [*_resultados()[:2], ("testes", Resultado("dotnet-test", "testes", Estado.OK, 2.0, "1 projeto de teste"))]
-    return E.montar(_corrida(), etapas, VEREDITO, [("prumo", "0" * 40)])
+    return E.montar(_corrida(), etapas, VEREDITO, [("depsnitch", "0" * 40)])
 
 TRX = """<?xml version="1.0" encoding="utf-8"?>
 <TestRun id="1" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">

@@ -6,16 +6,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from prumo import correcao as C
-from prumo import ferramentas as F
-from prumo import relatorio as R
-from prumo.nucleo import Achado, Estado, Resultado, Severidade
+from depsnitch import correcao as C
+from depsnitch import ferramentas as F
+from depsnitch import relatorio as R
+from depsnitch.nucleo import Achado, Estado, Resultado, Severidade
 
 
 @pytest.fixture(autouse=True)
 def sem_base_local(tmp_path, monkeypatch):
     """Os testes nao podem depender da base que a maquina de quem roda tem ou nao tem."""
-    monkeypatch.setenv("PRUMO_BASES", str(tmp_path / "bases-vazias"))
+    monkeypatch.setenv("DEPSNITCH_BASES", str(tmp_path / "bases-vazias"))
 
 
 def aviso(ident, pacote, *faixas, apelidos=(), eco="NuGet", tipo="ECOSYSTEM"):
@@ -147,7 +147,7 @@ def test_o_titulo_o_arquivo_e_a_regra_do_achado_continuam_os_de_sempre():
     assert all(a.arquivo == "Loja.sln" and a.regra == "" and a.detalhe == "" for a in achados)
 
 
-def test_linha_que_o_prumo_nao_entende_continua_achado_so_sem_os_dados():
+def test_linha_que_o_depsnitch_nao_entende_continua_achado_so_sem_os_dados():
     achados = F.achados_do_dotnet_list("Project `Loja.Api` has\n   > formato que ninguem previu", "Loja.sln")
     assert len(achados) == 1 and achados[0].dados == {} and achados[0].severidade is Severidade.ALTA
 
@@ -278,7 +278,7 @@ def test_a_consulta_le_o_sbom_da_pasta_da_corrida_com_a_imagem_da_etapa_de_depen
     monkeypatch.setattr(C, "docker_disponivel", lambda: (True, "ok"))
     monkeypatch.setattr(C, "rodar_container", lambda imagem, args, montagem, **kw: chamadas.append((imagem, args, montagem)) or _saida(
         json.dumps({"results": []}), "Scanned /alvo/sbom-dotnet.json as CycloneDX SBOM and found 217 packages", 0))
-    assert C.consultar(tmp_path) == ({"results": []}, "", "pela rede, porque a base local não existe: rode `prumo atualizar`")
+    assert C.consultar(tmp_path) == ({"results": []}, "", "pela rede, porque a base local não existe: rode `depsnitch atualizar`")
     assert chamadas == [(F.IMG_OSV, ["--format", "json", "--sbom", "/alvo/sbom-dotnet.json"], tmp_path)]
     assert C.IMG_OSV == F.IMG_OSV
 

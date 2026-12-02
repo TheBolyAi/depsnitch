@@ -35,7 +35,7 @@ Cada projeto em versão sem suporte é uma linha. Um projeto que declara duas ve
 3. Atualize os pacotes da Microsoft que acompanham a versão (`Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*`, `Microsoft.Extensions.*`) para a mesma versão maior.
 4. Se o produto tem `Dockerfile`, troque a imagem base (`mcr.microsoft.com/dotnet/aspnet:10.0`, `sdk:10.0`).
 5. Rode `dotnet build` e `dotnet test`. Conte com ajuste: a Microsoft publica, para cada versão, a lista do que mudou de comportamento ("breaking changes").
-6. Commite e rode o prumo de novo. O achado some.
+6. Commite e rode o depsnitch de novo. O achado some.
 
 Faça em todos os projetos da solution de uma vez: projeto em versão nova não consegue ser usado por projeto em versão velha.
 
@@ -45,13 +45,13 @@ Faça em todos os projetos da solution de uma vez: projeto em versão nova não 
 
 - **Não reprova a corrida.** Nenhum gate olha este achado.
 - **Não avisa antes.** Só aparece depois que o suporte acabou. A data de cada versão está na página da Microsoft: <https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core>.
-- **Não cobre .NET Framework nem `netstandard`.** `net48` e `netstandard2.0` têm outra política de suporte. O prumo só analisa .NET 6 ou mais novo.
+- **Não cobre .NET Framework nem `netstandard`.** `net48` e `netstandard2.0` têm outra política de suporte. O depsnitch só analisa .NET 6 ou mais novo.
 
 ## De onde vêm as datas
 
-De uma tabela dentro do prumo, copiada da página de suporte da Microsoft. A corrida não consulta a internet para isso: o aviso é o mesmo em qualquer máquina.
+De uma tabela dentro do depsnitch, copiada da página de suporte da Microsoft. A corrida não consulta a internet para isso: o aviso é o mesmo em qualquer máquina.
 
-O preço é manter a tabela. Quando a Microsoft lança uma versão ou muda uma data, alguém atualiza `prumo/suporte_dotnet.py` (a tabela e a data em que foi conferida).
+O preço é manter a tabela. Quando a Microsoft lança uma versão ou muda uma data, alguém atualiza `depsnitch/suporte_dotnet.py` (a tabela e a data em que foi conferida).
 
 ## Quando a etapa diz que faltou algo
 
@@ -59,10 +59,10 @@ A observação da etapa `dependencias-dotnet` avisa em dois casos:
 
 | a observação diz | o que significa | o que fazer |
 |---|---|---|
-| "Versão do .NET: não deu para ler em N projeto(s)" | o `.csproj` não declara a versão de um jeito que o prumo leia sem rodar o build (uma variável definida fora do repositório, por exemplo) | confira a versão desses projetos à mão |
-| "Versão do .NET que a tabela do prumo não conhece" | o projeto usa uma versão mais nova que a tabela | atualize o prumo, ou avise a Arquitetura |
+| "Versão do .NET: não deu para ler em N projeto(s)" | o `.csproj` não declara a versão de um jeito que o depsnitch leia sem rodar o build (uma variável definida fora do repositório, por exemplo) | confira a versão desses projetos à mão |
+| "Versão do .NET que a tabela do depsnitch não conhece" | o projeto usa uma versão mais nova que a tabela | atualize o depsnitch, ou avise a Arquitetura |
 
-O prumo lê o que está escrito no `.csproj` e nos `Directory.Build.props` do repositório. Ele não adivinha: o que não consegue ler, ele diz.
+O depsnitch lê o que está escrito no `.csproj` e nos `Directory.Build.props` do repositório. Ele não adivinha: o que não consegue ler, ele diz.
 
 ## Perguntas comuns
 

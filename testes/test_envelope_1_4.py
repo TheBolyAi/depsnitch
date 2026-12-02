@@ -6,15 +6,15 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-from prumo import correcao as C
-from prumo import envelope as E
-from prumo import relatorio as R
-from prumo import relatorio_dependencias as D
-from prumo import relatorio_do_envelope as RE
-from prumo.nucleo import Achado, Estado, Resultado, Severidade
+from depsnitch import correcao as C
+from depsnitch import envelope as E
+from depsnitch import relatorio as R
+from depsnitch import relatorio_dependencias as D
+from depsnitch import relatorio_do_envelope as RE
+from depsnitch.nucleo import Achado, Estado, Resultado, Severidade
 from testes.test_envelope import VEREDITO, _corrida
 
-ESQUEMAS = Path(__file__).resolve().parents[1] / "prumo" / "schema"
+ESQUEMAS = Path(__file__).resolve().parents[1] / "depsnitch" / "schema"
 
 
 def _aviso(ident: str, pacote: str, *faixas: tuple[str, str], eco: str = "npm") -> dict:
@@ -50,7 +50,7 @@ def test_o_texto_e_o_comando_de_outro_ecossistema_nao_falam_de_dotnet():
 
 # ------------------------------------------------------------------ a etapa
 def test_a_etapa_do_osv_poe_a_correcao_no_achado_sem_consultar_nada(monkeypatch):
-    from prumo import ferramentas as F
+    from depsnitch import ferramentas as F
     saida = json.dumps({"results": [{"source": {"path": "/alvo/web/package-lock.json"}, "packages": [PACOTE]}]})
 
     class Resposta:
@@ -81,7 +81,7 @@ def test_o_envelope_sai_na_1_4_0_com_o_ecossistema_e_sem_comando():
     env = _env()
     assert env["schemaVersion"] == E.VERSAO_DO_SCHEMA == "1.4.0" and E.validar(env) == []
     assert E.CAMINHO_DO_SCHEMA.name == "envelope-1.4.0.schema.json"
-    c = env["achados"]["runs"][0]["results"][0]["properties"]["prumo/correcao"]
+    c = env["achados"]["runs"][0]["results"][0]["properties"]["depsnitch/correcao"]
     assert c == {"pacote": "loja-http", "versaoEmUso": "1.16.0", "corrige": "1.16.3", "fonte": "osv", "ecossistema": "npm",
                  "atualizarPara": "1.20.0", "resumo": "resumo de GHSA-aaaa-aaaa-aaaa"}
 
@@ -89,7 +89,7 @@ def test_o_envelope_sai_na_1_4_0_com_o_ecossistema_e_sem_comando():
 def test_a_1_4_0_so_acrescenta_um_campo_e_o_schema_1_3_0_continua_no_repositorio():
     novo = json.loads((ESQUEMAS / "envelope-1.4.0.schema.json").read_text(encoding="utf-8"))
     antigo = json.loads((ESQUEMAS / "envelope-1.3.0.schema.json").read_text(encoding="utf-8"))
-    campos = lambda s: s["$defs"]["resultado"]["properties"]["properties"]["properties"]["prumo/correcao"]["properties"]   # noqa: E731
+    campos = lambda s: s["$defs"]["resultado"]["properties"]["properties"]["properties"]["depsnitch/correcao"]["properties"]   # noqa: E731
     assert set(campos(novo)) - set(campos(antigo)) == {"ecossistema"} and set(campos(antigo)) <= set(campos(novo))
     assert campos(novo)["fonte"]["enum"] == campos(antigo)["fonte"]["enum"]
     # um envelope com pacote do npm nao passa no schema antigo (o campo nao existia), e passa no novo
@@ -102,7 +102,7 @@ def test_envelope_1_3_0_guardado_continua_sendo_lido_e_refeito(tmp_path):
     """Corrida antiga: pacote .NET com correcao, sem `ecossistema`. Le como NuGet, como sempre foi."""
     env = _env()
     for r in env["achados"]["runs"][0]["results"]:
-        r["properties"]["prumo/correcao"].pop("ecossistema")
+        r["properties"]["depsnitch/correcao"].pop("ecossistema")
     env["schemaVersion"] = "1.3.0"
     (tmp_path / E.ARQUIVO).write_text(json.dumps(env), encoding="utf-8")
     html = RE.refazer(tmp_path)[0].read_text(encoding="utf-8")

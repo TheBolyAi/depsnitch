@@ -1,10 +1,10 @@
 # `junit.xml`: os testes no merge request
 
-Para quem quer ver, no GitLab, quais testes passaram e quais falharam, sem abrir o relatório do prumo.
+Para quem quer ver, no GitLab, quais testes passaram e quais falharam, sem abrir o relatório do depsnitch.
 
 ## O que é
 
-Toda corrida do prumo que roda a etapa `testes` grava um arquivo `junit.xml` na pasta da corrida. Ele lista cada teste, com o resultado e o tempo.
+Toda corrida do depsnitch que roda a etapa `testes` grava um arquivo `junit.xml` na pasta da corrida. Ele lista cada teste, com o resultado e o tempo.
 
 **Por que existe.** O `dotnet test` grava o resultado num formato próprio (TRX), que o GitLab não lê. O GitLab lê o formato do JUnit. Com ele, o merge request mostra a aba de testes: quantos passaram, quais falharam e a mensagem de cada falha.
 
@@ -22,19 +22,19 @@ relatorios\
 O terminal diz o caminho no fim da corrida:
 
 ```text
-[prumo] junit    : C:\src\prumo\relatorios\loja-20261130-101500\junit.xml
+[depsnitch] junit    : C:\src\depsnitch\relatorios\loja-20261130-101500\junit.xml
 ```
 
 ## Como ligar no GitLab
 
-No job do `.gitlab-ci.yml` que roda o prumo, declare o arquivo como relatório de testes:
+No job do `.gitlab-ci.yml` que roda o depsnitch, declare o arquivo como relatório de testes:
 
 ```yaml
-prumo:
+depsnitch:
   script:
-    - prumo executar --saida relatorios
+    - depsnitch executar --saida relatorios
   artifacts:
-    when: always                       # guarda o arquivo também quando o prumo reprova
+    when: always                       # guarda o arquivo também quando o depsnitch reprova
     paths:
       - relatorios/
     reports:
@@ -57,7 +57,7 @@ Passo a passo:
 | `error` | o teste não chegou a um resultado: passou do tempo, foi abortado |
 | `skipped` | o teste foi pulado |
 
-Os totais de cada `testsuite` são os mesmos contadores que o prumo usa no gate `G1`.
+Os totais de cada `testsuite` são os mesmos contadores que o depsnitch usa no gate `G1`.
 
 ## O que não entra, de propósito
 
@@ -71,7 +71,7 @@ A partir do SDK 10, um repositório pode pedir o executor novo de testes, o Micr
 { "test": { "runner": "Microsoft.Testing.Platform" } }
 ```
 
-Com ele, o `dotnet test` muda de linha de comando e o jeito antigo de pedir o resultado deixa de funcionar. **Você não precisa fazer nada:** o prumo vê o `global.json` e chama do jeito certo.
+Com ele, o `dotnet test` muda de linha de comando e o jeito antigo de pedir o resultado deixa de funcionar. **Você não precisa fazer nada:** o depsnitch vê o `global.json` e chama do jeito certo.
 
 O que ele faz, por projeto de teste:
 
@@ -79,7 +79,7 @@ O que ele faz, por projeto de teste:
 2. Se ele pede o executor novo, roda `dotnet test --project <projeto>` de dentro da pasta desse `global.json`.
 3. Pede o resultado com a opção do tipo de teste: a do xUnit v3, ou a da extensão da Microsoft (MSTest, NUnit).
 
-Num repositório com vários módulos, cada um pode ter o seu `global.json`: uns no executor novo, outros no antigo. O prumo trata projeto por projeto.
+Num repositório com vários módulos, cada um pode ter o seu `global.json`: uns no executor novo, outros no antigo. O depsnitch trata projeto por projeto.
 
 **Quando dá errado.** O achado diz "não executou (sem TRX)" e o detalhe fala em Microsoft.Testing.Platform:
 
@@ -95,9 +95,9 @@ Num repositório com vários módulos, cada um pode ter o seu `global.json`: uns
 
 **O terminal avisou que o `junit.xml` ficou sem um resultado.** O arquivo de resultado de um projeto veio ilegível. Os outros projetos estão no `junit.xml`; o que faltou continua aparecendo no relatório, como teste que não executou.
 
-**O `junit.xml` decide se o merge passa?** Não. Quem decide é o veredito do prumo (gate `G1`). O `junit.xml` é só a lista para o GitLab mostrar.
+**O `junit.xml` decide se o merge passa?** Não. Quem decide é o veredito do depsnitch (gate `G1`). O `junit.xml` é só a lista para o GitLab mostrar.
 
-**Um teste aparece como `error` e não como `failure`.** Ele não terminou com "passou" nem com "falhou": estourou o tempo ou foi abortado. O prumo nunca conta como aprovado um teste que não provou que passou.
+**Um teste aparece como `error` e não como `failure`.** Ele não terminou com "passou" nem com "falhou": estourou o tempo ou foi abortado. O depsnitch nunca conta como aprovado um teste que não provou que passou.
 
 ## Os números dos testes no relatório
 

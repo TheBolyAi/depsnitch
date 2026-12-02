@@ -1,5 +1,5 @@
 {
-  "esquema": "prumo-estrutura/1",
+  "esquema": "depsnitch-estrutura/1",
   "extrator": {
     "versao": "1.0.0",
     "cecil": "0.11.6.0"

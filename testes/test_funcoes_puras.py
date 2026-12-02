@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import pytest
 
-from prumo import ferramentas as F
-from prumo import nucleo as N
-from prumo.nucleo import Saida, Severidade
-from prumo.relatorio import _duracao
+from depsnitch import ferramentas as F
+from depsnitch import nucleo as N
+from depsnitch.nucleo import Saida, Severidade
+from depsnitch.relatorio import _duracao
 
 
 # ------------------------------------------------------------------ _sev_osv
@@ -110,12 +110,12 @@ def test_duracao(s, esperado):
 
 # ------------------------------------------------------------------ _mascarar
 def test_mascarar_com_token(monkeypatch):
-    monkeypatch.setenv("PRUMO_GIT_TOKEN", "FAKE-token-0001")
+    monkeypatch.setenv("DEPSNITCH_GIT_TOKEN", "FAKE-token-0001")
     assert N._mascarar("falhou em https://oauth2:FAKE-token-0001@host/x.git") == "falhou em https://oauth2:***@host/x.git"
 
 
 def test_mascarar_sem_token(monkeypatch):
-    monkeypatch.delenv("PRUMO_GIT_TOKEN", raising=False)
+    monkeypatch.delenv("DEPSNITCH_GIT_TOKEN", raising=False)
     assert N._mascarar("nada a trocar") == "nada a trocar"
 
 
@@ -401,49 +401,49 @@ def test_semgrep_sem_json_falha_em_vez_de_zero(monkeypatch, tmp_path):
 # ------------------------------------------------------------------ ambiente dos processos filhos (Onda 1, SEG-002)
 def test_ambiente_dos_filhos_so_passa_o_que_esta_na_lista():
     base = {"Path": "x", "USERPROFILE": "u", "DOTNET_ROOT": "d", "NUGET_PACKAGES": "n",
-            "ProgramFiles(x86)": "p", "PRUMO_GIT_TOKEN": "FAKE-token-0001", "AZURE_CLIENT_SECRET": "FAKE",
+            "ProgramFiles(x86)": "p", "DEPSNITCH_GIT_TOKEN": "FAKE-token-0001", "AZURE_CLIENT_SECRET": "FAKE",
             "AWS_SECRET_ACCESS_KEY": "FAKE", "GITLAB_TOKEN": "FAKE"}
     assert sorted(N.ambiente_dos_filhos(base)) == ["DOTNET_ROOT", "NUGET_PACKAGES", "Path", "ProgramFiles(x86)", "USERPROFILE"]
 
 
-def test_perfil_pode_permitir_variavel_mas_nunca_prumo(monkeypatch):
+def test_perfil_pode_permitir_variavel_mas_nunca_depsnitch(monkeypatch):
     monkeypatch.setattr(N, "_ambiente_extra", set())
-    N.permitir_no_ambiente(["minha_variavel", "PRUMO_GIT_TOKEN"])
-    base = {"MINHA_VARIAVEL": "1", "PRUMO_GIT_TOKEN": "FAKE-token-0001", "OUTRA": "2"}
+    N.permitir_no_ambiente(["minha_variavel", "DEPSNITCH_GIT_TOKEN"])
+    base = {"MINHA_VARIAVEL": "1", "DEPSNITCH_GIT_TOKEN": "FAKE-token-0001", "OUTRA": "2"}
     assert N.ambiente_dos_filhos(base) == {"MINHA_VARIAVEL": "1"}
 
 
 def test_rodar_nao_entrega_o_token_ao_processo_filho(monkeypatch):
     import sys
-    monkeypatch.setenv("PRUMO_GIT_TOKEN", "FAKE-token-0001")
-    s = N.rodar([sys.executable, "-c", "import os; print(len(os.environ.get('PRUMO_GIT_TOKEN', '')))"])
+    monkeypatch.setenv("DEPSNITCH_GIT_TOKEN", "FAKE-token-0001")
+    s = N.rodar([sys.executable, "-c", "import os; print(len(os.environ.get('DEPSNITCH_GIT_TOKEN', '')))"])
     assert s.out.strip() == "0"
 
 
 # ------------------------------------------------------------------ token fora da URL (Onda 1, SEG-001 d)
 def test_clone_sem_token_nao_configura_credencial(monkeypatch):
-    monkeypatch.delenv("PRUMO_GIT_TOKEN", raising=False)
+    monkeypatch.delenv("DEPSNITCH_GIT_TOKEN", raising=False)
     env = N._ambiente_do_clone("https://git.exemplo.invalid/grupo/repo.git")
     assert env["GIT_TERMINAL_PROMPT"] == "0" and "GIT_CONFIG_COUNT" not in env
 
 
 def test_clone_com_token_manda_cabecalho_so_para_o_servidor_do_repositorio(monkeypatch):
-    monkeypatch.setenv("PRUMO_GIT_TOKEN", "FAKE-token-0001")
+    monkeypatch.setenv("DEPSNITCH_GIT_TOKEN", "FAKE-token-0001")
     env = N._ambiente_do_clone("https://git.exemplo.invalid:8443/grupo/repo.git")
     assert env["GIT_CONFIG_KEY_0"] == "http.https://git.exemplo.invalid:8443/.extraHeader"
     assert env["GIT_CONFIG_VALUE_0"] == "Authorization: Basic " + N._basic("FAKE-token-0001")
     assert (env["GIT_CONFIG_KEY_1"], env["GIT_CONFIG_VALUE_1"]) == ("credential.helper", "")
-    assert "PRUMO_GIT_TOKEN" not in env  # o git recebe o cabecalho, nao a variavel
+    assert "DEPSNITCH_GIT_TOKEN" not in env  # o git recebe o cabecalho, nao a variavel
 
 
 @pytest.mark.parametrize("url", ["D:/repos/produto", "/srv/repos/produto", "http://git.exemplo.invalid/x.git"])
 def test_clone_local_ou_sem_tls_nunca_recebe_o_token(monkeypatch, url):
-    monkeypatch.setenv("PRUMO_GIT_TOKEN", "FAKE-token-0001")
+    monkeypatch.setenv("DEPSNITCH_GIT_TOKEN", "FAKE-token-0001")
     assert "GIT_CONFIG_COUNT" not in N._ambiente_do_clone(url)
 
 
 def test_mascarar_tambem_a_forma_do_cabecalho(monkeypatch):
-    monkeypatch.setenv("PRUMO_GIT_TOKEN", "FAKE-token-0001")
+    monkeypatch.setenv("DEPSNITCH_GIT_TOKEN", "FAKE-token-0001")
     assert N._mascarar("header: Basic " + N._basic("FAKE-token-0001")) == "header: Basic ***"
 
 
@@ -473,13 +473,13 @@ def test_apagar_arvore_de_pasta_que_nao_existe_e_sucesso(tmp_path):
     (1, "", (False, "daemon do Docker nao respondeu (Docker Desktop fechado?)")),
 ])
 def test_docker_so_esta_disponivel_se_o_daemon_disser_a_versao(monkeypatch, codigo, out, esperado):
-    from prumo import nucleo
+    from depsnitch import nucleo
     monkeypatch.setattr(nucleo, "tem_executavel", lambda nome: True)
     monkeypatch.setattr(nucleo, "rodar", lambda cmd, **k: nucleo.Saida(codigo, out, "error during connect", 0.1))
     assert nucleo.docker_disponivel() == esperado
 
 
 def test_docker_fora_do_path_nao_esta_disponivel(monkeypatch):
-    from prumo import nucleo
+    from depsnitch import nucleo
     monkeypatch.setattr(nucleo, "tem_executavel", lambda nome: False)
     assert nucleo.docker_disponivel() == (False, "docker nao esta no PATH")

@@ -1,6 +1,6 @@
-# Prumo V1
+# Depsnitch V1
 
-Definição da primeira versão do prumo. Cada página trata de um assunto e cabe numa tela.
+Definição da primeira versão do depsnitch. Cada página trata de um assunto e cabe numa tela.
 
 | # | Página | Estado |
 |---|---|---|

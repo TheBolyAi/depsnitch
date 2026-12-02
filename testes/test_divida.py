@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from prumo import relatorio_arquitetura as RA
-from prumo.arquitetura import analise
-from prumo.arquitetura import divida as D
+from depsnitch import relatorio_arquitetura as RA
+from depsnitch.arquitetura import analise
+from depsnitch.arquitetura import divida as D
 
 ESTRUTURA = json.loads((Path(__file__).parent / "fixtures" / "arq" / "estrutura.json").read_text(encoding="utf-8"))
 
@@ -37,7 +37,7 @@ def test_metodo_grande_ou_complexo():
 
 
 def test_parametros_demais():
-    assert D.dos_parametros(6) == 60 and D.dos_parametros(8) == 60      # o prumo marca com 6; a formula comeca em 8
+    assert D.dos_parametros(6) == 60 and D.dos_parametros(8) == 60      # o depsnitch marca com 6; a formula comeca em 8
     assert D.dos_parametros(24) == pytest.approx(210)                   # 60 + 300 * (24 - 8) / 32 = 210 min
     assert D.dos_parametros(40) == 360 and D.dos_parametros(70) == 360
 
@@ -194,7 +194,7 @@ def test_documento_gravado_antes_da_divida_nao_ganha_o_cartao():
     assert RA.divida_html(antigo) == "" and "<h3>Dívida técnica</h3>" not in RA.secao(antigo)
 
 
-# ------------------------------------------------------------------ numeros trocados pelo .prumo.yml (AB#10913)
+# ------------------------------------------------------------------ numeros trocados pelo .depsnitch.yml (AB#10913)
 def _doc_para_trocar():
     return {"metodos": [_metodo("Tudo()", ["linhasLogicas", "parametros"], linhas=21, fonte=3, il=6, parametros=24)],
             "tipos": [_tipo("Loja.Fundo", ["dependenciasDoTipo"]), _tipo("Loja.Normal", [])],
@@ -252,7 +252,7 @@ def test_relatorio_escreve_os_tempos_da_corrida_e_diz_o_que_o_repositorio_trocou
                                                              "minutosPorTipoComDependenciasDemais": 90}))
     assert "45 min por ligação" in trocado and "1 h 30 min por tipo" in trocado
     assert "com dia de 6 horas" in trocado
-    assert "<b>Este repositório trocou no <code>.prumo.yml</code>:</b>" in trocado
+    assert "<b>Este repositório trocou no <code>.depsnitch.yml</code>:</b>" in trocado
     assert "horas por dia: 6 (o de partida é 8)" in trocado and "minutos por ligação proibida: 45 (o de partida é 30)" in trocado
     assert "dias de trabalho por mil linhas: " not in trocado.split("Este repositório trocou")[1]     # o que nao foi trocado nao e citado
 

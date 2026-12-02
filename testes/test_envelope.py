@@ -1,10 +1,10 @@
-"""O envelope (`envelope.json`): o que o schema aceita e recusa, e o que o prumo monta.
+"""O envelope (`envelope.json`): o que o schema aceita e recusa, e o que o depsnitch monta.
 
 Duas partes:
 
 1. o schema contra um envelope de exemplo escrito a mao (`fixtures/envelope/mockup.json`, dados
    ficticios): cada caso estraga uma coisa e o schema tem de recusar;
-2. o envelope que o prumo monta a partir dos resultados das etapas.
+2. o envelope que o depsnitch monta a partir dos resultados das etapas.
 """
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from prumo import envelope, gates
-from prumo.nucleo import Achado, Estado, Resultado, Severidade
+from depsnitch import envelope, gates
+from depsnitch.nucleo import Achado, Estado, Resultado, Severidade
 
 from .cenarios import CENARIOS, HOJE_FX, PERFIL_FX, apagar, executar
 
@@ -33,7 +33,7 @@ def exemplo() -> dict:
 
 
 def _run(env, etapa):
-    return next(r for r in env["achados"]["runs"] if r["properties"]["prumo/etapa"] == etapa)
+    return next(r for r in env["achados"]["runs"] if r["properties"]["depsnitch/etapa"] == etapa)
 
 
 def _etapa(env, id_):
@@ -123,7 +123,7 @@ RECUSADOS = [
      lambda e: _etapa(e, "imagem")["alvo"].update(comprovada=True)),
     ("D5", "id de etapa acentuado",
      lambda e: e["resumo"]["lacunasDeAlcance"][0].update(etapa="dependências")),
-    ("D6", "resultado sem fingerprint prumo/v1",
+    ("D6", "resultado sem fingerprint depsnitch/v1",
      lambda e: _run(e, "sast-front")["results"][0].update(partialFingerprints={})),
     ("D7", "schemaVersion 1.0.0 (rascunho abandonado)", lambda e: e.update(schemaVersion="1.0.0")),
     ("D8", "licenca permitida listada como componente",
@@ -132,7 +132,7 @@ RECUSADOS = [
      lambda e: e["testes"]["projetos"][0]["falhas"][0].update(mensagem="x" * 1001)),
     ("D10", "naoCobre vazio na cobertura de testes",
      lambda e: e["testes"]["coberturaCodigo"].update(naoCobre=[])),
-    ("D11", "run do SARIF sem prumo/etapa", lambda e: _run(e, "iac")["properties"].pop("prumo/etapa")),
+    ("D11", "run do SARIF sem depsnitch/etapa", lambda e: _run(e, "iac")["properties"].pop("depsnitch/etapa")),
     ("D12", "gate com estado que nao existe",
      lambda e: e["politica"].update(gates=[{"nome": "G1", "estado": "TALVEZ", "motivo": "x"}])),
     ("D13", "campo desconhecido na raiz", lambda e: e.update(extra=1)),
@@ -163,8 +163,8 @@ def test_a_mensagem_de_recusa_nao_repete_o_valor_recusado(exemplo):
     assert any(p.startswith("etapas/") for p in problemas)
 
 
-# =========================================================================== 2. o que o prumo monta
-CLONE = Path("C:/Users/fulano/AppData/Local/Temp/prumo-abc123/alvo")
+# =========================================================================== 2. o que o depsnitch monta
+CLONE = Path("C:/Users/fulano/AppData/Local/Temp/depsnitch-abc123/alvo")
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 VEREDITO = gates.Veredito("relatorio", [], [], 0, "modo relatorio, sem gates: leitura completa")
 
@@ -198,15 +198,15 @@ def _resultados() -> list[tuple[str, Resultado]]:
                              f"build nao executou: {CLONE}\\src\\App.csproj : erro em C:\\Program Files\\dotnet\\sdk", [
             Achado("dotnet-test", "testes", Severidade.CRITICA, "Build falhou", regra="build-quebrado", detalhe="x" * 3000),
         ])),
-        ("estrutura", Resultado("prumo-estrutura", "arquitetura", Estado.TIMEOUT, 1800.0, "")),
+        ("estrutura", Resultado("depsnitch-estrutura", "arquitetura", Estado.TIMEOUT, 1800.0, "")),
     ]
 
 
 def test_o_envelope_montado_passa_no_schema():
-    env = envelope.montar(_corrida(), _resultados(), VEREDITO, [("prumo", COMMIT), ("sistema", "Windows 11 (AMD64)")])
+    env = envelope.montar(_corrida(), _resultados(), VEREDITO, [("depsnitch", COMMIT), ("sistema", "Windows 11 (AMD64)")])
     assert envelope.validar(env) == []
     assert env["schemaVersion"] == envelope.VERSAO_DO_SCHEMA
-    assert env["corrida"]["prumo"] == {"versao": "0.1.0", "commit": COMMIT}
+    assert env["corrida"]["depsnitch"] == {"versao": "0.1.0", "commit": COMMIT}
     assert [e["id"] for e in env["etapas"]] == ["segredos", "sast-dotnet", "dependencias", "sast", "testes", "estrutura"]
 
 
@@ -236,13 +236,13 @@ def test_segredo_sai_sem_autor_sem_data_e_com_o_commit():
     r = _run(env, "segredos")["results"][0]
     texto = json.dumps(env, ensure_ascii=False)
     assert "Fulano" not in texto and "2026-01-02" not in texto
-    assert r["properties"]["prumo/commit"] == COMMIT[:10]
-    assert r["properties"]["prumo/severidade"] == "critica" and r["level"] == "error"
-    assert "NAO revoga" in r["properties"]["prumo/detalhe"]
+    assert r["properties"]["depsnitch/commit"] == COMMIT[:10]
+    assert r["properties"]["depsnitch/severidade"] == "critica" and r["level"] == "error"
+    assert "NAO revoga" in r["properties"]["depsnitch/detalhe"]
     assert "snippet" not in json.dumps(r)
 
 
-def test_autor_num_formato_que_o_prumo_nao_conhece_e_cortado():
+def test_autor_num_formato_que_o_depsnitch_nao_conhece_e_cortado():
     texto, commit = envelope.sem_autor("fingerprint x · commit abcdef1 · autor Fulano de Tal (sem data) resto")
     assert "Fulano" not in texto and commit == "abcdef1"
 
@@ -271,7 +271,7 @@ def test_limpador_corta_o_caminho_inteiro_mesmo_com_espaco(texto, esperado):
 
 def test_detalhe_de_teste_e_cortado():
     env = envelope.montar(_corrida(), _resultados(), VEREDITO)
-    assert len(_run(env, "testes")["results"][0]["properties"]["prumo/detalhe"]) == envelope.LIMITE_DETALHE_DE_TESTE
+    assert len(_run(env, "testes")["results"][0]["properties"]["depsnitch/detalhe"]) == envelope.LIMITE_DETALHE_DE_TESTE
 
 
 def test_a_impressao_digital_nao_depende_da_linha():
@@ -283,7 +283,7 @@ def test_a_impressao_digital_nao_depende_da_linha():
     c = envelope.resultado_sarif("segredos", outro_arquivo, envelope.Limpador(CLONE))
     assert a["partialFingerprints"] == b["partialFingerprints"] == outro["partialFingerprints"]
     assert a["partialFingerprints"] != c["partialFingerprints"]
-    assert len(a["partialFingerprints"]["prumo/v1"]) == 16
+    assert len(a["partialFingerprints"]["depsnitch/v1"]) == 16
 
 
 def test_contagem_por_categoria_e_severidade():
@@ -349,8 +349,8 @@ def test_duas_montagens_dos_mesmos_resultados_dao_o_mesmo_envelope():
     assert envelope.montar(_corrida(), _resultados(), VEREDITO) == envelope.montar(_corrida(), _resultados(), VEREDITO)
 
 
-def test_toda_etapa_do_prumo_tem_descritor():
-    from prumo import __main__ as cli, ferramentas
+def test_toda_etapa_do_depsnitch_tem_descritor():
+    from depsnitch import __main__ as cli, ferramentas
     assert set(envelope.DESCRITORES) == set(ferramentas.CATALOGO) | set(cli.COM_ARTEFATO)
     for d in envelope.DESCRITORES.values():
         assert d.nao_cobre and d.unidade

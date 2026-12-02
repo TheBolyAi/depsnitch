@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from prumo import brutos as B
-from prumo import envelope as E
-from prumo import junit as J
+from depsnitch import brutos as B
+from depsnitch import envelope as E
+from depsnitch import junit as J
 
 RAIZ = Path(__file__).resolve().parent.parent
 
@@ -61,7 +61,7 @@ def test_le_um_trx_de_verdade_com_um_teste_verde_e_um_vermelho():
     ("Timeout", "erro"), ("Aborted", "erro"), ("Error", "erro"), ("AlgoQueNinguemPreviu", "erro"), ("", "erro"),
 ])
 def test_cada_resultado_do_trx_cai_num_dos_quatro_do_junit(bruto, esperado):
-    """Resultado que o prumo nao conhece e erro, nunca "passou": teste que nao provou que passou nao passa."""
+    """Resultado que o depsnitch nao conhece e erro, nunca "passou": teste que nao provou que passou nao passa."""
     lido = J.ler_trx(trx(f'<UnitTestResult testId="1" testName="t1" outcome="{bruto}" duration="00:00:01" />'))
     assert [t["resultado"] for t in lido["testes"]] == [esperado]
     if esperado == "erro":
@@ -171,14 +171,14 @@ def test_os_projetos_saem_na_ordem_do_perfil_mesmo_com_dez_ou_mais(tmp_path):
 
 def test_o_junit_nao_leva_maquina_usuario_nem_caminho_local(tmp_path):
     """O TRX traz os tres. So entra o que o JUnit pede, e mensagem e pilha passam pelo limpador da corrida."""
-    clone = tmp_path / "prumo-abc" / "alvo"
+    clone = tmp_path / "depsnitch-abc" / "alvo"
     pilha = f"   at Loja.Testes.Pedido.t1() in {clone}\\tests\\Pedido.cs:line 7\n   at X() in C:\\Users\\fulano\\outro\\Y.cs:line 1"
     sujo = trx(f'<UnitTestResult testId="1" testName="Loja.Testes.Pedido.t1" computerName="MAQ-DO-FULANO" outcome="Failed">'
                f"<Output><StdOut>senha=123 de fulano</StdOut><ErrorInfo><Message>falhou em {clone}\\a.txt</Message>"
                f"<StackTrace>{pilha}</StackTrace></ErrorInfo></Output></UnitTestResult>")
     destino, _ = J.gravar(tmp_path / "saida", [("testes", [B.Bruto("testes-0.trx", sujo, 1)])], E.Limpador(clone))
     texto = destino.read_text(encoding="utf-8")
-    for proibido in ("fulano", "FULANO", "MAQ", "DOMINIO", "senha=123", str(tmp_path), "prumo-abc", "Users"):
+    for proibido in ("fulano", "FULANO", "MAQ", "DOMINIO", "senha=123", str(tmp_path), "depsnitch-abc", "Users"):
         assert proibido not in texto, proibido
     assert "tests\\Pedido.cs:line 7" in texto and 'name="t1"' in texto
 

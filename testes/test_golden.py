@@ -1,6 +1,6 @@
-"""Golden dos cenarios da fixture: a interpretacao do prumo, reproduzida sem Docker, SDK nem rede.
+"""Golden dos cenarios da fixture: a interpretacao do depsnitch, reproduzida sem Docker, SDK nem rede.
 
-Se este teste quebrar, alguma mudanca alterou o que o prumo conclui a partir da MESMA resposta das
+Se este teste quebrar, alguma mudanca alterou o que o depsnitch conclui a partir da MESMA resposta das
 ferramentas. Isso so pode acontecer de proposito, com a diferenca listada antes (ver CONHECIDOS.md).
 """
 from __future__ import annotations
@@ -37,7 +37,7 @@ def test_golden(cenario, trabalho):
 
 
 def test_env_vaza_observado_na_gravacao(trabalho):
-    """SEG-002 corrigido na Onda 1: o build do repositorio analisado NAO ve o PRUMO_GIT_TOKEN de quem chamou.
+    """SEG-002 corrigido na Onda 1: o build do repositorio analisado NAO ve o DEPSNITCH_GIT_TOKEN de quem chamou.
     Era token_visivel=24. O valor vem da gravacao, refeita em 24/11/2026 numa corrida real do build."""
     _, g = executar("fx-env-vaza", trabalho, "reproduzir")
     assert g.observacoes["espiao"] == "token_visivel=0"
