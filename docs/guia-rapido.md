@@ -140,6 +140,7 @@ Cada gate tem um cartão com o estado e o motivo:
 
 - **G1 · build e testes:** `PASSOU`, `REPROVADO`, `NAO EXECUTADO` ou `NAO SE APLICA` (repositório sem .NET).
 - **G2 · segredos:** `PASSOU`, `REPROVADO` ou `NAO EXECUTADO`.
+- **Acento:** no relatório os textos do veredito e dos gates aparecem com acento (`NÃO EXECUTADO`, `NÃO MERGEAR`). No terminal e no `envelope.json` eles continuam sem (`NAO EXECUTADO`, `NAO MERGEAR`): são valores que um script pode estar comparando. É o mesmo resultado.
 
 ### Passo 10. Leia os avisos
 

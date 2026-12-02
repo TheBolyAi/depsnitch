@@ -357,7 +357,7 @@ def test_topo_do_html(tmp_path):
     cab = html[:ver]
     assert commit in cab and "feat/x" in cab and "https://gitlab.exemplo/g/r.git" in cab
     bloco = html[ver:html.index("</section>", ver)]
-    assert "NAO MERGEAR: reprovado" in bloco and "código de saída 1" in bloco
+    assert "NÃO MERGEAR: reprovado" in bloco and "código de saída 1" in bloco      # com acento so na tela (AB#10966)
     assert "G1 · build e testes" in bloco and "G2 · segredos" in bloco
     assert f"<title>depsnitch · p · {commit[:8]}</title>" in html
 

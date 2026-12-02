@@ -2,7 +2,7 @@
  "gates": {
   "modo": "portao",
   "codigo": 1,
-  "frase": "NAO MERGEAR: reprovado",
+  "frase": "NÃO MERGEAR: reprovado",
   "gates": [
    {
     "gate": "G1",
@@ -11,8 +11,8 @@
    },
    {
     "gate": "G2",
-    "estado": "NAO EXECUTADO",
-    "motivo": "gitleaks falhou: sem prova de leitura: a saida do gitleaks nao e JSON (rc=125). docker: Error response from daemon: failed to resolve reference \"docker.io/zricethezav/gitleaks:0.0.0-nao-existe\": docker.io/zricethezav/gitleaks:0.0.0-nao-existe: not found."
+    "estado": "NÃO EXECUTADO",
+    "motivo": "gitleaks falhou: sem prova de leitura: a saída do gitleaks não é JSON (rc=125). docker: Error response from daemon: failed to resolve reference \"docker.io/zricethezav/gitleaks:0.0.0-nao-existe\": docker.io/zricethezav/gitleaks:0.0.0-nao-existe: not found."
    }
   ]
  },

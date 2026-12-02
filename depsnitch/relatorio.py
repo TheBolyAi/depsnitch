@@ -28,6 +28,7 @@ from collections import Counter, OrderedDict
 from datetime import datetime
 from pathlib import Path
 
+from .acentos import acentuar
 from . import ajuda, alcance, correcao, relatorio_arquitetura, relatorio_dependencias, relatorio_painel, relatorio_sbom, relatorio_testes
 from .nucleo import Achado, Estado, Resultado, Severidade
 
@@ -118,11 +119,11 @@ def _detalhes_do_gate(detalhes: list[str]) -> str:
     um G3 com 96 pontos ocupava tres telas antes do primeiro numero). Nada e cortado: sem JavaScript tambem abre."""
     if not detalhes:
         return ""
-    vista = "".join(f"<li>{_e(d)}</li>" for d in detalhes[:DETALHES_A_VISTA])
+    vista = "".join(f"<li>{_e(acentuar(d))}</li>" for d in detalhes[:DETALHES_A_VISTA])
     resto = detalhes[DETALHES_A_VISTA:]
     if not resto:
         return f"<ul class='gate-det'>{vista}</ul>"
-    dentro = "".join(f"<li>{_e(d)}</li>" for d in resto)
+    dentro = "".join(f"<li>{_e(acentuar(d))}</li>" for d in resto)
     return (f"<ul class='gate-det'>{vista}</ul><details class='gate-mais'><summary>mais {_n(len(resto))} "
             f"detalhe{'s' if len(resto) != 1 else ''}</summary><ul class='gate-det'>{dentro}</ul></details>")
 
@@ -137,8 +138,8 @@ def _bloco_veredito(v, repo: str, ref: str, commit: str) -> str:
         nome = {"G1": "G1 · build e testes", "G2": "G2 · segredos"}.get(g.nome, g.nome)
         cartoes.append(
             f"<div class='gate g-{cls}'><div class='gate-topo'><span class='gate-nome'>{_e(nome)}</span>"
-            f"<span class='selo s-{cls}'>{_e(g.estado)}</span></div>"
-            f"<p class='gate-motivo'>{_e(g.motivo)}</p>{det}</div>"
+            f"<span class='selo s-{cls}'>{_e(acentuar(g.estado))}</span></div>"
+            f"<p class='gate-motivo'>{_e(acentuar(g.motivo))}</p>{det}</div>"
         )
     if not v.gates:
         cartoes.append("<div class='gate'><p class='gate-motivo'>Modo relatório: este perfil não declara "
@@ -150,7 +151,7 @@ def _bloco_veredito(v, repo: str, ref: str, commit: str) -> str:
     return (
         f"<section class='veredito cod-{v.codigo}' data-modo='{_e(v.modo)}' data-codigo='{v.codigo}'>"
         f"<div class='ver-frase'><span class='ver-icone' aria-hidden='true'></span>"
-        f"<div><div class='ver-titulo'>{_e(v.frase)}</div>"
+        f"<div><div class='ver-titulo'>{_e(acentuar(v.frase))}</div>"
         f"<div class='ver-sub'>código de saída {v.codigo}</div></div></div>"
         f"<div class='gates'>{''.join(cartoes)}</div>{inc}</section>"
     )

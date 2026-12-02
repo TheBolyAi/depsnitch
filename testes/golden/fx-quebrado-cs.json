@@ -2,7 +2,7 @@
  "gates": {
   "modo": "portao",
   "codigo": 1,
-  "frase": "NAO MERGEAR: reprovado",
+  "frase": "NÃO MERGEAR: reprovado",
   "gates": [
    {
     "gate": "G1",

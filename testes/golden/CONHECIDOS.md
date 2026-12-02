@@ -1168,3 +1168,13 @@ A etapa de estrutura passa a rodar um `git log` do último ano. O extrator dos g
 Com a aba marcada no endereço, o navegador rolava até a seção e deixava o cabeçalho e o veredito fora da tela (922 pontos, medido
 num produto real). Regressão das entregas de 01/12. Com script, a margem de rolagem da aba faz o destino ser o topo. Só estilo:
 nenhum número muda.
+
+### Textos dos gates com acento, só no relatório (2026-12-02, AB#10966)
+
+| o quê | antes | depois |
+|---|---|---|
+| cartão do veredito no HTML | `NAO MERGEAR`, `NAO EXECUTADO`, "a etapa segredos nao rodou" | `NÃO MERGEAR`, `NÃO EXECUTADO`, "a etapa segredos não rodou" |
+
+Decisão do Daniel (opção A): o acento entra só na tela. O `envelope.json` e o terminal continuam com os valores sem acento.
+Os golden leem o veredito do HTML, por isso o bloco `gates` deles mudou; nenhum outro bloco mudou.
+
