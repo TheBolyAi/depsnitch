@@ -18,9 +18,9 @@ from .nucleo import Alcance
 
 # `Project("{tipo}") = "Nome", "pasta\\Nome.csproj", "{id}"`. Pasta de solucao tambem e uma linha `Project`,
 # mas o "caminho" dela nao termina em proj: fica de fora.
-_PROJETO_NO_SLN = re.compile(r'^Project\("\{[^}]+\}"\)\s*=\s*"[^"]*",\s*"([^"]+\.[a-z]{2}proj)"', re.IGNORECASE | re.MULTILINE)
+_PROJETO_NO_SLN = re.compile(r'^Project\("\{[^}]+\}"\)\s*=\s*"[^"]*",\s*"([^"]+\.(?:cs|vb|fs)proj)"', re.IGNORECASE | re.MULTILINE)
 # `.slnx`, o formato novo em XML: `<Project Path="src/Loja.Api/Loja.Api.csproj" />`
-_PROJETO_NO_SLNX = re.compile(r'<Project\b[^>]*\bPath\s*=\s*"([^"]+\.[a-z]{2}proj)"', re.IGNORECASE)
+_PROJETO_NO_SLNX = re.compile(r'<Project\b[^>]*\bPath\s*=\s*"([^"]+\.(?:cs|vb|fs)proj)"', re.IGNORECASE)
 # `  Loja.Api -> C:\\...\\Loja.Api.dll`: a linha que o build escreve para cada projeto que compilou
 _COMPILOU = re.compile(r"^\s*(\S.*?) -> .+\.(?:dll|exe)\s*$", re.IGNORECASE)
 
@@ -41,7 +41,7 @@ def projetos_da_solution(caminho: Path) -> list[str] | None:
 
     None quando nao da para saber (arquivo ilegivel, solution sem projeto): o depsnitch nao adivinha.
     """
-    if re.search(r"\.[a-z]{2}proj$", caminho.name, re.IGNORECASE):
+    if re.search(r"\.(?:cs|vb|fs)proj$", caminho.name, re.IGNORECASE):
         return [caminho.stem]
     try:
         texto = caminho.read_text(encoding="utf-8-sig", errors="replace")

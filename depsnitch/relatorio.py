@@ -27,6 +27,7 @@ import re
 from collections import Counter, OrderedDict
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .acentos import acentuar
 from . import ajuda, alcance, correcao, relatorio_arquitetura, relatorio_dependencias, relatorio_painel, relatorio_sbom, relatorio_testes
@@ -75,7 +76,7 @@ def link_regra(regra: str) -> str:
 
 def link_arquivo(repo: str, commit: str, arquivo: str, linha) -> str:
     """Arquivo no GitLab, no commit analisado. So para repositorio GitLab por https."""
-    if not (repo.startswith("https://") and "gitlab" in repo and commit and arquivo):
+    if not (repo.startswith("https://") and "gitlab" in (urlsplit(repo).hostname or "") and commit and arquivo):
         return ""
     if len(commit) < 40 or " " in arquivo:
         return ""
@@ -401,8 +402,12 @@ def _secao_ferramenta(r: Resultado, repo: str, commit: str, testes: tuple[str, .
     rot, cls = ROTULO_ESTADO[r.estado]
     cont = _cont_sev(r.achados)
     grupos = _grupos(r.achados)
-    resumo = " · ".join(f"{_n(cont[s])} {ROTULO_SEV[s]}" for s in SEVS if cont[s]) or "nenhum achado"
-    corpo = "".join(_grupo_html(k, v, repo, commit, testes) for k, v in grupos) or "<p class='vazio'>Nenhum achado.</p>"
+    # "nenhum achado" so vale para quem leu: ferramenta que falhou ou nao rodou nao sabe se ha achado
+    leu = r.estado is Estado.OK
+    resumo = " · ".join(f"{_n(cont[s])} {ROTULO_SEV[s]}" for s in SEVS if cont[s]) or ("nenhum achado" if leu else "sem leitura")
+    corpo = "".join(_grupo_html(k, v, repo, commit, testes) for k, v in grupos) or (
+        "<p class='vazio'>Nenhum achado.</p>" if leu else
+        "<p class='vazio'>Esta ferramenta não leu o código nesta corrida: não dá para dizer se há achado. O motivo está acima.</p>")
     return (
         f"<section class='ferr' data-ferr='{_e(r.ferramenta)}' data-cat='{_e(r.categoria)}'>"
         f"<header class='ferr-cab'><h3>{_e(r.ferramenta)}</h3><span class='selo e-{cls}'>{rot}</span>"

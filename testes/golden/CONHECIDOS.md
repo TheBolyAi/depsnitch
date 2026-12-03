@@ -1204,3 +1204,27 @@ A etapa rodava `dotnet sln <arquivo> list`, que recusa um `.csproj`, e saía "se
 Decisão do Daniel (opção A), a partir do uso num produto real: num módulo, 56 dos 86 itens e 72 das 154 horas de dívida eram construtores de record.
 Recalculado com os dados da mesma corrida: a razão de dívida desse módulo foi de 16,2% para 8,6% (nota C para B).
 A fixture de arquitetura e os golden não mudam: nenhum deles tem record posicional acima do limiar.
+
+### Revisão de código de 03/12/2026 (AB#10977)
+
+Uma revisão do código inteiro confirmou 16 defeitos; 15 foram corrigidos aqui, cada um com teste em `testes/test_revisao_de_codigo.py`. O que muda de comportamento:
+
+| o quê | antes | depois |
+|---|---|---|
+| `.gitleaksignore` alterado na branch, na corrida sem `--perfil` | a comparação era da branch com ela mesma: o aviso "ALTERADO NESTA BRANCH" nunca aparecia | compara com o commit base da corrida |
+| erro interno ou Ctrl+C depois da cópia | o clone ficava na pasta temporária, sem aviso | o clone é apagado em qualquer saída (salvo `--manter-clone`) |
+| etapa que não existe (`--so segredo`, ou num perfil) | era ignorada, e a corrida podia terminar "leitura completa" | a corrida para com código 3 e lista as etapas que existem |
+| Python 3.11 | apagar o clone levantava erro (parâmetro que só existe no 3.12) | funciona nas duas versões |
+| ponto do histórico sem `nota` | o relatório caía com erro interno | o ponto sai com "—" no lugar da nota |
+| acento no cartão do gate | nome de namespace ou tipo igual a uma palavra da lista era "corrigido" (`Relatorio` virava `Relatório`) | só troca palavra toda em minúscula ou toda em maiúscula |
+| ferramenta que falhou ou não rodou | aparecia com "nenhum achado" | "sem leitura", e a frase diz que não dá para saber |
+| motivo de "sem linha de base" | ia para o `arquitetura.json` sem passar pelo limpador | passa pelo limpador |
+| `nome` no `.depsnitch.yml` | qualquer texto; podia levar a corrida para fora da pasta de saída | só letras, números, espaço, ponto, hífen e sublinhado |
+| arquivo com acento no nome | nunca virava ponto quente | entra |
+| `.dcproj`, `.shproj` e `.esproj` na solution | viravam "projeto que devia ter sido lido" | não contam: só projeto de C#, VB e F# |
+| SBOM ilegível | "0 componentes", etapa ok | etapa falha, "sem prova de leitura" |
+| versão da ferramenta no envelope, dentro da imagem | sempre vazia | a versão do programa |
+| duração de teste | "1 min 60 s" | "2 min 0 s" |
+| link do arquivo | qualquer endereço com "gitlab" no texto | só quando o servidor é um GitLab |
+
+Os golden não mudam. Ficou sem correção, por ser decisão de desenho: `ambiente.permitir` é lido do `.depsnitch.yml` do próprio repositório analisado.

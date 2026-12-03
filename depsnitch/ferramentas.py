@@ -31,7 +31,6 @@ from .nucleo import (
 IMG_GITLEAKS = "zricethezav/gitleaks:v8.30.1"
 IMG_OSV = "ghcr.io/google/osv-scanner:v1.9.1"
 IMG_SEMGREP = "semgrep/semgrep:1.97.0"
-IMG_CDX_NPM = "cyclonedx/cyclonedx-npm:1.19.3"
 
 
 SEM_SEMGREP_NA_IMAGEM = ("a imagem do depsnitch nao traz o semgrep: ela cobre .NET (docs/imagem.md). "
@@ -676,7 +675,11 @@ def sbom_dotnet(alvo: Path, perfil: dict, saida: Path) -> Resultado:
     if s.codigo != 0 or not arq.exists():
         return Resultado("cyclonedx-dotnet", "sbom", Estado.FALHOU, s.duracao_s, (s.err or s.out)[-400:])
 
-    dados = ler_json(arq.read_text(encoding="utf-8", errors="replace")) or {}
+    dados = ler_json(arq.read_text(encoding="utf-8", errors="replace"))
+    if not isinstance(dados, dict) or dados.get("bomFormat") != "CycloneDX" or not isinstance(dados.get("components", []), list):
+        # sem prova de leitura: arquivo que nao e um SBOM nao pode virar "0 componentes"
+        return Resultado("cyclonedx-dotnet", "sbom", Estado.FALHOU, s.duracao_s,
+                         "sem prova de leitura: o arquivo que o CycloneDX gravou nao e um SBOM CycloneDX legivel")
     componentes = dados.get("components") or []
 
     contagem: dict[str, int] = {}
@@ -979,20 +982,33 @@ def inventario(alvo: Path) -> dict:
     return {"tem_dotnet": bool(sln or csproj), "sln": len(sln), "csproj": len(csproj)}
 
 
-def gitleaksignore_alterado(alvo: Path) -> list[str] | None:
-    """Linhas do .gitleaksignore que esta ref muda em relacao a branch principal (origin/HEAD).
+def gitleaksignore_alterado(alvo: Path, base_da_corrida=None) -> list[str] | None:
+    """Linhas do .gitleaksignore que esta ref muda em relacao ao ponto em que saiu da branch principal.
 
-    None quando nao da para saber (sem origin/HEAD, sem merge-base). Resposta 3-a da Fase 3: o mesmo
-    MR pode trazer o segredo e a linha que o ignora, e o revisor precisa ver isso no topo.
+    None quando nao da para saber. Resposta 3-a da Fase 3: o mesmo MR pode trazer o segredo e a linha que o
+    ignora, e o revisor precisa ver isso no topo.
+
+    `base_da_corrida` e a linha de base que a corrida ja achou (`linha_de_base.Base`). Sem ela, a comparacao e
+    com o `origin/HEAD` do clone, o que so serve no clone por URL: na copia de um repositorio local, `origin/HEAD`
+    e a branch em que a pasta de origem esta, a comparacao sairia vazia, e a linha que ignora um segredo novo
+    passaria sem ninguem ver (revisao de 03/12/2026).
     """
-    p = rodar(["git", "rev-parse", "--abbrev-ref", "origin/HEAD"], cwd=alvo, timeout=60)
-    principal = p.out.strip()
-    if p.codigo != 0 or not principal or principal == "origin/HEAD":
-        return None
-    mb = rodar(["git", "merge-base", "HEAD", principal], cwd=alvo, timeout=60)
-    base = mb.out.strip()
-    if mb.codigo != 0 or not base:
-        return None
+    if base_da_corrida is not None:
+        if base_da_corrida.commit:
+            base = base_da_corrida.commit
+        elif "ja esta em" in (base_da_corrida.motivo or "") and "nao achei main nem master" not in base_da_corrida.motivo:
+            return []                    # o commit e da propria branch principal: nao ha o que comparar
+        else:
+            return None
+    else:
+        p = rodar(["git", "rev-parse", "--abbrev-ref", "origin/HEAD"], cwd=alvo, timeout=60)
+        principal = p.out.strip()
+        if p.codigo != 0 or not principal or principal == "origin/HEAD":
+            return None
+        mb = rodar(["git", "merge-base", "HEAD", principal], cwd=alvo, timeout=60)
+        base = mb.out.strip()
+        if mb.codigo != 0 or not base:
+            return None
     d = rodar(["git", "diff", "--unified=0", base, "HEAD", "--", ".gitleaksignore"], cwd=alvo, timeout=60)
     if d.codigo != 0:
         return None

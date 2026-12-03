@@ -250,7 +250,9 @@ def _ferramenta(r: Resultado, versoes: dict[str, str]) -> dict:
     bruto = versoes.get(r.ferramenta, "")
     imagem, _, digest = bruto.partition(" · ")
     if not digest.startswith("sha256:"):
-        return {"nome": r.ferramenta, "versao": None, "imagem": None}
+        # dentro da imagem do depsnitch nao ha digest por ferramenta: a proveniencia traz "gitleaks 8.30.1"
+        m = re.fullmatch(re.escape(r.ferramenta) + r" (\d+\.\d+\.\d+)", bruto)
+        return {"nome": r.ferramenta, "versao": m[1] if m else None, "imagem": None}
     repositorio, _, etiqueta = imagem.rpartition(":")
     return {"nome": r.ferramenta, "versao": etiqueta or None, "imagem": f"{repositorio}@{digest}"}
 

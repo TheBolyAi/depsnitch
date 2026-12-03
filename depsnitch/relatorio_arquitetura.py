@@ -866,9 +866,9 @@ def tendencia_html(doc: dict) -> str:
         marcas = "".join(
             f"<circle class='arq-ponto{' arq-aviso' if p['outraRegua'] else ''}{' arq-atual' if p['estaCorrida'] else ''}' "
             f"cx='{x(i):.1f}' cy='{y(p['razao']):.1f}' r='{5.5 if p['estaCorrida'] else 4.5}' tabindex='0' "
-            f"data-dica='{_e(dia(p))} · commit {_e(p['commit'][:8])} · nota {_e(p['nota'])} · razão {_n(100 * p['razao'], 1)}%"
+            f"data-dica='{_e(dia(p))} · commit {_e(p['commit'][:8])} · nota {_e(p.get('nota') or '—')} · razão {_n(100 * p['razao'], 1)}%"
             f"{' · régua diferente' if p['outraRegua'] else ''}{' · esta corrida' if p['estaCorrida'] else ''}' "
-            f"aria-label='{_e(dia(p))}, nota {_e(p['nota'])}, razão de dívida {_n(100 * p['razao'], 1)}%'/>"
+            f"aria-label='{_e(dia(p))}, nota {_e(p.get('nota') or '—')}, razão de dívida {_n(100 * p['razao'], 1)}%'/>"
             for i, p in enumerate(com_razao))
         # datas no eixo: todas quando sao poucas; so a primeira e a ultima quando sao muitas
         quais = range(len(com_razao)) if len(com_razao) <= 8 else (0, len(com_razao) - 1)

@@ -17,7 +17,6 @@ LIMIAR_LCOM = 0.8               # com mais de 10 campos e mais de 10 metodos
 LIMIAR_LCOM_HS = 1.0
 LIMIAR_LCOM_CAMPOS = 10
 LIMIAR_LCOM_METODOS = 10
-COESAO_RELACIONAL_BOA = (1.5, 4.0)
 
 # Por metodo. O NDepend da dois degraus para cada um; aqui fica o primeiro, que e onde ele comeca a avisar.
 LIMIAR_COMPLEXIDADE_DE_FONTE = 15   # "CC > 15 are hard to understand and maintain" (grave acima de 30)

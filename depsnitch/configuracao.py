@@ -12,6 +12,7 @@ para as etapas nao precisarem saber de onde a configuracao veio.
 from __future__ import annotations
 
 import math
+import re
 
 import yaml
 
@@ -87,8 +88,15 @@ def ler(texto: str | None, etapas_conhecidas: frozenset[str] | set[str]) -> dict
     return perfil
 
 
+NOME_ACEITO = re.compile(r"[\w .-]{1,80}")
+
+
 def _problemas(dados: dict, etapas_conhecidas) -> list[str]:
     problemas = []
+    nome = dados.get("nome")
+    if nome is not None and (not isinstance(nome, str) or not NOME_ACEITO.fullmatch(nome) or nome.strip(". ") == ""):
+        # o nome vira nome de pasta e de arquivo: barra, dois-pontos ou ".." levariam a corrida para fora da pasta de saida
+        problemas.append("nome so pode ter letras, numeros, espaco, ponto, hifen e sublinhado (ate 80 caracteres)")
     dotnet = dados.get("dotnet")
     # A solution so e exigida quando alguma etapa pedida a le. Um `.depsnitch.yml` so com `segredos` (o da raiz de um
     # monorepo, por exemplo) nao tem solution para declarar. Sem `etapas`, valem todas: ai a solution e exigida.

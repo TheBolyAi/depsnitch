@@ -41,8 +41,17 @@ def _caixa(original: str, novo: str) -> str:
     return novo[0].upper() + novo[1:] if original[0].isupper() else novo
 
 
+def _e_do_texto(achado: str) -> bool:
+    """So troca o que esta todo em minuscula ou todo em maiuscula, que e como os gates escrevem.
+
+    Palavra com so a inicial maiuscula pode ser nome do produto: `o namespace Relatorio entrou em ciclo com Historico`
+    e o nome de dois namespaces, e nome nao se corrige (revisao de 03/12/2026).
+    """
+    return achado.islower() or achado.isupper()
+
+
 def _trocar(texto: str, de: str, para: str) -> str:
-    return re.sub(_ANTES + re.escape(de) + _DEPOIS, lambda m: _caixa(m[0], para), texto, flags=re.IGNORECASE)
+    return re.sub(_ANTES + re.escape(de) + _DEPOIS, lambda m: _caixa(m[0], para) if _e_do_texto(m[0]) else m[0], texto, flags=re.IGNORECASE)
 
 
 def acentuar(texto: str) -> str:
@@ -50,7 +59,7 @@ def acentuar(texto: str) -> str:
     if not texto:
         return texto
     for de, para in _PLURAIS:
-        texto = re.sub(_ANTES + re.escape(de), lambda m, p=para: _caixa(m[0], p), texto, flags=re.IGNORECASE)
+        texto = re.sub(_ANTES + re.escape(de), lambda m, p=para: _caixa(m[0], p) if _e_do_texto(m[0]) else m[0], texto, flags=re.IGNORECASE)
     for de, para in _EXPRESSOES:
         texto = _trocar(texto, de, para)
     for de, para in _PALAVRAS.items():

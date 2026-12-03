@@ -11,6 +11,7 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
@@ -91,13 +92,6 @@ class Resultado:
     achados: list[Achado] = field(default_factory=list)
     artefatos: list[Path] = field(default_factory=list)
     alcance: Alcance | None = None
-
-    @property
-    def resumo_severidade(self) -> dict[str, int]:
-        contagem: dict[str, int] = {}
-        for a in self.achados:
-            contagem[a.severidade.value] = contagem.get(a.severidade.value, 0) + 1
-        return contagem
 
 
 def decodificar(b: bytes) -> str:
@@ -311,8 +305,10 @@ def apagar_arvore(caminho: Path) -> bool:
         funcao(alvo)
 
     if caminho.exists():
+        # o Python 3.12 trocou `onerror` por `onexc`; o 3.11, que o depsnitch aceita, so conhece o primeiro
+        tratar = {"onexc": _tirar_somente_leitura} if sys.version_info >= (3, 12) else {"onerror": _tirar_somente_leitura}
         try:
-            shutil.rmtree(caminho, onexc=_tirar_somente_leitura)
+            shutil.rmtree(caminho, **tratar)
         except OSError:
             pass
     return not caminho.exists()

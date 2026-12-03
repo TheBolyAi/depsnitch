@@ -64,7 +64,7 @@ Sem `etapas`, rodam todas as de .NET: `segredos`, `dependencias`, `dependencias-
 | `--perfil` | nome do arquivo em `perfis/`, sem `.yml` |
 | `--ref` | sobrescreve `repo.ref`. Vai para `git clone --branch`: aceita **branch ou tag**, não hash |
 | `--repo` | sobrescreve `repo.url`. Aceita URL https ou caminho local |
-| `--so` | roda só uma etapa. Com política de portão, os gates cujas etapas não rodaram ficam NÃO EXECUTADO (código 4) |
+| `--so` | roda só uma etapa. Nome de etapa que não existe encerra a corrida com código 3, antes de rodar qualquer coisa. Com política de portão, os gates cujas etapas não rodaram ficam NÃO EXECUTADO (código 4) |
 | `--saida` | a pasta onde gravar o relatório e a pasta da corrida. Sem ela: `depsnitch\relatorios` na pasta do usuário (sem `--perfil`), `relatorios\` do depsnitch (com `--perfil`), ou `/saida` dentro da imagem |
 | `--manter-clone` | não tenta apagar o clone no fim |
 | `--historico` | só sem `--perfil`. Depois da corrida, grava o ponto do commit analisado em `depsnitch-historico.json`, na raiz do repositório. O commit do arquivo é seu. Ver `docs/arquitetura.md`, "Tendência" |
@@ -86,7 +86,7 @@ Segredo antigo, que já está no servidor, não bloqueia o push: ele aparece no 
 ## 3. Perfil
 
 ```yaml
-nome: Loja            # rótulo livre
+nome: Loja            # rótulo da corrida; vira nome de pasta: só letras, números, espaço, ponto, hífen e sublinhado
 
 repo:
   url: https://gitlab.exemplo.com/loja/loja.git

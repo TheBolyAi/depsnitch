@@ -20,7 +20,6 @@ from .nucleo import Achado, Estado, Resultado, docker_disponivel, ler_json, roda
 IMG_OSV = ferramentas.IMG_OSV                      # a mesma da etapa `dependencias`
 SBOM = "sbom-dotnet.json"
 FERRAMENTA = "dotnet-vulnerable"
-CENTRAL = "Directory.Packages.props"
 
 
 # --------------------------------------------------------------------------- versoes

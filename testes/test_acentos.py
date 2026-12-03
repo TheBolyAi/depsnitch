@@ -46,8 +46,10 @@ def test_nome_de_arquivo_caminho_e_identificador_nao_sao_tocados(texto):
     assert acentuar(texto) == texto
 
 
-def test_palavra_no_inicio_da_frase_mantem_a_maiuscula_e_vazio_volta_como_veio():
-    assert acentuar("Nao rodou. Metodo novo.") == "Não rodou. Método novo."
+def test_palavra_so_com_a_inicial_maiuscula_pode_ser_nome_do_produto_e_fica_como_esta():
+    """Os gates escrevem em minuscula, ou tudo em maiuscula. `Relatorio` com a inicial maiuscula pode ser um namespace."""
+    assert acentuar("Nao rodou. Metodo novo.") == "Nao rodou. Metodo novo."
+    assert acentuar("nao rodou. NAO EXECUTADO.") == "não rodou. NÃO EXECUTADO."
     assert acentuar("") == "" and acentuar(None) is None
 
 

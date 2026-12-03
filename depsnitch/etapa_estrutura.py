@@ -292,7 +292,10 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
         dados, origem, motivo, duracao = estrutura_da_base(alvo, perfil, base)
         gasto += duracao
         if dados is None:
-            doc["linhaDeBase"] = {"estado": "semBase", "commit": base.commit, "ramo": base.ramo, "motivo": motivo}
+            from .envelope import Limpador      # aqui, e nao no topo: o envelope importa meio depsnitch
+            # o motivo pode trazer o erro de um build ou do git, com caminho da maquina: limpa antes de gravar
+            doc["linhaDeBase"] = {"estado": "semBase", "commit": base.commit, "ramo": base.ramo,
+                                  "motivo": Limpador(alvo).texto(motivo)}
         else:
             doc_base = analise.analisar(dados["estrutura"], frozenset(dados["assembliesDeTeste"]), limiares, camadas, proibido,
                                         exigir_camadas=False, constantes_da_divida=numeros_da_divida)
@@ -335,7 +338,8 @@ def pontos_quentes_do_repositorio(alvo: Path, doc: dict) -> dict:
     inicio = mudancas.desde(data)
     if not inicio:
         return {"estado": "indisponivel", "motivo": "nao consegui ler a data do commit analisado"}
-    s = nucleo.rodar(["git", "log", *mudancas.FORMATO_DO_LOG, f"--since={inicio}", "HEAD"], cwd=alvo, timeout=600)
+    # `core.quotepath=false`: sem isso o git escreve `"src/Relat\303\263rio.cs"`, que nao casa com arquivo nenhum
+    s = nucleo.rodar(["git", "-c", "core.quotepath=false", "log", *mudancas.FORMATO_DO_LOG, f"--since={inicio}", "HEAD"], cwd=alvo, timeout=600)
     if s.codigo != 0:
         return {"estado": "indisponivel", "motivo": "o git log do repositorio falhou"}
     por_arquivo, commits = mudancas.ler_log(s.out)

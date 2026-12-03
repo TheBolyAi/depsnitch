@@ -41,8 +41,9 @@ def _nome(texto: str) -> str:
 
 def tempo(segundos: float) -> str:
     """"1 min 12 s", "4,2 s", "0,05 s": o bastante para comparar um teste com outro."""
-    if segundos >= 60:
-        return f"{int(segundos // 60)} min {int(round(segundos % 60))} s"
+    if round(segundos) >= 60:
+        minutos, resto = divmod(int(round(segundos)), 60)
+        return f"{minutos} min {resto} s"
     return f"{_n(segundos, 1 if segundos >= 1 else 2)} s"
 
 

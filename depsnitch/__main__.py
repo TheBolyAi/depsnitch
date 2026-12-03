@@ -65,7 +65,7 @@ def cmd_plano(args) -> int:
         conhecida = etapa in ferramentas.CATALOGO or etapa in COM_ARTEFATO
         container = etapa in ("segredos", "dependencias", "sast")
         if not conhecida:
-            estado = "DESCONHECIDA — vai ser ignorada"
+            estado = "DESCONHECIDA — a corrida nao comeca com ela"
         elif container and not ok:
             estado = "container — NAO vai rodar, Docker fechado"
         elif container:
@@ -192,9 +192,35 @@ def cmd_executar(args) -> int:
     inicio = time.monotonic()  # a copia do repositorio conta: e parte do tempo que o dev espera (DES-001 c)
     comecou_em = datetime.now().astimezone()
     c = _corrida_por_perfil(args) if args.perfil else _corrida_do_repositorio(args)
+    try:
+        return _rodar_a_corrida(args, c, inicio, comecou_em)
+    finally:
+        # Em qualquer saida, inclusive erro interno e Ctrl+C: o clone tem o historico inteiro (SEG-001).
+        _limpar_o_clone(c.alvo, args.manter_clone)
+
+
+def _limpar_o_clone(alvo: Path, manter: bool) -> None:
+    if manter:
+        print(f"[depsnitch] clone mantido em {alvo}")
+    elif not apagar_arvore(alvo.parent):
+        # SEG-001: o clone tem o historico inteiro, com os segredos dele. Sobra tem de ser dita.
+        print(f"[depsnitch] AVISO: nao consegui apagar o clone em {alvo.parent}. Apague a pasta a mao: "
+              "ela tem o historico do repositorio.", file=sys.stderr)
+
+
+def etapas_desconhecidas(etapas: list[str]) -> list[str]:
+    return [e for e in etapas if e not in ferramentas.CATALOGO and e not in COM_ARTEFATO]
+
+
+def _rodar_a_corrida(args, c: Corrida, inicio: float, comecou_em: datetime) -> int:
     clone_s = time.monotonic() - inicio
     p, alvo, commit = c.perfil, c.alvo, c.commit
     etapas = [args.so] if args.so else p.get("etapas", [])
+    estranhas = etapas_desconhecidas(etapas)
+    if estranhas:
+        # Etapa que nao existe nao pode ser pulada em silencio: `--so segredo` (sem o s) terminaria "leitura completa".
+        conhecidas = ", ".join(sorted([*ferramentas.CATALOGO, *COM_ARTEFATO]))
+        _erro(f"[depsnitch] etapa desconhecida: {', '.join(estranhas)}. As que existem: {conhecidas}")
     permitir_no_ambiente((p.get("ambiente") or {}).get("permitir"))
     print(f"[depsnitch] clone em {alvo} · commit {commit}")
 
@@ -250,7 +276,7 @@ def cmd_executar(args) -> int:
     if obs:
         print(f"[depsnitch] {obs}")
 
-    veredito = avaliar_corrida(p, resultados, alvo)
+    veredito = avaliar_corrida(p, resultados, alvo, base=c.base)
     pasta_dos_brutos = brutos.gravar(saida_artefatos, respostas, envelope.Limpador(alvo))
     try:
         arquivo_junit, trx_ilegiveis = junit.gravar(saida_artefatos, respostas, envelope.Limpador(alvo))
@@ -302,13 +328,6 @@ def cmd_executar(args) -> int:
         print(f"[depsnitch] historico: {o_que}", file=sys.stdout if gravou else sys.stderr)
     if codigo != veredito.codigo:
         print(f"[depsnitch] codigo de saida: {codigo} (erro do depsnitch)", file=sys.stderr)
-    if not args.manter_clone:
-        if not apagar_arvore(alvo.parent):
-            # SEG-001: o clone tem o historico inteiro, com os segredos dele. Sobra tem de ser dita.
-            print(f"[depsnitch] AVISO: nao consegui apagar o clone em {alvo.parent}. Apague a pasta a mao: "
-                  "ela tem o historico do repositorio.", file=sys.stderr)
-    else:
-        print(f"[depsnitch] clone mantido em {alvo}")
     return codigo
 
 
@@ -321,12 +340,12 @@ def _arquitetura_da_corrida(resultados: list[Resultado]) -> dict | None:
     return None
 
 
-def avaliar_corrida(perfil: dict, resultados: list[Resultado], alvo: Path, hoje: date | None = None):
+def avaliar_corrida(perfil: dict, resultados: list[Resultado], alvo: Path, hoje: date | None = None, base=None):
     """Le o que o veredito precisa do clone e chama a funcao pura de gates."""
     ign = alvo / ".gitleaksignore"
     texto = ign.read_text(encoding="utf-8", errors="replace") if ign.exists() else None
     try:
-        alteradas = ferramentas.gitleaksignore_alterado(alvo)
+        alteradas = ferramentas.gitleaksignore_alterado(alvo, base)
     except Exception:  # noqa: BLE001 — sem comparacao vira aviso, nunca derruba o veredito
         alteradas = None
     return gates.avaliar(perfil, resultados, ferramentas.inventario(alvo), gates.ler_gitleaksignore(texto),
