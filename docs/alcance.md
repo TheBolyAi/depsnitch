@@ -112,4 +112,4 @@ Etapa que não executou não aparece na terceira faixa: ela já está na primeir
 
 **Por que `testes` conta projeto e não teste?** O alcance diz se cada projeto de teste rodou. Quantos testes passaram está no achado do projeto e no [`junit.xml`](junit.md).
 
-**A solution é um `.slnx`. Funciona?** Sim: os dois formatos são lidos.
+**A solution é um `.slnx`. Funciona?** Sim: `.sln` e `.slnx` são lidos. `dotnet.solution` também pode apontar para um `.csproj`: aí a corrida lê só esse projeto, e o alcance é de 1 projeto.

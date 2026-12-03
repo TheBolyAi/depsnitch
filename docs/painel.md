@@ -39,13 +39,13 @@ Cada cartão pode trazer uma linha de comparação com o ponto anterior do hist�
 | **↓ piorou: era B em 28/11/2026** | a nota caiu |
 | **= igual ao ponto de 28/11/2026** | a mesma nota |
 | "no ponto de 28/11/2026 este assunto não tinha nota" | naquele dia a etapa não rodou; não há com o que comparar |
-| "foi medido com outra régua" (só em Arquitetura) | os limiares ou os números da dívida mudaram desde então |
+| "foi medido com outra régua" (só em Arquitetura) | os limiares, os números da dívida ou o número de regras de camada mudaram desde então; ou o ponto é de antes de 02/12/2026, quando o construtor de record deixou de contar |
 
 **De onde vem.** Do `depsnitch-historico.json` do repositório, o mesmo arquivo da tendência da dívida (ver [`arquitetura.md`](arquitetura.md), seção "Tendência"). Quando você registra um ponto, ele passa a guardar também a nota de cada assunto daquela corrida.
 
 **Como ter a comparação.**
 
-1. Na `main`, rode `depsnitch --historico`. O depsnitch grava o ponto no `depsnitch-historico.json`.
+1. Na `main`, rode `python -m depsnitch executar --historico`. O depsnitch grava o ponto no `depsnitch-historico.json`.
 2. Faça commit do arquivo.
 3. A partir da corrida seguinte, o painel compara com esse ponto.
 
@@ -54,7 +54,7 @@ Enquanto não houver ponto com as notas, os cartões saem sem a linha, e o paine
 **Três coisas para não ler errado.**
 
 1. **Compara com o último ponto registrado, não com a branch principal de agora.** Se o último ponto é de um mês atrás, a seta fala de um mês.
-2. **Ponto registrado antes desta versão não tem as notas.** Ele continua valendo para a tendência da dívida; só não serve para a seta.
+2. **Ponto registrado antes de 02/12/2026 não tem as notas.** Ele continua valendo para a tendência da dívida; só não serve para a seta.
 3. **A comparação precisa da etapa de arquitetura** (`estrutura`), porque é ela que lê o histórico. Sem ela, não há seta.
 
 ## Quando o assunto fica sem nota
@@ -65,6 +65,7 @@ O cartão mostra um traço no lugar da letra, com o motivo:
 |---|---|
 | a corrida não rodou a etapa que dá a nota | é o `.depsnitch.yml`: a etapa não está na lista |
 | a etapa não terminou bem (falhou, estourou o tempo) | veja o aviso da etapa na aba dela e rode de novo |
+| a corrida não tem a nota de dívida técnica (só em Arquitetura) | o produto não tem linha lógica para medir, ou a pasta é de uma corrida antiga: rode de novo |
 
 Nota em cima de etapa que não leu o código enganaria: "A em Segurança" com a etapa de segredos fora do ar seria mentira. Por isso o depsnitch prefere não dar nota.
 

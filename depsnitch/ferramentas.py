@@ -406,7 +406,7 @@ def sast(alvo: Path, perfil: dict) -> Resultado:
     No TypeScript funciona: 146 arquivos, 1 erro, e o achado foi um XSS real (AB#9058).
     Para C#, quem faz esse trabalho e `sast_dotnet`, com o parser do proprio compilador.
 
-    ADR-0015 (13/11/2026): REMEDIDO no AgentFlowRefatorado (.NET 10, 201 .cs). O semgrep 1.97.0 e o
+    ADR-0015 (13/11/2026): REMEDIDO num produto real (.NET 10, 201 .cs). O semgrep 1.97.0 e o
     1.184.0 dao o mesmo resultado: 41 arquivos com PartialParsing. O parser novo de C# e "Pro only" e vai
     so ate o C# 13. Por isso a etapa RECUSA C#: regra de C# no perfil ou erro de parsing em `.cs` vira
     FALHOU, nunca "executou, 0".
@@ -643,7 +643,7 @@ def _licenca(c: dict) -> str:
 def _licenca_desconhecida(rotulo: str) -> bool:
     """⚠️ Campo preenchido NAO e licenca conhecida.
 
-    MEDIDO em 04/08/2026 no AgentFlow: 5 dos 109 componentes declaram a licenca com o texto
+    MEDIDO em 04/08/2026 num produto real: 5 dos 109 componentes declaram a licenca com o texto
     literal "Unknown - See URL". Um teste de `if not componente["licenses"]` da esses 5 como
     licenciados e o relatorio afirma "0 sem licenca" — que e falso.
     """

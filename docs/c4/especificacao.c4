@@ -99,6 +99,32 @@ specification {
     }
   }
 
+  // ---- implantacao: onde cada parte roda de verdade (vistas "Implantação")
+  deploymentNode ambiente {
+    notation 'Um jeito de rodar o depsnitch'
+    style {
+      color pedra
+    }
+  }
+  deploymentNode maquina {
+    notation 'Uma máquina'
+    style {
+      color pedra
+    }
+  }
+  deploymentNode processo {
+    notation 'Onde o programa roda: ambiente virtual, contêiner'
+    style {
+      color marca
+    }
+  }
+  deploymentNode volume {
+    notation 'Pasta ou volume montado'
+    style {
+      color tinta
+    }
+  }
+
   // ---- marcas
   tag baldeacao {
     color slate

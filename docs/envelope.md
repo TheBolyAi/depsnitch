@@ -103,6 +103,8 @@ A última recusa é de propósito: um relatório com cara de oficial, desenhado 
 | `timeout` | passou do tempo |
 | `naoExecutada` | não olhou o código: Docker fechado, ou nada para ela ler neste repositório |
 
+O schema também aceita `naoAplicavel`; o depsnitch ainda não grava esse estado.
+
 Na etapa `naoExecutada`, o campo `naoExecutadaPor` diz qual dos dois: `ferramentaIndisponivel` (Docker fechado, SDK ausente: resolva na máquina e rode de novo) ou `pulada` (a etapa não tinha o que ler, ou a configuração não pede ela).
 
 Toda etapa que não está `ok` traz o campo `motivo`.
@@ -150,7 +152,7 @@ Antes, o achado de pacote do front não tinha o bloco: o envelope dizia que o pa
 | `nome` | o nome como o relatório escreve |
 | `nota` | `"A"` a `"E"`, ou **`null`** quando não há nota. `null` nunca é "A por falta de dado": é "a etapa não rodou, não terminou bem, ou a verificação ainda não existe" |
 | `motivo` | por que esta nota, ou por que não há nota |
-| `base` | só quando parte das etapas do assunto rodou: em que a nota se baseou |
+| `base` | em que a nota se baseou. Hoje só Segurança traz, sempre que tem nota: diz se ela saiu dos segredos, das regras de segurança do código, ou das duas |
 
 Para quem consome o arquivo: **a nota não é o veredito.** O que aprova ou reprova o merge está em `politica`. Dá para ter nota E com o merge aprovado (o gate olha o que a branch piorou; a nota olha o que existe hoje).
 
@@ -208,6 +210,4 @@ Só entra a resposta principal de cada etapa. Comando auxiliar (`dotnet restore`
 ## O que ainda não está no arquivo
 
 - No bloco `testes`: o resultado do build (`build`) e a cobertura (`coberturaCodigo`). Os totais por projeto (`projetos`) já saem quando a corrida tem testes; ver [`junit.md`](junit.md). Sem testes, o bloco é `null`.
-- A comparação com a branch principal (`corrida.linhaDeBase`).
-
-O relatório HTML ainda é montado direto dos resultados das etapas. O passo seguinte é ele ser gerado a partir deste arquivo.
+- A comparação com a branch principal para segurança e código. O campo `corrida.linhaDeBase` já existe e sai sempre com `estado: semBase`. A comparação de arquitetura está no `arquitetura.json`.

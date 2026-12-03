@@ -6,7 +6,7 @@ roda sem rede e da o mesmo resultado. E a base que a esteira vai usar, onde nao 
 A base fica numa PASTA, nao num volume do Docker: da para ler a idade sem subir conteiner, e na imagem do
 depsnitch (item 5 da V1) e o caminho onde o volume `depsnitch-bases` sera montado.
 
-Regra de hoje, decidida com o Daniel em 30/11/2026: base com menos de 24 h e usada sem rede; base velha ou
+Regra de hoje, decidida com o arquiteto em 30/11/2026: base com menos de 24 h e usada sem rede; base velha ou
 ausente, a conferencia consulta pela rede e avisa. O "nao sai ok com a base velha" fica para a imagem.
 """
 from __future__ import annotations

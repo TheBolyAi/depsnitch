@@ -65,7 +65,7 @@ def test_a_secao_mostra_os_numeros_a_tabela_e_as_duas_notas():
     for parte in ("<b>5</b><span>pacotes com aviso</span>", "<b>6</b><span>avisos diferentes</span>",
                   "<b>3</b><span>pacotes com aviso crítico ou alto</span>", "<b>1</b><span>com a versão para atualizar já indicada</span>",
                   "<b class='mono'>9.0.21</b>", "em Directory.Packages.props", "transitivo · ", "2 arquivos",
-                  "1 achado(s) desta aba não dizem de que pacote são", "hoje, nos pacotes .NET"):
+                  "1 achado(s) desta aba não dizem de que pacote são", "aparece quando a corrida a conhece. Nos demais"):
         assert parte in h, parte
     assert h.count("<tr data-dp=") == 5 and h.index("@loja/xml") < h.index("loja-http")
 

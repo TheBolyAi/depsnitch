@@ -36,7 +36,7 @@ Toda regravação muda `gravacoes/` e `golden/`. A diferença precisa ser explic
 | `cenarios.py` | `fx-main`, `fx-quebrado-cs`, `fx-env-vaza` e `fx-falhas` (F1-F6 da Fase 1: imagem inexistente, sem rede, C# quebrado, `dotnet` em pt-BR) |
 | `golden/extrair.py` | HTML → estrutura do golden. `modo="contagens"` serve para repositório real, porque nunca guarda `arquivo:linha` |
 | `gravar.py` | grava numa pasta e gera o golden **reproduzindo** em outra, para provar que os caminhos são independentes |
-| `test_golden.py` | golden por cenário; toda chamada gravada foi usada; `token_visivel=24` no env-vaza; gravação sem segredo e sem caminho do perfil |
+| `test_golden.py` | golden por cenário; toda chamada gravada foi usada; `token_visivel=0` no env-vaza (o build do produto não enxerga o token); gravação sem segredo e sem caminho do perfil |
 | `test_gravacao.py` | o próprio seam |
 | `test_funcoes_puras.py` | severidade, licenças, decodificação, duração, máscara e regex do Roslyn. O que está errado hoje é marcado `CONHECIDO:` |
 | `golden/CONHECIDOS.md` | cada comportamento errado congelado, com o achado e a onda que corrige |

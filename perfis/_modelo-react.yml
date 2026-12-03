@@ -1,5 +1,6 @@
 # Modelo de perfil: front React/TypeScript sem .NET no mesmo repositorio.
-# Copie para perfis/<produto>-front.yml e troque os <...>. Decisao: ADR-0013 (prumo-notas-ci-local/03-adr).
+# Copie para perfis/<produto>-front.yml e troque os <...>. E a forma antiga de configurar (--perfil).
+# Para produto novo, prefira o .depsnitch.yml na raiz do repositorio do produto: docs/guia-rapido.md, passo 4.
 #
 # O QUE ESTE MODELO NAO COBRE (leia antes de confiar no relatorio):
 # - Testes do front: o depsnitch nao tem etapa npm. O G1 e "nao se aplica" so se o clone nao tiver .sln/.csproj.

@@ -426,7 +426,7 @@ python -m depsnitch executar
 | **REPROVADO** (código 1) | a branch criou ao menos uma ligação proibida, pôs ao menos um namespace em ciclo, ou fez ao menos um método ou tipo passar de um limiar | o cartão do gate lista cada uma. Ligação (`NOVA:`): desfaça a dependência, ou declare a exceção com o motivo. Ciclo (`CICLO NOVO:`): corte uma das setas; veja [`arquitetura.md`](arquitetura.md), "Ciclo novo". Limiar (`LIMIAR:`): o cartão diz o número e o limiar; divida o método ou o tipo até voltar para baixo. Não há exceção para ciclo nem para limiar |
 | **NÃO EXECUTADO** (código 4) | o depsnitch não conseguiu comparar | leia o motivo no cartão. A tabela abaixo traz os casos |
 
-Motivos de **NÃO EXECUTADO**:
+Motivos de **NÃO EXECUTADO**. Os textos abaixo estão como saem no terminal e no `envelope.json`, sem acento; no cartão do relatório são os mesmos, acentuados:
 
 | o motivo diz | o que aconteceu | o que fazer |
 |---|---|---|

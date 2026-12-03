@@ -259,7 +259,7 @@ def secao(resultados: list[Resultado], arquitetura: dict | None = None, testes: 
         f"<tbody>{linhas}</tbody></table></div>"
         + ("<p class='pn-nota'>A linha de comparação de cada cartão (↑ melhorou, ↓ piorou, = igual) usa o ponto mais recente do "
            "<code>depsnitch-historico.json</code> do repositório.</p>" if anterior else
-           "<p class='pn-nota'>Para ver se a nota melhorou ou piorou, registre pontos no histórico: <code>depsnitch --historico</code>, "
+           "<p class='pn-nota'>Para ver se a nota melhorou ou piorou, registre pontos no histórico: <code>python -m depsnitch executar --historico</code>, "
            "na <code>main</code>. A comparação aparece a partir do segundo ponto.</p>") +
         "<p class='pn-nota'>Assunto sem nota: a etapa que daria a nota não rodou nesta corrida, ou não terminou bem. "
         "Nota em cima de etapa que não leu o código enganaria.</p></details></div>")

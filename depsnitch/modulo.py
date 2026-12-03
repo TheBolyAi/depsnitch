@@ -1,7 +1,7 @@
 """Monorepo: uma corrida por modulo, cada um com o seu `.depsnitch.yml` (AB#10935, ADR-0044).
 
 Num repositorio com varios produtos lado a lado, cada um com a sua solution e as suas regras, o depsnitch roda uma
-vez por MODULO: a pasta que tem um `.depsnitch.yml`. Decisao do Daniel em 01/12/2026, depois do primeiro teste num
+vez por MODULO: a pasta que tem um `.depsnitch.yml`. Decisao do arquiteto em 01/12/2026, depois do primeiro teste num
 monorepo (sete solutions, um `global.json` por modulo).
 
 O modulo e a pasta do `.depsnitch.yml` mais perto de onde o dev chamou o depsnitch, subindo ate a raiz do repositorio.

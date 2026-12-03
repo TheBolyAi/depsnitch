@@ -34,7 +34,7 @@ model {
   }
 
   motorDeConteiner = externo 'Motor de contêiner' {
-    description 'Onde rodam as ferramentas que não são do .NET, cada uma na sua imagem, com versão e sha256 fixos.'
+    description 'Fora da imagem do depsnitch: onde rodam as ferramentas que não são do .NET, cada uma na sua imagem. Com a imagem do depsnitch: é ele que sobe o contêiner, e as ferramentas viram programas lá dentro.'
     technology 'Docker ou Podman'
     icon tech:docker
 
@@ -47,7 +47,7 @@ model {
       technology 'imagem ghcr.io/google/osv-scanner'
     }
     semgrep = ferramenta 'semgrep' {
-      description 'Análise de código do front, com as regras que o perfil pede.'
+      description 'Análise de código do front, com as regras que o .depsnitch.yml pede. Não vem na imagem do depsnitch.'
       technology 'imagem semgrep/semgrep'
     }
   }
@@ -76,6 +76,23 @@ model {
     #usaRede
     description 'A base pública de vulnerabilidades. O depsnitch consulta na rede, ou usa a cópia local baixada pelo `depsnitch atualizar`.'
     technology 'osv.dev'
+  }
+
+  registro = externo 'Registro de imagens' {
+    description 'Onde a imagem do depsnitch fica guardada. Privada: só quem é da organização baixa.'
+    technology 'ghcr.io'
+    icon tech:github
+
+    imagemPublicada = artefato 'Imagem do depsnitch' {
+      description 'Tudo o que uma corrida precisa, em versão fixa: SDK 10, runtimes 6 a 9, gitleaks, osv-scanner, CycloneDX, o extrator compilado e o depsnitch. Tag `main` e a tag do commit.'
+      technology 'linux/amd64'
+    }
+  }
+
+  esteiraDePublicacao = externo 'Workflow de publicação' {
+    description 'Constrói a imagem a partir do Dockerfile, confere que ela sobe e publica. Só roda quando alguém pede.'
+    technology 'GitHub Actions'
+    icon tech:github-actions
   }
 
   navegador = externo 'Navegador' {
@@ -111,7 +128,7 @@ model {
       }
       doutor = componente 'doutor' {
         #semRede
-        description 'Confere se a máquina está pronta: Python, git, SDK, motor de contêiner, imagens. Não altera nada.'
+        description 'Confere se a máquina está pronta: Python, git, SDK, motor de contêiner e imagens (ou, dentro da imagem, os programas). Não altera nada.'
         link ../../depsnitch/doutor.py
       }
       atualizar = componente 'atualizar' {
@@ -128,7 +145,7 @@ model {
         link ../../depsnitch/modulo.py
       }
       proveniencia = componente 'Proveniência' {
-        description 'Anota com o que a corrida rodou: versão do depsnitch, do SDK e o sha256 de cada imagem.'
+        description 'Anota com o que a corrida rodou: versão do depsnitch, do SDK e o sha256 de cada imagem (dentro da imagem: o commit dela e a versão de cada programa).'
         link ../../depsnitch/proveniencia.py
       }
     }
@@ -166,7 +183,10 @@ model {
         description 'Chama um programa da máquina, com tempo limite e sem herdar segredo do ambiente.'
       }
       rodarConteiner = funcao 'rodar_container' {
-        description 'Chama uma ferramenta na imagem dela, com o repositório montado só para leitura.'
+        description 'Chama uma ferramenta na imagem dela, com o repositório montado só para leitura. Dentro da imagem do depsnitch, chama o programa direto.'
+      }
+      naImagem = funcao 'na_imagem' {
+        description 'Diz se o depsnitch está rodando dentro da própria imagem. Quem liga é o Dockerfile, por variável de ambiente.'
       }
 
       resultado -[tem]-> achado 'vários'
@@ -175,6 +195,7 @@ model {
       achado -[tem]-> severidade
       rodar -[tem]-> saida 'devolve'
       rodarConteiner -[tem]-> saida 'devolve'
+      rodarConteiner -[tem]-> naImagem 'pergunta'
     }
 
     // ---------------------------------------------------------------------------------  C2: etapas
@@ -194,7 +215,7 @@ model {
         description 'Pacote NuGet com aviso.'
       }
       sast = componente 'sast' {
-        description 'Análise de código do front.'
+        description 'Análise de código do front. Dentro da imagem do depsnitch sai "não disponível", com o motivo.'
       }
       sastDotnet = componente 'sast-dotnet' {
         description 'Análise de código de C#, pelos analisadores do .NET.'
@@ -251,7 +272,7 @@ model {
 
       etapaEstrutura = componente 'etapa estrutura' {
         #baldeacao
-        description 'Compila, acha os binários, chama o extrator, prova que leu, e faz o mesmo para o commit base.'
+        description 'Compila, acha os binários (de uma solution ou de um projeto só), chama o extrator, prova que leu, e faz o mesmo para o commit base.'
         style {
           color noite
           size large
@@ -259,7 +280,7 @@ model {
         link ../../depsnitch/etapa_estrutura.py
       }
       analise = componente 'analise' {
-        description 'Do estrutura.json para o arquitetura.json.'
+        description 'Do estrutura.json para o arquitetura.json. Tipo gerado não fecha ciclo; record posicional com muitos campos é listado à parte.'
         link ../../depsnitch/arquitetura/analise.py
       }
       grafo = componente 'grafo' {
@@ -275,7 +296,7 @@ model {
         link ../../depsnitch/arquitetura/camadas.py
       }
       divida = componente 'divida' {
-        description 'Dívida técnica em tempo de trabalho, e a nota de A a E.'
+        description 'Dívida técnica em tempo de trabalho, e a nota de A a E. O construtor de record posicional não conta.'
         link ../../depsnitch/arquitetura/divida.py
       }
       comparacao = componente 'comparacao' {
@@ -283,7 +304,7 @@ model {
         link ../../depsnitch/arquitetura/comparacao.py
       }
       linhaDeBase = componente 'Linha de base' {
-        description 'Qual é o commit base, e o cache da estrutura dele.'
+        description 'Qual é o commit base (o ponto em que a branch saiu da principal), e o cache da estrutura dele.'
         link ../../depsnitch/linha_de_base.py
       }
       tendencia = componente 'Histórico' {
@@ -385,7 +406,7 @@ model {
         link ../../depsnitch/relatorio_painel.py
       }
       abaArquitetura = componente 'Aba Arquitetura' {
-        description 'O que a branch mudou, dívida e tendência, camadas, estrutura, onde mexer.'
+        description 'O que a branch mudou, dívida e tendência, camadas, estrutura, onde mexer (pontos quentes, tipos, métodos e records com muitos campos).'
         link ../../depsnitch/relatorio_arquitetura.py
       }
       mapa = componente 'Mapa de dependência' {
@@ -406,6 +427,10 @@ model {
       }
       abaDependencias = componente 'Dependências por pacote' {
         link ../../depsnitch/relatorio_dependencias.py
+      }
+      acentos = componente 'Acentos da tela' {
+        description 'Põe acento nos textos do veredito e dos gates, só no HTML. No envelope e no terminal eles ficam como estão.'
+        link ../../depsnitch/acentos.py
       }
       ajuda = componente 'Ajuda por achado' {
         description 'O catálogo que diz, em português, o que é o achado e como resolver.'
@@ -450,6 +475,12 @@ model {
     }
   }
 
+  empacotamento = deposito 'Receita da imagem' {
+    description 'O Dockerfile e a lista do que entra na imagem. Toda base por digest, todo programa baixado conferido por SHA-256.'
+    technology 'imagem/Dockerfile'
+    link ../../imagem/Dockerfile 'imagem/Dockerfile'
+  }
+
   cacheLocal = deposito 'Cache e base local' {
     #semRede
     description 'Na máquina: a estrutura do commit base (para não recompilar) e a base de avisos baixada.'
@@ -465,6 +496,14 @@ model {
   arquiteto -[gente]-> repositorio.depsnitchYml 'define as regras'
   arquiteto -[gente]-> repositorio.gitleaksignore 'aprova o que é aceito'
   dev -[gente]-> arquiteto 'leva o que sai da alçada dele'
+
+  // =====================================================================================  ligacoes: a imagem
+  arquiteto -[gente]-> esteiraDePublicacao 'pede a publicação'
+  esteiraDePublicacao -[le]-> empacotamento 'constrói a partir da receita'
+  esteiraDePublicacao -[le]-> depsnitch 'leva o código do commit'
+  esteiraDePublicacao -[grava]-> registro.imagemPublicada 'publica, privada'
+  dev -[gente]-> registro.imagemPublicada 'baixa (docker pull)'
+  motorDeConteiner -[le]-> registro.imagemPublicada 'sobe o contêiner do depsnitch'
 
   // =====================================================================================  ligacoes: linha de comando
   depsnitch.cli.executar -[comanda]-> depsnitch.cli.configuracao 'lê as regras'
@@ -566,7 +605,70 @@ model {
   depsnitch.relatorio.pagina -[comanda]-> depsnitch.relatorio.abaSbom
   depsnitch.relatorio.pagina -[comanda]-> depsnitch.relatorio.abaDependencias
   depsnitch.relatorio.pagina -[comanda]-> depsnitch.relatorio.ajuda 'o texto de cada achado'
+  depsnitch.relatorio.pagina -[comanda]-> depsnitch.relatorio.acentos 'o veredito e os gates'
   depsnitch.relatorio.abaArquitetura -[comanda]-> depsnitch.relatorio.mapa
   depsnitch.relatorio.abaArquitetura -[comanda]-> depsnitch.relatorio.calor
   depsnitch.relatorio.pagina -[grava]-> pastaDaCorrida.relatorioHtml
+}
+
+// ==========================================================================================  onde cada parte roda
+// Os dois jeitos de rodar. O codigo e o mesmo; muda quem instala o que, e quem chama as ferramentas.
+deployment {
+
+  ambiente direto 'Direto na máquina' {
+    description 'O jeito de quem desenvolve o depsnitch ou já tem tudo instalado: Python e SDK na máquina, e cada ferramenta na imagem dela.'
+
+    maquina estacao 'Máquina de quem roda' {
+      technology 'Windows ou Linux'
+
+      processo ambienteVirtual 'Ambiente virtual do Python' {
+        technology 'Python 3.11+, pyyaml, jsonschema'
+        instanceOf depsnitch
+      }
+      processo sdkDaMaquina 'SDK do .NET da máquina' {
+        technology 'o que o global.json do produto pede'
+        instanceOf sdkDotnet
+      }
+      processo motorDaMaquina 'Docker ou Podman' {
+        description 'Um contêiner por ferramenta, com o clone montado só para leitura.'
+        instanceOf motorDeConteiner.gitleaks
+        instanceOf motorDeConteiner.osvScanner
+        instanceOf motorDeConteiner.semgrep
+      }
+      volume pastaDoUsuario 'Pasta do usuário' {
+        description 'depsnitch/relatorios, e o cache em AppData ou ~/.cache.'
+        instanceOf pastaDaCorrida
+        instanceOf cacheLocal
+      }
+    }
+  }
+
+  ambiente naImagem 'Dentro da imagem' {
+    description 'O jeito de quem só quer usar: nada instalado além do motor de contêiner. As ferramentas são programas dentro da imagem.'
+
+    maquina hospedeiro 'Máquina de quem roda' {
+      technology 'Docker Engine, Docker Desktop ou Podman'
+
+      processo conteinerDoDepsnitch 'Contêiner do depsnitch' {
+        description 'Usuário sem privilégio (10001). Some no fim da corrida, com a cópia do código e o resultado do build.'
+        technology 'ghcr.io/thebolyai/depsnitch'
+        instanceOf depsnitch
+        instanceOf sdkDotnet
+        instanceOf motorDeConteiner.gitleaks
+        instanceOf motorDeConteiner.osvScanner
+      }
+      volume montagemDoRepositorio '/repo' {
+        description 'O repositório do produto, montado só para leitura.'
+        instanceOf repositorio
+      }
+      volume montagemDaSaida '/saida' {
+        description 'A pasta da máquina onde o relatório fica.'
+        instanceOf pastaDaCorrida
+      }
+      volume volumesDeApoio '/bases, /cache e os pacotes NuGet' {
+        description 'Opcionais: guardam a base de avisos e os pacotes entre corridas.'
+        instanceOf cacheLocal
+      }
+    }
+  }
 }

@@ -14,7 +14,7 @@ Definido em 24/11/2026. Tudo é software livre, sem licença a pagar.
 | CycloneDX .NET | SBOM e licenças | 5.5.0 | Apache-2.0 |
 | Extrator de estrutura | dependências e métricas de arquitetura | do próprio depsnitch, com Mono.Cecil 0.11.6 | MIT (Cecil) |
 
-As versões são as que o depsnitch usa hoje. Cada uma entra na imagem fixada por versão e conferida por SHA-256.
+As versões são as que o depsnitch usa hoje. Como cada peça é fixada na imagem: gitleaks e osv-scanner, por versão e SHA-256; SDK e runtimes, pelo digest da imagem de base; o CycloneDX, por versão; o Python é o do sistema da imagem.
 
 ## Em volta da imagem
 

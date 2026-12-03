@@ -8,7 +8,7 @@
 |---|---|
 | [`especificacao.c4`](especificacao.c4) | os tipos de caixa, as cores e as linhas |
 | [`modelo.c4`](modelo.c4) | o que existe e quem fala com quem; cada caixa aponta para o arquivo do código |
-| [`visoes.c4`](visoes.c4) | as dezessete vistas |
+| [`visoes.c4`](visoes.c4) | as vinte e uma vistas |
 
 ## Como ler: é um mapa de metrô
 
@@ -35,7 +35,7 @@ Quando duas caixas têm ligações de linhas diferentes entre si, a vista mostra
 | estação | verde | uma parte do depsnitch (contêiner) |
 | parada | verde, menor | um componente dentro de uma parte |
 | **baldeação** | **azul-noite, maior** | onde três ou mais linhas se cruzam. São seis: `executar`, a etapa de estrutura, `montar` (o envelope), o leitor do envelope, o núcleo e a pasta da corrida |
-| estação de fora | cinza | o que o depsnitch só usa: repositório, SDK do .NET, motor de contêiner, base de avisos |
+| estação de fora | cinza | o que o depsnitch só usa: repositório, SDK do .NET, motor de contêiner, base de avisos, registro de imagens e o workflow que publica a imagem |
 | arquivo | azul, com a base ondulada | o que a corrida grava |
 | pátio | azul, cilindro | onde as coisas ficam guardadas |
 | gente | roxo | quem usa |
@@ -197,6 +197,34 @@ Toda etapa devolve um `Resultado`. Todo `Resultado` tem um `Estado`, os `Achado`
 
 O `depsnitch relatorio <pasta>` não roda etapa nenhuma: confere o envelope e redesenha.
 
+### Uma corrida dentro da imagem
+
+![Fluxo da corrida na imagem](img/corridaNaImagem.png)
+
+O mesmo caminho, para quem usa a imagem ([`../imagem.md`](../imagem.md)). Quem sobe o contêiner é o motor da máquina; lá dentro não há outro contêiner. O núcleo pergunta "estou na imagem?" e, se sim, chama o gitleaks e o osv-scanner como programas.
+
+## Distribuição e implantação
+
+Estas três vistas respondem "onde isso roda?" e "como chega até mim?". As anteriores respondem "como é feito".
+
+### Como a imagem chega a quem usa
+
+![Distribuição](img/distribuicao.png)
+
+A receita (`imagem/Dockerfile`) fica no repositório. O workflow de publicação só roda quando alguém pede: constrói, confere que a imagem sobe e publica no registro, privada.
+
+### Direto na máquina
+
+![Implantação direta](img/implantacaoDireta.png)
+
+`python -m depsnitch`: o Python e o SDK são os da máquina, e cada ferramenta de fora sobe no contêiner dela.
+
+### Dentro da imagem
+
+![Implantação na imagem](img/implantacaoNaImagem.png)
+
+Um contêiner só, que some no fim. Da máquina entram o repositório (só para leitura) e a pasta de saída; os volumes de apoio são opcionais.
+
 ## Como manter
 
 **A regra.** Mudou um módulo, um comando, uma etapa ou um arquivo que a corrida grava? Mude o `modelo.c4` no mesmo commit.
@@ -223,4 +251,4 @@ O `depsnitch relatorio <pasta>` não roda etapa nenhuma: confere o envelope e re
 
 **O que este modelo não é.** Não é gerado do código, e nenhum teste confere se ele bate com o código: é mantido à mão. Se o desenho e o código discordarem, o código está certo e o desenho precisa de conserto.
 
-**As imagens desta pasta** foram tiradas com o modelo validado pelo LikeC4 1.61.1, no tema claro.
+**As imagens desta pasta** foram tiradas com o modelo validado pelo LikeC4 1.61.1, no tema claro, em 03/12/2026.

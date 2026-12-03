@@ -48,7 +48,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
     ligacoes entre tipos que a quebram.
 
     `limiares` troca os de partida (`metricas.LIMIARES_PADRAO`), chave a chave: o que nao vier fica no de
-    partida. Os cinco numeros usados saem no documento, em `limiares`, para o relatorio dizer com que regua
+    partida. Os numeros usados saem no documento, em `limiares`, para o relatorio dizer com que regua
     a lista foi feita.
     """
     desconhecidos = sorted(set(limiares or {}) - set(metricas.LIMIARES_PADRAO))

@@ -1185,7 +1185,7 @@
             "caminho",
             "sha256"
           ],
-          "description": "O XML Cobertura fica ao lado do envelope (19,7 MB no AgentFlow), nunca dentro.",
+          "description": "O XML Cobertura fica ao lado do envelope (19,7 MB num produto real), nunca dentro.",
           "properties": {
             "caminho": {
               "$ref": "#/$defs/caminhoRelativo"

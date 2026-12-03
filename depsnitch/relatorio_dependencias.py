@@ -135,7 +135,7 @@ def secao(resultados: list[Resultado]) -> str:
     nota_fora = (f"<p class='dp-nota'>{_n(fora)} achado(s) desta aba não dizem de que pacote são e ficaram fora desta tabela; "
                  "estão na lista abaixo.</p>" if fora else "")
     nota_versao = ("" if com_versao == len(linhas) else
-                   "<p class='dp-nota'>A versão para atualizar aparece quando a corrida a conhece: hoje, nos pacotes .NET. "
+                   "<p class='dp-nota'>A versão para atualizar aparece quando a corrida a conhece. "
                    "Nos demais, o aviso (na lista abaixo, com o link) diz a partir de que versão está corrigido.</p>")
     return (
         "<div class='cartao largo dpx'><h3>Por pacote</h3>"

@@ -18,7 +18,7 @@ Uma página só entra aqui depois de decidida. O que ainda é dúvida fica escri
 
 | Assunto | Página |
 |---|---|
-| Como o dev recebe o lançador e a imagem | 4 |
-| Cluster, rede, registro de imagens e tamanho do job | 5 |
+| Como o dev recebe o lançador | 4 |
+| Cluster, rede e tamanho do job | 5 |
 | Tempo de guarda dos artefatos no GitLab | 6 |
-| Subir as versões do gitleaks e do osv-scanner | 3 |
+| Subir a versão do osv-scanner | 3 |

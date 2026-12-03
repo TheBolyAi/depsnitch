@@ -74,4 +74,4 @@ Decisão de 24/11: **fica fora da V1.** O G2 já pega segredo no merge request, 
 
 ## Em aberto
 
-- **Como o dev recebe o lançador e a imagem** (de qual registro, e como atualiza).
+- **Como o dev recebe o lançador.** A imagem já existe e está em `ghcr.io`, ainda privada ([`../imagem.md`](../imagem.md)); falta o lançador, que encurta o `docker run` para `depsnitch`.

@@ -29,9 +29,9 @@ Tudo num namespace próprio, `depsnitch-ci`.
 Dois arquivos na raiz do repositório. O `.depsnitch.yml` é o mesmo da página 4. O outro liga o repositório à esteira:
 
 ```yaml
-# .gitlab-ci.yml
+# .gitlab-ci.yml (exemplo; o modelo de pipeline ainda não existe)
 include:
-  - project: arquitetura/depsnitch
+  - project: <grupo>/depsnitch
     file: esteira/depsnitch.gitlab-ci.yml
 ```
 
@@ -72,8 +72,7 @@ O job compila e testa o código do MR, ou seja, executa código de quem abriu o 
 Perguntas sem resposta. A página só fecha quando tiverem.
 
 - Existe um cluster Kubernetes disponível para a área? Quem administra?
-- O runner entra antes ou depois da migração do GitLab para o servidor novo?
 - A edição do GitLab em uso permite exigir pipeline verde para mergear?
-- Há registro de imagens no GitLab, ou a infra usa outro?
+- O cluster consegue baixar a imagem de `ghcr.io`, ou precisa de um registro interno?
 - A saída para o NuGet passa por proxy? Como o pod se autentica nele?
 - Quanto de CPU e memória o job precisa. Ponto de partida a medir no primeiro produto: 2 CPU e 4 GB.

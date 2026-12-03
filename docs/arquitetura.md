@@ -6,7 +6,7 @@ Vale só para .NET 6 ou mais novo.
 
 ## Como ligar
 
-1. No perfil do produto, acrescente `estrutura` ao fim da lista de etapas:
+1. Se o `.depsnitch.yml` não tem a chave `etapas`, a etapa já roda: ela faz parte das etapas de partida. Se tem, ponha `estrutura` no fim da lista:
 
    ```yaml
    etapas:
@@ -18,8 +18,10 @@ Vale só para .NET 6 ou mais novo.
 2. Rode normalmente, ou só esta etapa:
 
    ```powershell
-   .venv\Scripts\python -m depsnitch executar --perfil <produto> --so estrutura
+   python -m depsnitch executar --so estrutura
    ```
+
+   Se `dotnet.solution` aponta para um `.csproj`, a etapa lê só esse projeto: os que ele referencia não entram nas métricas.
 
 3. Confira no terminal: `estrutura... ok`. Na primeira vez numa máquina demora mais, porque o depsnitch compila o extrator (precisa do NuGet uma vez).
 
@@ -40,7 +42,7 @@ No relatório HTML, a aba **Arquitetura** tem cinco seções. No topo da aba há
 | **Dívida e tendência** | quanto custaria corrigir tudo, e para onde isso vai? | a nota de A a E, a razão de dívida, a divisão por tipo de problema e os que mais devem; depois, a razão de dívida ao longo do histórico. Ver "Dívida técnica" e "Tendência" |
 | **Camadas e regras** | o código segue o desenho combinado? | as camadas que o repositório declarou, quem usa quem, e cada dependência proibida: cumprida ou quebrada, com as ligações que a quebram. Guia: [`camadas.md`](camadas.md) |
 | **Estrutura** | quem depende de quem? | o equilíbrio dos pacotes (um ponto por assembly e por namespace), a matriz de dependência entre namespaces, o mapa de dependência (assemblies, namespaces e classes, um dentro do outro) e os ciclos |
-| **Onde mexer** | por onde eu começo? | os tipos mais usados, os que mais dependem de outros, os que juntam coisas que não conversam, e os tipos e métodos acima de um limiar. Quem passou do limiar nesta branch vem primeiro |
+| **Onde mexer** | por onde eu começo? | o mapa de calor do código, os pontos quentes, os tipos mais usados, os que mais dependem de outros, os que juntam coisas que não conversam, os tipos e métodos acima de um limiar e os records com muitos campos. Quem passou do limiar nesta branch vem primeiro |
 
 Como ler cada desenho:
 
@@ -98,7 +100,7 @@ No `arquitetura.json`, os campos são `novo` e `usaNovo` em cada tipo, e `tiposN
 
 O que o mapa ainda não faz: descer até método e campo.
 
-**Corrida antiga.** O mapa usa o campo `usa` de cada tipo, que o `arquitetura.json` passou a ter nesta versão. Relatório refeito (`depsnitch relatorio <pasta>`) de uma corrida gravada antes disso sai com o grafo fixo, sem o mapa. Para ter o mapa, rode a corrida de novo.
+**Corrida antiga.** O mapa usa o campo `usa` de cada tipo, que o `arquitetura.json` tem desde 01/12/2026. Relatório refeito (`depsnitch relatorio <pasta>`) de uma corrida gravada antes disso sai com o grafo fixo, sem o mapa. Para ter o mapa, rode a corrida de novo.
 
 ### O grafo com muitos projetos
 
@@ -308,6 +310,8 @@ Os limiares abaixo são os de partida. Para usar outros, veja "Trocar os limiare
 | `acima` | em quais dos quatro o método passou | |
 | `gerado` | o método é de um tipo gerado por ferramenta | esses não aparecem no relatório |
 
+**Exceção:** o construtor de um record posicional não conta em `parametros`, e por isso não entra em `metodos` só por ter muitos campos. Veja "Record posicional não deve por parâmetros", mais abaixo.
+
 **O que conta na complexidade de fonte.** É a lista do NDepend: `if`, `while`, `for`, `foreach`, `case`, `default`, `continue`, `goto`, `&&`, `||`, `catch`, `?:`, `??` e os padrões `and` e `or`. Cada um soma 1.
 
 **O que não conta**, mesmo sendo desvio: `else`, `do`, `switch`, `try`, `finally`, o operador `?.` e os braços de uma expressão `switch`. Seguir a lista é o que torna o número comparável com o do NDepend.
@@ -376,7 +380,7 @@ Cada regra quebrada vira um achado de severidade média (`dependencia-proibida`)
 
 Ciclo entre **tipos** de um mesmo namespace é comum e muitas vezes aceitável (entidades com navegação nos dois sentidos). Ciclo entre **namespaces** é o que cobra o preço: é ele que vira aviso no relatório.
 
-**Tipo gerado não fecha ciclo entre namespaces.** O compilador cria tipos por conta própria (por exemplo, para guardar uma lista escrita direto no código) e os põe sem namespace, o mesmo lugar do `Program` de um executável. Como o `Program` usa quase tudo, bastava uma classe do domínio "usar" um desses tipos para o produto inteiro aparecer num ciclo que ninguém escreveu. Por isso, na procura de ciclo entre namespaces, a ligação em que um dos lados é tipo gerado (pelo compilador ou por ferramenta) não conta. Ela continua no `arquitetura.json` e nas métricas do namespace.
+**Tipo gerado não fecha ciclo entre namespaces.** O compilador cria tipos por conta própria (por exemplo, para guardar uma lista escrita direto no código) e os põe sem namespace, o mesmo lugar do `Program` de um executável. Como o `Program` usa quase tudo, bastava uma classe do domínio "usar" um desses tipos para o produto inteiro aparecer num ciclo que ninguém escreveu. Por isso, na procura de ciclo entre namespaces, a ligação em que um dos lados é tipo gerado (pelo compilador ou por ferramenta) não conta. Ela continua no `arquitetura.json` e nas métricas do namespace. **Limite conhecido:** a matriz de dependência, o mapa e o campo `nivel` ainda contam essas ligações. Neles pode aparecer um `↺`, ou um nível vazio, que o cartão Ciclos não lista. Quando discordarem, vale o cartão Ciclos e o campo `ciclos.namespaces`.
 
 ### Limiar: o que a sua branch mudou
 
@@ -594,7 +598,8 @@ O que saber antes de trocar:
 | `divida.linhasLogicas`, `divida.custoDeReescreverMinutos` | as linhas contadas (sem as de código gerado) e o custo |
 | `divida.razao`, `divida.nota` | a razão como fração (`0.0254` é 2,54%) e a nota. Vazios (`null`) quando não há linha para medir |
 | `divida.porProblema` | para cada problema: `itens` e `minutos` |
-| `divida.constantes` | os números usados na conta, trocados pelo `.depsnitch.yml` ou não |
+| `divida.constantes` | os quatro números que o `.depsnitch.yml` pode trocar, mais `minutosPorCiclo`, `minutosPorClasseBaseAlemDeDuas` e `construtorDeRecordPosicionalConta` (sempre `false`: o construtor de record posicional não conta) |
+| `resumo.recordsComMuitosCampos` | quantos records posicionais têm mais campos que o limiar de parâmetros, sem os gerados. A lista está em `recordsComMuitosCampos`, com `tipo`, `assembly`, `campos`, `arquivo`, `linha` e `gerado` |
 | cada item de `metodos` e de `tipos` | `dividaMinutos`: a parcela dele |
 
 A dívida não entra em gate: ela não reprova a corrida. Quem barra o merge é o `G3`, que olha o que a branch piorou ([`camadas.md`](camadas.md), "Barrar o merge: o gate G3").
@@ -735,7 +740,7 @@ Com as duas arquiteturas lado a lado, o depsnitch **compara** as regras de depen
 
 ### O que você vê
 
-No terminal e no relatório, aba **Arquitetura**, logo abaixo dos números:
+No relatório, aba **Arquitetura**, cartão **O que esta branch mudou**. No terminal o motivo só aparece na linha do G3, quando o gate está ligado:
 
 | você vê | o que quer dizer |
 |---|---|

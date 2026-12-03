@@ -3,7 +3,7 @@
 "Nenhum achado" so quer dizer alguma coisa se a etapa leu tudo o que devia. Aqui ficam as contas que dizem
 isso em numero, e a frase de cada LACUNA: o que devia ter sido lido e nao foi.
 
-Regra decidida pelo Daniel em 01/12/2026: a lacuna aparece no `envelope.json` e no relatorio, antes dos
+Regra decidida pelo arquiteto em 01/12/2026: a lacuna aparece no `envelope.json` e no relatorio, antes dos
 numeros. Nao muda o estado da etapa nem gate nenhum.
 
 Regra de quem escreve este modulo: numero so entra se a ferramenta o da. Onde nao da, fica None, e a

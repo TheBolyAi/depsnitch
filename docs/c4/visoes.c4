@@ -308,4 +308,60 @@ views {
 
     autoLayout LeftRight 110 60
   }
+
+  dynamic view corridaNaImagem {
+    title 'Fluxo · Uma corrida dentro da imagem'
+    description 'O mesmo caminho da corrida, para quem usa a imagem: o que muda é quem sobe o quê. Não há contêiner dentro de contêiner: as ferramentas são programas da imagem.'
+
+    dev -> registro.imagemPublicada 'docker pull (uma vez)'
+    dev -> motorDeConteiner 'docker run ... depsnitch executar'
+    motorDeConteiner -> depsnitch.cli.executar 'sobe o contêiner do depsnitch'
+    depsnitch.cli.executar -> repositorio 'copia o commit de /repo (só leitura)'
+    depsnitch.cli.executar -> depsnitch.etapas 'roda as etapas'
+    depsnitch.etapas -> depsnitch.nucleo.rodarConteiner 'pede uma ferramenta'
+    depsnitch.nucleo.rodarConteiner -> depsnitch.nucleo.naImagem 'estou na imagem?'
+    depsnitch.nucleo.rodarConteiner -> motorDeConteiner.gitleaks 'chama o programa, sem docker'
+    depsnitch.etapas -> sdkDotnet 'build, test, list package, SBOM (o SDK da imagem)'
+    depsnitch.cli.executar -> depsnitch.envelope.montar 'monta e valida'
+    depsnitch.envelope.montar -> pastaDaCorrida.envelopeJson 'grava em /saida'
+    depsnitch.relatorio.pagina -> pastaDaCorrida.relatorioHtml 'grava em /saida'
+    dev <- depsnitch.cli.executar 'veredito e código de saída'
+
+    autoLayout TopBottom 100 60
+  }
+
+  // =====================================================================================  distribuicao e implantacao
+  view distribuicao {
+    title 'Distribuição · Como a imagem chega a quem usa'
+    description 'A receita fica no repositório. Um workflow, que só roda quando alguém pede, constrói a imagem e publica no registro, privada. Quem usa baixa de lá.'
+
+    include arquiteto, dev
+    include esteiraDePublicacao, empacotamento, depsnitch, registro, registro.imagemPublicada, motorDeConteiner
+
+    exclude dev -> depsnitch
+    exclude dev -> arquiteto
+    exclude depsnitch -> motorDeConteiner
+
+    style registro {
+      opacity 8%
+      border dashed
+    }
+    autoLayout LeftRight 120 70 ortho
+  }
+
+  deployment view implantacaoDireta {
+    title 'Implantação · Direto na máquina'
+    description 'Onde cada parte roda quando o depsnitch é chamado com `python -m depsnitch`: o Python e o SDK são os da máquina, e cada ferramenta de fora sobe no seu contêiner.'
+
+    include direto.**
+    autoLayout TopBottom 100 60
+  }
+
+  deployment view implantacaoNaImagem {
+    title 'Implantação · Dentro da imagem'
+    description 'Onde cada parte roda quando o depsnitch é chamado pela imagem: tudo num contêiner só, que some no fim. Da máquina entram o repositório (só leitura) e a pasta de saída.'
+
+    include naImagem.**
+    autoLayout TopBottom 100 60
+  }
 }

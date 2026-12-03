@@ -285,7 +285,7 @@ def test_o_painel_mostra_a_linha_de_comparacao_e_sem_historico_diz_como_ter():
     assert "<span class='pn-tend pn-caiu'>↓ piorou: era B em 28/11/2026</span>" in com
     assert "<span class='pn-tend'>= igual ao ponto de 28/11/2026</span>" in com and "usa o ponto mais recente" in com
     sem = P.secao(rs, _com_historico())
-    assert "pn-tend" not in sem and "depsnitch --historico" in sem
+    assert "pn-tend" not in sem and "python -m depsnitch executar --historico" in sem
 
 
 def test_registrar_no_historico_grava_o_ponto_com_as_notas(tmp_path):

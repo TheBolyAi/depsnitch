@@ -1,13 +1,14 @@
 # Modelo de perfil: produto .NET sem front no mesmo repositorio.
-# Copie para perfis/<produto>.yml e troque os <...>. Decisao: ADR-0013 (prumo-notas-ci-local/03-adr).
+# Copie para perfis/<produto>.yml e troque os <...>. E a forma antiga de configurar (--perfil).
+# Para produto novo, prefira o .depsnitch.yml na raiz do repositorio do produto: docs/guia-rapido.md, passo 4.
 #
 # O QUE ESTE MODELO NAO COBRE (leia antes de confiar no relatorio):
 # - NuGet sem packages.lock.json: o osv nao le NuGet; so o dotnet list --vulnerable cobre (Onda 4).
 # - Versao flutuante (ex.: 4.10.*): o restore pode mudar entre duas corridas do mesmo commit.
-# - Projeto de teste fora de test_projects nao roda (o G1 vai acusar isso so a partir da Fase 4).
-# - Framework fora de suporte (net7.0 etc.) nao e acusado.
+# - Projeto de teste fora de test_projects nao roda, e o G1 acusa ("Projeto de teste fora do perfil").
+# - Framework fora de suporte (net7.0 etc.) vira aviso no relatorio: docs/dotnet-sem-suporte.md.
 # - Front no mesmo repositorio: junte o bloco sast do _modelo-react.yml e aponte sast.caminho.
-# - Sem 'sast' (semgrep) de proposito: sem TypeScript, ele le 0 arquivos e diz "executou, 0".
+# - Sem 'sast' (semgrep) de proposito: sem TypeScript, ele nao abre nenhum arquivo e a etapa sai "pulada".
 #   E NUNCA ponha p/csharp: o semgrep gratuito nao le C# 12+ e a etapa sai "falhou" (ADR-0015).
 #   O C# e coberto pelo sast-dotnet (Roslyn), cujo fluxo de dado nao atravessa assembly.
 nome: <Produto>

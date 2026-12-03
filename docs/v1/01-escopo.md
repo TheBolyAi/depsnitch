@@ -16,9 +16,9 @@ A V1 analisa um repositório .NET e diz, num relatório só, se ele pode ser mer
 
 | Área | O que a V1 faz |
 |---|---|
-| Gates | G1 (build e testes) e G2 (segredos). Só eles bloqueiam o merge |
+| Gates | G1 (build e testes), G2 (segredos) e G3 (a arquitetura não piorou). Só eles bloqueiam o merge, e só os que o repositório liga |
 | Segurança | dependências vulneráveis, análise estática de C#, SBOM e licenças |
-| Arquitetura | dependências, acoplamento, instabilidade, abstração, coesão e ciclos, com os diagramas no relatório: grafo, matriz de dependência e abstração × instabilidade |
+| Arquitetura | dependências, acoplamento, instabilidade, abstração, coesão e ciclos, com os diagramas no relatório; regras de camada, dívida técnica com nota de A a E e o que a branch piorou |
 | Execução | a mesma imagem de contêiner na máquina do dev e no Kubernetes |
 | Confiança | toda etapa prova que leu; o relatório diz com que versões rodou e o que não olhou |
 
@@ -26,12 +26,11 @@ A V1 analisa um repositório .NET e diz, num relatório só, se ele pode ser mer
 
 | Item | Por quê |
 |---|---|
-| Gate de arquitetura e nota de dívida técnica | precisam de linha de base estável; a V1 mostra, ainda não barra |
 | Duplicação, hotspots e teste de mutação | complementos; não mudam a decisão de merge |
 | Análise de front (TypeScript) | a V1 é só .NET |
 | Gancho de pre-push | o G2 já pega segredo no merge request; o gancho atual continua disponível |
 | DAST | precisa do produto no ar |
-| Publicação como open source | depende de licença e autorização |
+| Publicação como open source | a licença é MIT; falta abrir o repositório e a imagem |
 
 ## Limites
 

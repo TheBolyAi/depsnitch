@@ -2,7 +2,7 @@
 
 Para quem mantém perfis, revisa MRs com o depsnitch ou mexe no código dele. Para só rodar, veja o [`guia-rapido.md`](guia-rapido.md).
 
-Tudo aqui foi conferido contra o código da `main` em 2026-11-12 (`1a6866f`). As decisões estão nos ADRs, em `prumo-notas-ci-local/03-adr/` (fora deste repositório): ADR-0013 (gates) e ADR-0014 (relatório em painel).
+Conferido contra o código da `main` em 03/12/2026. As decisões citadas como ADR não estão neste repositório; o resumo de cada uma está em [`por-que.md`](por-que.md).
 
 ## 1. Como uma corrida funciona
 
@@ -10,7 +10,7 @@ Tudo aqui foi conferido contra o código da `main` em 2026-11-12 (`1a6866f`). As
 2. **Clone limpo.** `git clone --no-hardlinks --branch <ref>` num diretório temporário (`%TEMP%\depsnitch-*\alvo`), apagado ao fim da corrida. O clone é **completo**, porque o gitleaks precisa do histórico. O hash completo do HEAD é guardado.
 3. **Etapas.** Cada etapa do perfil roda em sequência. Uma etapa nunca derruba a corrida: ferramenta indisponível, timeout ou exceção vira um resultado com estado e motivo.
 4. **Veredito.** As funções de `depsnitch/gates.py` avaliam os gates a partir dos resultados, do inventário do clone e do `.gitleaksignore`.
-5. **Relatório.** `depsnitch/relatorio.py` grava `relatorios/<perfil>-<AAAAMMDD-HHMMSS>.html`. O SBOM fica em `relatorios/<perfil>-<carimbo>/sbom-dotnet.json`.
+5. **Arquivos da corrida.** O `envelope.json` é gravado e validado, e o HTML é desenhado a partir dele (`depsnitch/relatorio_do_envelope.py`). A pasta `<rótulo>-<AAAAMMDD-HHMMSS>/` guarda o `envelope.json`, `brutos/`, `junit.xml`, `sbom-dotnet.json` e os arquivos de arquitetura; o HTML fica ao lado dela, com o mesmo nome. Onde isso fica: seção 2.
 6. **Saída.** O processo termina com o código do veredito (seção 5).
 
 | módulo | papel |
@@ -27,8 +27,8 @@ Estados de uma etapa: `ok`, `falhou`, `indisponivel`, `timeout`, `pulada`. Sever
 ## 2. Linha de comando
 
 ```
-python -m depsnitch executar [--repo <pasta>] [--so <etapa>] [--saida <pasta>] [--manter-clone]
-python -m depsnitch executar --perfil <nome> [--ref <branch|tag>] [--repo <url|caminho>] [--so <etapa>] [--manter-clone]
+python -m depsnitch executar [--repo <pasta>] [--so <etapa>] [--saida <pasta>] [--historico] [--manter-clone]
+python -m depsnitch executar --perfil <nome> [--ref <branch|tag>] [--repo <url|caminho>] [--so <etapa>] [--saida <pasta>] [--manter-clone]
 python -m depsnitch plano    --perfil <nome>
 python -m depsnitch gancho   --instalar <caminho do repo>
 python -m depsnitch doutor   [--repo <pasta>]
@@ -65,6 +65,7 @@ Sem `etapas`, rodam todas as de .NET: `segredos`, `dependencias`, `dependencias-
 | `--ref` | sobrescreve `repo.ref`. Vai para `git clone --branch`: aceita **branch ou tag**, não hash |
 | `--repo` | sobrescreve `repo.url`. Aceita URL https ou caminho local |
 | `--so` | roda só uma etapa. Com política de portão, os gates cujas etapas não rodaram ficam NÃO EXECUTADO (código 4) |
+| `--saida` | a pasta onde gravar o relatório e a pasta da corrida. Sem ela: `depsnitch\relatorios` na pasta do usuário (sem `--perfil`), `relatorios\` do depsnitch (com `--perfil`), ou `/saida` dentro da imagem |
 | `--manter-clone` | não tenta apagar o clone no fim |
 | `--historico` | só sem `--perfil`. Depois da corrida, grava o ponto do commit analisado em `depsnitch-historico.json`, na raiz do repositório. O commit do arquivo é seu. Ver `docs/arquitetura.md`, "Tendência" |
 
@@ -91,7 +92,7 @@ repo:
   url: https://gitlab.exemplo.com/loja/loja.git
   ref: master                 # padrão quando não há --ref ("main" se a chave faltar)
 
-etapas:                       # rodam nesta ordem; "sbom" sempre por último
+etapas:                       # rodam nesta ordem; "sbom" e "estrutura" sempre depois das outras
   - segredos
   - dependencias
   - dependencias-dotnet
@@ -133,7 +134,7 @@ arquitetura:                  # opcional; só para a etapa "estrutura"
       assemblies: [Produto.Dominio]         # nome exato do assembly
     api:
       namespaces: ["Produto.Api.*"]         # ".*" no fim pega o namespace e o que está abaixo
-  proibido:                   # opcional; "de" não pode usar "para". Não reprova: vira achado e lista no relatório
+  proibido:                   # opcional; "de" não pode usar "para". Sem o G3, vira achado; com o G3 ligado, a ligação que a branch cria reprova
     - de: dominio
       para: [api]             # um nome ou uma lista; têm de ser camadas declaradas acima
       exceto:                 # opcional; tipos da camada "de" que podem quebrar esta regra
@@ -151,7 +152,7 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 **Modelos:** `perfis/_modelo-dotnet.yml` e `perfis/_modelo-react.yml`. O cabeçalho de cada um lista o que ele não cobre. Produto com back e front em repositórios separados tem dois perfis.
 
 **Erros comuns de perfil:**
-- pôr `sast` (semgrep) num repositório sem TypeScript: ele lê 0 arquivos e aparece "executou, 0";
+- pôr `sast` (semgrep) num repositório sem TypeScript: o semgrep não abre nenhum arquivo e a etapa sai **pulada**, com o motivo;
 - pôr regra de C# (`p/csharp` ou qualquer nome com `csharp`) em `sast.regras`: a etapa sai **falhou** sem rodar. O semgrep gratuito não lê C# 12 ou mais novo (ADR-0015); o C# é da etapa `sast-dotnet`;
 - esquecer um projeto de teste em `test_projects`: o G1 fica NÃO EXECUTADO ("Projeto de teste fora do perfil");
 - apontar `solution` para um `.csproj` só: build, Roslyn e SBOM cobrem só aquele projeto;
@@ -310,7 +311,7 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 
 ### Revisor de um MR
 
-1. Rode: `python -m depsnitch executar --perfil <produto> --ref <branch do MR>`. Se o MR toca back e front, rode os dois perfis.
+1. Na pasta do repositório, na branch a conferir: `python -m depsnitch executar`. (Na forma antiga: `--perfil <produto> --ref <branch>`.) Se a mudança toca mais de um repositório ou módulo, rode em cada um.
 2. Confira que o **hash do topo** é o último commit do MR.
 3. Leia o veredito:
    - código 0: siga;
@@ -332,9 +333,9 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 
 ### Produto novo
 
-1. Copie `perfis/_modelo-dotnet.yml` ou `_modelo-react.yml` para `perfis/<produto>.yml`.
-2. Preencha `repo.url`, `repo.ref`, `dotnet.solution` e **todos** os projetos de teste.
-3. `python -m depsnitch plano --perfil <produto>` e depois uma corrida completa na branch principal.
+1. Crie o `.depsnitch.yml` na raiz do repositório do produto (o mínimo está na seção 2) e faça commit.
+2. `python -m depsnitch doutor`, para conferir a máquina e o arquivo.
+3. Uma corrida completa na branch principal: `python -m depsnitch executar`.
 4. Trate os segredos antigos pelo protocolo acima.
 
 ## 9. Segurança ao rodar
@@ -367,9 +368,11 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 
 ## 11. O que ainda não existe
 
-- JSON da corrida (envelope SARIF/CycloneDX): Onda 2.
-- Comparação com a corrida anterior ("novo / já existia / corrigido"): Onda 4b.
-- Modo rápido, `.depsnitch.yml` no próprio repositório, cobertura de testes, IaC: Onda 4.
-- Já entraram em 24/11 (Onda 1): pre-push no Windows, prova de execução em todas as etapas, clone apagado, token fora da URL, ambiente mínimo e gitleaks com `--redact` (o valor do segredo não sai da ferramenta).
-- Arquitetura: as métricas e os ciclos já saem em `arquitetura.json` (etapa `estrutura`, Onda 8). Diagramas no relatório: Onda 9. Regras, gate e dívida: Onda 10.
-- DAST: Onda 7.
+- Modo rápido (só o que a branch mudou).
+- Cobertura de testes.
+- Infraestrutura como código e imagem de contêiner.
+- `npm audit`, SBOM do front e testes de front.
+- Teste dinâmico (DAST): o alvo dele é a aplicação no ar, não o repositório.
+- Comparação com a corrida anterior para segurança e código ("novo, já existia, corrigido"). Para arquitetura ela já existe, contra o commit base.
+
+Já existem, e não estavam nas primeiras versões deste documento: o `envelope.json`, o `.depsnitch.yml` no repositório do produto, os diagramas de arquitetura, as regras de camada, o gate G3, a dívida técnica e a imagem de contêiner.

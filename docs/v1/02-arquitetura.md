@@ -53,9 +53,11 @@ flowchart LR
 - **O código analisado nunca é alterado** e não sobra em disco depois da corrida.
 - **A imagem é chamada pelo digest**, não por tag: o que foi testado é o que roda.
 
-## O que muda em relação a hoje
+## Os dois jeitos de rodar
 
-| Hoje | Na V1 |
+Os dois existem desde 02/12/2026. O da imagem está em [`../imagem.md`](../imagem.md).
+
+| Fora da imagem | Na imagem |
 |---|---|
 | Python e SDK instalados na máquina | só o runtime de contêiner |
 | gitleaks e osv-scanner por `docker run` | programas dentro da imagem |

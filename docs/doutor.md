@@ -71,7 +71,7 @@ Debaixo de cada `falta`, a linha **sem isto não roda** lista as etapas que fica
 | **Solution** | se o arquivo de `dotnet.solution` existe | corrija o caminho no `.depsnitch.yml` |
 | **Alterações não commitadas** | arquivos mudados e não commitados | commite antes de rodar: o depsnitch analisa o que está commitado |
 
-As quatro últimas linhas só aparecem quando a pasta é um repositório git.
+As três últimas linhas só aparecem dentro de um repositório git. Fora dele, o doutor mostra no lugar delas o aviso `Repositório`, dizendo que a pasta não é um repositório git.
 
 ## O código de saída
 
@@ -95,4 +95,4 @@ Serve para script: `python -m depsnitch doutor && python -m depsnitch executar`.
 
 **Não uso as etapas em contêiner. O Docker em "falta" me impede?** Não impede a corrida: as etapas que precisam dele saem "indisponível" e as outras rodam. O doutor marca "falta" porque o relatório fica incompleto.
 
-**Isto muda quando a imagem do depsnitch existir?** Sim. Com a imagem, Python, SDK e ferramentas passam a estar dentro dela, e a lista do doutor encolhe para o runtime de contêiner, a imagem e o repositório.
+**E dentro da imagem do depsnitch?** O doutor mostra os programas (`Programa gitleaks`, `Programa osv-scanner`) no lugar do Docker e das imagens. O aviso do semgrep é esperado: ele não vem na imagem ([`imagem.md`](imagem.md)).

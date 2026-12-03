@@ -15,7 +15,7 @@ ATENCAO: a nota NAO e a do NDepend. As formulas sao dele, mas os limiares do dep
 
 Codigo gerado por ferramenta nao entra, nem na divida nem no custo: ninguem o escreveu e ninguem vai reescrever.
 
-Tudo aqui e funcao pura. As fontes de cada formula estao em `prumo-notas-ci-local/11-divida-formulas-do-ndepend.md`.
+Tudo aqui e funcao pura. As fontes de cada formula estao em docs/arquitetura.md, secao da divida tecnica.
 """
 from __future__ import annotations
 

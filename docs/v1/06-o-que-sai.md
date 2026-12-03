@@ -10,10 +10,10 @@ Toda corrida deixa uma pasta com um relatório para gente ler e um arquivo JSON 
 
 | Arquivo | Para quem | O que tem |
 |---|---|---|
-| `relatorio.html` | dev e revisor | o veredito e tudo o que foi achado. Um arquivo só, abre sem internet |
+| `<nome da corrida>.html` | dev e revisor | o veredito e tudo o que foi achado. Um arquivo só, abre sem internet. Fica **ao lado** da pasta, com o mesmo nome dela; `relatorio.html` dentro da pasta é o que o `depsnitch relatorio <pasta>` grava ao refazer |
 | `envelope.json` | máquinas e auditoria | a corrida inteira: etapas, estado de cada uma, achados, gates, versões usadas |
-| `sbom.json` | segurança e jurídico | os componentes do produto e as licenças, em CycloneDX |
-| `arquitetura.json` | Arquitetura | métricas por assembly, namespace e tipo, dependências e ciclos |
+| `sbom-dotnet.json` | segurança e jurídico | os componentes do produto e as licenças, em CycloneDX |
+| `arquitetura.json` | Arquitetura | métricas por assembly, namespace e tipo, dependências, ciclos, dívida e o que a branch mudou. Ao lado ficam o `estrutura.json` (os fatos lidos do binário) e o `arquitetura-base.json` (o commit base) |
 | `junit.xml` | GitLab | os testes, para aparecerem no merge request |
 | `brutos/` | quem investiga uma dúvida | a resposta de cada ferramenta, sem interpretação e já sem dado pessoal |
 
