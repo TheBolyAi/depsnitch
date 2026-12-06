@@ -120,4 +120,6 @@ Número que não bate com o da sua máquina, ou dúvida que não está aqui: lev
 
 Em 06/12/2026, rodando de verdade em três lugares: o repositório de teste do próprio depsnitch (executor antigo de testes) e dois módulos de um produto real (executor novo, um deles com dois projetos de teste). Num deles o percentual foi conferido contra o que o coverlet mostra quando roda sozinho: o mesmo número.
 
-Não foi conferido: dentro da imagem, no Linux, e em produto com mais de um alvo de framework.
+Também rodou dentro da imagem do depsnitch, no Linux, contra o repositório de teste.
+
+Não foi conferido: produto com mais de um alvo de framework.
