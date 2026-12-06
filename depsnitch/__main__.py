@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import (bases, brutos, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base, modulo, relatorio_painel, relatorio_testes,
+from . import (bases, brutos, cobertura, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base, modulo, relatorio_painel, relatorio_testes,
                proveniencia, relatorio, relatorio_do_envelope)
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel, na_imagem,
                      permitir_no_ambiente, repositorio_local)
@@ -36,7 +36,9 @@ RAIZ = Path(__file__).resolve().parent.parent
 
 # Etapas que gravam artefato na pasta da corrida: recebem o diretorio de saida e rodam depois das outras,
 # na ordem do perfil. A `estrutura` vem por ultimo de proposito: reaproveita o build que as outras fizeram.
-COM_ARTEFATO = {"sbom": ferramentas.sbom_dotnet, "estrutura": etapa_estrutura.executar}
+COM_ARTEFATO = {"sbom": ferramentas.sbom_dotnet, "estrutura": etapa_estrutura.executar, "cobertura": cobertura.executar}
+# A cobertura e sempre a ultima: o coverlet troca os binarios do produto enquanto mede, e a estrutura le esses binarios.
+POR_ULTIMO = ("cobertura",)
 
 
 def carregar_perfil(nome: str) -> dict:
@@ -256,7 +258,7 @@ def _rodar_a_corrida(args, c: Corrida, inicio: float, comecou_em: datetime) -> i
 
     # So `etapas`: quando nao ha --so ele ja E a lista do perfil. Olhar tambem para o perfil aqui
     # fazia o sbom rodar mesmo com `--so testes`, que e justamente o oposto do que --so pede.
-    for etapa in (e for e in etapas if e in COM_ARTEFATO):
+    for etapa in sorted((e for e in etapas if e in COM_ARTEFATO), key=lambda e: e in POR_ULTIMO):
         print(f"[depsnitch] {etapa}...", end="", flush=True)
         try:
             extra = {"base": c.base} if etapa == "estrutura" else {}
@@ -284,6 +286,8 @@ def _rodar_a_corrida(args, c: Corrida, inicio: float, comecou_em: datetime) -> i
         arquivo_junit, trx_ilegiveis = None, [f"erro ao gerar: {exc}"]
     # Os numeros dos testes saem do junit.xml que acabou de ser gravado: o relatorio e o envelope leem o mesmo arquivo.
     resumo_dos_testes = relatorio_do_envelope.testes_da_pasta(saida_artefatos) if arquivo_junit else None
+    # A cobertura tambem: o envelope e o relatorio leem o `cobertura.xml` que a etapa acabou de gravar.
+    resumo_da_cobertura = cobertura.da_pasta(saida_artefatos)
 
     duracao = time.monotonic() - inicio
     destino = c.relatorios / f"{c.rotulo}-{carimbo}.html"
@@ -294,10 +298,10 @@ def _rodar_a_corrida(args, c: Corrida, inicio: float, comecou_em: datetime) -> i
         envelope.Corrida(saida_artefatos.name, c.rotulo, c.repo, c.ref, commit, comecou_em,
                          datetime.now().astimezone(), duracao, clone_s, alvo),
         list(zip(feitas, resultados)), veredito, versoes, envelope.artefatos_da_pasta(saida_artefatos),
-        relatorio_testes.do_envelope(resumo_dos_testes),
+        relatorio_testes.do_envelope(resumo_dos_testes, cobertura.para_o_envelope(resumo_da_cobertura)),
         relatorio_painel.para_o_envelope(relatorio_painel.notas(resultados, _arquitetura_da_corrida(resultados), resumo_dos_testes)))
     relatorio_do_envelope.gerar(da_corrida, destino, _arquitetura_da_corrida(resultados), resumo_dos_testes,
-                                relatorio_do_envelope.sbom_da_pasta(saida_artefatos))
+                                relatorio_do_envelope.sbom_da_pasta(saida_artefatos), resumo_da_cobertura)
     codigo = veredito.codigo
     json_da_corrida = None
     try:

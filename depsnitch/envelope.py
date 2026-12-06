@@ -81,6 +81,10 @@ DESCRITORES: dict[str, Descritor] = {
         "projetos de teste que não estão na configuração",
         "comportamento que nenhum teste exercita",
     )),
+    "cobertura": Descritor("testes", "projetos de teste", (
+        "comportamento: linha executada por um teste não é linha conferida por ele",
+        "código que não está em nenhum assembly carregado pelos testes",
+    )),
     "sbom": Descritor("sbom", "componentes", (
         "componentes de fora do NuGet (npm, imagens de contêiner)",
     )),

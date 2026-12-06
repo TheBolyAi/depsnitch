@@ -94,6 +94,15 @@ class Resultado:
     alcance: Alcance | None = None
 
 
+# Ferramentas que MEDEM e nao verificam: o resultado delas nao decide gate nem nota, mesmo estando numa categoria
+# que decide (a cobertura fica na categoria dos testes, que e onde o envelope e o relatorio a mostram).
+MEDIDAS = frozenset({"coverlet"})
+
+
+def e_medida(r: "Resultado") -> bool:
+    return r.ferramenta in MEDIDAS
+
+
 def decodificar(b: bytes) -> str:
     """Saida de processo no Windows nao e UTF-8 confiavel.
 

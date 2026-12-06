@@ -30,7 +30,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .acentos import acentuar
-from . import ajuda, alcance, correcao, relatorio_arquitetura, relatorio_dependencias, relatorio_painel, relatorio_sbom, relatorio_testes
+from . import ajuda, alcance, cobertura, correcao, relatorio_arquitetura, relatorio_dependencias, relatorio_painel, relatorio_sbom, relatorio_testes
 from .nucleo import Achado, Estado, Resultado, Severidade
 
 SEVS = ("critica", "alta", "media", "baixa", "info")
@@ -537,7 +537,9 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
             if cid == "arquitetura":
                 corpo = relatorio_arquitetura.secao(arquitetura) + corpo   # os desenhos antes da lista de achados
             if cid == "testes":
-                corpo = relatorio_testes.secao(testes) + corpo             # os numeros antes da lista de achados
+                # os numeros antes da lista de achados; a cobertura, quando a corrida mediu, logo depois dos testes
+                falharam = sum(p.get("falharam") or 0 for p in (testes or {}).get("projetos") or [])
+                corpo = relatorio_testes.secao(testes) + cobertura.secao((testes or {}).get("cobertura"), falharam) + corpo
             if cid == "sbom":
                 corpo = relatorio_sbom.secao(sbom) + corpo                 # o inventario antes da lista de achados
         nav.append(f"<a class='aba' href='#aba-{_e(cid)}' data-aba='{_e(cid)}'>{_e(rotulo)}{cont_txt}</a>")

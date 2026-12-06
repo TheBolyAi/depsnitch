@@ -87,6 +87,22 @@ POR_REGRA: dict[str, Ajuda] = {
          "Para o depsnitch, projeto de teste é o `.csproj` que referencia `Microsoft.NET.Test.Sdk`."),
         ("docs/referencia.md, seção 5, \"G1: build e testes\"",)),
 
+    # ---- cobertura de teste
+    "cobertura-com-teste-falhando": Ajuda(
+        "Os testes deste projeto falharam enquanto a cobertura era medida.",
+        "Teste que falha para no meio e executa menos código. A cobertura desta corrida está menor do que seria com os testes passando.",
+        ("Corrija os testes que falharam: eles estão listados na mesma aba, no grupo `teste-vermelho`.",
+         "Rode de novo. Só compare a cobertura de duas corridas quando as duas tiveram os testes passando."),
+        ("docs/cobertura.md",)),
+    "cobertura-nao-medida": Ajuda(
+        "A cobertura deste projeto de teste não foi medida.",
+        "O número de cobertura da corrida não inclui o que só este projeto de teste exercita. Ele está menor do que o real.",
+        ("Leia o motivo no título do achado.",
+         "\"sem binário compilado\": o projeto não compilou; veja o build.",
+         "\"passou do tempo\": algum teste não termina; rode os testes do projeto sozinhos para achar qual.",
+         "\"o coverlet não gravou a cobertura\": abra `brutos/` na pasta da corrida e leia a saída do coverlet deste projeto."),
+        ("docs/cobertura.md, \"O que fazer quando...\"",)),
+
     # ---- licencas
     "licenca-copyleft": Ajuda(
         "Um pacote do produto usa uma licença copyleft forte (da família GPL ou AGPL).",

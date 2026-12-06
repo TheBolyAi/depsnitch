@@ -95,6 +95,9 @@ def coletar(raiz_do_depsnitch: Path, alvo: Path, etapas: list[str]) -> list[tupl
     if "sbom" in etapas:
         listagem = nucleo.rodar(["dotnet", "tool", "list", "-g"], timeout=60)
         itens.append(("CycloneDX .NET", versao_da_ferramenta_dotnet(listagem.out if listagem.codigo == 0 else "", "cyclonedx")))
+    if "cobertura" in etapas:
+        listagem = nucleo.rodar(["dotnet", "tool", "list", "-g"], timeout=60)
+        itens.append(("coverlet", versao_da_ferramenta_dotnet(listagem.out if listagem.codigo == 0 else "", "coverlet.console")))
     em_conteiner = [e for e in etapas if e in _IMAGENS]
     if em_conteiner and nucleo.na_imagem():
         for etapa in em_conteiner:

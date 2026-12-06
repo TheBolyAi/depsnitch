@@ -66,6 +66,10 @@ model {
     listPackage = ferramenta 'dotnet list package' {
       description 'Lista os pacotes com aviso de vulnerabilidade, diretos e transitivos.'
     }
+    coverlet = ferramenta 'coverlet' {
+      description 'Instrumenta os binários do produto e roda os testes, contando as linhas executadas.'
+      technology 'dotnet tool'
+    }
     cyclonedx = ferramenta 'CycloneDX para .NET' {
       description 'Gera o SBOM da solution.'
       technology 'dotnet tool'
@@ -234,6 +238,10 @@ model {
         #semRede
         description 'A cópia da base OSV na máquina, com validade de 24 h.'
         link ../../depsnitch/bases.py
+      }
+      cobertura = componente 'cobertura' {
+        description 'Quanto do código os testes executam. Opcional, e sempre a última etapa: o coverlet troca os binários enquanto mede.'
+        link ../../depsnitch/cobertura.py
       }
       suporte = componente 'Suporte do .NET' {
         description 'Avisa projeto em versão do .NET que não recebe mais correção.'
@@ -470,6 +478,10 @@ model {
       #formatoPublico
       description 'O inventário, em CycloneDX.'
     }
+    coberturaXml = artefato 'cobertura.xml' {
+      #formatoPublico
+      description 'A cobertura linha a linha, em Cobertura, só com caminho relativo ao repositório.'
+    }
     brutosDir = artefato 'brutos/' {
       description 'A resposta limpa de cada ferramenta.'
     }
@@ -540,6 +552,9 @@ model {
   depsnitch.etapas.testes -[chama]-> sdkDotnet.build
   depsnitch.etapas.testes -[chama]-> sdkDotnet.test
   depsnitch.etapas.sbom -[chama]-> sdkDotnet.cyclonedx
+  depsnitch.etapas.cobertura -[chama]-> sdkDotnet.coverlet 'em volta do dotnet test'
+  depsnitch.etapas.cobertura -[grava]-> pastaDaCorrida.coberturaXml
+  depsnitch.relatorio.doEnvelope -[le]-> pastaDaCorrida.coberturaXml
   depsnitch.etapas.sbom -[grava]-> pastaDaCorrida.sbomJson
   depsnitch.etapas.dependencias -[comanda]-> depsnitch.etapas.correcao 'versão que corrige, da própria resposta'
   depsnitch.etapas.dependenciasDotnet -[comanda]-> depsnitch.etapas.correcao 'versão que corrige'

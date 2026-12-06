@@ -15,6 +15,7 @@ Uma imagem de contêiner com tudo o que uma corrida precisa, em versão fixa:
 | gitleaks | 8.30.1 | segredos no histórico |
 | osv-scanner | 1.9.1 | dependências vulneráveis |
 | CycloneDX .NET | 5.5.0 | SBOM |
+| coverlet | 10.0.1 | cobertura de teste (etapa opcional) |
 | Extrator de estrutura | o do próprio depsnitch, já compilado | arquitetura |
 | Python | o do sistema da imagem (3.12) | o depsnitch em si |
 

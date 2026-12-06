@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
+from . import cobertura as cobertura_da_corrida
 from . import gates, relatorio, relatorio_painel, relatorio_sbom, relatorio_testes
 from .nucleo import Achado, Alcance, Estado, Resultado, Severidade
 
@@ -118,8 +119,17 @@ def ler(envelope: dict) -> Leitura:
                    [(v["nome"], v["versao"]) for v in envelope.get("versoes") or []])
 
 
+def cobertura_do_envelope(envelope: dict) -> dict | None:
+    """O resumo da cobertura so com o que o envelope traz: os totais e por assembly, sem a lista de arquivos."""
+    c = (envelope.get("testes") or {}).get("coberturaCodigo")
+    if not c:
+        return None
+    return {"linhas": c["linhas"], "ramos": c.get("ramos"), "arquivos": [], "metodos": [],
+            "projetos": [{"projeto": p["projeto"], "linhas": p["linhas"], "ramos": None} for p in c.get("porProjeto") or []]}
+
+
 def gerar(envelope: dict, destino: Path, arquitetura: dict | None = None, testes: dict | None = None,
-          sbom: dict | None = None) -> Path:
+          sbom: dict | None = None, cobertura: dict | None = None) -> Path:
     """Grava o relatorio de um envelope. `arquitetura` e o `arquitetura.json` da mesma corrida, se houver.
 
     `testes` e o resumo do `junit.xml` da corrida. Sem ele, o que o envelope traz no bloco `testes` (os totais
@@ -130,6 +140,10 @@ def gerar(envelope: dict, destino: Path, arquitetura: dict | None = None, testes
     l = ler(envelope)
     if testes is None and (envelope.get("testes") or {}).get("projetos"):
         testes = {"projetos": envelope["testes"]["projetos"], "lentos": [], "pulados": []}
+    # `cobertura` e o resumo do `cobertura.xml` da corrida; sem o arquivo, vale o que o envelope traz (so os totais)
+    cobertura = cobertura or cobertura_do_envelope(envelope)
+    if cobertura:
+        testes = {**(testes or {"projetos": [], "lentos": [], "pulados": []}), "cobertura": cobertura}
     return relatorio.gerar(l.perfil, l.ref, l.commit, l.resultados, destino, l.duracao_s, veredito=l.veredito,
                            repo=l.repositorio, proveniencia=l.versoes or None, arquitetura=arquitetura, testes=testes, sbom=sbom,
                            notas=relatorio_painel.do_envelope(envelope.get("notas"), {r.categoria for r in l.resultados}))
@@ -214,4 +228,5 @@ def refazer(pasta: Path, destino: Path | None = None) -> tuple[Path, dict, str]:
     nao e tocado.
     """
     dados, arquitetura, aviso = ler_pasta(pasta)
-    return gerar(dados, destino or pasta / ARQUIVO_DO_RELATORIO, arquitetura, testes_da_pasta(pasta), sbom_da_pasta(pasta)), dados, aviso
+    return gerar(dados, destino or pasta / ARQUIVO_DO_RELATORIO, arquitetura, testes_da_pasta(pasta), sbom_da_pasta(pasta),
+                 cobertura_da_corrida.da_pasta(pasta)), dados, aviso

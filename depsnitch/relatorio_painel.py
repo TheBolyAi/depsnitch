@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 from . import ajuda
-from .nucleo import Estado, Resultado, Severidade
+from .nucleo import Estado, Resultado, Severidade, e_medida
 
 NOTAS = "ABCDE"
 LIMITE_DE_PULADOS = 0.05      # acima disto, a nota de Testes cai para C
@@ -66,7 +66,7 @@ def do_envelope(notas_do_envelope: list[dict] | None, categorias: set[str]) -> l
 
 def _etapas(resultados: list[Resultado], categorias: tuple[str, ...]) -> tuple[list[Resultado], str]:
     """As etapas das categorias, e o motivo de nao dar nota ("" quando da): nenhuma rodou, ou alguma nao terminou bem."""
-    rs = [r for r in resultados if r.categoria in categorias]
+    rs = [r for r in resultados if r.categoria in categorias and not e_medida(r)]
     if not rs:
         return rs, "esta corrida não rodou a etapa que dá esta nota"
     ruins = [r.ferramenta for r in rs if r.estado is not Estado.OK]

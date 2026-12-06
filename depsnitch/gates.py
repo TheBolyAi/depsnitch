@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from .nucleo import Estado, Resultado
+from .nucleo import Estado, Resultado, e_medida
 
 PASSOU = "PASSOU"
 REPROVADO = "REPROVADO"
@@ -147,7 +147,7 @@ def _cabecalho(resto: str) -> Baseline:
 
 # --------------------------------------------------------------------------- avaliacao
 def _primeiro(resultados: list[Resultado], categoria: str) -> Resultado | None:
-    return next((r for r in resultados if r.categoria == categoria), None)
+    return next((r for r in resultados if r.categoria == categoria and not e_medida(r)), None)
 
 
 def avaliar_g2(resultados: list[Resultado], ignore: Ignore, alteradas: list[str] | None, hoje: date) -> Gate:
@@ -333,7 +333,7 @@ def avaliar(perfil: dict, resultados: list[Resultado], inventario: dict, ignore:
             gates.append(avaliar_g3(resultados, arquitetura))
             etapas_gate.add("arquitetura")
     incompletas = [f"{r.ferramenta} ({r.estado.value})" for r in resultados
-                   if r.categoria not in etapas_gate and r.estado is not Estado.OK]
+                   if (r.categoria not in etapas_gate or e_medida(r)) and r.estado is not Estado.OK]
     codigo = codigo_de_saida(gates, incompletas)
     return Veredito(modo, gates, incompletas, codigo, frase(modo, codigo))
 

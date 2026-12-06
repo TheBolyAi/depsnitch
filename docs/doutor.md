@@ -63,6 +63,7 @@ Debaixo de cada `falta`, a linha **sem isto não roda** lista as etapas que fica
 | **git** | o `git` no PATH | instale o git e abra um terminal novo |
 | **SDK do .NET** | o `dotnet` no PATH, com SDK (só o runtime não serve). Lista as versões instaladas | instale o SDK. Sem ele não rodam `dependencias-dotnet`, `sast-dotnet`, `testes`, `sbom` e `estrutura` |
 | **CycloneDX (SBOM)** | a ferramenta global que gera o SBOM | `dotnet tool install --global CycloneDX` |
+| **coverlet (cobertura)** | a ferramenta global `coverlet.console` | só se for usar a etapa `cobertura`: `dotnet tool install --global coverlet.console`. Sem ela a linha é `aviso` |
 | **Extrator de estrutura** | se o extrator do depsnitch já foi compilado | nada: a primeira corrida da etapa `estrutura` compila (precisa do NuGet uma vez) |
 | **Docker** | o Docker instalado **e respondendo**. Docker Desktop fechado conta como falta | abra o Docker Desktop. Sem ele não rodam `segredos`, `dependencias` e `sast`, e os pacotes vulneráveis ficam sem a versão que corrige |
 | **Imagem do gitleaks, do osv-scanner, do semgrep** | se a imagem de cada etapa em contêiner já está na máquina | nada: a primeira corrida baixa. Para baixar antes, o `docker pull` que a linha mostra |

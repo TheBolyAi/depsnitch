@@ -28,7 +28,7 @@ def test_as_regras_de_arquitetura_que_viram_achado_tem_ajuda(regra):
 
 def test_toda_regra_escrita_no_codigo_do_depsnitch_tem_ajuda_ou_e_so_informativa():
     """Varre o `regra="..."` do codigo: o que nao tem ajuda tem de estar nesta lista, de proposito."""
-    so_informam = {"build-ok", "teste-verde", "estrutura-lida"}        # dizem que deu certo: nao ha o que corrigir
+    so_informam = {"build-ok", "teste-verde", "estrutura-lida", "cobertura-medida"}        # dizem que deu certo: nao ha o que corrigir
     no_codigo = set()
     for arquivo in (RAIZ / "depsnitch").glob("*.py"):
         no_codigo |= set(re.findall(r'regra="([a-z0-9-]+)"', arquivo.read_text(encoding="utf-8")))

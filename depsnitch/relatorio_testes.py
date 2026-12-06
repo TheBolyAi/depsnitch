@@ -92,16 +92,22 @@ def resumo_do_junit(texto: str) -> dict | None:
             "pulados": sorted(pulados, key=lambda t: (t["projeto"], t["classe"], t["nome"]))}
 
 
-def do_envelope(resumo: dict | None) -> dict | None:
-    """O bloco `testes` do envelope: so os projetos, no formato do schema. None sem resumo."""
-    if not resumo:
+def do_envelope(resumo: dict | None, cobertura: dict | None = None) -> dict | None:
+    """O bloco `testes` do envelope: os projetos e, se a corrida mediu, a cobertura (`cobertura.para_o_envelope`).
+
+    None quando nao ha nem um nem outro.
+    """
+    if not resumo and not cobertura:
         return None
-    return {"projetos": [dict(p) for p in resumo["projetos"]]}
+    bloco: dict = {"projetos": [dict(p) for p in resumo["projetos"]]} if resumo else {}
+    if cobertura:
+        bloco["coberturaCodigo"] = cobertura
+    return bloco
 
 
 def secao(resumo: dict | None) -> str:
-    """O cartao dos testes. Vazio sem resumo."""
-    if not resumo:
+    """O cartao dos testes. Vazio sem resumo, ou quando o resumo so traz a cobertura (corrida sem a etapa de testes)."""
+    if not resumo or not resumo.get("projetos"):
         return ""
     ps = resumo["projetos"]
     total, passaram = sum(p["total"] for p in ps), sum(p["passaram"] for p in ps)

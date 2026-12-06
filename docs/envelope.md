@@ -209,5 +209,5 @@ Só entra a resposta principal de cada etapa. Comando auxiliar (`dotnet restore`
 
 ## O que ainda não está no arquivo
 
-- No bloco `testes`: o resultado do build (`build`) e a cobertura (`coberturaCodigo`). Os totais por projeto (`projetos`) já saem quando a corrida tem testes; ver [`junit.md`](junit.md). Sem testes, o bloco é `null`.
+- No bloco `testes`: o resultado do build (`build`). A cobertura (`coberturaCodigo`) sai quando a corrida roda a etapa `cobertura` ([`cobertura.md`](cobertura.md)); dentro dela, `linhasAlteradas` ainda é sempre `null`. Os totais por projeto (`projetos`) já saem quando a corrida tem testes; ver [`junit.md`](junit.md). Sem testes, o bloco é `null`.
 - A comparação com a branch principal para segurança e código. O campo `corrida.linhaDeBase` já existe e sai sempre com `estado: semBase`. A comparação de arquitetura está no `arquitetura.json`.

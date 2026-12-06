@@ -173,6 +173,7 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 | `testes` | `dotnet build --no-incremental` e `dotnet test --logger trx`. Projeto no executor novo do .NET (Microsoft.Testing.Platform, pedido no `global.json`) roda com `dotnet test --project`, da pasta do `global.json`: ver [`junit.md`](junit.md), "O executor novo de testes do .NET" | nativo | a `solution` e cada projeto de `test_projects` | ver G1 |
 | `sbom` | `dotnet CycloneDX` (tool global) | nativo | componentes NuGet e licenças | copyleft alta; licença não identificada baixa |
 | `estrutura` | extrator próprio, `estrutura/` (C#, Mono.Cecil `0.11.6`) | nativo, depois de `dotnet build` | o binário de cada projeto da `solution`, menos os de teste. Prova de leitura: build com código 0, ao menos um assembly e um tipo lidos, e o resumo do extrator igual ao arquivo gravado | ciclo entre namespaces média; dependência proibida entre camadas média (`docs/camadas.md`); o resto é dado em `arquitetura.json`. Ver `docs/arquitetura.md` |
+| `cobertura` | `coverlet` (tool global `coverlet.console`) | nativo, depois de `dotnet build`; sempre a última etapa | linhas e desvios do produto executados pelos testes. Não está nas etapas de partida: precisa ser pedida em `etapas`. Prova de leitura: ao menos um projeto de teste gravou cobertura de classe do repositório. Guia: [`cobertura.md`](cobertura.md) | nenhuma: é medida, não achado |
 
 **Limites conhecidos** (lista completa em `testes/golden/CONHECIDOS.md`):
 - **osv não lê NuGet sem `packages.lock.json`.** Num repositório .NET sem lockfile a etapa sai **pulada**, com o motivo, e entra no aviso "Leitura incompleta". Quem cobre o NuGet é o `dotnet list`. Gerar o lockfile no clone é da Onda 4.
@@ -369,7 +370,7 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 ## 11. O que ainda não existe
 
 - Modo rápido (só o que a branch mudou).
-- Cobertura de testes.
+- Gate de cobertura (mínima, ou do que a branch mudou). A medida já existe: [`cobertura.md`](cobertura.md).
 - Infraestrutura como código e imagem de contêiner.
 - `npm audit`, SBOM do front e testes de front.
 - Teste dinâmico (DAST): o alvo dele é a aplicação no ar, não o repositório.

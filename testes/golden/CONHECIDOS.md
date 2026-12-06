@@ -1228,3 +1228,16 @@ Uma revisão do código inteiro confirmou 16 defeitos; 15 foram corrigidos aqui,
 | link do arquivo | qualquer endereço com "gitlab" no texto | só quando o servidor é um GitLab |
 
 Os golden não mudam. Ficou sem correção, por ser decisão de desenho: `ambiente.permitir` é lido do `.depsnitch.yml` do próprio repositório analisado.
+
+### Cobertura de teste (2026-12-06, AB#10997, ADR-0059)
+
+| o quê | antes | depois |
+|---|---|---|
+| etapas | sete | mais a `cobertura`, opcional (não entra nas etapas de partida) e sempre a última |
+| pasta da corrida | sem cobertura | `cobertura.xml`, em Cobertura, só com caminho relativo |
+| `envelope.json` | `testes.coberturaCodigo` nunca saía | sai quando a etapa mede (o campo já existia no schema 1.4.0; `linhasAlteradas` fica `null`) |
+| aba Build e testes | só os testes | mais o cartão "Cobertura de teste" |
+| G1 e nota de Testes | olhavam o primeiro resultado da categoria de testes | ignoram o resultado da cobertura, que é medida e não verificação |
+
+Os golden não mudam: nenhum cenário gravado pede a etapa.
+

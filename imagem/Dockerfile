@@ -34,6 +34,7 @@ RUN set -eu; mkdir /programas; cd /tmp; \
 # ---- a imagem
 FROM ${SDK}
 ARG CYCLONEDX_VERSAO=5.5.0
+ARG COVERLET_VERSAO=10.0.1
 ARG DEPSNITCH_COMMIT=""
 
 COPY --from=net6 /usr/share/dotnet/shared /usr/share/dotnet/shared
@@ -67,7 +68,8 @@ ENV HOME=/home/depsnitch \
 COPY --chown=depsnitch:depsnitch requirements.txt /opt/depsnitch/
 RUN set -eu; python3 -m venv /opt/depsnitch/venv; \
     pip install --no-cache-dir --disable-pip-version-check -r /opt/depsnitch/requirements.txt; \
-    dotnet tool install --global CycloneDX --version "${CYCLONEDX_VERSAO}"
+    dotnet tool install --global CycloneDX --version "${CYCLONEDX_VERSAO}"; \
+    dotnet tool install --global coverlet.console --version "${COVERLET_VERSAO}"
 
 # o extrator ja vai compilado: a corrida nao precisa do NuGet para ele
 COPY --chown=depsnitch:depsnitch estrutura/ /opt/depsnitch/estrutura/

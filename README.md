@@ -19,6 +19,7 @@ O depsnitch é o dedo-duro das dependências (`dep` de dependência, `snitch` de
 | `testes` | build quebrado e teste falhando | `dotnet build` e `dotnet test` |
 | `sbom` | inventário de componentes e licenças | CycloneDX |
 | `estrutura` | quem depende de quem, ciclos, camadas, dívida técnica, e o que a branch piorou | extrator próprio, sobre o binário compilado |
+| `cobertura` (opcional) | quanto do código os testes executam, e onde não há teste nenhum | coverlet |
 | `sast` (opcional) | problema no TypeScript e no JavaScript | semgrep |
 
 Só .NET 6 ou mais novo.
@@ -104,7 +105,7 @@ O porquê de cada escolha, com as medições, está em [`docs/por-que.md`](docs/
 ## O que ele não faz
 
 - Não analisa outra linguagem de back-end além de C#.
-- Não mede cobertura de teste, nem roda teste de front.
+- Não roda teste de front, nem barra por cobertura mínima (a cobertura é medida, mas é só leitura).
 - Não faz teste dinâmico (DAST): o alvo dele é a aplicação no ar, não o repositório.
 - Não olha infraestrutura como código, nem imagem de contêiner.
 - Não corrige nada sozinho. Quando há correção conhecida (a versão de um pacote), ele mostra o comando.
@@ -128,6 +129,7 @@ O porquê de cada escolha, com as medições, está em [`docs/por-que.md`](docs/
 - [`docs/arquitetura.md`](docs/arquitetura.md): dependências, ciclos, dívida técnica e como trocar os limiares.
 - [`docs/camadas.md`](docs/camadas.md): declarar as camadas do produto e as dependências proibidas.
 - [`docs/codigo.md`](docs/codigo.md): a aba Código, com segurança separada de estilo.
+- [`docs/cobertura.md`](docs/cobertura.md): a cobertura de teste: como ligar e como ler.
 - [`docs/pacote-vulneravel.md`](docs/pacote-vulneravel.md): ler um achado de pacote e corrigir com o comando do relatório.
 - [`docs/sbom.md`](docs/sbom.md): o inventário de componentes e licenças.
 - [`docs/dotnet-sem-suporte.md`](docs/dotnet-sem-suporte.md): o aviso de projeto em versão do .NET sem suporte.

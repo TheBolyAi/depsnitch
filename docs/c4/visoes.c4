@@ -149,10 +149,10 @@ views {
     title 'C3 · Etapas que rodam com o SDK do .NET'
     description 'Pacotes NuGet, análise de C#, testes e SBOM: rodam com o SDK da máquina, que é o que o repositório pede.'
 
-    include depsnitch.etapas.dependenciasDotnet, depsnitch.etapas.sastDotnet, depsnitch.etapas.testes, depsnitch.etapas.sbom
+    include depsnitch.etapas.dependenciasDotnet, depsnitch.etapas.sastDotnet, depsnitch.etapas.testes, depsnitch.etapas.sbom, depsnitch.etapas.cobertura
     include depsnitch.etapas.correcao, depsnitch.etapas.suporte
     include sdkDotnet.*
-    include pastaDaCorrida.sbomJson
+    include pastaDaCorrida.sbomJson, pastaDaCorrida.coberturaXml
 
     style sdkDotnet {
       opacity 8%

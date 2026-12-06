@@ -68,6 +68,10 @@ O que já existia aparece no relatório, com a dívida estimada, e não reprova.
 
 Num `record Pedido(Guid Id, string Cliente, ...)`, a lista entre parênteses é a lista de campos. O compilador faz dela um construtor, e um record com oito campos pareceria um método com oito parâmetros. Medido num produto real, mais da metade da dívida de um módulo vinha disso. Esses records aparecem numa lista própria, sem minutos ([`arquitetura.md`](arquitetura.md)).
 
+## Por que a cobertura roda os testes de novo
+
+Para medir cobertura, o coverlet troca os binários do produto por versões com contadores enquanto os testes rodam, e desfaz no fim. O gate de build e testes não pode depender disso: se a instrumentação quebrasse um teste, o gate reprovaria um código que está certo. Por isso a cobertura é uma etapa à parte, opcional, e a última a rodar. O custo é rodar os testes duas vezes ([`cobertura.md`](cobertura.md)).
+
 ## Por que nada pessoal vai para a saída
 
 O relatório é feito para circular. Por isso ficam de fora: o valor de qualquer segredo, o autor e a data do commit onde ele está, o nome de usuário, o nome da máquina e os caminhos locais. Tudo o que vai para disco passa por um limpador, e há teste que confere os arquivos gravados.

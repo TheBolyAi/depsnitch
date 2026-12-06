@@ -92,6 +92,18 @@ def cyclonedx(tem_dotnet: bool) -> Item:
     return Item("CycloneDX (SBOM)", PRONTO, versao)
 
 
+def coverlet(tem_dotnet: bool) -> Item:
+    """So para a etapa `cobertura`, que e opcional: sem ele e aviso, nao falta."""
+    if not tem_dotnet:
+        return Item("coverlet (cobertura)", AVISO, "depende do SDK do .NET", ("cobertura",), "resolva o SDK do .NET primeiro")
+    s = nucleo.rodar(["dotnet", "tool", "list", "-g"], timeout=60)
+    versao = proveniencia.versao_da_ferramenta_dotnet(s.out if s.codigo == 0 else "", "coverlet.console")
+    if versao == proveniencia.NAO_IDENTIFICADO or not nucleo.tem_executavel("coverlet"):
+        return Item("coverlet (cobertura)", AVISO, "a ferramenta global não está instalada", ("cobertura",),
+                    "só se for usar a etapa cobertura: dotnet tool install --global coverlet.console")
+    return Item("coverlet (cobertura)", PRONTO, versao)
+
+
 def extrator(tem_dotnet: bool, dll: Path | None = None) -> Item:
     dll = dll or etapa_estrutura.PROJETO_DO_EXTRATOR / "bin" / "Release" / "net8.0" / "depsnitch-estrutura.dll"
     if not tem_dotnet:
@@ -174,7 +186,7 @@ def conferir(pasta: Path) -> list[Item]:
     itens = [*python(), git()]
     sdk = dotnet()
     tem_dotnet = sdk.estado == PRONTO
-    itens += [sdk, cyclonedx(tem_dotnet), extrator(tem_dotnet), *docker(), base_de_avisos()]
+    itens += [sdk, cyclonedx(tem_dotnet), coverlet(tem_dotnet), extrator(tem_dotnet), *docker(), base_de_avisos()]
     if any(i.nome == "git" and i.estado == PRONTO for i in itens):
         itens += repositorio(pasta)
     return itens
