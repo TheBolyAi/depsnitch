@@ -7,11 +7,11 @@
 | fatia | o quê | estado |
 |---|---|---|
 | 1 | janela: escolher a pasta, conferir a máquina, analisar, cancelar, ver o relatório | feita |
-| 2 | o app leva junto o Python, o depsnitch e as ferramentas: instala e roda sem nada na máquina e sem Docker | em andamento: o Python e o depsnitch já vão dentro (AB#64); as ferramentas sem Docker e o Linux vêm a seguir |
+| 2 | o app leva junto o Python, o depsnitch e as ferramentas: instala e roda sem nada na máquina e sem Docker | feita no Windows (0.2.0: AB#64 e AB#65); o build para Linux vem a seguir |
 | 3 | navegação como a do NDepend: grafo, matriz e métricas lado a lado | a fazer |
 | 4 | busca em código | a fazer |
 
-Até a fatia 2, o app precisa do que a linha de comando precisa: Python, o depsnitch com o ambiente virtual, o SDK do .NET e o Docker para o gitleaks e o osv-scanner. O botão **Conferir a máquina** diz o que falta.
+Desde a 0.2.0, o app traz dentro dele o depsnitch, um Python portátil e o gitleaks, o osv-scanner e o Opengrep. Da máquina, ele precisa só do SDK do .NET (com ele o produto é compilado e testado). O botão **Conferir a máquina** diz o que falta.
 
 ## Usar
 
@@ -46,7 +46,7 @@ Quem já indicou uma pasta continua usando a dela. Para voltar ao depsnitch do a
 
 Nos casos 1 a 3, o Python é o do ambiente virtual da pasta (`.venv`); sem ele, o `python` da máquina (`python3` no Linux). No caso 4, é o Python que veio no app. O app chama o Python com `-E -s`: ele não lê as variáveis `PYTHON*` nem os pacotes do usuário da máquina.
 
-**O que o app ainda pede na máquina:** o SDK do .NET (o depsnitch compila e testa o produto com ele) e, até a próxima entrega, o Docker para o gitleaks e o osv-scanner.
+**As ferramentas do app** (AB#65): o gitleaks, o osv-scanner e o Opengrep vão em `programas/`, na pasta do depsnitch do app, nas mesmas versões da linha de comando e conferidos pelo SHA-256 no preparo. O app põe essa pasta no PATH, e o depsnitch, reconhecendo a distribuição, roda as ferramentas como programa, como faz dentro da imagem: sem Docker. Pela linha de comando, o depsnitch continua usando o Docker.
 
 ## Compilar
 
