@@ -274,7 +274,7 @@ def executar(alvo: Path, perfil: dict, saida: Path) -> Resultado:
         return Resultado(FERRAMENTA, "testes", Estado.FALHOU, gasto, "o build falhou: sem binario, nao ha o que medir")
 
     medida, mediram, nao_mediram, com_falha = Medida(), [], [], []
-    limite = perfil.get("timeouts", {}).get("cobertura", 3600)
+    limite = perfil.get("timeouts", {}).get("cobertura", perfil.get("timeouts", {}).get("testes", 3600))
     with tempfile.TemporaryDirectory(prefix="depsnitch-cob-") as tmp:
         for i, proj in enumerate(projetos):
             csproj = _csproj(alvo / proj)

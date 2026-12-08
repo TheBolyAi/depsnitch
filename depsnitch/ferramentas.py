@@ -807,6 +807,7 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
                                  " ele roda na corrida do modulo em que esta, ou numa corrida na raiz." if mod else "")))
 
     trx_dir = alvo / ".depsnitch" / "trx"
+    limite = perfil.get("timeouts", {}).get("testes", LIMITE_DOS_TESTES)
     for i, proj in enumerate(projetos):
         caminho = alvo / proj
         if not caminho.exists():
@@ -818,15 +819,29 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
         pasta_novo = pasta_do_executor_novo(alvo, caminho)
         if pasta_novo is None:
             t = rodar(["dotnet", "test", str(caminho), "--nologo", "--logger", f"trx;LogFileName={nome_trx}",
-                       "--results-directory", str(trx_dir)], cwd=alvo, timeout=3600)
+                       "--results-directory", str(trx_dir)], cwd=alvo, timeout=limite)
             gasto += t.duracao_s
         else:
-            t, tempo = rodar_no_executor_novo(caminho, pasta_novo, trx_dir, nome_trx)
+            t, tempo = rodar_no_executor_novo(caminho, pasta_novo, trx_dir, nome_trx, limite)
             gasto += tempo
         brutos.guardar_arquivo(f"testes-{i}.trx", trx_dir / nome_trx, t.codigo)
+        # A saida do executor, sempre: e o unico lugar que diz qual teste ficou parado quando nao ha TRX (AB#10976)
+        brutos.guardar(f"testes-{i}.log", (t.out or "") + ("\n" + t.err if t.err else ""), t.codigo)
         achado = _achado_teste(proj, t, trx_dir / nome_trx)
-        if pasta_novo is not None and achado.regra == "teste-nao-executou" and not (trx_dir / nome_trx).is_file():
-            achado.detalhe = (SEM_TRX_NO_EXECUTOR_NOVO + " " + achado.detalhe)[:900]
+        if t.expirou:
+            achado.detalhe = (f"O dotnet test passou de {limite} s e foi interrompido. Algum teste nao termina: a saida do "
+                              f"executor esta em brutos/testes.testes-{i}.log. O limite se troca em timeouts.testes.")
+        elif achado.regra == "teste-nao-executou" and not (trx_dir / nome_trx).is_file():
+            parados = testes_que_nao_terminaram(t.out or t.err or "")
+            if parados:
+                # o executor rodou os testes e abortou: nao e falta de pacote, e a dica do TRX levaria para o lugar errado
+                achado.titulo = f"{proj}: {parados['erro']} teste(s) nao terminaram"
+                achado.detalhe = (f"{parados['passaram']} de {parados['total']} passaram, {parados['falharam']} falharam e "
+                                  f"{parados['erro']} nao terminaram (o executor abortou depois de {parados['duracao']}). "
+                                  f"Algum teste fica parado ou derruba o processo; com mais frequencia quando depende de "
+                                  f"servico de fora. A saida do executor esta em brutos/testes.testes-{i}.log.")[:900]
+            elif pasta_novo is not None:
+                achado.detalhe = (SEM_TRX_NO_EXECUTOR_NOVO + " " + achado.detalhe)[:900]
         achados.append(achado)
 
     estado = Estado.OK
@@ -844,6 +859,29 @@ CODIGO_DE_OPCAO_INVALIDA = 5        # o que o executor novo devolve para opcao q
 # Cada familia de teste grava o TRX com uma opcao: o xUnit v3 tem a dele; MSTest e NUnit usam a da extensao da Microsoft.
 TRX_DO_XUNIT = ("--report-xunit-trx", "--report-xunit-trx-filename")
 TRX_DA_EXTENSAO = ("--report-trx", "--report-trx-filename")
+LIMITE_DOS_TESTES = 3600         # segundos por projeto de teste; `timeouts.testes` troca
+# O resumo que o executor novo escreve no fim: `total: 110`, `failed: 0`, `succeeded: 110`, `error: 1`, `duration: 17m 49s`
+_RESUMO_DO_EXECUTOR = re.compile(r"Test run summary:.*?$(?P<corpo>.*)", re.S | re.M)
+
+
+def testes_que_nao_terminaram(saida: str) -> dict | None:
+    """Os numeros do executor novo quando ele abortou com teste que nao terminou (`error` maior que zero). None se nao for o caso."""
+    m = _RESUMO_DO_EXECUTOR.search(saida or "")
+    if not m:
+        return None
+    corpo = m["corpo"]
+
+    def numero(nome: str) -> int:
+        achado = re.search(rf"^\s*{nome}:\s*(\d+)", corpo, re.M)
+        return int(achado[1]) if achado else 0
+    erro = numero("error")
+    if not erro:
+        return None
+    duracao = re.search(r"^\s*duration:\s*(.+?)\s*$", corpo, re.M)
+    return {"total": numero("total"), "passaram": numero("succeeded"), "falharam": numero("failed"), "erro": erro,
+            "duracao": duracao[1] if duracao else "?"}
+
+
 SEM_TRX_NO_EXECUTOR_NOVO = (
     "O projeto usa o executor novo de testes do .NET (Microsoft.Testing.Platform) e nao gravou o resultado. "
     "Se os testes nao sao xUnit v3, falta o pacote Microsoft.Testing.Extensions.TrxReport no projeto de teste. "
@@ -887,7 +925,7 @@ def comando_do_executor_novo(projeto: Path, trx_dir: Path, nome_trx: str, opcao:
             opcao[0], opcao[1], nome_trx]
 
 
-def rodar_no_executor_novo(projeto: Path, pasta: Path, trx_dir: Path, nome_trx: str):
+def rodar_no_executor_novo(projeto: Path, pasta: Path, trx_dir: Path, nome_trx: str, limite: int = 3600):
     """Roda os testes de um projeto no executor novo. Devolve (saida, segundos gastos).
 
     Tenta a opcao de TRX mais provavel; se o projeto disser que nao a conhece (codigo 5) e nao gravar o arquivo,
@@ -895,7 +933,7 @@ def rodar_no_executor_novo(projeto: Path, pasta: Path, trx_dir: Path, nome_trx: 
     """
     gasto, t = 0.0, None
     for opcao in opcoes_de_trx(projeto):
-        t = rodar(comando_do_executor_novo(projeto, trx_dir, nome_trx, opcao), cwd=pasta, timeout=3600)
+        t = rodar(comando_do_executor_novo(projeto, trx_dir, nome_trx, opcao), cwd=pasta, timeout=limite)
         gasto += t.duracao_s
         if (trx_dir / nome_trx).is_file() or t.expirou or t.codigo != CODIGO_DE_OPCAO_INVALIDA:
             break

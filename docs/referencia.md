@@ -146,9 +146,12 @@ timeouts:                     # segundos; padrões abaixo
   segredos: 1800
   dependencias: 1800
   sast: 5400                  # vale para "sast" e "sast-dotnet"
+  testes: 3600                # cada projeto de teste; vale também para a etapa "cobertura"
 ```
 
-Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 900 s, build 2.700 s, cada `dotnet test` 3.600 s.
+Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 900 s, build 2.700 s.
+
+**Teste que não termina.** A saída do `dotnet test` de cada projeto fica em `brutos/testes.testes-<n>.log`, na pasta da corrida. Quando o executor novo aborta com teste parado, o achado diz quantos não terminaram, em vez de falar de pacote que falta. Diminua `timeouts.testes` para a corrida não ficar uma hora esperando.
 
 **Modelos:** `perfis/_modelo-dotnet.yml` e `perfis/_modelo-react.yml`. O cabeçalho de cada um lista o que ele não cobre. Produto com back e front em repositórios separados tem dois perfis.
 

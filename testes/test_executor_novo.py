@@ -161,3 +161,27 @@ def test_o_projeto_do_executor_antigo_continua_com_o_comando_de_sempre():
     """A linha do VSTest nao mudou: e ela que as gravacoes dos golden conhecem."""
     fonte = Path(F.__file__).read_text(encoding="utf-8")
     assert 't = rodar(["dotnet", "test", str(caminho), "--nologo", "--logger", f"trx;LogFileName={nome_trx}",' in fonte
+
+
+# ------------------------------------------------------------------ AB#10976: teste que nao termina
+SAIDA_ABORTADA = """form.Voice.Tests.dll (net10.0|x64) failed (17m 48s 631ms)
+Exit code: 1
+
+Test run summary: Failed!
+  error: 1
+
+  total: 110
+  failed: 0
+  succeeded: 110
+  skipped: 0
+  duration: 17m 49s 028ms
+Test run completed with non-success exit code: 1 (see: https://aka.ms/testingplatform/exitcodes)
+"""
+
+
+def test_o_resumo_do_executor_que_abortou_diz_quantos_testes_nao_terminaram():
+    from depsnitch import ferramentas as Fe
+    assert Fe.testes_que_nao_terminaram(SAIDA_ABORTADA) == {"total": 110, "passaram": 110, "falharam": 0, "erro": 1, "duracao": "17m 49s 028ms"}
+    assert Fe.testes_que_nao_terminaram(SAIDA_ABORTADA.replace("error: 1", "error: 0")) is None
+    assert Fe.testes_que_nao_terminaram("Build succeeded.") is None and Fe.testes_que_nao_terminaram("") is None
+
