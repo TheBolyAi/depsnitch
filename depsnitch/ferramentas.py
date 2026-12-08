@@ -434,7 +434,38 @@ def id_da_regra(check_id: str, conhecidos: list[str]) -> str:
     return check_id
 
 
-def bruto_do_opengrep(texto: str, dados, conhecidos: list[str]) -> str:
+def caminhos_relativos_do_opengrep(dados, alvo: Path):
+    """Os caminhos da resposta do Opengrep (achados, arquivos lidos, erros), relativos ao repositorio e com `/`.
+    O depsnitch passa o caminho absoluto (ver `sast`); o que sai no relatorio e nos brutos nao leva a pasta da maquina."""
+    if not isinstance(dados, dict):
+        return dados
+    raiz = str(alvo.resolve())
+
+    def relativo(p):
+        if not isinstance(p, str):
+            return p
+        for base in (raiz, raiz.replace("\\", "/")):
+            if p.startswith(base):
+                return p[len(base):].replace("\\", "/").lstrip("/")
+        return p.replace("\\", "/").removeprefix("./")
+
+    for r in dados.get("results") or []:
+        if isinstance(r, dict) and "path" in r:
+            r["path"] = relativo(r["path"])
+    for e in dados.get("errors") or []:
+        if isinstance(e, dict) and "path" in e:
+            e["path"] = relativo(e["path"])
+    caminhos = dados.get("paths")
+    if isinstance(caminhos, dict):
+        for chave in ("scanned", "skipped"):
+            lista = caminhos.get(chave)
+            if isinstance(lista, list):
+                caminhos[chave] = [relativo(x) if isinstance(x, str) else
+                                   ({**x, "path": relativo(x.get("path"))} if isinstance(x, dict) else x) for x in lista]
+    return dados
+
+
+def bruto_do_opengrep(texto: str, dados, conhecidos: list[str], alvo: Path | None = None) -> str:
     """A resposta do opengrep para a pasta da corrida, sem o caminho da maquina: o id da regra sai limpo, e o caminho
     da pasta de regras do depsnitch (que aparece quando uma regra nao carrega) vira um marcador."""
     if not isinstance(dados, dict):
@@ -449,6 +480,10 @@ def bruto_do_opengrep(texto: str, dados, conhecidos: list[str]) -> str:
     saida = json.dumps(limpo, ensure_ascii=False)
     for forma in (str(opengrep.REGRAS).replace("\\", "\\\\"), str(opengrep.REGRAS), opengrep.REGRAS.as_posix()):
         saida = saida.replace(forma, "<regras do depsnitch>")
+    if alvo is not None:                               # mensagem de erro que cita o arquivo pelo caminho inteiro
+        raiz = alvo.resolve()
+        for forma in (str(raiz).replace("\\", "\\\\"), str(raiz), raiz.as_posix()):
+            saida = saida.replace(forma, "<repositorio>")
     return saida
 
 
@@ -483,11 +518,15 @@ def sast(alvo: Path, perfil: dict) -> Resultado:
     args = [str(programa), "scan", "--json", "--quiet", "--taint-intrafile", "--config", str(opengrep.REGRAS)]
     for r in extras:
         args += ["--config", str(r)]
-    args.append(caminho)
+    # Caminho absoluto: com o relativo, o Opengrep 2.1.0 perde parte do rastreio entre funcoes do mesmo arquivo
+    # (`--taint-intrafile`), e o resultado dependeria de onde se roda. MEDIDO em 08/12/2026 num front real: o mesmo
+    # arquivo deu 1 achado com o caminho relativo e 16 com o absoluto, no Windows e no Linux. Os caminhos da resposta
+    # voltam a ser relativos ao repositorio logo abaixo.
+    args.append(str((alvo / caminho).resolve()))
     s = rodar(args, cwd=alvo, timeout=perfil.get("timeouts", {}).get("sast", 5400))
-    dados = ler_json(s.out)
+    dados = caminhos_relativos_do_opengrep(ler_json(s.out), alvo)
     conhecidos = ids_das_regras([opengrep.REGRAS, *extras])
-    brutos.guardar("opengrep.json", bruto_do_opengrep(s.out, dados, conhecidos), s.codigo)
+    brutos.guardar("opengrep.json", bruto_do_opengrep(s.out, dados, conhecidos, alvo), s.codigo)
     if s.expirou:
         return Resultado("opengrep", "sast", Estado.TIMEOUT, s.duracao_s, s.err)
 
