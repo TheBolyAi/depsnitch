@@ -6,6 +6,7 @@ ferramentas. Isso so pode acontecer de proposito, com a diferenca listada antes 
 from __future__ import annotations
 
 import json
+import os
 import platform
 import re
 from pathlib import Path
@@ -31,6 +32,9 @@ def test_golden(cenario, trabalho):
     html, g = executar(cenario, trabalho, "reproduzir")
     obtido = extrair(html.read_text(encoding="utf-8"), trocas(trabalho))
     esperado = json.loads((GOLDEN / f"{cenario}.json").read_text(encoding="utf-8"))
+    if os.sep == "/":
+        # os golden foram gravados no Windows: la o caminho vem com barra invertida, aqui com barra (AB#78)
+        esperado = json.loads(json.dumps(esperado, ensure_ascii=False).replace("\\\\", "/"))
     assert obtido == esperado
     # toda chamada gravada foi usada: gravacao que sobra e sinal de que o cenario mudou sem regravar
     assert g.usadas == set(g.entradas), sorted(set(g.entradas) - g.usadas)

@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -38,8 +39,7 @@ def test_a_linha_do_clone_separa_o_commit_como_o_app_espera():
 def test_os_argumentos_que_o_app_passa_existem_na_linha_de_comando():
     for sub, opcao in (("executar", "--repo"), ("doutor", "--repo")):
         assert f'"{sub}".into()' in MAIN_RS or f'"{sub}".to_string()' in MAIN_RS
-        s = subprocess.run([str(RAIZ / ".venv" / "Scripts" / "python.exe") if (RAIZ / ".venv" / "Scripts").exists()
-                            else "python3", "-m", "depsnitch", sub, "--help"], cwd=RAIZ, capture_output=True, text=True)
+        s = subprocess.run([sys.executable, "-m", "depsnitch", sub, "--help"], cwd=RAIZ, capture_output=True, text=True)
         assert s.returncode == 0 and opcao in s.stdout
 
 

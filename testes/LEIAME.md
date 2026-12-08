@@ -48,6 +48,30 @@ Toda regravação muda `gravacoes/` e `golden/`. A diferença precisa ser explic
 - Golden de repositório real: só contagens, nunca o local de um segredo.
 - Fora do seam: o `ganchos/pre-push` (shell). O critério dele é da Onda 1.
 
+## A suíte inteira no Linux
+
+A suíte passa inteira no Linux (AB#78, conferido em 08/12/2026 num contêiner do SDK do .NET 10 com Python, git e Node: 1637 testes, e só o `test_linux` pulado, porque ele mesmo sobe um contêiner Linux).
+
+As gravações são feitas no Windows e servem no Linux por duas razões, ambas em `gravacao.py`:
+
+- **A chave da chamada não depende do sistema** (`canonica`): as três formas de um caminho (`<ALVO>`, `<ALVO_POSIX>`, `<ALVO_JSON>`) viram `<ALVO>`, e a barra invertida vira `/`, só para achar a chamada. A resposta gravada continua com o marcador de cada forma.
+- **Na reprodução em Linux, o caminho que começa num marcador volta com `/`** (`caminhos_do_windows_para_o_linux`), como a ferramenta teria escrito lá. Inclui o nome dos arquivos que a ferramenta produziu (o TRX, o SBOM).
+
+No `test_golden`, o esperado gravado no Windows é comparado no Linux com `/` no lugar da barra invertida.
+
+Para rodar, com o Docker aberto, da raiz do repositório:
+
+```text
+docker run --rm -v "<pasta do depsnitch>:/src:ro" -e DEPSNITCH_TESTE_DOTNET=1 -e DEPSNITCH_TESTE_OPENGREP=1 mcr.microsoft.com/dotnet/sdk:10.0 bash -c "
+  apt-get update -qq && apt-get install -y -qq python3 python3-venv git nodejs >/dev/null
+  git config --global user.email t@t && git config --global user.name t && git config --global init.defaultBranch main
+  mkdir -p /w && cd /src && git ls-files -z --cached --others --exclude-standard | xargs -0 cp --parents -t /w && cd /w
+  python3 -m venv /v && /v/bin/pip install -q -r requirements-dev.txt
+  /v/bin/python -m pytest -o addopts='' -p no:cacheprovider -q"
+```
+
+A cópia para `/w` existe porque a pasta montada é só de leitura, e os testes gravam no repositório da fixture.
+
 ## Conferir no Linux (só quando o extrator em C# mudar)
 
 O depsnitch roda numa imagem Linux. Depois de mexer em `estrutura/`, confira que o resultado é o mesmo lá:

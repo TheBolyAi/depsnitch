@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 
 import pytest
 
@@ -26,7 +27,9 @@ def test_chave_e_o_comando_normalizado_nao_a_posicao(tmp_path):
     alvo = tmp_path / "um alvo com espaço"
     g = Gravador(_arquivo(tmp_path, []), "reproduzir", {"ALVO": alvo})
     k = json.loads(g.chave(["docker", "run", "-v", f"{alvo.as_posix()}:/alvo:ro", "img"]))
-    assert k["cmd"][3] == "<ALVO_POSIX>:/alvo:ro"
+    assert k["cmd"][3] == "<ALVO>:/alvo:ro"
+    # a mesma chamada, com o caminho em qualquer forma, cai na mesma chave: gravacao do Windows serve no Linux (AB#78)
+    assert g.chave(["dotnet", "build", str(alvo / "src" / "Fx.csproj")]) == g.chave(["dotnet", "build", (alvo / "src" / "Fx.csproj").as_posix()])
 
 
 def test_reproducao_devolve_o_gravado_com_os_caminhos_desta_execucao(tmp_path):
@@ -37,7 +40,8 @@ def test_reproducao_devolve_o_gravado_com_os_caminhos_desta_execucao(tmp_path):
                              "duracao_s": 1.0, "expirou": False}])
     with Gravador(p, "reproduzir", {"ALVO": alvo}):
         s = nucleo.rodar(["dotnet", "build", str(alvo / "x.csproj")])
-    assert s.codigo == 1 and s.out.startswith(str(alvo) + "\\a.cs")
+    # no Linux o caminho gravado no Windows volta com "/", como a ferramenta teria escrito ali (AB#78)
+    assert s.codigo == 1 and s.out.startswith(str(alvo) + os.sep + "a.cs")
 
 
 def test_troca_e_desfeita_ao_sair(tmp_path):

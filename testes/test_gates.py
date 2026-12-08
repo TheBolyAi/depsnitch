@@ -374,9 +374,9 @@ def test_painel_e_autocontido(tmp_path):
 
 def test_painel_agrupa_por_regra_e_liga_para_a_fonte(tmp_path):
     from depsnitch.nucleo import Achado, Resultado, Severidade as S
-    ach = [Achado("roslyn", "sast", S.MEDIA, "msg a", arquivo="src\A.cs", linha=3, regra="CA2007"),
-           Achado("roslyn", "sast", S.MEDIA, "msg b", arquivo="src\B.cs", linha=9, regra="CA2007"),
-           Achado("roslyn", "sast", S.ALTA, "cripto", arquivo="src\A.cs", linha=7, regra="CA5351")]
+    ach = [Achado("roslyn", "sast", S.MEDIA, "msg a", arquivo=r"src\A.cs", linha=3, regra="CA2007"),
+           Achado("roslyn", "sast", S.MEDIA, "msg b", arquivo=r"src\B.cs", linha=9, regra="CA2007"),
+           Achado("roslyn", "sast", S.ALTA, "cripto", arquivo=r"src\A.cs", linha=7, regra="CA5351")]
     res = [Resultado("roslyn", "sast", Estado.OK, 1, "", ach)]
     html = _html(tmp_path, res, veredito(res))
     assert html.count("<details class='grp'") == 2      # 3 achados, 2 regras
