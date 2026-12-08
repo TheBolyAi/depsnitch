@@ -14,6 +14,21 @@ rules:
     - pattern-inside: '<$T dangerouslySetInnerHTML={{__html: $X}} />'
     - pattern-inside: '<$T dangerouslySetInnerHTML={{__html: $X}}>...</$T>'
     - pattern-inside: '{dangerouslySetInnerHTML: {__html: $X}}'
+  # Arquivo do próprio build, importado como texto (`?raw` do Vite): é fixo, como um literal. Vale direto e com um
+  # `.replace` que troca por texto fixo (ex.: a cor de um SVG).
+  - pattern-not-inside: |
+      import $X from "=~/\?raw$/";
+      ...
+  - pattern-not-inside: |
+      import $RAW from "=~/\?raw$/";
+      ...
+      const $X = $RAW.replace($DE, "...");
+      ...
+  - pattern-not-inside: |
+      import $RAW from "=~/\?raw$/";
+      ...
+      const $X = $RAW.replaceAll($DE, "...");
+      ...
   - focus-metavariable: $X
   - pattern: $X
   - metavariable-regex:
@@ -76,11 +91,19 @@ rules:
   - pattern-either:
     - pattern: location.search
     - pattern: location.hash
-    - pattern: location.href
     - pattern: location.pathname
     - pattern: window.location.search
     - pattern: window.location.hash
-    - pattern: window.location.href
+    # O endereço da página como BASE de `new URL(x, base)` só resolve `x`: quem decide o destino é o `x`, que continua
+    # sendo seguido se vier de fora. Ex.: `new URL(script.src, location.href)`, o endereço do próprio script.
+    - patterns:
+      - pattern-either:
+        - pattern: location.href
+        - pattern: window.location.href
+      - pattern-not-inside: new URL($A, location.href)
+      - pattern-not-inside: new URL($A, window.location.href)
+      - pattern-not-inside: new URL($A, $B || location.href)
+      - pattern-not-inside: new URL($A, $B || window.location.href)
     - pattern: document.location.$X
     - pattern: document.URL
     - pattern: document.documentURI

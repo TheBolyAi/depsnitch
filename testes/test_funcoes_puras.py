@@ -210,7 +210,9 @@ def test_sast_roda_o_opengrep_com_as_regras_do_depsnitch_e_seguindo_o_dado_entre
     r, chamou = _opengrep(monkeypatch, tmp_path, [], {"paths": {"scanned": ["web/src/App.tsx"]}, "results": [], "errors": []})
     (cmd, cwd), = chamou
     assert cmd[:2] == ["opengrep", "scan"] and "--taint-intrafile" in cmd and cwd == tmp_path
-    assert cmd[cmd.index("--config") + 1] == str(F.opengrep.REGRAS) and cmd[-1] == "web/src"
+    assert cmd[cmd.index("--config") + 1] == str(F.opengrep.REGRAS)
+    # AB#85: caminho absoluto, senao o Opengrep segue menos o dado de uma funcao para outra
+    assert cmd[-1] == str((tmp_path / "web/src").resolve())
     assert r.estado.value == "ok" and r.ferramenta == "opengrep"
 
 
@@ -577,3 +579,20 @@ def test_perfil_pode_ser_o_caminho_de_um_arquivo_fora_do_depsnitch(tmp_path):
     assert Mn.rotulo_do_perfil(str(arq)) == "Loja" and Mn.rotulo_do_perfil("loja") == "loja"
     assert Mn.caminho_do_perfil("loja") == Mn.RAIZ / "perfis" / "loja.yml"
 
+
+
+def test_os_caminhos_do_opengrep_voltam_relativos_ao_repositorio(tmp_path):
+    """AB#85: o depsnitch passa o caminho absoluto ao Opengrep; relatorio e brutos nao levam a pasta da maquina."""
+    raiz = str(tmp_path.resolve())
+    dados = {
+        "results": [{"path": raiz + r"\web\src\a.tsx"}, {"path": raiz + "/web/src/b.tsx"}],
+        "errors": [{"path": raiz + r"\web\src\c.tsx", "message": "x"}],
+        "paths": {"scanned": [raiz + r"\web\src\a.tsx"], "skipped": [{"path": raiz + "/web/dist/x.js", "reason": "y"}]},
+    }
+    F.caminhos_relativos_do_opengrep(dados, tmp_path)
+    assert [r["path"] for r in dados["results"]] == ["web/src/a.tsx", "web/src/b.tsx"]
+    assert dados["errors"][0]["path"] == "web/src/c.tsx"
+    assert dados["paths"]["scanned"] == ["web/src/a.tsx"]
+    assert dados["paths"]["skipped"][0]["path"] == "web/dist/x.js"
+    bruto = F.bruto_do_opengrep("", {"results": [], "errors": [{"message": f"falhou em {raiz}/web/z.ts"}]}, [], tmp_path)
+    assert raiz not in bruto and "<repositorio>/web/z.ts" in bruto
