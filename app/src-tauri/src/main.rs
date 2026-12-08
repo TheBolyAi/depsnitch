@@ -133,6 +133,14 @@ fn rodar(app: AppHandle, estado: &Estado, comando: &str, args: Vec<String>) -> R
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if d.embutido {
+        // o gitleaks, o osv-scanner e o Opengrep que vieram no app: o depsnitch os acha no PATH (AB#65)
+        let programas = d.raiz.join("programas");
+        let caminho = std::env::var_os("PATH").unwrap_or_default();
+        let novo = std::env::join_paths(std::iter::once(programas).chain(std::env::split_paths(&caminho)))
+            .map_err(|e| e.to_string())?;
+        cmd.env("PATH", novo);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

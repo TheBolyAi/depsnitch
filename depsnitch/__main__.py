@@ -20,7 +20,7 @@ import yaml
 
 from . import (bases, brutos, cobertura, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base, modulo, opengrep, relatorio_painel, relatorio_testes,
                proveniencia, relatorio, relatorio_do_envelope)
-from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel, na_imagem,
+from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel, ferramentas_como_programa, na_imagem,
                      permitir_no_ambiente, repositorio_local)
 
 # Codigo 3 = erro do proprio depsnitch (D6 / ADR-0013). sys.exit("texto") sairia com 1, que agora
@@ -421,7 +421,7 @@ def cmd_atualizar(args) -> int:
     print("[depsnitch] atualizar: baixando a base de avisos (usa rede)...")
     deu_certo, o_que = bases.atualizar()
     print(f"[depsnitch] atualizar: {o_que}", file=sys.stdout if deu_certo else sys.stderr)
-    if not na_imagem():
+    if not ferramentas_como_programa():
         # o programa da etapa sast (ADR-0063): baixado uma vez, conferido pelo SHA-256
         exe, motivo = opengrep.obter()
         if exe is None:

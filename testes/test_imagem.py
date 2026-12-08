@@ -137,7 +137,7 @@ def test_a_versao_do_programa_e_a_que_ele_mesmo_diz(monkeypatch):
     monkeypatch.setattr(N, "tem_executavel", lambda nome: nome != "opengrep")
     monkeypatch.setattr(N, "rodar", lambda cmd, **k: N.Saida(0, {"gitleaks": "8.30.1\n", "osv-scanner": "osv-scanner version: 1.9.1\ncommit: x\n"}[cmd[0]], "", 0.1))
     assert P.versao_do_programa("gitleaks") == "gitleaks 8.30.1" and P.versao_do_programa("osv-scanner") == "osv-scanner 1.9.1"
-    assert P.versao_do_programa("opengrep") == "nao instalado na imagem"
+    assert P.versao_do_programa("opengrep") == "nao instalado"      # fora da imagem; dentro dela, "nao instalado na imagem"
 
 
 def test_fora_da_imagem_o_opengrep_entra_no_envelope_como_programa_e_passa_no_schema(monkeypatch, tmp_path):
@@ -268,3 +268,15 @@ def test_sem_a_marca_o_depsnitch_do_repositorio_continua_lendo_o_git(monkeypatch
     monkeypatch.setattr(N, "rodar", lambda cmd, **k: vistos.append(cmd) or N.Saida(0, "f00d\n", "", 0.1))
     P._versao_do_depsnitch(tmp_path)
     assert vistos[0][:2] == ["git", "rev-parse"]
+
+
+def test_na_distribuicao_do_app_as_ferramentas_rodam_como_programa_e_o_docker_nao_e_chamado(monkeypatch, chamadas, tmp_path):
+    """AB#65: com a marca da distribuicao, o gitleaks e o osv-scanner rodam como programa, como dentro da imagem."""
+    monkeypatch.delenv(N.VARIAVEL_DA_IMAGEM, raising=False)
+    marca = tmp_path / "depsnitch-versao.txt"
+    marca.write_text("abc · app de desktop", encoding="utf-8")
+    monkeypatch.setattr(N, "MARCA_DA_DISTRIBUICAO", marca)
+    monkeypatch.setattr(N, "tem_executavel", lambda nome: pytest.fail("nao devia procurar o docker"))
+    assert N.ferramentas_como_programa() and N.docker_disponivel() == (True, N.DENTRO_DO_APP)
+    N.rodar_container(F.IMG_GITLEAKS, ["detect", "--source", "/alvo"], tmp_path)
+    assert chamadas[0].cmd == ["gitleaks", "detect", "--source", tmp_path.as_posix()] and chamadas[0].cwd == tmp_path

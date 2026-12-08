@@ -115,10 +115,11 @@ def extrator(tem_dotnet: bool, dll: Path | None = None) -> Item:
 
 def docker() -> list[Item]:
     em_conteiner = tuple(etapa for etapa, _, _ in IMAGENS)
-    if nucleo.na_imagem():
+    if nucleo.ferramentas_como_programa():
+        onde = "na imagem do depsnitch" if nucleo.na_imagem() else "no app de desktop"
         return [Item(f"Programa {nome}", PRONTO, proveniencia.versao_do_programa(nome)) if nucleo.tem_executavel(nome) else
-                Item(f"Programa {nome}", AVISO, "não vem na imagem do depsnitch", (etapa,),
-                     "nada a fazer aqui: a imagem cobre .NET. Para esta etapa, rode o depsnitch fora da imagem, com Docker")
+                Item(f"Programa {nome}", AVISO, f"não veio {onde}", (etapa,),
+                     "use a versão mais nova da imagem ou do app; ou rode o depsnitch pela linha de comando, com Docker")
                 for etapa, nome, _ in IMAGENS]
     ok, motivo = nucleo.docker_disponivel()
     if not ok:
@@ -138,8 +139,8 @@ def programa_opengrep() -> Item:
     exe, motivo = opengrep.localizar()
     if exe is not None:
         return Item("Programa opengrep", PRONTO, f"opengrep {opengrep.VERSAO}")
-    if nucleo.na_imagem():
-        return Item("Programa opengrep", AVISO, motivo, ("sast",), "use a imagem mais nova do depsnitch")
+    if nucleo.ferramentas_como_programa():
+        return Item("Programa opengrep", AVISO, motivo, ("sast",), "use a versão mais nova da imagem ou do app")
     return Item("Programa opengrep", AVISO, motivo, (),
                 "nada a fazer: a primeira corrida da etapa sast baixa (precisa de rede). Para baixar já: python -m depsnitch atualizar")
 
