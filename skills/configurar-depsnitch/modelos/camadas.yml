@@ -1,0 +1,38 @@
+# Modelo com arquitetura: camadas declaradas, dependências proibidas e o gate G3.
+# Um projeto (.csproj) por camada. O G3 reprova só o que a branch CRIA: a dívida antiga não trava ninguém.
+
+nome: Loja
+
+dotnet:
+  solution: Loja.sln
+  test_projects:
+    - tests/Loja.Testes
+
+politica:
+  modo: portao
+  regras: [G1, G2, G3]
+
+arquitetura:
+  # O nome de cada camada é livre. Assembly pelo nome exato (o do .csproj, sem extensão).
+  camadas:
+    dominio:
+      assemblies: [Loja.Dominio]
+    aplicacao:
+      assemblies: [Loja.Aplicacao]
+    infra:
+      assemblies: [Loja.Infra, Loja.Infra.Mensageria]
+    api:
+      assemblies: [Loja.Api]
+
+  # "de" não pode usar "para". Só o que o time proíbe; o resto continua permitido.
+  proibido:
+    - de: dominio
+      para: [aplicacao, infra, api]      # o domínio não conhece ninguém
+    - de: aplicacao
+      para: infra                        # a aplicação fala com interfaces, não com o banco
+    - de: api
+      para: infra
+      exceto:
+        # O motivo é do dono do projeto, com as palavras dele. Sem motivo, sem exceção.
+        - tipo: Loja.Api.Program
+          motivo: ponto de montagem da injeção de dependência

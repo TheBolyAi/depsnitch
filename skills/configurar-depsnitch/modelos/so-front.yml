@@ -1,0 +1,13 @@
+# Modelo para repositório só de front (sem .NET).
+# Sem etapa de .NET na lista, não há "dotnet" a declarar. O G1 sai "não se aplica"; quem barra é o G2.
+
+nome: Loja Web
+
+etapas: [segredos, dependencias, sast]
+
+sast:
+  caminho: src
+
+politica:
+  modo: portao
+  regras: [G2]

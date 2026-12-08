@@ -1,0 +1,11 @@
+# Modelo para a RAIZ de um monorepo: só segredos.
+# A corrida de um módulo mostra só os segredos da pasta dele. O que está fora de todo módulo (.github, docs,
+# arquivos da raiz) precisa desta corrida. Sem etapa de .NET, não há solution a declarar.
+
+nome: Loja
+
+etapas: [segredos]
+
+politica:
+  modo: portao
+  regras: [G2]

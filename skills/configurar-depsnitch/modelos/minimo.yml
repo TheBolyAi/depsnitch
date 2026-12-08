@@ -1,0 +1,8 @@
+# Modelo mínimo: um produto .NET, modo relatório (mostra tudo, não barra nada).
+# Rodam as sete etapas de partida: segredos, dependencias, dependencias-dotnet, sast-dotnet, testes, sbom, estrutura.
+# Use na primeira semana de um projeto que nunca rodou o depsnitch, para ver o tamanho da dívida.
+
+nome: Loja
+
+dotnet:
+  solution: Loja.sln

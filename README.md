@@ -139,6 +139,11 @@ O porquê de cada escolha, com as medições, está em [`docs/por-que.md`](docs/
 - [`docs/dotnet-sem-suporte.md`](docs/dotnet-sem-suporte.md): o aviso de projeto em versão do .NET sem suporte.
 - [`docs/alcance.md`](docs/alcance.md): quanto cada etapa leu, e o que fazer quando há lacuna.
 
+**Para agentes de IA**
+
+- [`skills/configurar-depsnitch/`](skills/configurar-depsnitch/SKILL.md): criar o `.depsnitch.yml` de um projeto, em conversa com o dono dele.
+- [`skills/merge-review/`](skills/merge-review/SKILL.md): revisar um merge antes de integrar, medindo com o depsnitch.
+
 **Para integrar**
 
 - [`docs/envelope.md`](docs/envelope.md): o `envelope.json` de toda corrida.

@@ -1,0 +1,12 @@
+# Modelo para a pasta de UM módulo de um monorepo (por exemplo pedidos/.depsnitch.yml).
+# Os caminhos são relativos à pasta do módulo: "Loja.Pedidos.slnx", e não "pedidos/Loja.Pedidos.slnx".
+# Rode de dentro da pasta do módulo. A corrida olha só o que está dentro dela.
+
+nome: Loja Pedidos
+
+dotnet:
+  solution: Loja.Pedidos.slnx
+
+politica:
+  modo: portao
+  regras: [G1, G2]

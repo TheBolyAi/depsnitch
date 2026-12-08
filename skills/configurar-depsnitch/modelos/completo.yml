@@ -1,0 +1,70 @@
+# Modelo com todas as chaves que o .depsnitch.yml aceita. Não copie inteiro: tire o que o dono não pediu.
+# Cada valor abaixo de "limiares", "divida" e "timeouts" é o padrão; só escreva o que for diferente.
+
+nome: Loja
+
+etapas:
+  - segredos
+  - dependencias
+  - dependencias-dotnet
+  - sast
+  - sast-dotnet
+  - testes
+  - sbom
+  - estrutura
+  - cobertura             # roda os testes de novo, medindo a cobertura; sempre por último. Precisa do coverlet.console
+
+dotnet:
+  solution: Loja.sln
+  test_projects:
+    - tests/Loja.Testes
+
+sast:
+  caminho: web/src
+
+politica:
+  modo: portao
+  regras: [G1, G2, G3]
+
+arquitetura:
+  camadas:
+    dominio:
+      assemblies: [Loja.Dominio]
+    aplicacao:
+      assemblies: [Loja.Aplicacao]
+    infra:
+      assemblies: [Loja.Infra]
+    api:
+      assemblies: [Loja.Api]
+  proibido:
+    - de: dominio
+      para: [aplicacao, infra, api]
+    - de: api
+      para: infra
+      exceto:
+        - tipo: Loja.Api.Program
+          motivo: ponto de montagem da injeção de dependência
+  # Os de partida são os do NDepend. Troque só com motivo do time.
+  limiares:
+    complexidade_de_fonte: 15
+    complexidade_il: 20
+    linhas_logicas: 20
+    parametros: 5
+    aninhamento: 4
+    variaveis: 8
+    profundidade_de_heranca: 6
+    dependencias_do_tipo: 50
+    lcom: 0.8
+    lcom_hs: 1.0
+    distancia: 0.7
+  divida:
+    dias_por_mil_linhas: 18
+    horas_por_dia: 8
+    minutos_por_ligacao_proibida: 30
+    minutos_por_tipo_com_dependencias_demais: 60
+
+timeouts:
+  segredos: 1800
+  dependencias: 1800
+  sast: 5400              # vale para sast e sast-dotnet
+  testes: 3600            # por projeto de teste; vale também para a cobertura

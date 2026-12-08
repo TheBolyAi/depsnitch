@@ -1,0 +1,25 @@
+# Modelo para back .NET com front TypeScript no mesmo repositório.
+# A etapa sast (front) não está entre as de partida: por isso a lista "etapas" vem inteira.
+
+nome: Loja
+
+etapas:
+  - segredos
+  - dependencias          # lê o package-lock.json do front e o packages.lock.json, se houver
+  - dependencias-dotnet
+  - sast                  # front: TypeScript e JavaScript, com as regras do depsnitch
+  - sast-dotnet           # back: C#, com os analisadores do .NET
+  - testes
+  - sbom
+  - estrutura
+
+dotnet:
+  solution: Loja.sln
+
+# A pasta do código-fonte do front, não a raiz dele (que tem node_modules e build).
+sast:
+  caminho: web/src
+
+politica:
+  modo: portao
+  regras: [G1, G2]

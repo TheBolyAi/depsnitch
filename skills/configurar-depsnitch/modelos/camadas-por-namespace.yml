@@ -1,0 +1,25 @@
+# Modelo para um projeto só, com as camadas em pastas e namespaces.
+# ".*" no fim pega o namespace e todos os de baixo. Sempre entre aspas.
+
+nome: Loja
+
+dotnet:
+  solution: Loja.csproj
+
+politica:
+  modo: portao
+  regras: [G1, G2]
+
+arquitetura:
+  camadas:
+    dominio:
+      namespaces: ["Loja.Dominio.*"]
+    aplicacao:
+      namespaces: ["Loja.Aplicacao.*"]
+    infra:
+      namespaces: ["Loja.Dados.*", "Loja.Integracoes.*"]
+    api:
+      namespaces: ["Loja.Controllers", "Loja.Filtros"]
+  proibido:
+    - de: dominio
+      para: [aplicacao, infra, api]

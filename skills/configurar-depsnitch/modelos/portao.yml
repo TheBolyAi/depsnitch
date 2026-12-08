@@ -1,0 +1,15 @@
+# Modelo para começar a barrar: build quebrado, teste vermelho e segredo novo reprovam o merge.
+# O G3 (arquitetura) fica para depois da primeira corrida, quando as camadas estiverem conferidas.
+
+nome: Loja
+
+dotnet:
+  solution: Loja.sln
+  # Só os testes que rodam numa máquina comum. Os de integração (banco, fila) ficam fora, por decisão do dono.
+  test_projects:
+    - tests/Loja.Testes
+
+# G1: build e testes. G2: segredos no histórico.
+politica:
+  modo: portao
+  regras: [G1, G2]
