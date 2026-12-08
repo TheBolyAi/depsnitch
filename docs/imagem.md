@@ -2,7 +2,7 @@
 
 Para quem quer rodar o depsnitch sem instalar Python, SDK do .NET e ferramentas na máquina: só um motor de contêiner (Docker Engine, Docker Desktop ou Podman).
 
-> **Estado em 02/12/2026:** a imagem está publicada em `ghcr.io/thebolyai/depsnitch`, **privada**: só quem é da organização baixa. Quem não tem acesso constrói na própria máquina (passo 1, opção B).
+> **Estado em 08/12/2026:** a imagem está publicada em `ghcr.io/thebolyai/depsnitch` (tags `main` e `db9ccaeae0ac`, com o Opengrep da análise do front), **privada**: só quem é da organização baixa. Quem não tem acesso constrói na própria máquina (passo 1, opção B).
 
 ## O que é
 
@@ -125,6 +125,6 @@ Em 02/12/2026, numa máquina Windows com Docker Desktop, contra dois repositóri
 - com os dois volumes preenchidos e `--network none`, build, testes, análise de código e SBOM rodaram sem rede, e a conferência dos pacotes usou a base local;
 - repositório montado do Windows: os arquivos com fim de linha do Windows deixaram de ser contados como "alteração não commitada".
 
-A publicação de 02/12/2026 foi conferida assim: o workflow construiu a imagem, rodou `--help` e as ferramentas dentro dela, e publicou; a leitura sem login foi recusada, como se espera de imagem privada.
+A publicação de 08/12/2026 foi conferida assim: o workflow conferiu o Opengrep pelo SHA-256, construiu a imagem, rodou `--help` e as ferramentas dentro dela (gitleaks 8.30.1, osv-scanner 1.9.1, opengrep 2.1.0, SDK 10.0.404) e publicou. A mesma imagem, construída localmente do mesmo commit, rodou o `doutor` (Programa opengrep pronto) e uma análise com a etapa `sast` (ok, 3 achados) num repositório de teste. A leitura sem login foi recusada, como se espera de imagem privada.
 
 Não foi conferido: produto real, Podman, Linux como máquina hospedeira, ARM, proxy, e baixar a imagem publicada numa máquina (falta um token com `read:packages`).
