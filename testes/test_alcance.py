@@ -11,7 +11,7 @@ from depsnitch import ferramentas as F
 from depsnitch import relatorio as R
 from depsnitch.nucleo import Alcance, Estado, Resultado
 
-from .test_envelope import VEREDITO, _corrida
+from .test_envelope import CLONE, VEREDITO, _corrida
 
 SLN = '''
 Microsoft Visual Studio Solution File, Format Version 12.00
@@ -164,10 +164,12 @@ def test_etapa_que_nao_executou_nao_tem_alcance_mesmo_que_a_etapa_o_tenha_calcul
 
 
 def test_o_texto_da_lacuna_passa_pelo_limpador():
-    sujo = Alcance("projetos de teste", 0, 1, (), ("C:\\Users\\fulano\\AppData\\Local\\Temp\\depsnitch-abc123\\alvo\\tests\\Loja.Testes",))
+    # o caminho na forma do sistema em que a corrida roda (no Windows, com barra invertida; no Linux, com barra)
+    sujo = Alcance("projetos de teste", 0, 1, (), (str(CLONE / "tests" / "Loja.Testes"),))
     env = E.montar(_corrida(), _etapas(("testes", "dotnet-test", "testes", Estado.OK, sujo)), VEREDITO, [])
     texto = env["etapas"][0]["alcance"]["lacunas"][0]
-    assert "fulano" not in texto and "AppData" not in texto and texto.startswith("o projeto de teste tests\\Loja.Testes") and E.validar(env) == []
+    assert "fulano" not in texto and "AppData" not in texto and E.validar(env) == []
+    assert texto.startswith("o projeto de teste " + str(Path("tests") / "Loja.Testes"))
 
 
 # ------------------------------------------------------------------ no relatorio

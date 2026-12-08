@@ -31,6 +31,24 @@ MARCA_SEGREDO = "REDIGIDO-NA-GRAVACAO"
 _TOKEN = re.compile(r"(gl" r"pat-[0-9A-Za-z_\-]{20}|gh" r"p_[0-9A-Za-z]{36})")
 
 
+def canonica(chave: str) -> str:
+    """A chave sem o que muda de um sistema para outro (AB#78). No Windows o caminho tem tres formas (`<ALVO>`, com
+    barra invertida; `<ALVO_POSIX>`; `<ALVO_JSON>`, com a barra dobrada); no Linux as tres sao a mesma, e o marcador
+    escolhido seria outro. Para achar a chamada gravada, as tres viram `<ALVO>` e toda barra invertida vira `/`. So a
+    chave muda: a resposta gravada continua com os marcadores de cada forma, para ser desfeita certo."""
+    return re.sub(r"<([A-Z][A-Z_]*?)_(?:JSON|POSIX)>", r"<\1>", chave).replace("\\\\", "/").replace("\\", "/")
+
+
+# Depois de um marcador de caminho, os pedacos separados por barra invertida (`\\`, ou `\\\\` dentro de JSON).
+_CAMINHO_DO_WINDOWS = re.compile(r"(<[A-Z][A-Z_]*>)((?:(?:\\\\|\\)[^\\\s\"'<>|:*?]+)+)")
+
+
+def caminhos_do_windows_para_o_linux(texto: str) -> str:
+    """Gravacao feita no Windows, reproduzida no Linux (AB#78): o caminho que comeca num marcador (`<ALVO>\\src\\Fx`)
+    passa a ter `/`, como a ferramenta teria escrito no Linux. O resto do texto (escape de JSON, regex) fica igual."""
+    return _CAMINHO_DO_WINDOWS.sub(lambda m: m[1] + m[2].replace("\\\\", "/").replace("\\", "/"), texto)
+
+
 class GravacaoAusente(AssertionError):
     pass
 
@@ -52,7 +70,7 @@ class Gravador:
         self.usadas: set[str] = set()
         if modo == "reproduzir":
             dados = json.loads(self.arquivo.read_text(encoding="utf-8"))
-            self.entradas = {e["chave"]: e for e in dados["chamadas"]}
+            self.entradas = {canonica(e["chave"]): e for e in dados["chamadas"]}
             self.observacoes = dados.get("observacoes", {})
 
     # ------------------------------------------------------------------ normalizacao
@@ -83,6 +101,8 @@ class Gravador:
         return texto
 
     def desnormalizar(self, texto: str) -> str:
+        if os.sep == "/":
+            texto = caminhos_do_windows_para_o_linux(texto)
         for real, marca in sorted(self.trocas, key=lambda t: -len(t[1])):
             if "HOME" in marca:
                 continue  # <HOME> fica como marcador: a reproducao nao precisa do perfil de ninguem
@@ -101,7 +121,7 @@ class Gravador:
 
     def chave(self, cmd: list[str]) -> str:
         env = {k: os.environ[k] for k in ENV_NA_CHAVE if os.environ.get(k)}
-        return json.dumps({"cmd": [self.normalizar(str(c)) for c in cmd], "env": env}, ensure_ascii=False)
+        return canonica(json.dumps({"cmd": [self.normalizar(str(c)) for c in cmd], "env": env}, ensure_ascii=False))
 
     # ------------------------------------------------------------------ trocas
     def _rodar(self, cmd, cwd=None, timeout=nucleo.TIMEOUT_PADRAO):
