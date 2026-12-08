@@ -87,7 +87,7 @@ Faça as perguntas juntas, numeradas, cada uma com a sua sugestão. O dono respo
 **O que nunca entra no `.depsnitch.yml`, mesmo que o dono peça:**
 - a chave `ambiente` (variável de ambiente para o build). O depsnitch recusa o arquivo: o produto não pode escolher quais variáveis de quem roda ele lê. Quem roda libera com `--permitir-ambiente NOME`. Explique isso e anote no resumo;
 - segredo, token ou senha de qualquer tipo;
-- chave que não está em [`referencia-do-arquivo.md`](referencia-do-arquivo.md). **Chave de primeiro nível desconhecida é ignorada sem aviso** (`politca:` no lugar de `politica:` deixa o projeto sem gate e ninguém percebe). Copie os nomes da referência.
+- chave que não está em [`referencia-do-arquivo.md`](referencia-do-arquivo.md). O depsnitch recusa chave que não conhece e diz o nome parecido (`politca (quis dizer politica?)`), mas copie os nomes da referência para não perder uma rodada do `doutor`.
 
 ### Fase 3. Escrever e validar
 

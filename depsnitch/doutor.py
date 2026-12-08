@@ -172,7 +172,7 @@ def repositorio(pasta: Path) -> list[Item]:
                          ("todas",), "o depsnitch roda uma vez por módulo: entre na pasta de um deles, ou passe --repo com o caminho dela")]
         return [Item(configuracao.ARQUIVO, FALTA, f"não existe em {local.raiz.name}", ("todas",),
                      "crie o .depsnitch.yml na raiz do repositório (modelo: perfis/_modelo-dotnet.yml do depsnitch) e commite")]
-    conhecidas = frozenset(ferramentas.CATALOGO) | {"sbom", "estrutura"}
+    conhecidas = configuracao.ETAPAS_CONHECIDAS
     try:
         perfil = modulo.aplicar(configuracao.ler(arquivo.read_text(encoding="utf-8"), conhecidas), mod)
     except (configuracao.ErroDeConfiguracao, UnicodeDecodeError) as exc:

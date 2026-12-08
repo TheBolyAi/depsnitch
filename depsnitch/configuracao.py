@@ -11,6 +11,7 @@ para as etapas nao precisarem saber de onde a configuracao veio.
 """
 from __future__ import annotations
 
+import difflib
 import math
 import re
 
@@ -23,6 +24,8 @@ ARQUIVO = ".depsnitch.yml"
 
 # O que roda quando o `.depsnitch.yml` nao lista etapas: tudo o que a V1 faz para .NET (docs/v1/01-escopo.md).
 ETAPAS_PADRAO = ("segredos", "dependencias", "dependencias-dotnet", "sast-dotnet", "testes", "sbom", "estrutura")
+# Todas as etapas que o arquivo aceita: as de partida, a `sast` (front) e a `cobertura`. O `doutor` e a corrida usam esta lista.
+ETAPAS_CONHECIDAS = frozenset(ETAPAS_PADRAO) | {"sast", "cobertura"}
 # As etapas que leem `dotnet.solution`. Sem nenhuma delas na lista, o `.depsnitch.yml` nao precisa declarar solution.
 ETAPAS_QUE_LEEM_A_SOLUTION = ("dependencias-dotnet", "sast-dotnet", "testes", "sbom", "estrutura")
 
@@ -92,9 +95,56 @@ def ler(texto: str | None, etapas_conhecidas: frozenset[str] | set[str]) -> dict
 
 NOME_ACEITO = re.compile(r"[\w .-]{1,80}")
 
+# AB#79: chave que o arquivo aceita, por bloco. Chave desconhecida e erro, e nao aviso: `politca:` no lugar de `politica:`
+# ignorada em silencio deixava o projeto sem gate, e ninguem percebia. O bloco `arquitetura` tem a validacao dele.
+CHAVES = ("nome", "etapas", "dotnet", "sast", "politica", "arquitetura", "timeouts")
+CHAVES_DE_BLOCO = {
+    "dotnet": ("solution", "test_projects"),
+    "sast": ("caminho", "regras"),
+    "politica": ("modo", "regras"),
+    "timeouts": ("segredos", "dependencias", "sast", "testes", "estrutura", "cobertura"),
+}
+
+
+def _sugestao(chave: str, aceitas) -> str:
+    parecida = difflib.get_close_matches(chave, aceitas, n=1, cutoff=0.6)
+    return f" (quis dizer {parecida[0]}?)" if parecida else ""
+
+
+def chaves_desconhecidas(dados: dict) -> list[str]:
+    """As chaves que o depsnitch nao conhece, no primeiro nivel e dentro de dotnet, sast, politica e timeouts."""
+    problemas = []
+    fora = [str(k) for k in dados if k not in CHAVES and k != "ambiente"]   # ambiente tem mensagem propria
+    if fora:
+        problemas.append("chaves desconhecidas no .depsnitch.yml: "
+                         + ", ".join(f"{k}{_sugestao(k, CHAVES)}" for k in fora)
+                         + f" (aceitas: {', '.join(CHAVES)})")
+    for bloco, aceitas in CHAVES_DE_BLOCO.items():
+        corpo = dados.get(bloco)
+        if not isinstance(corpo, dict):
+            continue
+        fora = [str(k) for k in corpo if k not in aceitas]
+        if fora:
+            problemas.append(f"chaves desconhecidas em {bloco}: "
+                             + ", ".join(f"{k}{_sugestao(k, aceitas)}" for k in fora)
+                             + f" (aceitas: {', '.join(aceitas)})")
+    return problemas
+
+
+def _erros_de_timeouts(bloco) -> list[str]:
+    if bloco is None:
+        return []
+    if not isinstance(bloco, dict):
+        return ["timeouts tem de ser um mapa de etapa para segundos"]
+    return [f"timeouts.{k} tem de ser um numero de segundos maior que zero (veio {v!r})"
+            for k, v in bloco.items() if k in CHAVES_DE_BLOCO["timeouts"]
+            and (isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0)]
+
 
 def _problemas(dados: dict, etapas_conhecidas) -> list[str]:
-    problemas = []
+    problemas = chaves_desconhecidas(dados) + _erros_de_timeouts(dados.get("timeouts"))
+    if dados.get("sast") is not None and not isinstance(dados["sast"], dict):
+        problemas.append("sast tem de ser um mapa com caminho e regras")
     nome = dados.get("nome")
     if nome is not None and (not isinstance(nome, str) or not NOME_ACEITO.fullmatch(nome) or nome.strip(". ") == ""):
         # o nome vira nome de pasta e de arquivo: barra, dois-pontos ou ".." levariam a corrida para fora da pasta de saida

@@ -8,7 +8,7 @@ Fonte da verdade: `depsnitch/configuracao.py` e `depsnitch/gates.py`, no reposit
 - **Caminhos** dentro dele são relativos à pasta onde ele está.
 - **Precisa estar commitado.** A corrida lê o arquivo do commit analisado. O `depsnitch doutor` lê do disco, para validar antes do commit.
 - **Arquivo errado para a corrida antes de começar**, com código de saída 3 e a mensagem do que corrigir.
-- **Chave de primeiro nível desconhecida é ignorada sem aviso.** Use só as chaves desta página, escritas igual.
+- **Chave desconhecida é recusada**, no primeiro nível e dentro de `dotnet`, `sast`, `politica`, `timeouts` e `arquitetura`. A mensagem sugere o nome parecido: `chaves desconhecidas no .depsnitch.yml: politca (quis dizer politica?)`.
 
 ## As chaves de primeiro nível
 
@@ -233,9 +233,11 @@ Segundos. Chaves e padrões:
 | `segredos` | 1800 | `segredos` |
 | `dependencias` | 1800 | `dependencias` |
 | `sast` | 5400 | `sast` e `sast-dotnet` |
-| `testes` | 3600 | cada projeto de teste; também a `cobertura` |
+| `testes` | 3600 | cada projeto de teste; também a `cobertura`, se ela não tiver o dela |
+| `estrutura` | 2700 | o build da etapa `estrutura` |
+| `cobertura` | o de `testes` | cada projeto de teste medido pela `cobertura` |
 
-Os tempos de clone, restore, `dotnet list` e build são fixos no depsnitch.
+Valor que não é número maior que zero é recusado. Os tempos de clone, restore, `dotnet list` e do build das outras etapas são fixos no depsnitch.
 
 ---
 
