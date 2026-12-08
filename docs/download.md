@@ -78,7 +78,7 @@ docker login ghcr.io
 docker pull ghcr.io/thebolyai/depsnitch:<versão>
 ```
 
-Tudo vem dentro da imagem: Python, SDK do .NET e as ferramentas. Na máquina, só o Docker. A imagem publicada é de 02/12/2026, anterior à análise do front com o Opengrep; a próxima publicação a traz. Como rodar e montar o repositório: [`imagem.md`](imagem.md).
+Tudo vem dentro da imagem: Python, SDK do .NET, as ferramentas e o Opengrep da análise do front. Na máquina, só o Docker. Publicada em 08/12/2026, nas tags `main` e `db9ccaeae0ac`. Como rodar e montar o repositório: [`imagem.md`](imagem.md).
 
 ---
 
