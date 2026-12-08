@@ -8,15 +8,15 @@
 
 - **Nada a instalar.** Fora da imagem, a primeira corrida da etapa baixa o Opengrep da página oficial de versões, confere o SHA-256 e guarda no cache da máquina. Para baixar antes: `python -m depsnitch atualizar`. Dentro da imagem do depsnitch ele já vem instalado.
 - **Sem Docker.** O Opengrep roda direto na máquina.
-- **O mesmo código dá o mesmo resultado.** As regras mudam só quando o depsnitch muda.
+- **O mesmo código dá o mesmo resultado.** As regras mudam só quando o depsnitch muda. O resultado não depende da pasta de onde se roda: o depsnitch passa ao Opengrep o caminho absoluto, porque com o relativo ele segue menos o dado de uma função para outra, e devolve no relatório os caminhos relativos ao repositório.
 - **`sast.regras` com `p/typescript` ou `p/react`** (perfil antigo) não quebra a corrida: a observação da etapa avisa que esses nomes ficaram sem uso. Tire-os do perfil.
 
 ## Como as regras acham
 
 Há dois tipos de regra:
 
-1. **Fluxo de dado.** A regra segue o dado que entra pela requisição (`req.body`, `req.query`, `req.params`, cookies e cabeçalhos) ou pela URL do navegador (`location`, `useSearchParams`, `ActivatedRoute`, `event.data`) até um ponto perigoso: a consulta SQL, o `eval`, o `res.sendFile`, o `fetch`. O dado é seguido de uma função para outra **dentro do mesmo arquivo**. Conversão para número, `path.basename` e função com nome de escape ou sanitização (`escapeHtml`, `DOMPurify.sanitize`, `validar...`) contam como limpeza. O que sai de um mapa ou do banco por uma chave de fora (`sessoes.get(token)`, `findByPk(id)`) também conta: é dado do sistema, não de quem chamou.
-2. **Padrão.** A regra aponta o trecho perigoso por si: `dangerouslySetInnerHTML` com conteúdo que não é fixo, `bypassSecurityTrustHtml`, verificação de TLS desligada, `md5`, JWT com chave no código.
+1. **Fluxo de dado.** A regra segue o dado que entra pela requisição (`req.body`, `req.query`, `req.params`, cookies e cabeçalhos) ou pela URL do navegador (`location`, `useSearchParams`, `ActivatedRoute`, `event.data`) até um ponto perigoso: a consulta SQL, o `eval`, o `res.sendFile`, o `fetch`. O dado é seguido de uma função para outra **dentro do mesmo arquivo**. Conversão para número, `path.basename` e função com nome de escape ou sanitização (`escapeHtml`, `DOMPurify.sanitize`, `validar...`) contam como limpeza. O que sai de um mapa ou do banco por uma chave de fora (`sessoes.get(token)`, `findByPk(id)`) também conta: é dado do sistema, não de quem chamou. O endereço da própria página usado só como base de `new URL(x, location.href)` não conta como dado de fora: quem decide o destino é o `x`, que continua sendo seguido.
+2. **Padrão.** A regra aponta o trecho perigoso por si: `dangerouslySetInnerHTML` com conteúdo que não é fixo (arquivo do próprio build importado como texto, com `?raw`, conta como fixo, também depois de um `.replace` por texto fixo), `bypassSecurityTrustHtml`, verificação de TLS desligada, `md5`, JWT com chave no código.
 
 ## As regras
 
