@@ -71,10 +71,35 @@ fn argumentos(args: &[String]) -> (Option<String>, bool) {
     (pasta, analisar)
 }
 
+const ARQUIVO_DA_RAIZ: &str = "pasta-do-depsnitch.txt";
+
+fn arquivo_da_raiz(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join(ARQUIVO_DA_RAIZ))
+}
+
+fn localizar(app: &AppHandle) -> Result<onde::Depsnitch, String> {
+    onde::localizar(arquivo_da_raiz(app).as_deref())
+}
+
+/// O dev indica na tela a pasta do depsnitch; o app guarda e usa nas proximas vezes (o app instalado nao fica dentro dela).
 #[tauri::command]
-fn inicio() -> Inicio {
+fn definir_depsnitch(app: AppHandle, caminho: String) -> Result<onde::Depsnitch, String> {
+    let p = PathBuf::from(&caminho);
+    if !onde::e_raiz(&p) {
+        return Err(format!("{caminho} nao tem o depsnitch: escolha a pasta que tem depsnitch/__main__.py"));
+    }
+    let arquivo = arquivo_da_raiz(&app).ok_or("nao achei a pasta de configuracao do app")?;
+    if let Some(pai) = arquivo.parent() {
+        std::fs::create_dir_all(pai).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&arquivo, &caminho).map_err(|e| e.to_string())?;
+    localizar(&app)
+}
+
+#[tauri::command]
+fn inicio(app: AppHandle) -> Inicio {
     let (pasta, analisar) = argumentos(&std::env::args().collect::<Vec<_>>());
-    match onde::localizar() {
+    match localizar(&app) {
         Ok(d) => Inicio { depsnitch: Some(d), problema: None, pasta, analisar },
         Err(e) => Inicio { depsnitch: None, problema: Some(e), pasta, analisar: false },
     }
@@ -96,7 +121,7 @@ fn rodar(app: AppHandle, estado: &Estado, comando: &str, args: Vec<String>) -> R
     if pid.is_some() {
         return Err("ja ha uma corrida em andamento".into());
     }
-    let d = onde::localizar()?;
+    let d = localizar(&app)?;
     let mut cmd = Command::new(&d.python);
     cmd.args(["-X", "utf8", "-m", "depsnitch"])
         .args(&args)
@@ -271,7 +296,8 @@ fn main() {
             ler_relatorio,
             abrir_no_navegador,
             abrir_pasta_da_corrida,
-            abrir_link
+            abrir_link,
+            definir_depsnitch
         ])
         .run(tauri::generate_context!())
         .expect("o app do depsnitch nao abriu");

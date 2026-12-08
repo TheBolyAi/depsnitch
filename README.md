@@ -118,6 +118,7 @@ O porquê de cada escolha, com as medições, está em [`docs/por-que.md`](docs/
 
 **Para usar**
 
+- [`docs/download.md`](docs/download.md): baixar o app de desktop, a linha de comando ou a imagem.
 - [`docs/guia-rapido.md`](docs/guia-rapido.md): instalar, rodar e ler o relatório.
 - [`docs/imagem.md`](docs/imagem.md): rodar pela imagem de contêiner.
 - [`docs/app.md`](docs/app.md): o app de desktop, para Windows e Linux.

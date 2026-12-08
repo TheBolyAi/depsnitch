@@ -17,9 +17,13 @@ pub fn e_raiz(p: &Path) -> bool {
     p.join("depsnitch").join("__main__.py").is_file()
 }
 
-/// A raiz do depsnitch: a da variavel `DEPSNITCH_RAIZ`, ou a primeira pasta acima do executavel que tem o pacote (o app
-/// compilado dentro do repositorio do depsnitch acha o proprio repositorio).
+/// A raiz do depsnitch, nesta ordem: a variavel `DEPSNITCH_RAIZ`; a pasta que o dev indicou na tela (guardada pelo app);
+/// a primeira pasta acima do executavel que tem o pacote (o app compilado dentro do repositorio do depsnitch).
 pub fn raiz(variavel: Option<String>, executavel: Option<PathBuf>) -> Result<PathBuf, String> {
+    raiz_com(variavel, None, executavel)
+}
+
+pub fn raiz_com(variavel: Option<String>, indicada: Option<PathBuf>, executavel: Option<PathBuf>) -> Result<PathBuf, String> {
     if let Some(v) = variavel.filter(|v| !v.trim().is_empty()) {
         let p = PathBuf::from(v.trim());
         return if e_raiz(&p) {
@@ -27,6 +31,9 @@ pub fn raiz(variavel: Option<String>, executavel: Option<PathBuf>) -> Result<Pat
         } else {
             Err(format!("{VARIAVEL_DA_RAIZ} aponta para {}, que nao tem o depsnitch (falta depsnitch/__main__.py)", p.display()))
         };
+    }
+    if let Some(p) = indicada.filter(|p| e_raiz(p)) {
+        return Ok(p);
     }
     let mut atual = executavel.as_deref().and_then(Path::parent).map(Path::to_path_buf);
     while let Some(p) = atual {
@@ -36,7 +43,7 @@ pub fn raiz(variavel: Option<String>, executavel: Option<PathBuf>) -> Result<Pat
         atual = p.parent().map(Path::to_path_buf);
     }
     Err(format!(
-        "nao achei o depsnitch. Defina a variavel {VARIAVEL_DA_RAIZ} com a pasta do depsnitch (a que tem depsnitch/__main__.py)"
+        "nao achei o depsnitch. Indique a pasta dele (a que tem depsnitch/__main__.py), ou defina a variavel {VARIAVEL_DA_RAIZ}"
     ))
 }
 
@@ -56,8 +63,17 @@ pub fn python(raiz: &Path) -> PathBuf {
     }
 }
 
-pub fn localizar() -> Result<Depsnitch, String> {
-    let r = raiz(std::env::var(VARIAVEL_DA_RAIZ).ok(), std::env::current_exe().ok())?;
+/// A pasta indicada na tela, guardada num arquivo de texto na pasta de configuracao do app.
+pub fn indicada(arquivo: &Path) -> Option<PathBuf> {
+    std::fs::read_to_string(arquivo).ok().map(|s| PathBuf::from(s.trim())).filter(|p| !p.as_os_str().is_empty())
+}
+
+pub fn localizar(arquivo_da_indicada: Option<&Path>) -> Result<Depsnitch, String> {
+    let r = raiz_com(
+        std::env::var(VARIAVEL_DA_RAIZ).ok(),
+        arquivo_da_indicada.and_then(indicada),
+        std::env::current_exe().ok(),
+    )?;
     let python = python(&r);
     Ok(Depsnitch { raiz: r, python })
 }
@@ -89,6 +105,18 @@ mod testes {
         assert_eq!(raiz(Some(base.display().to_string()), None).unwrap(), base);
         let erro = raiz(Some(std::env::temp_dir().display().to_string()), None).unwrap_err();
         assert!(erro.contains("falta depsnitch/__main__.py"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_pasta_indicada_vale_antes_da_busca_e_so_se_tiver_o_depsnitch() {
+        let base = depsnitch_falso("indicada");
+        let longe = Some(PathBuf::from("/nao/existe/app.exe"));
+        assert_eq!(raiz_com(None, Some(base.clone()), longe.clone()).unwrap(), base);
+        assert!(raiz_com(None, Some(std::env::temp_dir()), longe).is_err()); // pasta sem o depsnitch nao vale
+        let arquivo = base.join("raiz.txt");
+        std::fs::write(&arquivo, format!("  {}  \n", base.display())).unwrap();
+        assert_eq!(indicada(&arquivo), Some(base.clone()));
         let _ = std::fs::remove_dir_all(&base);
     }
 

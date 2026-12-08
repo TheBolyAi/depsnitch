@@ -12,6 +12,7 @@ const CHAVE_DA_PASTA = "depsnitch.pasta";
 let pasta = null;
 let texto = "";          // a saida da corrida atual, para a lista de etapas
 let rodando = false;
+let temDepsnitch = true;  // falso ate o dev indicar a pasta, quando o app nao a acha sozinho
 
 // ------------------------------------------------------------------ guardar a ultima pasta (so conveniencia)
 function lembrar(p) { try { localStorage.setItem(CHAVE_DA_PASTA, p); } catch (_) { /* sem armazenamento: tudo bem */ } }
@@ -30,8 +31,8 @@ function escapar(s) {
 }
 
 function atualizarBotoes(conferida) {
-  $("analisar").disabled = rodando || !pasta || !(conferida && conferida.e_git && conferida.tem_configuracao);
-  $("doutor").disabled = rodando;
+  $("analisar").disabled = rodando || !temDepsnitch || !pasta || !(conferida && conferida.e_git && conferida.tem_configuracao);
+  $("doutor").disabled = rodando || !temDepsnitch;
   $("escolher").disabled = rodando;
   $("cancelar").hidden = !rodando;
 }
@@ -43,7 +44,9 @@ async function escolherPasta(p) {
   if (!p) { atualizarBotoes(null); return; }
   lembrar(p);
   const c = await invoke("conferir_pasta", { caminho: p });
-  if (!c.e_git) {
+  if (!temDepsnitch) {
+    // o aviso de indicar a pasta do depsnitch vem antes de qualquer outro
+  } else if (!c.e_git) {
     avisar("Esta pasta não é um repositório git. O depsnitch analisa o último commit de um repositório: escolha a pasta que tem a <code>.git</code>.");
   } else if (!c.tem_configuracao) {
     avisar("Esta pasta não tem o arquivo <code>.depsnitch.yml</code>, que diz o que analisar (a solution, os projetos de teste, as etapas). "
@@ -168,13 +171,32 @@ $("cancelar").addEventListener("click", () => invoke("cancelar"));
 $("navegador").addEventListener("click", () => invoke("abrir_no_navegador").catch((err) => avisar(escapar(err))));
 $("pastaCorrida").addEventListener("click", () => invoke("abrir_pasta_da_corrida").catch((err) => avisar(escapar(err))));
 
+// ------------------------------------------------------------------ onde esta o depsnitch
+// Instalado, o app nao fica dentro da pasta do depsnitch: o dev indica a pasta uma vez, e o app guarda.
+function pedirOdepsnitch(problema) {
+  avisar(`O app não achou o depsnitch (${escapar(problema)}). `
+    + `<button type="button" id="indicar">Indicar a pasta do depsnitch…</button>`);
+  temDepsnitch = false;
+  atualizarBotoes(null);
+  $("indicar").addEventListener("click", async () => {
+    const p = await open({ directory: true, multiple: false, title: "Pasta do depsnitch (a que tem depsnitch/__main__.py)" });
+    if (!p) return;
+    try {
+      const d = await invoke("definir_depsnitch", { caminho: p });
+      temDepsnitch = true;
+      const c = pasta ? await escolherPasta(pasta) : null;
+      atualizarBotoes(c);
+      avisar(`Pronto: o app vai usar o depsnitch de <code>${escapar(d.raiz)}</code>.`, "ok");
+    } catch (err) {
+      pedirOdepsnitch(err);
+    }
+  });
+}
+
 // ------------------------------------------------------------------ comeco
 (async () => {
   const i = await invoke("inicio");
-  if (i.problema) {
-    avisar(`O app não achou o depsnitch: ${escapar(i.problema)}.`);
-    $("doutor").disabled = true;
-  }
+  if (i.problema) pedirOdepsnitch(i.problema);
   const c = await escolherPasta(i.pasta || lembrada());
   if (i.analisar && c && c.e_git && c.tem_configuracao) $("analisar").click();
 })();

@@ -68,3 +68,10 @@ def test_o_que_o_depsnitch_chama_nao_abre_janela_de_console(monkeypatch):
     nucleo.rodar(["git", "--version"])
     assert vistos["creationflags"] == nucleo.SEM_JANELA
     assert nucleo.SEM_JANELA == getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def test_o_app_instalado_nao_mora_na_pasta_do_cache_do_depsnitch():
+    """O instalador do Windows usa a pasta LOCALAPPDATA/<productName>. Com "depsnitch", o app e o desinstalador morariam na
+    pasta do cache (o opengrep, as linhas de base, a base de avisos)."""
+    conf = json.loads((RAIZ / "app" / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
+    assert conf["productName"].strip().lower() != "depsnitch"

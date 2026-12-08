@@ -36,7 +36,10 @@ depsnitch-app --analisar C:\repos\loja    abre e já começa a analisar
 Nesta fatia, nesta ordem:
 
 1. a variável `DEPSNITCH_RAIZ`, com a pasta do depsnitch (a que tem `depsnitch/__main__.py`);
-2. a primeira pasta acima do executável que tem o depsnitch. O app compilado dentro do repositório do depsnitch acha o próprio repositório.
+2. a pasta indicada na tela: quando o app não acha o depsnitch, ele mostra o botão **Indicar a pasta do depsnitch…** e guarda a escolha em `%APPDATA%\dev.depsnitch.app\pasta-do-depsnitch.txt` (no Linux, `~/.config/dev.depsnitch.app/`). Enquanto o depsnitch não é achado, **Conferir a máquina** e **Analisar** ficam desligados;
+3. a primeira pasta acima do executável que tem o depsnitch. O app compilado dentro do repositório do depsnitch acha o próprio repositório.
+
+**Instalar:** [`download.md`](download.md). O instalador do Windows põe o app em `%LOCALAPPDATA%\depsnitch app`, fora da pasta do cache do depsnitch (`%LOCALAPPDATA%\depsnitch`), para desinstalar o app nunca mexer no cache.
 
 O Python é o do ambiente virtual dessa pasta (`.venv`); sem ele, o `python` da máquina (`python3` no Linux). Se não achar, o app avisa na tela.
 
@@ -48,7 +51,7 @@ Precisa do Rust (`rustup`, versão estável), do Node e, no Windows, das ferrame
 cd app
 npm install
 npx tauri build --no-bundle      o executável: app/src-tauri/target/release/depsnitch-app(.exe)
-npx tauri build                  o instalador: NSIS no Windows; .deb e AppImage no Linux
+npx tauri build --bundles nsis   o instalador do Windows: app/src-tauri/target/release/bundle/nsis/
 ```
 
 Os testes do app ficam no lado em Rust (`cd app/src-tauri && cargo test`) e, para o contrato com o depsnitch, em `testes/test_app.py`, que roda com a suíte do Python.
