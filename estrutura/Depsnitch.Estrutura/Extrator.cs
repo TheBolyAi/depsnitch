@@ -490,7 +490,55 @@ public sealed class Extrator
             local is null ? null : Relativo(local.Document.Url),
             local?.StartLine,
             campos.ToList(),
-            chamados.ToList());
+            chamados.ToList(),
+            corpos.Count == 0 ? null : ImpressaoDoCorpo(corpos));
+    }
+
+    // O compilador numera o que gera (`<Fechar>b__3_0`, `<>c__DisplayClass3_0`, `<Abrir>d__5`, `<Fechar>g__Local|3_1`) pela posicao do metodo
+    // no tipo: um metodo novo antes dele renumera tudo. O numero sai da impressao para ela nao mudar sem o corpo mudar.
+    private static readonly System.Text.RegularExpressions.Regex NumeroDoCompilador =
+        new(@"(__|d__|DisplayClass|\|)\d+(_\d+)?", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    // Tipo local de arquivo (`file class`, que geradores como o de [GeneratedRegex] escrevem) leva no nome um hash do
+    // CAMINHO do arquivo: `<RegexGenerator_g>F3A9...__Utilities`. A mesma fonte compilada em outra pasta muda o nome.
+    private static readonly System.Text.RegularExpressions.Regex TipoLocalDeArquivo =
+        new(@"F[0-9A-Fa-f]{16,}__", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private static string Normalizar(string nome) => TipoLocalDeArquivo.Replace(NumeroDoCompilador.Replace(nome, "$1#"), "F#__");
+
+    /// <summary>
+    /// SHA-256 (16 primeiros hexadecimais) do IL dos corpos: opcode e operando por extenso, desvio pela posicao da
+    /// instrucao de destino. Nao entra nada que mude sem o codigo mudar: deslocamento, token de metadado, linha do PDB.
+    /// </summary>
+    private static string ImpressaoDoCorpo(List<MethodDefinition> corpos)
+    {
+        var texto = new System.Text.StringBuilder();
+        foreach (var corpo in corpos)
+        {
+            var instrucoes = corpo.Body.Instructions;
+            var posicao = new Dictionary<Instruction, int>();
+            for (var i = 0; i < instrucoes.Count; i++)
+                posicao[instrucoes[i]] = i;
+            texto.Append('#').Append(Normalizar(corpo.Name)).Append('\n');
+            foreach (var instrucao in instrucoes)
+            {
+                texto.Append(instrucao.OpCode.Name).Append(' ');
+                texto.Append(instrucao.Operand switch
+                {
+                    null => "",
+                    Instruction alvo => "@" + posicao.GetValueOrDefault(alvo, -1),
+                    Instruction[] alvos => string.Join(",", alvos.Select(a => "@" + posicao.GetValueOrDefault(a, -1))),
+                    MemberReference membro => Normalizar(membro.FullName),
+                    VariableDefinition variavel => "v" + variavel.Index,
+                    ParameterDefinition parametro => "p" + parametro.Index,
+                    string literal => "\"" + literal + "\"",
+                    IFormattable numero => numero.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+                    var outro => outro.ToString() ?? "",
+                }).Append('\n');
+            }
+        }
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(texto.ToString()));
+        return Convert.ToHexString(hash, 0, 8).ToLowerInvariant();
     }
 
     /// <summary>Complexidade de fonte do metodo, achando a declaracao dele pelo arquivo e pela linha do PDB (ADR-0017).</summary>

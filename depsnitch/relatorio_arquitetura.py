@@ -1107,6 +1107,53 @@ def pontos_quentes_html(doc: dict, quantos: int = 15) -> str:
             f"arquivo renomeado conta como novo. Só entra arquivo de código do produto; nenhum nome de autor é lido.{resto}</p></div>")
 
 
+CODIGO_NA_TELA = 40
+
+
+def mudancas_de_codigo_html(doc: dict) -> str:
+    """O cartao "O que mudou no codigo": metodos novos, alterados e removidos, e a API publica que quebrou (ADR-0060).
+
+    Vazio sem comparacao: a linha de base ja diz por que nao houve.
+    """
+    m = doc.get("mudancasDeCodigo") or {}
+    if m.get("estado") not in ("comparado", "semCorpoNaBase"):
+        return ""
+    t = m["totais"]
+
+    def tile(valor, rotulo, classe=""):
+        return f"<div class='arq-tile{' ' + classe if classe else ''}'><b>{_n(valor)}</b><span>{rotulo}</span></div>"
+
+    def lista(titulo, itens, total, com_o_que=False):
+        if not total:
+            return ""
+        linhas = "".join(
+            f"<tr><td class='arq-nome' title='{_e(i['tipo'])}'>{_e(_curto(i['tipo'], 60)).replace('.', '.<wbr>')}"
+            + (f"<div><b>{_e(_curto(i['metodo'], 70))}</b></div>" if i.get("metodo") else "")
+            + (f"<div class='det'>{_e(i['arquivo'])}:{i['linha']}</div>" if i.get("arquivo") else "") + "</td>"
+            + (f"<td>{_e(i['oQue'])}</td>" if com_o_que else "") + "</tr>" for i in itens[:CODIGO_NA_TELA])
+        resto = (f"<p class='cartao-sub'>Aparecem os {CODIGO_NA_TELA} primeiros de {_n(total)}; a lista vai até 200 no "
+                 "<code>arquitetura.json</code>, campo <code>mudancasDeCodigo</code>.</p>") if total > CODIGO_NA_TELA else ""
+        cab = "<th>o que</th>" if com_o_que else ""
+        return (f"<details class='arq-det'{' open' if com_o_que else ''}><summary>{_e(titulo)} ({_n(total)})</summary>"
+                f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>onde</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div>{resto}</details>")
+
+    sem_corpo = ("<p class='cartao-sub'>O commit base foi lido por uma versão do extrator que não grava a impressão do corpo dos "
+                 "métodos: os alterados não aparecem nesta corrida.</p>") if m["estado"] == "semCorpoNaBase" else ""
+    quebra = t["apiPublicaQuebrada"]
+    return ("<div class='cartao largo'><h3>O que mudou no código</h3>"
+            "<p class='cartao-sub'>Métodos novos, alterados e removidos em relação ao commit base, e o que deixou de existir na "
+            "<b>API pública</b> (o que outro projeto pode usar: tipo público e, dentro dele, método público ou protegido). "
+            "Mudar só de linha não conta como alteração. Não entra em gate.</p>"
+            f"<div class='arq-tiles'>{tile(t['metodosNovos'], 'métodos novos')}{tile(t['metodosAlterados'], 'métodos alterados')}"
+            f"{tile(t['metodosRemovidos'], 'métodos removidos')}{tile(quebra, 'quebras de API pública', 'arq-tile-erro' if quebra else '')}</div>"
+            f"{sem_corpo}"
+            + lista("Quebras de API pública", m["apiPublicaQuebrada"], quebra, com_o_que=True)
+            + lista("Métodos alterados", m["metodosAlterados"], t["metodosAlterados"])
+            + lista("Métodos novos", m["metodosNovos"], t["metodosNovos"])
+            + lista("Métodos removidos", m["metodosRemovidos"], t["metodosRemovidos"])
+            + "</div>")
+
+
 def linha_de_base_html(doc: dict) -> str:
     """Uma linha dizendo com que commit a corrida se compara, ou por que nao ha comparacao."""
     lb = doc.get("linhaDeBase")
@@ -1157,7 +1204,7 @@ def secao(doc: dict | None) -> str:
 
     secoes = [
         ("branch", "Esta branch", "A comparação com o commit de onde a branch saiu. É o que o gate G3 olha.",
-         branch_html(doc)),
+         branch_html(doc) + mudancas_de_codigo_html(doc)),
         ("divida", "Dívida e tendência", "Quanto custaria corrigir tudo o que esta aba aponta, e para onde esse número está indo.",
          divida_html(doc) + tendencia_html(doc)),
         ("camadas", "Camadas e regras", "O desenho que o time declarou no .depsnitch.yml, e o que o código faz de diferente.",
@@ -1204,6 +1251,7 @@ def secao(doc: dict | None) -> str:
 
 
 CSS = r"""
+.arq-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}.arq-tile{background:var(--fundo);border:1px solid var(--borda);border-radius:var(--r2);padding:12px 14px}.arq-tile b{display:block;font-size:1.5rem;font-variant-numeric:tabular-nums}.arq-tile span{font-size:.8rem;color:var(--texto-sutil)}.arq-tile-erro{border-left:4px solid var(--erro)}.arq-det{margin-top:10px}.arq-det summary{cursor:pointer;font-weight:600;color:var(--primaria)}
 .arq h3{margin:0 0 4px;font-size:1.05rem;font-weight:700}
 .arq h4{margin:16px 0 6px;font-size:.84rem;color:var(--texto-sutil);font-weight:600}
 .arq .cartao.largo{margin-bottom:16px}.arq .cartao-sub{max-width:92ch}

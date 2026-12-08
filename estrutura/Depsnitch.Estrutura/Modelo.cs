@@ -62,6 +62,8 @@ public sealed record Campo(string Nome, string Tipo, bool Estatico, bool AutoPro
 /// <param name="ComplexidadeDeFonte">Complexidade ciclomatica contada no fonte, pela lista do NDepend. Null: nao registrada (sem PDB, sem o arquivo, fonte que nao e C#, ou metodo sem declaracao no fonte).</param>
 /// <param name="CamposAcessados">Campos de instancia do proprio tipo que o metodo le ou grava.</param>
 /// <param name="MetodosChamados">Metodos do proprio tipo que o metodo chama.</param>
+/// <param name="Corpo">Impressao digital do IL do metodo (e do codigo gerado para ele): muda quando o corpo muda, nao quando
+/// o metodo so muda de linha. Null: metodo sem corpo (abstrato, extern).</param>
 public sealed record Metodo(
     string Nome,
     string Especie,
@@ -77,7 +79,8 @@ public sealed record Metodo(
     string? Arquivo,
     int? Linha,
     IReadOnlyList<string> CamposAcessados,
-    IReadOnlyList<string> MetodosChamados);
+    IReadOnlyList<string> MetodosChamados,
+    string? Corpo);
 
 /// <param name="Tipo">Nome completo do tipo usado.</param>
 /// <param name="Assembly">Assembly onde o tipo usado mora.</param>

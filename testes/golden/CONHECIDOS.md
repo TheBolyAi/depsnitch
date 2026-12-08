@@ -1241,3 +1241,15 @@ Os golden não mudam. Ficou sem correção, por ser decisão de desenho: `ambien
 
 Os golden não mudam: nenhum cenário gravado pede a etapa.
 
+### O que mudou no código (2026-12-08, AB#11064, ADR-0060)
+
+| o quê | antes | depois |
+|---|---|---|
+| `estrutura.json`, cada método | sem impressão do corpo | campo `corpo`: SHA-256 (16 hexadecimais) do IL normalizado, ou `null` sem corpo |
+| `arquitetura.json` | sem o campo | `mudancasDeCodigo`: métodos novos, alterados, removidos e quebras de API pública contra o commit base |
+| seção Esta branch | sem o cartão | cartão "O que mudou no código" |
+
+A fixture de arquitetura (`testes/fixtures/arq/estrutura.json`) foi regravada: o campo novo em cada método. O teste no Linux confere que o
+arquivo sai igual byte a byte, inclusive a impressão. O cache do commit base se renova sozinho: a versão do leitor muda com o fonte do extrator.
+Os golden não mudam.
+

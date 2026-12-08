@@ -307,6 +307,10 @@ model {
         description 'Dívida técnica em tempo de trabalho, e a nota de A a E. O construtor de record posicional não conta.'
         link ../../depsnitch/arquitetura/divida.py
       }
+      codigo = componente 'codigo' {
+        description 'O que a branch mudou no código: métodos novos, alterados e removidos, e a API pública que quebrou.'
+        link ../../depsnitch/arquitetura/codigo.py
+      }
       comparacao = componente 'comparacao' {
         description 'O que a branch piorou em relação ao commit de onde saiu.'
         link ../../depsnitch/arquitetura/comparacao.py
@@ -584,6 +588,7 @@ model {
   depsnitch.arquitetura.linhaDeBase -[le]-> cacheLocal 'estrutura do commit base'
   depsnitch.arquitetura.linhaDeBase -[grava]-> cacheLocal
   depsnitch.arquitetura.etapaEstrutura -[comanda]-> depsnitch.arquitetura.comparacao 'branch contra a base'
+  depsnitch.arquitetura.etapaEstrutura -[comanda]-> depsnitch.arquitetura.codigo 'o código, contra o da base'
   depsnitch.arquitetura.etapaEstrutura -[comanda]-> depsnitch.arquitetura.tendencia 'lê os pontos'
   depsnitch.arquitetura.tendencia -[le]-> repositorio.historico
   depsnitch.arquitetura.tendencia -[grava]-> repositorio.historico 'com --historico'

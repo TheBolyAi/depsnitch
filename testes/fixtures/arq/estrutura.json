@@ -46,7 +46,8 @@
               "arquivo": "Fx.App/Aplicacao.cs",
               "linha": 10,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "376d8bba0d5a1db5"
             }
           ],
           "dependencias": [
@@ -208,7 +209,8 @@
               "camposAcessados": [
                 "_pedidos"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "dd05a8868d9c207e"
             },
             {
               "nome": "Salvar(Fx.Nucleo.Dominio.Pedido)",
@@ -227,7 +229,8 @@
               "camposAcessados": [
                 "_pedidos"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "982b3a0708e48d15"
             },
             {
               "nome": "Todos()",
@@ -246,7 +249,8 @@
               "camposAcessados": [
                 "_pedidos"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "48c124f1e26f7a39"
             }
           ],
           "dependencias": [
@@ -357,7 +361,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "d3b46e962b0953b4"
             },
             {
               "nome": "Chamar()",
@@ -374,7 +379,8 @@
               "arquivo": "Fx.Exe/ClienteGerado.cs",
               "linha": 11,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "1f65eaf136ca4bec"
             }
           ],
           "dependencias": [
@@ -447,7 +453,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "d3b46e962b0953b4"
             },
             {
               "nome": "Codigo()",
@@ -464,7 +471,8 @@
               "arquivo": "Fx.Exe/ClienteGerado.cs",
               "linha": 15,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "85c9a17275e9b1a3"
             }
           ],
           "dependencias": [
@@ -543,7 +551,8 @@
               "camposAcessados": [
                 "_itens"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "25ce32c179b5faf0"
             },
             {
               "nome": "Assincrono3(System.Int32,System.Int32)",
@@ -560,7 +569,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 67,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "0d7f0cd75e212c9c"
             },
             {
               "nome": "Catch3(System.String)",
@@ -579,7 +589,8 @@
               "camposAcessados": [
                 "_itens"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "f1676699e6ec343f"
             },
             {
               "nome": "Coalesce2(System.String)",
@@ -596,7 +607,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 44,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "7303cc4771ef56dc"
             },
             {
               "nome": "Continue4(System.Int32[])",
@@ -613,7 +625,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 32,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "da3dbe9686b9ed7e"
             },
             {
               "nome": "DoNaoConta1(System.Int32)",
@@ -630,7 +643,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 24,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "59703c88660bd5a3"
             },
             {
               "nome": "E2(System.Int32,System.Int32)",
@@ -647,7 +661,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 36,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "3fe115b39457cf84"
             },
             {
               "nome": "ExpressaoSwitchNaoConta1(System.Int32)",
@@ -664,7 +679,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 50,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "15b46594ddaaf535"
             },
             {
               "nome": "For2(System.Int32)",
@@ -681,7 +697,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 26,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "665b156deb5dd968"
             },
             {
               "nome": "ForEach2(System.Int32[])",
@@ -698,7 +715,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 28,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "dcbd18e515566da4"
             },
             {
               "nome": "Goto3(System.Int32)",
@@ -715,7 +733,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 34,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "027b813b31129f73"
             },
             {
               "nome": "If2(System.Int32)",
@@ -732,7 +751,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 18,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "fc8943c769e6342c"
             },
             {
               "nome": "IfElseIf3(System.Int32)",
@@ -749,7 +769,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 20,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "dde0026d70c3ef3c"
             },
             {
               "nome": "LambdaEFuncaoLocal3(System.Int32[])",
@@ -766,7 +787,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 54,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "3c92cd3bb8dc7e0b"
             },
             {
               "nome": "NuloCondicionalNaoConta1(System.String)",
@@ -783,7 +805,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 46,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "90b3b2986a5fe8bb"
             },
             {
               "nome": "Ou3(System.Int32,System.Int32,System.Int32)",
@@ -800,7 +823,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 38,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "b68da6a35cfded21"
             },
             {
               "nome": "Padroes3(System.Int32)",
@@ -817,7 +841,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 48,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "a90ac0b4c8d91458"
             },
             {
               "nome": "Reto1()",
@@ -834,7 +859,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 16,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "98c53fa5aea94dce"
             },
             {
               "nome": "Sobrecarga1(System.Int32)",
@@ -851,7 +877,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 75,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "72850f278fbf3fc4"
             },
             {
               "nome": "Sobrecarga2(System.String)",
@@ -868,7 +895,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 77,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "d8a3fe08a13ffef5"
             },
             {
               "nome": "Switch4(System.Int32)",
@@ -885,7 +913,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 30,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "e7118a9e4be1a356"
             },
             {
               "nome": "Ternario2(System.Int32)",
@@ -902,7 +931,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 42,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "b1f068f7760b524e"
             },
             {
               "nome": "While2(System.Int32)",
@@ -919,7 +949,8 @@
               "arquivo": "Fx.Exe/Complexidade.cs",
               "linha": 22,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "782dc3bb6eab3c39"
             },
             {
               "nome": "get_Automatica()",
@@ -938,7 +969,8 @@
               "camposAcessados": [
                 "Automatica"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "6eea1a292bf3015a"
             },
             {
               "nome": "get_Nome()",
@@ -957,7 +989,8 @@
               "camposAcessados": [
                 "_nome"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "62e1ca473872521b"
             },
             {
               "nome": "get_Total()",
@@ -976,7 +1009,8 @@
               "camposAcessados": [
                 "_itens"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "f7e4e20b9fc9fca1"
             },
             {
               "nome": "set_Automatica(System.Int32)",
@@ -995,7 +1029,8 @@
               "camposAcessados": [
                 "Automatica"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "5c4535c721b44e34"
             },
             {
               "nome": "set_Nome(System.String)",
@@ -1014,7 +1049,8 @@
               "camposAcessados": [
                 "_nome"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "acf8b3a810ec6013"
             }
           ],
           "dependencias": [
@@ -1227,7 +1263,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "7dc815fcef1ad5a9"
             }
           ],
           "dependencias": [
@@ -1278,7 +1315,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "eb3beb19c431078e"
             }
           ],
           "dependencias": [
@@ -1329,7 +1367,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": null
             }
           ],
           "dependencias": [
@@ -1379,7 +1418,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "d06785ff91cd80db"
             }
           ],
           "dependencias": [
@@ -1469,7 +1509,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "d3b46e962b0953b4"
             }
           ],
           "dependencias": [
@@ -1522,7 +1563,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "d3b46e962b0953b4"
             },
             {
               "nome": "Dizer(System.String)",
@@ -1539,7 +1581,8 @@
               "arquivo": "Fx.Exe/Saudacao.cs",
               "linha": 11,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "f54bbf177e467cbc"
             }
           ],
           "dependencias": [
@@ -1612,7 +1655,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "d3b46e962b0953b4"
             },
             {
               "nome": "<Main>$(System.String[])",
@@ -1629,7 +1673,8 @@
               "arquivo": "Fx.Exe/Program.cs",
               "linha": 5,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "f6cf2dad3212d51c"
             }
           ],
           "dependencias": [
@@ -1758,7 +1803,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "d3b46e962b0953b4"
             },
             {
               "nome": "Responder()",
@@ -1775,7 +1821,8 @@
               "arquivo": "Fx.Nucleo/Ciclo/Ping.cs",
               "linha": 8,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "4abb8e2b7ac41a5a"
             }
           ],
           "dependencias": [
@@ -1841,7 +1888,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "d3b46e962b0953b4"
             },
             {
               "nome": "Devolver()",
@@ -1858,7 +1906,8 @@
               "arquivo": "Fx.Nucleo/Ciclo/Pong.cs",
               "linha": 7,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "4a3bdc58a27e55ed"
             }
           ],
           "dependencias": [
@@ -1937,7 +1986,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "d3b46e962b0953b4"
             },
             {
               "nome": "Soma()",
@@ -1957,7 +2007,8 @@
                 "_a",
                 "_b"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "565e726fcf2a4b47"
             },
             {
               "nome": "Trocar()",
@@ -1977,7 +2028,8 @@
                 "_a",
                 "_b"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "ba5953e3beed1bac"
             }
           ],
           "dependencias": [
@@ -2050,7 +2102,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "d3b46e962b0953b4"
             },
             {
               "nome": "UsaA()",
@@ -2069,7 +2122,8 @@
               "camposAcessados": [
                 "_a"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "f6c970dba3c35db8"
             },
             {
               "nome": "UsaB()",
@@ -2088,7 +2142,8 @@
               "camposAcessados": [
                 "_b"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "f3f33ab33afced3a"
             }
           ],
           "dependencias": [
@@ -2157,7 +2212,8 @@
               "camposAcessados": [
                 "Id"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "a49e8fadb17cbc46"
             },
             {
               "nome": "get_Id()",
@@ -2176,7 +2232,8 @@
               "camposAcessados": [
                 "Id"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "e10d114312c86272"
             }
           ],
           "dependencias": [
@@ -2295,7 +2352,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": null
             },
             {
               "nome": "Todos()",
@@ -2312,7 +2370,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": null
             }
           ],
           "dependencias": [
@@ -2394,7 +2453,8 @@
                 "Nome",
                 "Preco"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "7a9135ead6583e3b"
             },
             {
               "nome": ".ctor(System.String,System.Decimal)",
@@ -2414,7 +2474,8 @@
                 "Nome",
                 "Preco"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "1c3ea90000e38436"
             },
             {
               "nome": "<Clone>$()",
@@ -2433,7 +2494,8 @@
               "camposAcessados": [],
               "metodosChamados": [
                 ".ctor(Fx.Nucleo.Dominio.Item)"
-              ]
+              ],
+              "corpo": "e622026ac3d62afb"
             },
             {
               "nome": "Deconstruct(System.String&,System.Decimal&)",
@@ -2453,7 +2515,8 @@
               "metodosChamados": [
                 "get_Nome()",
                 "get_Preco()"
-              ]
+              ],
+              "corpo": "62054b90223c3f67"
             },
             {
               "nome": "Equals(Fx.Nucleo.Dominio.Item)",
@@ -2475,7 +2538,8 @@
               ],
               "metodosChamados": [
                 "get_EqualityContract()"
-              ]
+              ],
+              "corpo": "c97ee6c7863f1887"
             },
             {
               "nome": "Equals(System.Object)",
@@ -2494,7 +2558,8 @@
               "camposAcessados": [],
               "metodosChamados": [
                 "Equals(Fx.Nucleo.Dominio.Item)"
-              ]
+              ],
+              "corpo": "523f4051c7c85cb5"
             },
             {
               "nome": "GetHashCode()",
@@ -2516,7 +2581,8 @@
               ],
               "metodosChamados": [
                 "get_EqualityContract()"
-              ]
+              ],
+              "corpo": "d2487c15d09e83c4"
             },
             {
               "nome": "PrintMembers(System.Text.StringBuilder)",
@@ -2536,7 +2602,8 @@
               "metodosChamados": [
                 "get_Nome()",
                 "get_Preco()"
-              ]
+              ],
+              "corpo": "25ce5db363083947"
             },
             {
               "nome": "ToString()",
@@ -2555,7 +2622,8 @@
               "camposAcessados": [],
               "metodosChamados": [
                 "PrintMembers(System.Text.StringBuilder)"
-              ]
+              ],
+              "corpo": "9805c39b14efab71"
             },
             {
               "nome": "get_EqualityContract()",
@@ -2572,7 +2640,8 @@
               "arquivo": null,
               "linha": null,
               "camposAcessados": [],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "b4ef27597e372364"
             },
             {
               "nome": "get_Nome()",
@@ -2591,7 +2660,8 @@
               "camposAcessados": [
                 "Nome"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "9e61c0081059a477"
             },
             {
               "nome": "get_Preco()",
@@ -2610,7 +2680,8 @@
               "camposAcessados": [
                 "Preco"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "a65a50702034d7fd"
             },
             {
               "nome": "op_Equality(Fx.Nucleo.Dominio.Item,Fx.Nucleo.Dominio.Item)",
@@ -2629,7 +2700,8 @@
               "camposAcessados": [],
               "metodosChamados": [
                 "Equals(Fx.Nucleo.Dominio.Item)"
-              ]
+              ],
+              "corpo": "a7030007a1641ed9"
             },
             {
               "nome": "op_Inequality(Fx.Nucleo.Dominio.Item,Fx.Nucleo.Dominio.Item)",
@@ -2648,7 +2720,8 @@
               "camposAcessados": [],
               "metodosChamados": [
                 "op_Equality(Fx.Nucleo.Dominio.Item,Fx.Nucleo.Dominio.Item)"
-              ]
+              ],
+              "corpo": "b9964ff0443b114e"
             },
             {
               "nome": "set_Nome(System.String)",
@@ -2667,7 +2740,8 @@
               "camposAcessados": [
                 "Nome"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "90660eb34f9ee88c"
             },
             {
               "nome": "set_Preco(System.Decimal)",
@@ -2686,7 +2760,8 @@
               "camposAcessados": [
                 "Preco"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "0848338df880e928"
             }
           ],
           "dependencias": [
@@ -2851,7 +2926,8 @@
                 "_estado",
                 "_itens"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "1e00320f2bc569d9"
             },
             {
               "nome": "Adicionar(Fx.Nucleo.Dominio.Item)",
@@ -2871,7 +2947,8 @@
                 "_estado",
                 "_itens"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "f8f272da747cd4c7"
             },
             {
               "nome": "Fechar()",
@@ -2890,7 +2967,8 @@
               "camposAcessados": [
                 "_estado"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "e058dbc898328a2b"
             },
             {
               "nome": "Total()",
@@ -2909,7 +2987,8 @@
               "camposAcessados": [
                 "_itens"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "4837106b977cb772"
             }
           ],
           "dependencias": [
@@ -3058,7 +3137,8 @@
               "camposAcessados": [
                 "_repositorio"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "30cebd20b51f09e4"
             },
             {
               "nome": "Caros(System.Decimal)",
@@ -3077,7 +3157,8 @@
               "camposAcessados": [
                 "_repositorio"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "ac7f565963a99069"
             },
             {
               "nome": "Criados()",
@@ -3096,7 +3177,8 @@
               "camposAcessados": [
                 "_criados"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "485ba7a41fc57987"
             },
             {
               "nome": "CriarAsync(System.Collections.Generic.IEnumerable`1<Fx.Nucleo.Dominio.Item>,System.Decimal)",
@@ -3116,7 +3198,8 @@
                 "_criados",
                 "_repositorio"
               ],
-              "metodosChamados": []
+              "metodosChamados": [],
+              "corpo": "d78d3569bc54b74c"
             }
           ],
           "dependencias": [

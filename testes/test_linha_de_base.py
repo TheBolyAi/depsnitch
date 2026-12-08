@@ -265,7 +265,7 @@ def test_com_base_a_arquitetura_dela_e_gravada_com_as_regras_da_branch(produto, 
     sem = analise.analisar(ESTRUTURA, camadas=doc and E.configuracao.camadas_de_arquitetura(PERFIL),
                            proibido=E.configuracao.proibido_de_arquitetura(PERFIL))
     from depsnitch.arquitetura import comparacao
-    assert {k: v for k, v in doc.items() if k not in ("linhaDeBase", "tendencia", "pontosQuentes")} == comparacao.comparar(sem, base)
+    assert {k: v for k, v in doc.items() if k not in ("linhaDeBase", "tendencia", "pontosQuentes", "mudancasDeCodigo")} == comparacao.comparar(sem, base)
     # e a comparacao so acrescenta campos: tirando-os, e o documento de uma corrida sem base
     puro = analise.analisar(ESTRUTURA, camadas=E.configuracao.camadas_de_arquitetura(PERFIL),
                             proibido=E.configuracao.proibido_de_arquitetura(PERFIL))
@@ -277,7 +277,7 @@ def test_com_base_a_arquitetura_dela_e_gravada_com_as_regras_da_branch(produto, 
         item.pop("cruzou"), item.pop("piorou")
     for t in doc["tipos"]:
         t.pop("novo"), t.pop("usaNovo")               # a comparacao de estrutura (AB#10943) tambem so acrescenta
-    assert {k: v for k, v in doc.items() if k not in ("linhaDeBase", "comparacao", "tendencia", "pontosQuentes")} == puro
+    assert {k: v for k, v in doc.items() if k not in ("linhaDeBase", "comparacao", "tendencia", "pontosQuentes", "mudancasDeCodigo")} == puro
 
 
 def test_base_que_nao_deu_para_ler_nao_falha_a_etapa(produto, tmp_path, monkeypatch):
@@ -381,3 +381,13 @@ def test_numero_da_divida_invalido_no_perfil_falha_antes_do_build(tmp_path, monk
     monkeypatch.setattr(nucleo, "rodar", lambda *a, **k: (_ for _ in ()).throw(AssertionError("nao pode rodar")))
     r = E.executar(tmp_path, {"dotnet": {"solution": "P.sln"}, "arquitetura": {"divida": {"horas_por_dia": 30}}}, tmp_path / "saida")
     assert r.estado is Estado.FALHOU and "horas_por_dia nao pode passar de 24" in r.mensagem
+
+
+def test_com_base_o_documento_traz_o_que_mudou_no_codigo(produto, tmp_path, monkeypatch):
+    """ADR-0060: a base tem um assembly a menos; os metodos dele saem como novos, e nada sai como alterado."""
+    na_base = {**ESTRUTURA, "assemblies": [a for a in ESTRUTURA["assemblies"] if a["nome"] != "Fx.Exe"]}
+    monkeypatch.setattr(E, "estrutura_da_base", lambda alvo, perfil, base: ({"estrutura": na_base, "assembliesDeTeste": []}, "calculada", "", 2.0))
+    E.executar(produto, PERFIL, tmp_path / "saida", Base(commit="b" * 40, ramo="origin/main"))
+    m = json.loads((tmp_path / "saida" / "arquitetura.json").read_text(encoding="utf-8"))["mudancasDeCodigo"]
+    assert m["estado"] == "comparado" and m["totais"]["metodosAlterados"] == 0 and m["totais"]["metodosRemovidos"] == 0
+    assert m["totais"]["metodosNovos"] > 0 and {i["assembly"] for i in m["metodosNovos"]} == {"Fx.Exe"}

@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import configuracao, historico, linha_de_base, nucleo
-from .arquitetura import analise, comparacao, mudancas
+from .arquitetura import analise, codigo, comparacao, mudancas
 from .arquitetura.camadas import ErroDeCamadas
 from .ferramentas import prova_roslyn
 from .linha_de_base import Base
@@ -284,7 +284,7 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
     saida.mkdir(parents=True, exist_ok=True)
     artefatos = [arq_estrutura, arq_analise]
     arq_base.unlink(missing_ok=True)
-    doc_base = None
+    doc_base, estrutura_base, teste_na_base = None, None, frozenset()
     if not base:
         doc["linhaDeBase"] = {"estado": "semBase", "motivo": (base.motivo if base is not None else "") or
                               "esta corrida nao recebeu um commit base"}
@@ -297,12 +297,15 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
             doc["linhaDeBase"] = {"estado": "semBase", "commit": base.commit, "ramo": base.ramo,
                                   "motivo": Limpador(alvo).texto(motivo)}
         else:
+            estrutura_base, teste_na_base = dados["estrutura"], frozenset(dados["assembliesDeTeste"])
             doc_base = analise.analisar(dados["estrutura"], frozenset(dados["assembliesDeTeste"]), limiares, camadas, proibido,
                                         exigir_camadas=False, constantes_da_divida=numeros_da_divida)
             arq_base.write_text(json.dumps(doc_base, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
             artefatos.append(arq_base)
             doc["linhaDeBase"] = {"estado": "comBase", "commit": base.commit, "ramo": base.ramo, "origem": origem}
     comparacao.comparar(doc, doc_base)    # sem base, marca "semBase" e nao marca ligacao nenhuma
+    # o que mudou no codigo: metodos novos, alterados e removidos, e a API publica que quebrou (ADR-0060)
+    doc["mudancasDeCodigo"] = codigo.comparar(estrutura, estrutura_base, frozenset(de_teste), teste_na_base)
 
     # 6. tendencia: o historico que esta commitado no repositorio do produto, mais o ponto desta corrida
     doc["tendencia"] = historico.tendencia(_texto_do_historico(alvo, str(perfil.get("modulo") or "")), doc, *_commit_e_data(alvo))

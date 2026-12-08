@@ -719,6 +719,38 @@ O ponto gravado pelo `--historico` também leva `assuntos`: a nota de A a E de c
 
 A tendência não entra em gate: ela não reprova a corrida.
 
+### O que mudou no código: métodos e API pública
+
+Na seção **Esta branch**, o cartão **O que mudou no código** compara o código da branch com o do commit base, método a método.
+
+| Número | O que conta |
+|---|---|
+| **métodos novos** | método que não existia no commit base |
+| **métodos alterados** | método cujo corpo mudou. Mudar só de linha, ou mudar outro método do mesmo tipo, não conta |
+| **métodos removidos** | método que existia e não existe mais |
+| **quebras de API pública** | o que outro projeto podia usar e deixou de poder (veja abaixo) |
+
+**Como sabe que o corpo mudou.** O extrator grava, para cada método, uma impressão digital do código compilado (o IL), incluindo o que o compilador gerou para ele (lambda, `async`, iterador, função local). A impressão não muda quando o método só muda de linha, nem quando o compilador renumera o que gera porque outro método entrou antes. Conferido em 08/12/2026: linhas em branco no começo de todo arquivo não alteram nada; um método novo com lambda em dez classes não altera os outros; mudar uma linha de um método altera só ele.
+
+**API pública** é o que outro projeto pode usar: um tipo público (se for aninhado, o de fora também tem de ser) e, dentro dele, os métodos públicos e protegidos. Quebra é:
+
+| O que aconteceu | Por que quebra |
+|---|---|
+| tipo removido | quem usava não compila |
+| tipo deixou de ser público | quem usava não enxerga mais |
+| método removido ou com a assinatura trocada | trocar o tipo de um parâmetro, ou acrescentar um, é a mesma coisa que remover para quem chama |
+| método deixou de ser visível fora do assembly | quem chamava não enxerga mais |
+
+Para um produto que ninguém referencia (uma API, um executável), quebra de API pública só importa se outro projeto da mesma solution usa o tipo. Para uma biblioteca, é o que obriga a subir a versão maior.
+
+**O que fica de fora:** tipo gerado por ferramenta, método que o compilador escreveu inteiro (acessor de propriedade automática, membros de record) e projeto de teste.
+
+**Método renomeado** aparece como um removido e um novo: o depsnitch não adivinha que é o mesmo.
+
+No `arquitetura.json`, o campo `mudancasDeCodigo` traz `estado`, os `totais` e as quatro listas (até 200 itens cada), com assembly, tipo, método e, quando há, arquivo e linha. Sem commit base, `estado` é `semBase`. Se o commit base foi lido por uma versão do extrator que não grava a impressão, os alterados não saem e `estado` é `semCorpoNaBase`.
+
+Não entra em gate. É para o revisor saber onde olhar, e para quem mantém uma biblioteca saber o que deixa de compilar.
+
 ## Linha de base
 
 A linha de base responde a uma pergunta: **o que esta branch mudou na arquitetura?** Para responder, o depsnitch precisa saber como o produto estava antes da branch.
