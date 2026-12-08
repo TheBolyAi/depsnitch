@@ -75,3 +75,19 @@ def test_o_app_instalado_nao_mora_na_pasta_do_cache_do_depsnitch():
     pasta do cache (o opengrep, as linhas de base, a base de avisos)."""
     conf = json.loads((RAIZ / "app" / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
     assert conf["productName"].strip().lower() != "depsnitch"
+
+
+def test_a_distribuicao_leva_o_python_e_o_depsnitch_e_so_no_build_dela():
+    """Os recursos ficam fora do tauri.conf.json: assim o cargo test e o build de desenvolvimento nao precisam deles."""
+    base = json.loads((RAIZ / "app" / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
+    dist = json.loads((RAIZ / "app" / "src-tauri" / "tauri.distribuicao.json").read_text(encoding="utf-8"))
+    assert "resources" not in base["bundle"]
+    assert dist["bundle"]["resources"] == {"../recursos/python/": "python/", "../recursos/depsnitch/": "depsnitch/"}
+    assert "preparar_recursos.py" in dist["build"]["beforeBuildCommand"]
+
+
+def test_o_python_embutido_tem_versao_e_sha256_fixos():
+    texto = (RAIZ / "app" / "preparar_recursos.py").read_text(encoding="utf-8")
+    shas = re.findall(r'"(cpython-[^"]+\.tar\.gz)",\s*"([0-9a-f]{64})"', texto)
+    assert len(shas) == 2 and all("3.13.18+20261110" in nome for nome, _ in shas)
+    assert '"-s", "-m", "pip"' in texto and "PYTHONNOUSERSITE" in texto      # nada do Python do usuario de quem gera

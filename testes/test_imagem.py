@@ -241,3 +241,30 @@ def test_so_entra_na_imagem_o_que_o_depsnitch_precisa_para_rodar():
     assert regras[0] == "*" and {r for r in regras if r.startswith("!")} == {"!requirements.txt", "!depsnitch/", "!estrutura/"}
     copiados = re.findall(r"^COPY (?:--chown=\S+ )?(\S+) ", DOCKERFILE, re.M)
     assert [c for c in copiados if not c.startswith("--from")] == ["requirements.txt", "estrutura/", "depsnitch/"]
+
+
+# ------------------------------------------------------------------ a distribuicao do app de desktop (AB#64)
+def test_com_a_marca_da_distribuicao_o_extrator_nao_e_compilado_e_a_versao_vem_dela(monkeypatch, tmp_path):
+    from depsnitch import etapa_estrutura as EE
+    monkeypatch.delenv(N.VARIAVEL_DA_IMAGEM, raising=False)
+    marca = tmp_path / "depsnitch-versao.txt"
+    marca.write_text("abc123 · app de desktop\n", encoding="utf-8")
+    monkeypatch.setattr(N, "MARCA_DA_DISTRIBUICAO", marca)
+    projeto = tmp_path / "estrutura" / "Depsnitch.Estrutura"
+    dll = projeto / "bin" / "Release" / "net8.0" / "depsnitch-estrutura.dll"
+    dll.parent.mkdir(parents=True)
+    dll.write_bytes(b"x")
+    monkeypatch.setattr(EE, "PROJETO_DO_EXTRATOR", projeto)
+    monkeypatch.setattr(N, "rodar", lambda *a, **k: pytest.fail("a distribuicao pronta nao compila nada"))
+    assert N.distribuicao_pronta() and EE.compilar_extrator() == (dll, "", 0.0)
+    assert P._versao_do_depsnitch(tmp_path) == "abc123 · app de desktop"
+
+
+def test_sem_a_marca_o_depsnitch_do_repositorio_continua_lendo_o_git(monkeypatch, tmp_path):
+    monkeypatch.delenv(N.VARIAVEL_DA_IMAGEM, raising=False)
+    monkeypatch.setattr(N, "MARCA_DA_DISTRIBUICAO", tmp_path / "nao-existe.txt")
+    assert not N.distribuicao_pronta()
+    vistos = []
+    monkeypatch.setattr(N, "rodar", lambda cmd, **k: vistos.append(cmd) or N.Saida(0, "f00d\n", "", 0.1))
+    P._versao_do_depsnitch(tmp_path)
+    assert vistos[0][:2] == ["git", "rev-parse"]
