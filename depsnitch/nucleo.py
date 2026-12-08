@@ -209,6 +209,15 @@ def na_imagem() -> bool:
     return os.environ.get(VARIAVEL_DA_IMAGEM) == "1"
 
 
+# A distribuicao que vai dentro do app de desktop (AB#64, ADR-0066): o pacote, o extrator ja compilado e este arquivo,
+# com o commit de onde ela saiu. Sem .git e sem NuGet: nada e compilado nem lido do git na maquina de quem usa.
+MARCA_DA_DISTRIBUICAO = Path(__file__).resolve().parent.parent / "depsnitch-versao.txt"
+
+
+def distribuicao_pronta() -> bool:
+    return MARCA_DA_DISTRIBUICAO.is_file()
+
+
 def programa_da_imagem(imagem: str) -> str:
     """O programa que uma imagem de ferramenta roda: `ghcr.io/google/osv-scanner:v1.9.1` -> `osv-scanner`."""
     return imagem.rsplit("/", 1)[-1].split("@")[0].split(":")[0]
