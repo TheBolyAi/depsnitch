@@ -4,7 +4,7 @@ Há três jeitos de ter o depsnitch na máquina. Todos analisam do mesmo jeito; 
 
 | jeito | para quem | o que baixa |
 |---|---|---|
-| **App de desktop** (Windows) | quem prefere janela a terminal: traz o depsnitch, o Python e as ferramentas dentro | o instalador, nas [versões publicadas](https://github.com/TheBolyAi/depsnitch/releases) |
+| **App de desktop** (Windows e Linux) | quem prefere janela a terminal: traz o depsnitch, o Python e as ferramentas dentro | o instalador, nas [versões publicadas](https://github.com/TheBolyAi/depsnitch/releases) |
 | **Linha de comando** | quem roda no terminal ou numa esteira | o repositório, com `git clone` |
 | **Imagem de contêiner** | quem não quer instalar Python nem SDK, só o Docker | `ghcr.io/thebolyai/depsnitch` |
 
@@ -52,9 +52,48 @@ Como usar a janela: [`app.md`](app.md).
 
 Pelo **Configurações > Aplicativos** do Windows, ou rodando `%LOCALAPPDATA%\depsnitch app\uninstall.exe`. O cache do depsnitch (`%LOCALAPPDATA%\depsnitch`) e os relatórios (`depsnitch\relatorios`, na sua pasta de usuário) não são apagados.
 
-### Linux e macOS
+### macOS
 
-O app ainda não tem instalador para Linux nem para macOS. Use a linha de comando ou a imagem.
+O app ainda não tem instalador para macOS. Use a linha de comando ou a imagem.
+
+---
+
+## App de desktop para Linux
+
+**Versão atual:** 0.2.0, prévia, na mesma [página da versão](https://github.com/TheBolyAi/depsnitch/releases/tag/app-v0.2.0) do Windows. Para Linux de 64 bits (x86-64). Testado no Ubuntu 24.04.
+
+| arquivo | para quem | tamanho | SHA-256 |
+|---|---|---|---|
+| `depsnitch-app_0.2.0_amd64.deb` | Ubuntu, Debian e derivados: instala com o gerenciador de pacotes | 133 MB | `26aeea2d48fc72139d493f32f4f09002b81ed88f220c68a3c3b9adfcc4c8fdde` |
+| `depsnitch-app_0.2.0_amd64.AppImage` | as outras distribuições: um arquivo só, sem instalar | 164 MB | `b75353a9c59d141411aa05987e9990edff42a4432cd684e88bae3d6bd24fbbce` |
+
+Vem dentro o mesmo que no Windows: o depsnitch, um Python portátil, o gitleaks, o osv-scanner e o Opengrep. Da máquina, o app precisa do SDK do .NET do produto e do WebKitGTK (o `.deb` instala o WebKitGTK sozinho).
+
+### Instalar
+
+1. Baixe o arquivo na página da versão.
+2. Confira que é o publicado, na pasta do download:
+
+   ```text
+   sha256sum depsnitch-app_0.2.0_amd64.deb
+   ```
+
+   Tem de dar o SHA-256 da tabela acima. Se não der, não instale: avise a Arquitetura.
+3. Instale:
+
+   ```text
+   sudo apt install ./depsnitch-app_0.2.0_amd64.deb          o .deb: abre pelo menu ou com depsnitch-app
+   chmod +x depsnitch-app_0.2.0_amd64.AppImage               o AppImage: marca como executável e abre
+   ./depsnitch-app_0.2.0_amd64.AppImage
+   ```
+
+   Se o AppImage não abrir por falta do FUSE (comum em contêiner), rode com `--appimage-extract-and-run`.
+
+O primeiro uso é o mesmo do Windows: **Conferir a máquina**, **Escolher pasta…** e **Analisar**.
+
+### Desinstalar
+
+`sudo apt remove depsnitch-app`, ou apague o AppImage. O cache do depsnitch (`~/.cache/depsnitch`) e os relatórios (`~/depsnitch/relatorios`) não são apagados.
 
 ---
 
@@ -96,5 +135,6 @@ Depois de instalado, o repositório do produto precisa de um `.depsnitch.yml`. D
 
 | versão | data | o que mudou |
 |---|---|---|
+| app 0.2.0 para Linux | 08/12/2026 | o mesmo 0.2.0, em `.deb` e AppImage |
 | app 0.2.0 | 08/12/2026 | o app traz o depsnitch, um Python portátil e as ferramentas dentro: não precisa de Python, de Docker nem do repositório clonado |
 | app 0.1.0 | 08/12/2026 | primeira prévia do app de desktop: escolher a pasta, conferir a máquina, analisar, cancelar e ver o relatório. Usa o depsnitch da máquina |

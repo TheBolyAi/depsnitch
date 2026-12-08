@@ -7,7 +7,7 @@
 | fatia | o quê | estado |
 |---|---|---|
 | 1 | janela: escolher a pasta, conferir a máquina, analisar, cancelar, ver o relatório | feita |
-| 2 | o app leva junto o Python, o depsnitch e as ferramentas: instala e roda sem nada na máquina e sem Docker | feita no Windows (0.2.0: AB#64 e AB#65); o build para Linux vem a seguir |
+| 2 | o app leva junto o Python, o depsnitch e as ferramentas: instala e roda sem nada na máquina e sem Docker | feita (0.2.0: AB#64 e AB#65 no Windows, AB#66 no Linux) |
 | 3 | navegação como a do NDepend: grafo, matriz e métricas lado a lado | a fazer |
 | 4 | busca em código | a fazer |
 
@@ -58,6 +58,15 @@ npm install
 npx tauri build --no-bundle                                                  o executável, para desenvolver
 npx tauri build --bundles nsis --config src-tauri/tauri.distribuicao.json   o instalador, com o Python e o depsnitch dentro
 ```
+
+**No Linux**, o build roda num contêiner, que já tem o SDK do .NET, o Rust, o Node e as bibliotecas do WebKitGTK. Gera o `.deb` e o AppImage, a partir do último commit (o que não está commitado fica de fora):
+
+```text
+docker build -t depsnitch-app-linux app/linux
+docker run --rm -v "<repositório>:/src:ro" -v "<saída>:/saida" depsnitch-app-linux bash /src/app/linux/gerar.sh /saida
+```
+
+Na `<saída>` ficam `depsnitch-app_<versão>_amd64.deb`, `depsnitch-app_<versão>_amd64.AppImage` e o `SHA256SUMS`. O `.deb` instala o app em `/usr/lib/depsnitch app/` e o comando `depsnitch-app` em `/usr/bin`.
 
 O build de distribuição roda antes o `preparar_recursos.py`, que monta `app/recursos/`: baixa o Python portátil (versão e SHA-256 fixos no script), instala nele o `requirements.txt`, compila o extrator e copia o depsnitch com a marca `depsnitch-versao.txt` (o commit de onde saiu). Com a marca, o depsnitch não compila o extrator nem lê o `git` na máquina de quem usa. Precisa de rede e do SDK do .NET. Gere a partir de um commit limpo: a marca diz quando havia alteração local.
 
