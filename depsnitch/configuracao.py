@@ -33,6 +33,8 @@ LIMIARES_DE_ARQUITETURA = {
     "complexidade_il": "complexidadeIl",
     "linhas_logicas": "linhasLogicas",
     "parametros": "parametros",
+    "aninhamento": "aninhamentoDeFonte",
+    "variaveis": "variaveis",
     "distancia": "distancia",
     "profundidade_de_heranca": "profundidadeDeHeranca",
     "dependencias_do_tipo": "dependenciasDoTipo",

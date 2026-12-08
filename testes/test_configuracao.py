@@ -145,23 +145,25 @@ def test_a_copia_funciona_com_head_solto(repo, tmp_path):
 # ------------------------------------------------------------------ limiares de arquitetura (AB#10892, ADR-0018)
 def test_sem_o_bloco_valem_os_limiares_de_partida():
     perfil = C.ler(MINIMO, ETAPAS)
-    assert C.limiares_de_arquitetura(perfil) == {"complexidadeDeFonte": 15, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5, "distancia": 0.7,
+    assert C.limiares_de_arquitetura(perfil) == {"complexidadeDeFonte": 15, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5,
+        "aninhamentoDeFonte": 4, "variaveis": 8, "distancia": 0.7,
         "profundidadeDeHeranca": 6, "dependenciasDoTipo": 50, "lcom": 0.8, "lcomHs": 1.0}
 
 
 def test_limiar_declarado_troca_so_o_dele():
     perfil = C.ler(MINIMO + "arquitetura:\n  limiares:\n    complexidade_de_fonte: 10\n    distancia: 0.5\n"
-                            "    dependencias_do_tipo: 30\n    lcom_hs: 0.9\n", ETAPAS)
+                            "    dependencias_do_tipo: 30\n    lcom_hs: 0.9\n    aninhamento: 6\n", ETAPAS)
     assert C.limiares_de_arquitetura(perfil) == {
-        "complexidadeDeFonte": 10, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5, "distancia": 0.5,
+        "complexidadeDeFonte": 10, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5,
+        "aninhamentoDeFonte": 6, "variaveis": 8, "distancia": 0.5,
         "profundidadeDeHeranca": 6, "dependenciasDoTipo": 30, "lcom": 0.8, "lcomHs": 0.9}
 
 
-def test_as_nove_chaves_do_arquivo_tem_limiar_de_partida_e_vice_versa():
+def test_as_onze_chaves_do_arquivo_tem_limiar_de_partida_e_vice_versa():
     """Chave aceita sem limiar por tras seria promessa falsa; limiar sem chave nao poderia ser trocado."""
     from depsnitch.arquitetura import metricas
     assert sorted(C.LIMIARES_DE_ARQUITETURA.values()) == sorted(metricas.LIMIARES_PADRAO)
-    assert len(C.LIMIARES_DE_ARQUITETURA) == 9
+    assert len(C.LIMIARES_DE_ARQUITETURA) == 11
 
 
 def test_bloco_vazio_e_o_mesmo_que_nao_ter_bloco():

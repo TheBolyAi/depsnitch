@@ -115,7 +115,8 @@ def calcular(doc: dict, constantes: dict | None = None) -> dict:
     for m in doc.get("metodos", []):
         minutos = 0.0
         if not m.get("gerado"):
-            if {"complexidadeDeFonte", "complexidadeIl", "linhasLogicas"} & set(m["acima"]):
+            # aninhamento e variaveis demais sao o mesmo problema: metodo dificil de entender (ADR-0061)
+            if {"complexidadeDeFonte", "complexidadeIl", "linhasLogicas", "aninhamentoDeFonte", "variaveis"} & set(m["acima"]):
                 minutos += somar("metodoGrandeOuComplexo",
                                  do_metodo_grande(m["linhasLogicas"], m.get("complexidadeDeFonte"), m["complexidadeIl"]))
             if "parametros" in m["acima"]:

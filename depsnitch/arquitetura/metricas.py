@@ -23,6 +23,8 @@ LIMIAR_COMPLEXIDADE_DE_FONTE = 15   # "CC > 15 are hard to understand and mainta
 LIMIAR_COMPLEXIDADE_IL = 20         # "ILCC > 20" (grave acima de 40)
 LIMIAR_LINHAS_LOGICAS = 20          # "NbLinesOfCode > 20" (grave acima de 40)
 LIMIAR_PARAMETROS = 5               # "NbParameters > 5" (grave acima de 8)
+LIMIAR_ANINHAMENTO = 4              # "ILNestingDepth > 4" (grave acima de 8); aqui contado no fonte (ADR-0061)
+LIMIAR_VARIAVEIS = 8                # "NbVariables > 8" (grave acima de 15)
 LIMIAR_PROFUNDIDADE_DE_HERANCA = 6  # "DIT >= 6": a partir de 6 ja avisa (aqui o limiar entra na conta)
 
 # Os limiares que o repositorio do produto pode trocar no `.depsnitch.yml` (ADR-0018), com o valor de partida.
@@ -33,6 +35,8 @@ LIMIARES_PADRAO: dict[str, float] = {
     "complexidadeIl": LIMIAR_COMPLEXIDADE_IL,
     "linhasLogicas": LIMIAR_LINHAS_LOGICAS,
     "parametros": LIMIAR_PARAMETROS,
+    "aninhamentoDeFonte": LIMIAR_ANINHAMENTO,
+    "variaveis": LIMIAR_VARIAVEIS,
     "distancia": LIMIAR_DISTANCIA,
     "profundidadeDeHeranca": LIMIAR_PROFUNDIDADE_DE_HERANCA,
     "dependenciasDoTipo": LIMIAR_TIPO_CE,
@@ -150,8 +154,11 @@ def complexidade_il(desvios: int) -> int:
 
 
 def acima_do_limiar(complexidade_de_fonte: int | None, complexidade_il: int, linhas_logicas: int, parametros: int,
-                    limiares: Mapping[str, float] = LIMIARES_PADRAO) -> list[str]:
-    """Em quais dos quatro limiares por metodo o metodo passa. Lista vazia: nada a olhar.
+                    limiares: Mapping[str, float] = LIMIARES_PADRAO, aninhamento: int | None = None,
+                    variaveis: int | None = None) -> list[str]:
+    """Em quais dos seis limiares por metodo o metodo passa. Lista vazia: nada a olhar.
+
+    `aninhamento` e `variaveis` chegaram depois (ADR-0061): `None` (estrutura antiga) nao passa de nada.
 
     `None` na complexidade de fonte quer dizer "nao registrada", e nao passa de limiar nenhum.
     Passar e ser MAIOR que o limiar: o metodo que esta exatamente nele nao entra.
@@ -161,7 +168,9 @@ def acima_do_limiar(complexidade_de_fonte: int | None, complexidade_il: int, lin
         ("complexidadeIl", complexidade_il),
         ("linhasLogicas", linhas_logicas),
         ("parametros", parametros),
-    ) if valor is not None and valor > limiares[nome]]
+        ("aninhamentoDeFonte", aninhamento),
+        ("variaveis", variaveis),
+    ) if valor is not None and nome in limiares and valor > limiares[nome]]
 
 
 def tipo_acima_do_limiar(profundidade_de_heranca: int | None, ce: int, lcom: float | None, lcom_hs: float | None,

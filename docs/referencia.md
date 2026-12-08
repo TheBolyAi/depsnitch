@@ -120,6 +120,8 @@ arquitetura:                  # opcional; só para a etapa "estrutura"
     complexidade_il: 20
     linhas_logicas: 20
     parametros: 5
+    aninhamento: 4
+    variaveis: 8
     profundidade_de_heranca: 6    # passa quem tem 6 ou mais
     dependencias_do_tipo: 50
     lcom: 0.8                 # de 0 a 1

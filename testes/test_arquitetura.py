@@ -507,7 +507,8 @@ def test_limiar_por_metodo_trocado_vale_no_lugar_do_de_partida():
 
 
 def test_sem_limiar_declarado_o_documento_e_o_de_antes_mais_a_regua_usada():
-    assert DOC["limiares"] == {"complexidadeDeFonte": 15, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5, "distancia": 0.7,
+    assert DOC["limiares"] == {"complexidadeDeFonte": 15, "complexidadeIl": 20, "linhasLogicas": 20, "parametros": 5,
+        "aninhamentoDeFonte": 4, "variaveis": 8, "distancia": 0.7,
         "profundidadeDeHeranca": 6, "dependenciasDoTipo": 50, "lcom": 0.8, "lcomHs": 1.0}
     assert analise.analisar(ESTRUTURA, limiares={}) == DOC
     assert analise.analisar(ESTRUTURA, limiares=dict(metricas.LIMIARES_PADRAO)) == DOC
@@ -523,6 +524,23 @@ def test_limiar_de_complexidade_mais_baixo_poe_mais_metodo_na_lista():
     # so a lista de metodos muda: tipos, pacotes e ciclos nao dependem deste limiar
     for chave in ("assemblies", "namespaces", "tipos", "dependencias", "ciclos"):
         assert doc[chave] == DOC[chave]
+
+
+def test_aninhamento_e_variaveis_acima_do_limiar_poem_o_metodo_na_lista_e_na_divida():
+    """ADR-0061, desde 08/12: os cortes do NDepend, aninhamento acima de 4 e mais de 8 variaveis."""
+    assert metricas.acima_do_limiar(1, 1, 1, 1, aninhamento=5, variaveis=9) == ["aninhamentoDeFonte", "variaveis"]
+    assert metricas.acima_do_limiar(1, 1, 1, 1, aninhamento=4, variaveis=8) == []        # no limiar: nao passa
+    assert metricas.acima_do_limiar(1, 1, 1, 1) == []                                    # estrutura antiga, sem as medidas
+    # limiar que o perfil nao conhece (documento antigo) nao derruba nada
+    assert metricas.acima_do_limiar(1, 1, 1, 1, {"complexidadeDeFonte": 15, "complexidadeIl": 20, "linhasLogicas": 20,
+                                                 "parametros": 5}, aninhamento=9) == []
+    doc = analise.analisar(ESTRUTURA, limiares={"aninhamentoDeFonte": 1, "variaveis": 2})
+    aninhados = [m for m in doc["metodos"] if "aninhamentoDeFonte" in m["acima"]]
+    com_variaveis = [m for m in doc["metodos"] if "variaveis" in m["acima"]]
+    assert aninhados and all(m["aninhamentoDeFonte"] > 1 for m in aninhados)
+    assert com_variaveis and all(m["variaveis"] > 2 for m in com_variaveis)
+    assert not [m for m in DOC["metodos"] if {"aninhamentoDeFonte", "variaveis"} & set(m["acima"])]   # na regua de partida, nenhum
+    assert doc["divida"]["porProblema"][0]["itens"] > 0 and doc["divida"]["minutos"] > DOC["divida"]["minutos"]  # metodo dificil de ler entra na divida como os outros
 
 
 def test_limiar_de_distancia_muda_a_zona_e_nao_a_distancia():

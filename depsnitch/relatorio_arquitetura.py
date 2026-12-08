@@ -502,7 +502,8 @@ def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15, limiares: 
     os unicos que existiam.
     """
     lim = {**metricas.LIMIARES_PADRAO, **(limiares or {})}
-    origem = _origem_dos_limiares(lim, ("complexidadeDeFonte", "complexidadeIl", "linhasLogicas", "parametros"))
+    origem = _origem_dos_limiares(lim, ("complexidadeDeFonte", "complexidadeIl", "linhasLogicas", "parametros",
+                                        "aninhamentoDeFonte", "variaveis"))
     # A ordem do documento fica; so sobem os que cruzaram nesta branch, e depois os que pioraram.
     escritos = sorted((m for m in metodos if not m.get("gerado")), key=lambda m: (not m.get("cruzou"), not m.get("piorou")))
     if not escritos:
@@ -529,8 +530,9 @@ def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15, limiares: 
              if len(escritos) > quantos else "")
     return (f"<div class='cartao largo'><h3>Métodos que merecem olhar</h3>"
             f"<p class='cartao-sub'><b>{_n(len(escritos))} método(s)</b> passam de algum limiar: complexidade de fonte acima de {_lim(lim['complexidadeDeFonte'])}, "
-            f"complexidade no binário acima de {_lim(lim['complexidadeIl'])}, mais de {_lim(lim['linhasLogicas'])} linhas lógicas ou "
-            f"mais de {_lim(lim['parametros'])} parâmetros. O número que passou está em destaque. {origem}{resto}"
+            f"complexidade no binário acima de {_lim(lim['complexidadeIl'])}, mais de {_lim(lim['linhasLogicas'])} linhas lógicas, "
+            f"mais de {_lim(lim['parametros'])} parâmetros, aninhamento acima de {_lim(lim['aninhamentoDeFonte'])} ou "
+            f"mais de {_lim(lim['variaveis'])} variáveis. O número que passou está em destaque. {origem}{resto}"
             f"{_frase_da_branch(escritos, 'método(s)')}</p>"
             f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>método</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div></div>")
 

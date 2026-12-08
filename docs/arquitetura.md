@@ -307,13 +307,13 @@ Os limiares abaixo são os de partida. Para usar outros, veja "Trocar os limiare
 | `complexidadeIl` | 1 + os destinos de desvio no binário | acima de 20 |
 | `linhasLogicas` | instruções que o depurador enxerga, sem chaves | acima de 20 |
 | `parametros` | parâmetros do método | acima de 5 |
-| `acima` | em quais dos quatro o método passou | |
+| `acima` | em quais dos seis limiares o método passou | |
 | `gerado` | o método é de um tipo gerado por ferramenta | esses não aparecem no relatório |
-| `aninhamentoDeFonte` | o maior número de comandos de controle (`if`, laço, `switch`, `try`, `using`, `lock`) um dentro do outro. `else if` não aprofunda | sem limiar: só informa |
-| `variaveis` | variáveis locais no binário, com as temporárias que o compilador cria | sem limiar: só informa |
+| `aninhamentoDeFonte` | o maior número de comandos de controle (`if`, laço, `switch`, `try`, `using`, `lock`) um dentro do outro. `else if` não aprofunda | acima de 4 |
+| `variaveis` | variáveis locais no binário, com as temporárias que o compilador cria | acima de 8 |
 | `linhasDeComentario` | linhas do método com comentário, inclusive o de documentação logo antes dele. No relatório sai em percentual: comentário ÷ (comentário + linhas lógicas) | sem limiar: só informa |
 
-**As três medidas novas (desde 08/12/2026) não têm limiar:** aparecem na tabela "Métodos que merecem olhar" e no `arquitetura.json`, mas não põem método na lista, não entram na dívida nem no G3. Para o NDepend, os cortes de partida seriam aninhamento acima de 4 e mais de 8 variáveis; ligar limiar para elas é decisão em aberto, porque muda a dívida de todo produto. Corrida antiga mostra um traço nessas colunas.
+**Aninhamento e variáveis têm limiar desde 08/12/2026**, o mesmo do NDepend: aninhamento acima de 4 e mais de 8 variáveis. Passar de um deles põe o método na lista, na dívida (como "método grande ou complexo") e no G3, como os outros. O aninhamento é contado no fonte, que é o que quem lê enxerga; o NDepend conta no binário, onde o compilador às vezes desfaz ou cria níveis. O comentário só informa. Corrida antiga mostra um traço nessas colunas, e o histórico marca os pontos de antes como "medido com outra régua".
 
 **Exceção:** o construtor de um record posicional não conta em `parametros`, e por isso não entra em `metodos` só por ter muitos campos. Veja "Record posicional não deve por parâmetros", mais abaixo.
 
@@ -327,7 +327,7 @@ Lambda e função local contam no método que os contém.
 
 ### Trocar os limiares
 
-Os limiares de partida são os do NDepend. O repositório do produto pode trocar os nove no `.depsnitch.yml`:
+Os limiares de partida são os do NDepend. O repositório do produto pode trocar os onze no `.depsnitch.yml`:
 
 ```yaml
 arquitetura:
@@ -337,6 +337,8 @@ arquitetura:
     complexidade_il: 20          # padrão 20
     linhas_logicas: 30           # padrão 20
     parametros: 5                # padrão 5
+    aninhamento: 4               # padrão 4
+    variaveis: 8                 # padrão 8
     # por tipo
     profundidade_de_heranca: 6   # padrão 6; passa quem tem 6 ou mais
     dependencias_do_tipo: 50     # padrão 50; compara com o campo "ce" do tipo
@@ -360,7 +362,7 @@ O que muda e o que não muda:
 - **Não reprova a corrida.** Limiar serve para escolher onde olhar; a etapa continua sendo de aviso.
 - Passar do limiar é ser **maior** que ele. Com `complexidade_de_fonte: 10`, o método com 10 não entra; o com 11 entra. A exceção é `profundidade_de_heranca`: com 6, o tipo com 6 classes base já entra.
 
-O `arquitetura.json` grava em `limiares` os nove números da corrida, declarados ou não, em camelCase: `complexidadeDeFonte`, `complexidadeIl`, `linhasLogicas`, `parametros`, `profundidadeDeHeranca`, `dependenciasDoTipo`, `lcom`, `lcomHs` e `distancia`. São os mesmos nomes que aparecem em `acima`.
+O `arquitetura.json` grava em `limiares` os onze números da corrida, declarados ou não, em camelCase: `complexidadeDeFonte`, `complexidadeIl`, `linhasLogicas`, `parametros`, `aninhamentoDeFonte`, `variaveis`, `profundidadeDeHeranca`, `dependenciasDoTipo`, `lcom`, `lcomHs` e `distancia`. São os mesmos nomes que aparecem em `acima`.
 
 Nome de limiar errado, valor que não é número maior que zero, ou valor acima do teto da métrica (`distancia` e `lcom` até 1, `lcom_hs` até 2) é erro de configuração: o depsnitch para com código 3 e diz qual chave corrigir. Com `--perfil` (forma antiga), a etapa `estrutura` sai **falhou** com o mesmo motivo, antes do build.
 
@@ -518,7 +520,7 @@ Abaixo dos números, a tabela mostra a dívida por tipo de problema, do maior pa
 
 | problema | tempo | quando conta |
 |---|---|---|
-| método grande ou complexo | de 20 min a 3 h | o método passa do limiar de complexidade de fonte, de complexidade de IL ou de linhas lógicas |
+| método grande ou complexo | de 20 min a 3 h | o método passa do limiar de complexidade de fonte, de complexidade de IL, de linhas lógicas, de aninhamento ou de variáveis |
 | método com parâmetros demais | de 1 h a 6 h | o método passa do limiar de parâmetros |
 | tipo com baixa coesão | de 5 min a 4 h | o tipo passa do limiar de LCOM ou de LCOM HS |
 | herança funda | 3 min por classe base além de duas | o tipo passa do limiar de profundidade de herança |

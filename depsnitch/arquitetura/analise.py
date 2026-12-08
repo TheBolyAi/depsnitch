@@ -365,7 +365,8 @@ def _metodos_acima_do_limiar(tipo_info: dict[str, dict], limiares: Mapping[str, 
                 continue
             fonte = m.get("complexidadeDeFonte")
             il = metricas.complexidade_il(m["desviosIl"])
-            acima = metricas.acima_do_limiar(fonte, il, m["pontosDeSequencia"], m["parametros"], limiares)
+            acima = metricas.acima_do_limiar(fonte, il, m["pontosDeSequencia"], m["parametros"], limiares,
+                                             m.get("aninhamentoDeFonte"), m.get("variaveis"))
             if "parametros" in acima and m["especie"] == "construtor" and m["parametros"] == campos:
                 acima = [a for a in acima if a != "parametros"]
                 records.append({"tipo": nome_do_tipo, "assembly": t["assembly"], "arquivo": m["arquivo"] or t.get("arquivo"),
@@ -382,7 +383,7 @@ def _metodos_acima_do_limiar(tipo_info: dict[str, dict], limiares: Mapping[str, 
                     "complexidadeIl": il,
                     "linhasLogicas": m["pontosDeSequencia"],
                     "parametros": m["parametros"],
-                    # ADR-0061: so informam, nao tem limiar (ainda): aninhamento e comentario do fonte, variaveis do IL
+                    # ADR-0061: aninhamento (fonte) e variaveis (IL) tem limiar desde 08/12; comentario so informa
                     "aninhamentoDeFonte": m.get("aninhamentoDeFonte"),
                     "variaveis": m.get("variaveis"),
                     "linhasDeComentario": m.get("linhasDeComentario"),

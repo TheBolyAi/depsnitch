@@ -281,7 +281,8 @@ def test_o_relatorio_diz_o_limiar_que_a_corrida_usou():
     assert "complexidade de fonte acima de 10" in trocado and "mais de 30 linhas lógicas" in trocado
     assert "complexidade no binário acima de 20" in trocado           # o que nao foi trocado segue o de partida
     assert "acima de 10,5" in RA.metodos_que_merecem_olhar([metodo], limiares={"complexidadeDeFonte": 10.5})
-    assert "declarou no <code>.depsnitch.yml</code>" in trocado and "os do NDepend são 15, 20, 20 e 5" in trocado
+    assert "declarou no <code>.depsnitch.yml</code>" in trocado and "os do NDepend são 15, 20, 20, 5, 4 e 8" in trocado
+    assert "aninhamento acima de 4 ou mais de 8 variáveis" in de_partida
 
 
 def test_documento_gravado_antes_dos_limiares_ainda_vira_relatorio():

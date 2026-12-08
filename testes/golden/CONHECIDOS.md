@@ -1264,3 +1264,14 @@ Os golden não mudam.
 
 A fixture de arquitetura foi regravada. Os golden não mudam.
 
+### Limiar de aninhamento e de variáveis (2026-12-08, AB#11066, ADR-0062)
+
+| o quê | antes | depois |
+|---|---|---|
+| `arquitetura.json`, `limiares` | nove | onze: mais `aninhamentoDeFonte` (4) e `variaveis` (8) |
+| `arquitetura.json`, `metodos` | só informavam | passar de um deles põe o método na lista, na dívida e no G3 |
+| `.depsnitch.yml` | sem as chaves | `arquitetura.limiares.aninhamento` e `arquitetura.limiares.variaveis` |
+| histórico | | os pontos de antes ficam como "medido com outra régua" |
+
+A fixture não tem método acima dos dois: o documento de arquitetura só ganha os dois limiares. Os golden não mudam.
+
