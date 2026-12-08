@@ -288,7 +288,7 @@ model {
         link ../../depsnitch/etapa_estrutura.py
       }
       analise = componente 'analise' {
-        description 'Do estrutura.json para o arquitetura.json. Tipo gerado não fecha ciclo; record posicional com muitos campos é listado à parte.'
+        description 'Do estrutura.json para o arquitetura.json. Tipo gerado não fecha ciclo; record com muitos campos e privado sem chamada saem à parte.'
         link ../../depsnitch/arquitetura/analise.py
       }
       grafo = componente 'grafo' {

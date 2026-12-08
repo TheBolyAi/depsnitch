@@ -650,3 +650,17 @@ def test_o_cartao_dos_records_diz_que_nao_contam_na_divida_e_some_quando_nao_ha_
     h = RA2.records_com_muitos_campos(doc)
     assert "<b>1 record(s)</b>" in h and "Não contam na dívida técnica" in h and "src/Loja/Pedido.cs:7" in h and "Loja.Gerado" not in h
     assert RA2.records_com_muitos_campos({"recordsComMuitosCampos": []}) == "" and RA2.records_com_muitos_campos({}) == ""
+
+
+def test_a_tabela_de_metodos_mostra_aninhamento_variaveis_e_comentario_e_o_cartao_dos_sem_chamada():
+    from depsnitch import relatorio_arquitetura as RA3
+    m = {"tipo": "Loja.Pedido", "nome": "Fechar()", "arquivo": None, "linha": None, "gerado": False, "complexidadeDeFonte": 18,
+         "complexidadeIl": 22, "linhasLogicas": 30, "parametros": 2, "aninhamentoDeFonte": 4, "variaveis": 9,
+         "linhasDeComentario": 10, "acima": ["complexidadeDeFonte"]}
+    h = RA3.metodos_que_merecem_olhar([m])
+    assert ">aninhamento</th>" in h and ">variáveis</th>" in h and ">comentário</th>" in h and ">25%</td>" in h
+    antigo = {k: v for k, v in m.items() if k not in ("aninhamentoDeFonte", "variaveis", "linhasDeComentario")}
+    assert RA3.metodos_que_merecem_olhar([antigo]).count("<td class='num'>—</td>") == 3      # corrida antiga: traco
+    c = RA3.metodos_sem_chamada_html({"metodosSemChamada": [{"tipo": "Loja.Pedido", "metodo": "Esquecido()", "arquivo": "src/P.cs",
+                                                            "linha": 9, "linhasLogicas": 3}]})
+    assert "<h3>Métodos privados que ninguém chama</h3>" in c and "src/P.cs:9" in c and RA3.metodos_sem_chamada_html({}) == ""

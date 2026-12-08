@@ -473,7 +473,7 @@ public sealed class Extrator
         // O primeiro ponto do corpo proprio da a linha da declaracao; metodo async ou iterador so tem pontos no gerado.
         var proprio = metodo.HasBody ? metodo.DebugInformation.SequencePoints.FirstOrDefault(p => !p.IsHidden) : null;
         var local = proprio ?? inicio;
-        var complexidadeDeFonte = ComplexidadeDeFonte(metodo, local, pontos);
+        var fonte = MedidaDoFonte(metodo, local, pontos);
 
         return new Metodo(
             propria,
@@ -485,13 +485,16 @@ public sealed class Extrator
             metodo.Parameters.Count,
             corpos.Sum(c => c.Body.Instructions.Count),
             metodo.HasBody ? DesviosDistintos(metodo.Body) : 0,
-            complexidadeDeFonte,
+            fonte?.Complexidade,
             linhasLogicas,
             local is null ? null : Relativo(local.Document.Url),
             local?.StartLine,
             campos.ToList(),
             chamados.ToList(),
-            corpos.Count == 0 ? null : ImpressaoDoCorpo(corpos));
+            corpos.Count == 0 ? null : ImpressaoDoCorpo(corpos),
+            metodo.HasBody ? metodo.Body.Variables.Count : 0,
+            fonte?.Aninhamento,
+            fonte?.LinhasDeComentario);
     }
 
     // O compilador numera o que gera (`<Fechar>b__3_0`, `<>c__DisplayClass3_0`, `<Abrir>d__5`, `<Fechar>g__Local|3_1`) pela posicao do metodo
@@ -542,7 +545,7 @@ public sealed class Extrator
     }
 
     /// <summary>Complexidade de fonte do metodo, achando a declaracao dele pelo arquivo e pela linha do PDB (ADR-0017).</summary>
-    private int? ComplexidadeDeFonte(MethodDefinition metodo, SequencePoint? local, List<SequencePoint> pontos)
+    private MedidaDeFonte? MedidaDoFonte(MethodDefinition metodo, SequencePoint? local, List<SequencePoint> pontos)
     {
         if (local is null || NoDisco(local.Document.Url) is not { } caminho)
             return null;
@@ -553,7 +556,7 @@ public sealed class Extrator
         var linhas = new[] { local.StartLine }
             .Concat(pontos.Where(p => p.Document.Url == local.Document.Url).Select(p => p.StartLine).OrderBy(l => l))
             .Distinct().ToList();
-        return _fonte.Complexidade(caminho, linhas, especie, contarFalha: !Nomes.TemAtributoDeGerado(metodo));
+        return _fonte.Medir(caminho, linhas, especie, contarFalha: !Nomes.TemAtributoDeGerado(metodo));
     }
 
     /// <summary>Onde o arquivo-fonte esta agora. O build deterministico grava "/_/" no lugar da raiz.</summary>

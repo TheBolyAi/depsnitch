@@ -42,7 +42,7 @@ No relatório HTML, a aba **Arquitetura** tem cinco seções. No topo da aba há
 | **Dívida e tendência** | quanto custaria corrigir tudo, e para onde isso vai? | a nota de A a E, a razão de dívida, a divisão por tipo de problema e os que mais devem; depois, a razão de dívida ao longo do histórico. Ver "Dívida técnica" e "Tendência" |
 | **Camadas e regras** | o código segue o desenho combinado? | as camadas que o repositório declarou, quem usa quem, e cada dependência proibida: cumprida ou quebrada, com as ligações que a quebram. Guia: [`camadas.md`](camadas.md) |
 | **Estrutura** | quem depende de quem? | o equilíbrio dos pacotes (um ponto por assembly e por namespace), a matriz de dependência entre namespaces, o mapa de dependência (assemblies, namespaces e classes, um dentro do outro) e os ciclos |
-| **Onde mexer** | por onde eu começo? | o mapa de calor do código, os pontos quentes, os tipos mais usados, os que mais dependem de outros, os que juntam coisas que não conversam, os tipos e métodos acima de um limiar e os records com muitos campos. Quem passou do limiar nesta branch vem primeiro |
+| **Onde mexer** | por onde eu começo? | o mapa de calor do código, os pontos quentes, os tipos mais usados, os que mais dependem de outros, os que juntam coisas que não conversam, os tipos e métodos acima de um limiar, os records com muitos campos e os métodos privados que ninguém chama. Quem passou do limiar nesta branch vem primeiro |
 
 Como ler cada desenho:
 
@@ -309,6 +309,11 @@ Os limiares abaixo são os de partida. Para usar outros, veja "Trocar os limiare
 | `parametros` | parâmetros do método | acima de 5 |
 | `acima` | em quais dos quatro o método passou | |
 | `gerado` | o método é de um tipo gerado por ferramenta | esses não aparecem no relatório |
+| `aninhamentoDeFonte` | o maior número de comandos de controle (`if`, laço, `switch`, `try`, `using`, `lock`) um dentro do outro. `else if` não aprofunda | sem limiar: só informa |
+| `variaveis` | variáveis locais no binário, com as temporárias que o compilador cria | sem limiar: só informa |
+| `linhasDeComentario` | linhas do método com comentário, inclusive o de documentação logo antes dele. No relatório sai em percentual: comentário ÷ (comentário + linhas lógicas) | sem limiar: só informa |
+
+**As três medidas novas (desde 08/12/2026) não têm limiar:** aparecem na tabela "Métodos que merecem olhar" e no `arquitetura.json`, mas não põem método na lista, não entram na dívida nem no G3. Para o NDepend, os cortes de partida seriam aninhamento acima de 4 e mais de 8 variáveis; ligar limiar para elas é decisão em aberto, porque muda a dívida de todo produto. Corrida antiga mostra um traço nessas colunas.
 
 **Exceção:** o construtor de um record posicional não conta em `parametros`, e por isso não entra em `metodos` só por ter muitos campos. Veja "Record posicional não deve por parâmetros", mais abaixo.
 
@@ -750,6 +755,18 @@ Para um produto que ninguém referencia (uma API, um executável), quebra de API
 No `arquitetura.json`, o campo `mudancasDeCodigo` traz `estado`, os `totais` e as quatro listas (até 200 itens cada), com assembly, tipo, método e, quando há, arquivo e linha. Sem commit base, `estado` é `semBase`. Se o commit base foi lido por uma versão do extrator que não grava a impressão, os alterados não saem e `estado` é `semCorpoNaBase`.
 
 Não entra em gate. É para o revisor saber onde olhar, e para quem mantém uma biblioteca saber o que deixa de compilar.
+
+### Métodos privados que ninguém chama
+
+No fim de **Onde mexer**, o cartão **Métodos privados que ninguém chama** lista o código morto que dá para afirmar com segurança: método privado sem nenhuma chamada no próprio tipo. Privado só pode ser chamado de dentro do tipo, e o extrator já junta a cada método o que o compilador gerou para ele, inclusive quem o passa como delegate (`+=`, `Select(Metodo)`).
+
+Ficam de fora: o que o compilador escreveu, construtor, finalizador e implementação explícita de interface (o nome tem ponto, e quem chama é a interface).
+
+**O que escapa:** método chamado por reflexão, pelo nome num texto. Se a lista apontar um desses, ele não é morto: deixe uma chamada explícita, ou ignore o item.
+
+**O que ainda não está aqui:** tipo e método público ou interno sem uso. Esses podem ser chamados por injeção de dependência, por rota de API ou por outro produto, e a lista teria muito falso positivo.
+
+No `arquitetura.json`: `metodosSemChamada` (tipo, método, assembly, arquivo, linha e linhas lógicas) e `resumo.metodosSemChamada`. Não entra na dívida nem em gate.
 
 ## Linha de base
 

@@ -509,10 +509,14 @@ def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15, limiares: 
         return ("<div class='cartao largo'><h3>Métodos que merecem olhar</h3>"
                 "<p class='vazio'>Nenhum método passa dos limiares de complexidade, tamanho ou número de parâmetros.</p></div>")
     colunas = [("complexidade de fonte", "complexidadeDeFonte"), ("complexidade no binário", "complexidadeIl"),
-               ("linhas lógicas", "linhasLogicas"), ("parâmetros", "parametros")]
+               ("linhas lógicas", "linhasLogicas"), ("parâmetros", "parametros"), ("aninhamento", "aninhamentoDeFonte"),
+               ("variáveis", "variaveis"), ("comentário", "linhasDeComentario")]
 
     def celula(m: dict, campo: str) -> str:
-        valor = "—" if m[campo] is None else _n(m[campo])
+        if campo == "linhasDeComentario":           # em percentual das linhas logicas, como o NDepend mostra
+            c, l = m.get(campo), m.get("linhasLogicas") or 0
+            return f"<td class='num'>{'—' if c is None or not (c + l) else _n(100 * c / (c + l), 0) + '%'}</td>"
+        valor = "—" if m.get(campo) is None else _n(m[campo])
         return f"<td class='num'><b class='arq-acima'>{valor}</b></td>" if campo in m["acima"] else f"<td class='num'>{valor}</td>"
 
     linhas = "".join(
@@ -529,6 +533,26 @@ def metodos_que_merecem_olhar(metodos: list[dict], quantos: int = 15, limiares: 
             f"mais de {_lim(lim['parametros'])} parâmetros. O número que passou está em destaque. {origem}{resto}"
             f"{_frase_da_branch(escritos, 'método(s)')}</p>"
             f"<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>método</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div></div>")
+
+
+def metodos_sem_chamada_html(doc: dict, quantos: int = 20) -> str:
+    """Os metodos privados que ninguem chama (ADR-0061). Informacao: nao entram na divida nem em gate."""
+    itens = doc.get("metodosSemChamada") or []
+    if not itens:
+        return ""
+    linhas = "".join(
+        f"<tr><td class='arq-nome' title='{_e(i['tipo'])}'>{_e(_curto(i['tipo'], 60)).replace('.', '.<wbr>')}"
+        f"<div><b>{_e(_curto(i['metodo'], 70))}</b></div>"
+        + (f"<div class='det'>{_e(i['arquivo'])}:{i['linha']}</div>" if i.get("arquivo") else "") + "</td>"
+        f"<td class='num'>{_n(i['linhasLogicas'])}</td></tr>" for i in itens[:quantos])
+    resto = (f" Aparecem os {quantos} maiores; a lista inteira está em <code>arquitetura.json</code>, campo <code>metodosSemChamada</code>."
+             if len(itens) > quantos else "")
+    return (f"<div class='cartao largo'><h3>Métodos privados que ninguém chama</h3>"
+            f"<p class='cartao-sub'><b>{_n(len(itens))} método(s)</b> privados sem nenhuma chamada no próprio tipo: código que pode sair. "
+            "Privado só é chamado de dentro do tipo, então a lista é confiável; o que escapa é método chamado por reflexão, "
+            f"pelo nome num texto. Não entra na dívida nem em gate.{resto}</p>"
+            "<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>método</th><th class='num'>linhas lógicas</th></tr></thead>"
+            f"<tbody>{linhas}</tbody></table></div></div>")
 
 
 def records_com_muitos_campos(doc: dict, quantos: int = 15) -> str:
@@ -1226,7 +1250,8 @@ def secao(doc: dict | None) -> str:
          + tipos_que_merecem_olhar(doc["tipos"], limiar_de_dependencias=limiares["dependenciasDoTipo"])
          + tipos_acima_do_limiar(doc["tipos"], limiares=limiares)
          + metodos_que_merecem_olhar(doc.get("metodos", []), limiares=limiares)
-         + records_com_muitos_campos(doc)),
+         + records_com_muitos_campos(doc)
+         + metodos_sem_chamada_html(doc)),
     ]
     presentes = [(sid, titulo, guia, corpo) for sid, titulo, guia, corpo in secoes if corpo.strip()]
     indice = "".join(f"<a href='#arq-{sid}' data-arq-ir='arq-{sid}'>{_e(titulo)}</a>" for sid, titulo, _, _ in presentes)

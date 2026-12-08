@@ -44,7 +44,7 @@ public sealed class Fonte
     /// <param name="linhas">Linhas (a partir de 1) dos pontos de sequencia do metodo, a primeira na frente.</param>
     /// <param name="especie">Do metodo no binario: decide que declaracao procurar no fonte.</param>
     /// <param name="contarFalha">Falso para membro que o compilador escreveu: nao ter declaracao no fonte e o esperado.</param>
-    public int? Complexidade(string caminho, IReadOnlyList<int> linhas, EspecieNoFonte especie, bool contarFalha = true)
+    public MedidaDeFonte? Medir(string caminho, IReadOnlyList<int> linhas, EspecieNoFonte especie, bool contarFalha = true)
     {
         if (linhas.Count == 0 || Abrir(caminho) is not { } arquivo)
             return null;
@@ -66,7 +66,51 @@ public sealed class Fonte
                 SemCasar++;
             return null;
         }
-        return 1 + Corpo(membro, especie).Count(Conta);
+        var corpo = Corpo(membro, especie).ToList();
+        return new MedidaDeFonte(1 + corpo.Count(Conta), corpo.Select(n => Profundidade(n, membro)).DefaultIfEmpty(0).Max(),
+                                 LinhasDeComentario(membro, especie, arquivo));
+    }
+
+    /// <summary>
+    /// Quantos comandos de controle (if, laco, switch, try, using, lock) envolvem este no, contando ele, ate o membro.
+    /// O "else if" nao aprofunda: e o mesmo nivel do if de cima, como quem le enxerga.
+    /// </summary>
+    private static int Profundidade(SyntaxNode no, SyntaxNode membro)
+    {
+        if (!Aninha(no))
+            return 0;
+        var n = 0;
+        for (var atual = no; atual is not null && atual != membro; atual = atual.Parent)
+            if (Aninha(atual) && !(atual.IsKind(SyntaxKind.IfStatement) && atual.Parent.IsKind(SyntaxKind.ElseClause)))
+                n++;
+        return n;
+    }
+
+    private static bool Aninha(SyntaxNode no) => no.Kind() switch
+    {
+        SyntaxKind.IfStatement or SyntaxKind.WhileStatement or SyntaxKind.DoStatement or SyntaxKind.ForStatement
+            or SyntaxKind.ForEachStatement or SyntaxKind.ForEachVariableStatement or SyntaxKind.SwitchStatement
+            or SyntaxKind.TryStatement or SyntaxKind.UsingStatement or SyntaxKind.LockStatement or SyntaxKind.FixedStatement => true,
+        _ => false,
+    };
+
+    /// <summary>Linhas distintas do membro com comentario (de linha, de bloco ou de documentacao, a que vem logo antes dele).</summary>
+    private static int LinhasDeComentario(SyntaxNode membro, EspecieNoFonte especie, Arquivo arquivo)
+    {
+        IEnumerable<SyntaxTrivia> trivia = especie == EspecieNoFonte.Principal
+            ? membro.ChildNodes().OfType<GlobalStatementSyntax>().SelectMany(g => g.DescendantTrivia(descendIntoTrivia: true))
+            : membro.DescendantTrivia(descendIntoTrivia: true);
+        var linhas = new HashSet<int>();
+        foreach (var t in trivia)
+        {
+            if (!t.IsKind(SyntaxKind.SingleLineCommentTrivia) && !t.IsKind(SyntaxKind.MultiLineCommentTrivia)
+                && !t.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia) && !t.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia))
+                continue;
+            var trecho = t.GetLocation().GetLineSpan();
+            for (var l = trecho.StartLinePosition.Line; l <= trecho.EndLinePosition.Line; l++)
+                linhas.Add(l);
+        }
+        return linhas.Count;
     }
 
     /// <summary>O caractere do arquivo nessa posicao (linha e coluna a partir de 1), ou null se nao da para ler.</summary>
@@ -165,6 +209,11 @@ public sealed class Fonte
 }
 
 /// <summary>Que declaracao do fonte corresponde a um metodo do binario.</summary>
+/// <param name="Complexidade">Ciclomatica, pela lista do NDepend.</param>
+/// <param name="Aninhamento">Maior numero de comandos de controle um dentro do outro (0: nenhum).</param>
+/// <param name="LinhasDeComentario">Linhas do membro que tem comentario, inclusive o de documentacao logo antes dele.</param>
+public sealed record MedidaDeFonte(int Complexidade, int Aninhamento, int LinhasDeComentario);
+
 public enum EspecieNoFonte
 {
     Comum,

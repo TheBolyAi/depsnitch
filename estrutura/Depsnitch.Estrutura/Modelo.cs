@@ -64,6 +64,9 @@ public sealed record Campo(string Nome, string Tipo, bool Estatico, bool AutoPro
 /// <param name="MetodosChamados">Metodos do proprio tipo que o metodo chama.</param>
 /// <param name="Corpo">Impressao digital do IL do metodo (e do codigo gerado para ele): muda quando o corpo muda, nao quando
 /// o metodo so muda de linha. Null: metodo sem corpo (abstrato, extern).</param>
+/// <param name="Variaveis">Variaveis locais no IL, do corpo proprio (o compilador acrescenta as temporarias dele).</param>
+/// <param name="AninhamentoDeFonte">Maior numero de comandos de controle um dentro do outro, no fonte. Null como a complexidade de fonte.</param>
+/// <param name="LinhasDeComentario">Linhas com comentario no fonte do metodo. Null como a complexidade de fonte.</param>
 public sealed record Metodo(
     string Nome,
     string Especie,
@@ -80,7 +83,10 @@ public sealed record Metodo(
     int? Linha,
     IReadOnlyList<string> CamposAcessados,
     IReadOnlyList<string> MetodosChamados,
-    string? Corpo);
+    string? Corpo,
+    int Variaveis,
+    int? AninhamentoDeFonte,
+    int? LinhasDeComentario);
 
 /// <param name="Tipo">Nome completo do tipo usado.</param>
 /// <param name="Assembly">Assembly onde o tipo usado mora.</param>

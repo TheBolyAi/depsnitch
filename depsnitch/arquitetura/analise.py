@@ -134,6 +134,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
     ciclos_ns = grafo.ciclos(grafo_escrito)
     ciclos_tipo = grafo.ciclos(usa_dentro)
     metodos, records = _metodos_acima_do_limiar(tipo_info, limiares)
+    sem_chamada = metodos_sem_chamada(tipo_info)
 
     return divida.calcular({
         "esquema": ESQUEMA,
@@ -156,6 +157,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
             "metodos": sum(t["metodos"] for t in tipos),
             "metodosAcimaDoLimiar": sum(1 for m in metodos if not m["gerado"]),
             "recordsComMuitosCampos": sum(1 for r in records if not r["gerado"]),
+            "metodosSemChamada": len(sem_chamada),
             "pontosDeSequencia": sum(t["pontosDeSequencia"] for t in tipos),
             "ciclosDeNamespace": len(ciclos_ns),
             "namespacesEmCiclo": sum(len(c) for c in ciclos_ns),
@@ -173,6 +175,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
         "dependencias": {"assemblies": dep_assemblies, "namespaces": dep_namespaces, "camadas": dep_camadas},
         "ciclos": {"namespaces": ciclos_ns, "tipos": ciclos_tipo},
         "recordsComMuitosCampos": records,
+        "metodosSemChamada": sem_chamada,
         "naoCobre": list(estrutura.get("naoCobre", [])),
         "avisos": list(estrutura.get("avisos", [])),
     }, dict(constantes_da_divida or {}))
@@ -306,6 +309,29 @@ def _camadas(declaradas: Mapping[str, Mapping], camada_de: Mapping[str, str | No
     return linhas, dependencias
 
 
+def metodos_sem_chamada(tipo_info: dict[str, dict]) -> list[dict]:
+    """Os metodos privados que nenhum metodo do proprio tipo chama (ADR-0061): codigo morto, com certeza quase total.
+
+    Privado so e chamado de dentro do tipo, e o extrator ja junta ao metodo o que o compilador gerou para ele (lambda,
+    async), inclusive quem o passa como delegate (`+=`, `Select(Metodo)`). Fica de fora o que o compilador escreveu, o
+    construtor, o finalizador e a implementacao explicita de interface (nome com ponto), que e chamada pela interface.
+    O que escapa: metodo chamado por reflexao (pelo nome, num texto). Tipo gerado por ferramenta tambem fica de fora.
+    """
+    saida = []
+    for nome_do_tipo, t in tipo_info.items():
+        if t.get("gerado"):
+            continue
+        chamados = {c for m in t["metodos"] for c in m.get("metodosChamados") or []}
+        for m in t["metodos"]:
+            simples = m["nome"].split("(")[0]
+            if (m.get("visibilidade") != "private" or m.get("sintetizado") or simples in (".ctor", ".cctor", "Finalize")
+                    or "." in simples or simples.startswith("<") or m["nome"] in chamados):
+                continue
+            saida.append({"tipo": nome_do_tipo, "metodo": m["nome"], "assembly": t["assembly"], "arquivo": m.get("arquivo"),
+                          "linha": m.get("linha"), "linhasLogicas": m.get("pontosDeSequencia", 0)})
+    return sorted(saida, key=lambda x: (-x["linhasLogicas"], x["tipo"], x["metodo"]))
+
+
 def campos_do_record_posicional(tipo: dict) -> int | None:
     """Quantos campos tem a lista de um record posicional (`record Pedido(Guid Id, string Nome)`), ou None se o tipo nao e um.
 
@@ -356,6 +382,10 @@ def _metodos_acima_do_limiar(tipo_info: dict[str, dict], limiares: Mapping[str, 
                     "complexidadeIl": il,
                     "linhasLogicas": m["pontosDeSequencia"],
                     "parametros": m["parametros"],
+                    # ADR-0061: so informam, nao tem limiar (ainda): aninhamento e comentario do fonte, variaveis do IL
+                    "aninhamentoDeFonte": m.get("aninhamentoDeFonte"),
+                    "variaveis": m.get("variaveis"),
+                    "linhasDeComentario": m.get("linhasDeComentario"),
                     "acima": acima,
                 })
     linhas.sort(key=lambda l: (-len(l["acima"]), -(l["complexidadeDeFonte"] or 0), -l["linhasLogicas"], l["tipo"], l["nome"]))

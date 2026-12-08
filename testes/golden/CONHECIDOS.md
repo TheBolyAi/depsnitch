@@ -1253,3 +1253,14 @@ A fixture de arquitetura (`testes/fixtures/arq/estrutura.json`) foi regravada: o
 arquivo sai igual byte a byte, inclusive a impressão. O cache do commit base se renova sozinho: a versão do leitor muda com o fonte do extrator.
 Os golden não mudam.
 
+### Aninhamento, variáveis, comentário e privado sem chamada (2026-12-08, AB#11065, ADR-0061)
+
+| o quê | antes | depois |
+|---|---|---|
+| `estrutura.json`, cada método | sem as três medidas | `variaveis` (IL), `aninhamentoDeFonte` e `linhasDeComentario` (fonte; `null` como a complexidade de fonte) |
+| `arquitetura.json`, `metodos` | quatro medidas | mais as três, sem limiar |
+| `arquitetura.json` | sem o campo | `metodosSemChamada` e `resumo.metodosSemChamada` |
+| relatório | sem as colunas e sem o cartão | três colunas em "Métodos que merecem olhar" e o cartão "Métodos privados que ninguém chama" |
+
+A fixture de arquitetura foi regravada. Os golden não mudam.
+

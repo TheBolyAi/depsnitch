@@ -919,3 +919,38 @@ def test_deconstruct_escrito_a_mao_nao_faz_de_uma_classe_um_record():
 
 def test_a_regua_diz_que_o_construtor_de_record_nao_conta():
     assert _doc_de(_record("Loja.Pedido", 9))["divida"]["constantes"]["construtorDeRecordPosicionalConta"] is False
+
+
+# ------------------------------------------------------------------ ADR-0061: aninhamento, comentario, variaveis e privado sem chamada
+def _metodo_da_fixture(tipo: str, comeco: str) -> dict:
+    t = next(t for a in ESTRUTURA["assemblies"] for t in a["tipos"] if t["nome"] == tipo)
+    return next(m for m in t["metodos"] if m["nome"].startswith(comeco))
+
+
+def test_aninhamento_conta_comando_dentro_de_comando_e_else_if_nao_aprofunda():
+    medido = {n: _metodo_da_fixture("Fx.Exe.Complexidade", n)["aninhamentoDeFonte"]
+              for n in ("Reto1", "If2", "IfElseIf3", "Continue4", "Catch3", "Switch4")}
+    assert medido == {"Reto1": 0, "If2": 1, "IfElseIf3": 1, "Continue4": 2, "Catch3": 1, "Switch4": 1}
+
+
+def test_comentario_e_variaveis_saem_do_fonte_e_do_il():
+    ctor = _metodo_da_fixture("Fx.Exe.Complexidade", ".ctor")
+    assert ctor["linhasDeComentario"] == 1 and _metodo_da_fixture("Fx.Exe.Complexidade", "Reto1")["linhasDeComentario"] == 0
+    assert _metodo_da_fixture("Fx.Exe.Complexidade", "Continue4")["variaveis"] >= 2   # s e i, mais as temporarias do compilador
+
+
+def test_privado_que_ninguem_chama_e_listado_e_o_resto_nao():
+    def m(nome, vis="private", chama=(), sint=False):
+        return {"nome": nome, "visibilidade": vis, "sintetizado": sint, "metodosChamados": list(chama), "pontosDeSequencia": 3,
+                "arquivo": "src/Loja/Pedido.cs", "linha": 9}
+    tipos = {
+        "Loja.Pedido": {"assembly": "Loja", "gerado": False, "metodos": [
+            m("Fechar()", vis="public", chama=["Validar()", "OnMudou(System.Object)"]),
+            m("Validar()"), m("Esquecido()"), m("OnMudou(System.Object)"),
+            m(".ctor()"), m("System.IDisposable.Dispose()"), m("get_Id()", sint=True), m("Interno()", vis="internal")]},
+        "Loja.Gerado": {"assembly": "Loja", "gerado": True, "metodos": [m("Esquecido()")]}}
+    assert [(x["tipo"], x["metodo"]) for x in analise.metodos_sem_chamada(tipos)] == [("Loja.Pedido", "Esquecido()")]
+
+
+def test_o_resumo_e_o_documento_trazem_os_privados_sem_chamada():
+    assert DOC["resumo"]["metodosSemChamada"] == len(DOC["metodosSemChamada"])
