@@ -72,7 +72,7 @@ views {
   // =====================================================================================  C2
   view conteineres of depsnitch {
     title 'C2 · Contêineres: as estações do depsnitch'
-    description 'As oito partes do depsnitch e as linhas entre elas. A linha de comando comanda (verde); o envelope grava (laranja); o relatório só lê (azul). O núcleo não aparece ligado: todas as partes o usam, e desenhar isso só encheria a página.'
+    description 'As nove partes do depsnitch e as linhas entre elas. O dev chega pela linha de comando ou pelo app de desktop, que chama a mesma linha de comando. A linha de comando comanda (verde); o envelope grava (laranja); o relatório só lê (azul). O núcleo não aparece ligado: todas as partes o usam, e desenhar isso só encheria a página.'
 
     include depsnitch.*
     include dev, pastaDaCorrida
@@ -84,6 +84,9 @@ views {
 
     // onde ha varias ligacoes por baixo, a linha ganha o resumo dela
     include dev -> depsnitch.cli with { title 'roda o depsnitch' }
+    include dev -> depsnitch.app with { title 'ou usa a janela' }
+    include depsnitch.app -> depsnitch.cli with { title 'roda a linha de comando' }
+    exclude depsnitch.app -> pastaDaCorrida
     include depsnitch.cli -> depsnitch.etapas with { title 'roda as etapas' }
     include depsnitch.cli -> depsnitch.arquitetura with { title 'roda a etapa estrutura' }
     include depsnitch.cli -> depsnitch.envelope with { title 'entrega os resultados' }

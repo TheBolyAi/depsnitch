@@ -164,6 +164,11 @@ def ambiente_dos_filhos(base: dict | None = None) -> dict[str, str]:
     }
 
 
+# No Windows, programa de console chamado por um processo sem console (o app de desktop, AB#11071) abre uma janela
+# preta por chamada. Sem janela, a saida continua vindo pelo pipe. Fora do Windows a constante nao existe e vale 0.
+SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
 def rodar(cmd: list[str], cwd: Path | None = None, timeout: int = TIMEOUT_PADRAO,
           ambiente: dict[str, str] | None = None) -> Saida:
     """Roda um comando capturando bytes. NUNCA levanta por codigo de saida.
@@ -181,6 +186,7 @@ def rodar(cmd: list[str], cwd: Path | None = None, timeout: int = TIMEOUT_PADRAO
             capture_output=True,
             timeout=timeout,
             env={**ambiente_dos_filhos(), **(ambiente or {})},
+            creationflags=SEM_JANELA,
         )
         return Saida(p.returncode, decodificar(p.stdout), decodificar(p.stderr), time.monotonic() - inicio)
     except subprocess.TimeoutExpired:
@@ -344,7 +350,7 @@ def clonar_limpo(url: str, ref: str, destino_pai: Path | None = None) -> tuple[P
     try:
         p = subprocess.run(
             ["git", "clone", "--no-hardlinks", "--branch", ref, url, str(alvo)],
-            capture_output=True, timeout=1800, env=_ambiente_do_clone(url),
+            capture_output=True, timeout=1800, env=_ambiente_do_clone(url), creationflags=SEM_JANELA,
         )
         s = Saida(p.returncode, decodificar(p.stdout), decodificar(p.stderr), time.monotonic() - inicio)
     except subprocess.TimeoutExpired:

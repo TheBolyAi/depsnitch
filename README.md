@@ -54,6 +54,8 @@ python -m depsnitch doutor      # confere se a máquina está pronta e diz o que
 python -m depsnitch executar    # de dentro do repositório do produto
 ```
 
+**Pela janela** (em construção; por enquanto com o mesmo que o jeito direto pede): o app de desktop escolhe a pasta, roda a análise e mostra o relatório. Ver [`docs/app.md`](docs/app.md).
+
 O depsnitch analisa **o que está commitado**. Ele copia o commit para uma pasta limpa e trabalha na cópia: alteração não commitada fica de fora, e nada é alterado no seu repositório.
 
 ### 3. Abra o relatório
@@ -118,6 +120,8 @@ O porquê de cada escolha, com as medições, está em [`docs/por-que.md`](docs/
 
 - [`docs/guia-rapido.md`](docs/guia-rapido.md): instalar, rodar e ler o relatório.
 - [`docs/imagem.md`](docs/imagem.md): rodar pela imagem de contêiner.
+- [`docs/app.md`](docs/app.md): o app de desktop, para Windows e Linux.
+- [`docs/sast.md`](docs/sast.md): a análise do front e as regras do depsnitch.
 - [`docs/doutor.md`](docs/doutor.md): conferir se a máquina está pronta.
 - [`docs/atualizar.md`](docs/atualizar.md): guardar a base de avisos na máquina, para conferir pacotes sem rede.
 - [`docs/monorepo.md`](docs/monorepo.md): repositório com vários produtos.

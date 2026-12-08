@@ -1,0 +1,4 @@
+# o que a compilacao do app gera (AB#11071)
+node_modules/
+src-tauri/target/
+src-tauri/gen/

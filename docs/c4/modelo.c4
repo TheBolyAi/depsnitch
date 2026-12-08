@@ -111,6 +111,13 @@ model {
   depsnitch = sistema 'Depsnitch' {
     description 'CI local para .NET: roda as verificações na máquina do dev, decide pelos gates e grava um relatório e um JSON da corrida.'
 
+    // ---------------------------------------------------------------------------------  C2: app de desktop
+    app = conteiner 'App de desktop' {
+      description 'A janela do depsnitch, para Windows e Linux: escolhe a pasta, confere a máquina, roda a análise e mostra o relatório. Não analisa nada: chama a linha de comando e mostra o que ela diz.'
+      technology 'Tauri 2 (Rust e a WebView do sistema)'
+      link ../../app/src-tauri/src/main.rs 'app/src-tauri/src/main.rs'
+    }
+
     // ---------------------------------------------------------------------------------  C2: linha de comando
     cli = conteiner 'Linha de comando' {
       #python
@@ -505,6 +512,10 @@ model {
 
   // =====================================================================================  ligacoes: gente
   dev -[gente]-> depsnitch.cli.executar 'roda antes do merge'
+  dev -[gente]-> depsnitch.app 'escolhe a pasta e clica em Analisar'
+  depsnitch.app -[comanda]-> depsnitch.cli.executar 'python -m depsnitch executar'
+  depsnitch.app -[comanda]-> depsnitch.cli.doutor 'python -m depsnitch doutor'
+  depsnitch.app -[le]-> pastaDaCorrida.relatorioHtml 'mostra o relatório'
   dev -[gente]-> depsnitch.cli.doutor 'confere a máquina'
   dev -[gente]-> depsnitch.cli.atualizar 'baixa a base de avisos'
   dev -[gente]-> navegador 'abre o relatório'

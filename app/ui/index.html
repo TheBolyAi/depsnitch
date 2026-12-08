@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>depsnitch</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="marca" aria-label="depsnitch">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+      <span>depsnitch</span>
+    </div>
+    <button id="escolher" type="button">Escolher pasta…</button>
+    <div id="pasta" class="pasta" title="">nenhuma pasta escolhida</div>
+    <div class="acoes">
+      <button id="doutor" type="button">Conferir a máquina</button>
+      <button id="analisar" type="button" class="primario" disabled>Analisar</button>
+      <button id="cancelar" type="button" class="perigo" hidden>Cancelar</button>
+    </div>
+  </header>
+
+  <main class="corpo">
+    <aside class="lateral">
+      <section>
+        <h2>Etapas</h2>
+        <ol id="etapas" class="etapas"><li class="nada">A lista aparece quando a análise começar.</li></ol>
+      </section>
+      <section class="saida">
+        <h2>Saída do depsnitch</h2>
+        <pre id="log" class="log" aria-live="polite"></pre>
+      </section>
+    </aside>
+
+    <section class="conteudo">
+      <div id="aviso" class="aviso" hidden></div>
+      <div id="vazio" class="vazio">
+        <h1>Analise um repositório .NET</h1>
+        <ol>
+          <li>Escolha a pasta do repositório. Ela precisa ser um repositório git e ter o arquivo <code>.depsnitch.yml</code>.</li>
+          <li>Se for a primeira vez nesta máquina, clique em <b>Conferir a máquina</b>: ela diz o que falta instalar.</li>
+          <li>Clique em <b>Analisar</b>. O depsnitch copia o último commit, roda cada etapa e mostra o relatório aqui.</li>
+        </ol>
+        <p class="nota">Nada é enviado para fora da máquina, a não ser as consultas de vulnerabilidade de pacote (OSV) e o download das ferramentas na primeira vez.</p>
+      </div>
+      <div id="resultado" class="resultado" hidden>
+        <div class="faixa">
+          <span id="veredito" class="veredito"></span>
+          <span class="espaco"></span>
+          <button id="navegador" type="button">Abrir no navegador</button>
+          <button id="pastaCorrida" type="button">Mostrar a pasta da corrida</button>
+        </div>
+        <iframe id="relatorio" title="Relatório da corrida"
+                sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"></iframe>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

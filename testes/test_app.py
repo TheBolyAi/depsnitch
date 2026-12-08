@@ -1,0 +1,70 @@
+"""O contrato entre o app de desktop e o depsnitch (AB#11071, ADR-0064).
+
+O app (`app/`) chama `python -m depsnitch` e le as linhas que ele imprime. Os testes em Rust conferem o lado do app;
+estes conferem que o depsnitch continua imprimindo o que o app procura, e que ele aceita os argumentos que o app passa.
+"""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from depsnitch import nucleo
+
+RAIZ = Path(__file__).resolve().parents[1]
+SAIDA_RS = (RAIZ / "app" / "src-tauri" / "src" / "saida.rs").read_text(encoding="utf-8")
+MAIN_RS = (RAIZ / "app" / "src-tauri" / "src" / "main.rs").read_text(encoding="utf-8")
+MAIN_PY = (RAIZ / "depsnitch" / "__main__.py").read_text(encoding="utf-8")
+PREFIXOS = dict(re.findall(r'pub const (PREFIXO_\w+): &str = "(.*?)";', SAIDA_RS))
+
+
+def test_o_app_le_quatro_linhas_da_saida():
+    assert set(PREFIXOS) == {"PREFIXO_RELATORIO", "PREFIXO_JSON", "PREFIXO_CLONE", "PREFIXO_VEREDITO"}
+
+
+@pytest.mark.parametrize("nome", ["PREFIXO_RELATORIO", "PREFIXO_JSON", "PREFIXO_CLONE", "PREFIXO_VEREDITO"])
+def test_o_depsnitch_imprime_cada_linha_que_o_app_procura(nome):
+    prefixo = PREFIXOS[nome].replace("\\\\", "\\")
+    assert f'print(f"{prefixo}' in MAIN_PY, f"o __main__.py nao imprime mais {prefixo!r}: o app deixaria de achar"
+
+
+def test_a_linha_do_clone_separa_o_commit_como_o_app_espera():
+    assert 'print(f"[depsnitch] clone em {alvo} · commit {commit}")' in MAIN_PY and '" · commit "' in SAIDA_RS
+
+
+def test_os_argumentos_que_o_app_passa_existem_na_linha_de_comando():
+    for sub, opcao in (("executar", "--repo"), ("doutor", "--repo")):
+        assert f'"{sub}".into()' in MAIN_RS or f'"{sub}".to_string()' in MAIN_RS
+        s = subprocess.run([str(RAIZ / ".venv" / "Scripts" / "python.exe") if (RAIZ / ".venv" / "Scripts").exists()
+                            else "python3", "-m", "depsnitch", sub, "--help"], cwd=RAIZ, capture_output=True, text=True)
+        assert s.returncode == 0 and opcao in s.stdout
+
+
+def test_o_app_nao_pede_permissao_de_abrir_qualquer_arquivo():
+    """Abrir o relatorio e a pasta e feito no Rust, so para a corrida que o app rodou; a tela nao abre caminho nenhum."""
+    capacidade = json.loads((RAIZ / "app" / "src-tauri" / "capabilities" / "principal.json").read_text(encoding="utf-8"))
+    assert capacidade["permissions"] == ["core:default", "dialog:allow-open"]
+
+
+def test_as_versoes_do_tauri_sao_fixas():
+    cargo = (RAIZ / "app" / "src-tauri" / "Cargo.toml").read_text(encoding="utf-8")
+    for peca in ("tauri", "tauri-build", "tauri-plugin-dialog", "tauri-plugin-opener"):
+        assert re.search(rf'^{peca} = (\{{ version = )?"=\d+\.\d+\.\d+"', cargo, re.M), peca
+    pacote = json.loads((RAIZ / "app" / "package.json").read_text(encoding="utf-8"))
+    assert re.fullmatch(r"\d+\.\d+\.\d+", pacote["devDependencies"]["@tauri-apps/cli"])
+
+
+def test_o_que_o_depsnitch_chama_nao_abre_janela_de_console(monkeypatch):
+    """Chamado pelo app (sem console), cada `dotnet`, `git` ou `docker` abriria uma janela preta no Windows."""
+    vistos = {}
+
+    def falso(cmd, **k):
+        vistos.update(k)
+        return subprocess.CompletedProcess(cmd, 0, b"", b"")
+    monkeypatch.setattr(nucleo.subprocess, "run", falso)
+    nucleo.rodar(["git", "--version"])
+    assert vistos["creationflags"] == nucleo.SEM_JANELA
+    assert nucleo.SEM_JANELA == getattr(subprocess, "CREATE_NO_WINDOW", 0)

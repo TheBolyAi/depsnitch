@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "principal",
+  "description": "O que a janela principal pode pedir: os comandos do app e a caixa de escolher pasta. Abrir o relatorio e a pasta da corrida e feito pelo lado em Rust, so para a corrida que o proprio app rodou.",
+  "windows": ["principal"],
+  "permissions": [
+    "core:default",
+    "dialog:allow-open"
+  ]
+}
