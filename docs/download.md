@@ -4,7 +4,7 @@ Há três jeitos de ter o depsnitch na máquina. Todos analisam do mesmo jeito; 
 
 | jeito | para quem | o que baixa |
 |---|---|---|
-| **App de desktop** (Windows) | quem prefere janela a terminal | o instalador, nas [versões publicadas](https://github.com/TheBolyAi/depsnitch/releases) |
+| **App de desktop** (Windows) | quem prefere janela a terminal: traz o depsnitch, o Python e as ferramentas dentro | o instalador, nas [versões publicadas](https://github.com/TheBolyAi/depsnitch/releases) |
 | **Linha de comando** | quem roda no terminal ou numa esteira | o repositório, com `git clone` |
 | **Imagem de contêiner** | quem não quer instalar Python nem SDK, só o Docker | `ghcr.io/thebolyai/depsnitch` |
 
@@ -14,13 +14,15 @@ O repositório é público: o app e a linha de comando se baixam sem conta. A im
 
 ## App de desktop para Windows
 
-**Versão atual:** 0.1.0, prévia. [Página da versão](https://github.com/TheBolyAi/depsnitch/releases/tag/app-v0.1.0).
+**Versão atual:** 0.2.0, prévia. [Página da versão](https://github.com/TheBolyAi/depsnitch/releases/tag/app-v0.2.0).
 
 | arquivo | tamanho | SHA-256 |
 |---|---|---|
-| `depsnitch-app_0.1.0_x64-setup.exe` | 2 MB | `a79388290c0a84995f289dab4fbd0ad1c320dfa45588f5279c8540b94df0f0e3` |
+| `depsnitch-app_0.2.0_x64-setup.exe` | 64 MB | `2b6e437aa07f62e2bf5f375e5981def06c19635b7f53ac53569832406ca15723` |
 
-**O que a prévia ainda pede.** O app é a janela; quem analisa é o depsnitch da linha de comando. Nesta versão, ele precisa estar instalado na máquina, com o que ele pede (Python, SDK do .NET e Docker). Instale primeiro pela [linha de comando](#linha-de-comando), abaixo. A próxima versão do app leva tudo junto.
+**O que vem dentro.** O depsnitch, um Python portátil e as ferramentas (gitleaks, osv-scanner e Opengrep), nas mesmas versões da linha de comando e conferidos pelo SHA-256. Não precisa de Python, de Docker nem de clonar nada.
+
+**O que a máquina precisa ter:** o SDK do .NET do produto que você vai analisar (o depsnitch compila e testa o produto com ele) e o runtime do framework dos projetos de teste. O botão **Conferir a máquina** diz o que falta.
 
 ### Instalar
 
@@ -28,7 +30,7 @@ O repositório é público: o app e a linha de comando se baixam sem conta. A im
 2. Confira que o arquivo é o publicado. No PowerShell, na pasta do download:
 
    ```powershell
-   (Get-FileHash .\depsnitch-app_0.1.0_x64-setup.exe -Algorithm SHA256).Hash
+   (Get-FileHash .\depsnitch-app_0.2.0_x64-setup.exe -Algorithm SHA256).Hash
    ```
 
    Tem de dar o SHA-256 da tabela acima (o PowerShell mostra em maiúsculas; é o mesmo número). Se não der, não instale: avise a Arquitetura.
@@ -39,9 +41,10 @@ O repositório é público: o app e a linha de comando se baixam sem conta. A im
 ### Primeiro uso
 
 1. Abra o **depsnitch app** pelo menu Iniciar.
-2. Na primeira vez, ele não sabe onde está o depsnitch. Clique em **Indicar a pasta do depsnitch…** e escolha a pasta em que você clonou o repositório dele (a que tem a pasta `depsnitch` dentro). O app guarda a escolha.
-3. Clique em **Conferir a máquina**. Resolva o que aparecer como `falta`.
-4. Clique em **Escolher pasta…**, escolha o repositório do produto (com o `.depsnitch.yml` commitado) e clique em **Analisar**.
+2. Clique em **Conferir a máquina**. Resolva o que aparecer como `falta`.
+3. Clique em **Escolher pasta…**, escolha o repositório do produto (com o `.depsnitch.yml` commitado) e clique em **Analisar**.
+
+Quem já usa o depsnitch pela linha de comando e quer que o app use esse, em vez do que vem dentro dele: defina a variável `DEPSNITCH_RAIZ` com a pasta do clone ([`app.md`](app.md), "Onde o app acha o depsnitch").
 
 Como usar a janela: [`app.md`](app.md).
 
@@ -93,4 +96,5 @@ Depois de instalado, o repositório do produto precisa de um `.depsnitch.yml`. D
 
 | versão | data | o que mudou |
 |---|---|---|
+| app 0.2.0 | 08/12/2026 | o app traz o depsnitch, um Python portátil e as ferramentas dentro: não precisa de Python, de Docker nem do repositório clonado |
 | app 0.1.0 | 08/12/2026 | primeira prévia do app de desktop: escolher a pasta, conferir a máquina, analisar, cancelar e ver o relatório. Usa o depsnitch da máquina |
