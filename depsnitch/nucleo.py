@@ -218,6 +218,15 @@ def distribuicao_pronta() -> bool:
     return MARCA_DA_DISTRIBUICAO.is_file()
 
 
+DENTRO_DO_APP = "ferramentas que vieram no app de desktop"
+
+
+def ferramentas_como_programa() -> bool:
+    """O gitleaks, o osv-scanner e o Opengrep rodam como programa, sem conteiner: dentro da imagem, ou na distribuicao do
+    app, que os leva na pasta `programas/` e a poe no PATH (AB#65, ADR-0067). Na linha de comando, continua o Docker."""
+    return na_imagem() or distribuicao_pronta()
+
+
 def programa_da_imagem(imagem: str) -> str:
     """O programa que uma imagem de ferramenta roda: `ghcr.io/google/osv-scanner:v1.9.1` -> `osv-scanner`."""
     return imagem.rsplit("/", 1)[-1].split("@")[0].split(":")[0]
@@ -245,6 +254,8 @@ def docker_disponivel() -> tuple[bool, str]:
     """
     if na_imagem():
         return True, DENTRO_DA_IMAGEM
+    if distribuicao_pronta():
+        return True, DENTRO_DO_APP
     if not tem_executavel("docker"):
         return False, "docker nao esta no PATH"
     s = rodar(["docker", "info", "--format", "{{.ServerVersion}}"], timeout=30)
@@ -269,7 +280,7 @@ def rodar_container(
     Dentro da imagem do depsnitch nao ha conteiner dentro de conteiner: roda o programa, na pasta do clone. O clone
     ali e uma copia descartavel, que morre com o conteiner.
     """
-    if na_imagem():
+    if ferramentas_como_programa():
         return rodar(comando_na_imagem(imagem, args, montagem, ponto_montagem, entrypoint), cwd=montagem, timeout=timeout)
     cmd = ["docker", "run", "--rm", "-v", f"{montagem.as_posix()}:{ponto_montagem}:ro", "-w", ponto_montagem]
     if entrypoint:

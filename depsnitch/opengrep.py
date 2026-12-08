@@ -72,9 +72,10 @@ def executavel(onde: Path) -> Path:
 
 def localizar() -> tuple[Path | None, str]:
     """O binario pronto para rodar, sem rede. (None, motivo) quando ainda nao esta na maquina."""
-    if nucleo.na_imagem():
+    if nucleo.ferramentas_como_programa():
         achado = shutil.which(NOME)
-        return (Path(achado), "") if achado else (None, "a imagem do depsnitch nao traz o opengrep (imagem antiga?)")
+        onde = "a imagem do depsnitch" if nucleo.na_imagem() else "o app de desktop"
+        return (Path(achado), "") if achado else (None, f"{onde} nao traz o opengrep (versao antiga?)")
     onde = pasta()
     chave = plataforma()
     if chave not in BINARIOS:
@@ -141,6 +142,6 @@ def baixar(timeout: int = 300) -> tuple[Path | None, str]:
 def obter() -> tuple[Path | None, str]:
     """O binario: o que ja esta na maquina, ou o baixado agora."""
     exe, motivo = localizar()
-    if exe is not None or nucleo.na_imagem():
+    if exe is not None or nucleo.ferramentas_como_programa():
         return exe, motivo
     return baixar()

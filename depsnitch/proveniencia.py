@@ -60,7 +60,7 @@ VARIAVEL_DA_VERSAO_DA_IMAGEM = "DEPSNITCH_IMAGEM"      # o Dockerfile grava aqui
 def versao_do_programa(nome: str) -> str:
     """A versao que o proprio programa diz ter, com o nome na frente: `gitleaks 8.30.1`."""
     if not nucleo.tem_executavel(nome):
-        return "nao instalado na imagem"
+        return "nao instalado na imagem" if nucleo.na_imagem() else "nao instalado"
     linha = primeira_linha(nucleo.rodar(_COMANDO_DE_VERSAO[nome], timeout=30))
     m = re.search(r"\d+\.\d+\.\d+", linha)
     return f"{nome} {m[0]}" if m else NAO_IDENTIFICADO
@@ -104,12 +104,12 @@ def coletar(raiz_do_depsnitch: Path, alvo: Path, etapas: list[str]) -> list[tupl
         # O Opengrep nao roda em conteiner (ADR-0063). Fora da imagem, a versao e a fixa: o binario so roda se o SHA-256
         # dela bateu. O formato e o de programa ("opengrep 2.1.0"), nao o de imagem: o envelope le "x · sha256:" como
         # imagem de conteiner, e o schema recusa (achado em 08/12/2026, AB#11071).
-        if nucleo.na_imagem():
+        if nucleo.ferramentas_como_programa():
             itens.append(("opengrep", versao_do_programa("opengrep")))
         else:
             itens.append(("opengrep", f"opengrep {opengrep.VERSAO}"))
     em_conteiner = [e for e in etapas if e in _IMAGENS]
-    if em_conteiner and nucleo.na_imagem():
+    if em_conteiner and nucleo.ferramentas_como_programa():
         for etapa in em_conteiner:
             rotulo, _ = _IMAGENS[etapa]
             itens.append((rotulo, versao_do_programa(rotulo)))

@@ -91,3 +91,15 @@ def test_o_python_embutido_tem_versao_e_sha256_fixos():
     shas = re.findall(r'"(cpython-[^"]+\.tar\.gz)",\s*"([0-9a-f]{64})"', texto)
     assert len(shas) == 2 and all("3.13.18+20261110" in nome for nome, _ in shas)
     assert '"-s", "-m", "pip"' in texto and "PYTHONNOUSERSITE" in texto      # nada do Python do usuario de quem gera
+
+
+def test_os_programas_do_app_sao_os_mesmos_da_imagem_e_da_linha_de_comando():
+    """AB#65: o gitleaks e o osv-scanner do app tem a versao das imagens da linha de comando e o SHA-256 do Dockerfile."""
+    from depsnitch import ferramentas as F
+    texto = (RAIZ / "app" / "preparar_recursos.py").read_text(encoding="utf-8")
+    dockerfile = (RAIZ / "imagem" / "Dockerfile").read_text(encoding="utf-8")
+    versao_gitleaks, versao_osv = F.IMG_GITLEAKS.split(":v")[1], F.IMG_OSV.split(":v")[1]
+    assert texto.count(f"/v{versao_gitleaks}/gitleaks_{versao_gitleaks}_") == 2 and texto.count(f"/v{versao_osv}/osv-scanner_") == 2
+    for nome in ("GITLEAKS", "OSV"):
+        sha_linux = re.search(rf"^ARG {nome}_SHA256=([0-9a-f]{{64}})$", dockerfile, re.M)[1]
+        assert sha_linux in texto, nome
