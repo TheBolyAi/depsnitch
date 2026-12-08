@@ -69,6 +69,9 @@ def versao_do_programa(nome: str) -> str:
 def _versao_do_depsnitch(raiz: Path) -> str:
     if nucleo.na_imagem():           # a imagem leva o codigo, nao o .git: o commit vem de quem a construiu
         return os.environ.get(VARIAVEL_DA_VERSAO_DA_IMAGEM, "").strip() or NAO_IDENTIFICADO
+    marca = raiz / nucleo.MARCA_DA_DISTRIBUICAO.name
+    if marca.is_file():              # a distribuicao do app tambem nao tem .git (AB#64)
+        return marca.read_text(encoding="utf-8").strip() or NAO_IDENTIFICADO
     commit = nucleo.rodar(["git", "rev-parse", "HEAD"], cwd=raiz, timeout=30)
     if commit.codigo != 0 or not commit.out.strip():
         return NAO_IDENTIFICADO

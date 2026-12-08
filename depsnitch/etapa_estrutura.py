@@ -390,8 +390,8 @@ def compilar_extrator() -> tuple[Path | None, str, float]:
     esta compilacao e precisa do NuGet para baixar o Mono.Cecil.
     """
     dll = PROJETO_DO_EXTRATOR / "bin" / "Release" / "net8.0" / "depsnitch-estrutura.dll"
-    if nucleo.na_imagem() and dll.exists():
-        return dll, "", 0.0          # a imagem ja traz o extrator compilado, do mesmo fonte que esta nela
+    if (nucleo.na_imagem() or nucleo.distribuicao_pronta()) and dll.exists():
+        return dll, "", 0.0          # a imagem e o app ja trazem o extrator compilado, do mesmo fonte que esta neles
     s = nucleo.rodar(["dotnet", "build", str(PROJETO_DO_EXTRATOR), "-c", "Release", "--nologo", "-v", "q"], timeout=900)
     if s.codigo != 0 or not dll.exists():
         erro = next((l.strip() for l in s.out.splitlines() if ": error " in l), (s.err or s.out).strip()[-200:])

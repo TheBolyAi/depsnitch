@@ -78,7 +78,7 @@ fn arquivo_da_raiz(app: &AppHandle) -> Option<PathBuf> {
 }
 
 fn localizar(app: &AppHandle) -> Result<onde::Depsnitch, String> {
-    onde::localizar(arquivo_da_raiz(app).as_deref())
+    onde::localizar(arquivo_da_raiz(app).as_deref(), app.path().resource_dir().ok().as_deref())
 }
 
 /// O dev indica na tela a pasta do depsnitch; o app guarda e usa nas proximas vezes (o app instalado nao fica dentro dela).
@@ -123,11 +123,13 @@ fn rodar(app: AppHandle, estado: &Estado, comando: &str, args: Vec<String>) -> R
     }
     let d = localizar(&app)?;
     let mut cmd = Command::new(&d.python);
-    cmd.args(["-X", "utf8", "-m", "depsnitch"])
+    // -E e -s: o Python embutido nao le PYTHON* nem os pacotes do usuario da maquina; -u: a saida chega sem esperar
+    cmd.args(["-E", "-s", "-u", "-X", "utf8", "-m", "depsnitch"])
         .args(&args)
         .current_dir(&d.raiz)
         .env("PYTHONUNBUFFERED", "1")
         .env("PYTHONUTF8", "1")
+        .env("PYTHONDONTWRITEBYTECODE", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());

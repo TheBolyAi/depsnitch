@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBuildCommand": "python3 preparar_recursos.py || python preparar_recursos.py"
+  },
+  "bundle": {
+    "resources": {
+      "../recursos/python/": "python/",
+      "../recursos/depsnitch/": "depsnitch/"
+    }
+  }
+}
