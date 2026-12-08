@@ -7,7 +7,7 @@
 | fatia | o quê | estado |
 |---|---|---|
 | 1 | janela: escolher a pasta, conferir a máquina, analisar, cancelar, ver o relatório | feita |
-| 2 | o app leva junto o Python, o depsnitch e as ferramentas: instala e roda sem nada na máquina e sem Docker | a fazer |
+| 2 | o app leva junto o Python, o depsnitch e as ferramentas: instala e roda sem nada na máquina e sem Docker | em andamento: o Python e o depsnitch já vão dentro (AB#64); as ferramentas sem Docker e o Linux vêm a seguir |
 | 3 | navegação como a do NDepend: grafo, matriz e métricas lado a lado | a fazer |
 | 4 | busca em código | a fazer |
 
@@ -33,15 +33,20 @@ depsnitch-app --analisar C:\repos\loja    abre e já começa a analisar
 
 ## Onde o app acha o depsnitch
 
-Nesta fatia, nesta ordem:
+Nesta ordem:
 
 1. a variável `DEPSNITCH_RAIZ`, com a pasta do depsnitch (a que tem `depsnitch/__main__.py`);
 2. a pasta indicada na tela: quando o app não acha o depsnitch, ele mostra o botão **Indicar a pasta do depsnitch…** e guarda a escolha em `%APPDATA%\dev.depsnitch.app\pasta-do-depsnitch.txt` (no Linux, `~/.config/dev.depsnitch.app/`). Enquanto o depsnitch não é achado, **Conferir a máquina** e **Analisar** ficam desligados;
-3. a primeira pasta acima do executável que tem o depsnitch. O app compilado dentro do repositório do depsnitch acha o próprio repositório.
+3. a primeira pasta acima do executável que tem o depsnitch. O app compilado dentro do repositório do depsnitch acha o próprio repositório;
+4. **o depsnitch que veio dentro do app** (AB#64): o instalador leva um Python portátil (CPython 3.13, do python-build-standalone) e o depsnitch, com o extrator em C# já compilado. É o caminho normal de quem instala: o app não pede pasta nenhuma.
+
+Quem já indicou uma pasta continua usando a dela. Para voltar ao depsnitch do app, apague `pasta-do-depsnitch.txt`.
 
 **Instalar:** [`download.md`](download.md). O instalador do Windows põe o app em `%LOCALAPPDATA%\depsnitch app`, fora da pasta do cache do depsnitch (`%LOCALAPPDATA%\depsnitch`), para desinstalar o app nunca mexer no cache.
 
-O Python é o do ambiente virtual dessa pasta (`.venv`); sem ele, o `python` da máquina (`python3` no Linux). Se não achar, o app avisa na tela.
+Nos casos 1 a 3, o Python é o do ambiente virtual da pasta (`.venv`); sem ele, o `python` da máquina (`python3` no Linux). No caso 4, é o Python que veio no app. O app chama o Python com `-E -s`: ele não lê as variáveis `PYTHON*` nem os pacotes do usuário da máquina.
+
+**O que o app ainda pede na máquina:** o SDK do .NET (o depsnitch compila e testa o produto com ele) e, até a próxima entrega, o Docker para o gitleaks e o osv-scanner.
 
 ## Compilar
 
@@ -50,9 +55,11 @@ Precisa do Rust (`rustup`, versão estável), do Node e, no Windows, das ferrame
 ```text
 cd app
 npm install
-npx tauri build --no-bundle      o executável: app/src-tauri/target/release/depsnitch-app(.exe)
-npx tauri build --bundles nsis   o instalador do Windows: app/src-tauri/target/release/bundle/nsis/
+npx tauri build --no-bundle                                                  o executável, para desenvolver
+npx tauri build --bundles nsis --config src-tauri/tauri.distribuicao.json   o instalador, com o Python e o depsnitch dentro
 ```
+
+O build de distribuição roda antes o `preparar_recursos.py`, que monta `app/recursos/`: baixa o Python portátil (versão e SHA-256 fixos no script), instala nele o `requirements.txt`, compila o extrator e copia o depsnitch com a marca `depsnitch-versao.txt` (o commit de onde saiu). Com a marca, o depsnitch não compila o extrator nem lê o `git` na máquina de quem usa. Precisa de rede e do SDK do .NET. Gere a partir de um commit limpo: a marca diz quando havia alteração local.
 
 Os testes do app ficam no lado em Rust (`cd app/src-tauri && cargo test`) e, para o contrato com o depsnitch, em `testes/test_app.py`, que roda com a suíte do Python.
 
