@@ -176,7 +176,7 @@ def test_depsnitch_yml_invalido_diz_o_mesmo_erro_que_o_executar_diria(tmp_path):
 
     yml = "dotnet:\n  solution: Loja.sln\netapas: [etapa-que-nao-existe]\n"
     with pytest.raises(configuracao.ErroDeConfiguracao) as erro:
-        configuracao.ler(yml, frozenset(F.CATALOGO) | {"sbom", "estrutura"})
+        configuracao.ler(yml, configuracao.ETAPAS_CONHECIDAS)      # as mesmas da corrida (AB#79)
     item, = D.repositorio(_repo(tmp_path, yml))
     assert item.estado == "falta" and item.detalhe == str(erro.value)
 
@@ -224,3 +224,9 @@ def test_o_comando_devolve_o_codigo_e_imprime_o_texto(monkeypatch, tmp_path, cap
     monkeypatch.setattr(M.doutor, "conferir", lambda pasta: [D.Item("Docker", D.FALTA, "daemon parado")])
     assert M.cmd_doutor(SimpleNamespace(repo=str(tmp_path))) == 1
     assert "falta   Docker: daemon parado" in capsys.readouterr().out
+
+
+def test_o_doutor_aceita_toda_etapa_que_a_corrida_aceita(tmp_path):
+    """Ate 08/12/2026 o doutor nao conhecia a cobertura e dizia invalido um .depsnitch.yml que a corrida aceitava (AB#79)."""
+    itens = por_nome(D.repositorio(_repo(tmp_path, "dotnet:\n  solution: Loja.sln\netapas: [testes, cobertura]\n")))
+    assert itens[".depsnitch.yml"].estado == D.PRONTO and "cobertura" in itens[".depsnitch.yml"].detalhe

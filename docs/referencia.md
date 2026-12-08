@@ -149,6 +149,8 @@ timeouts:                     # segundos; padrões abaixo
   dependencias: 1800
   sast: 5400                  # vale para "sast" e "sast-dotnet"
   testes: 3600                # cada projeto de teste; vale também para a etapa "cobertura"
+  estrutura: 2700             # o build da etapa "estrutura"
+  cobertura: 3600             # por projeto de teste medido; sem a chave, vale o de "testes"
 ```
 
 Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 900 s, build 2.700 s.
@@ -166,6 +168,7 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
   A etapa `estrutura` também lê só esse projeto: os projetos que ele referencia não entram nas métricas de arquitetura;
 - estranhar a primeira corrida de uma branch mais lenta: a etapa `estrutura` lê também o commit base, uma vez, e guarda em cache (`docs/arquitetura.md`, "Linha de base");
 - declarar em `arquitetura.camadas` uma camada que não pega tipo nenhum (nome digitado errado), ou duas camadas que pegam o mesmo tipo: a etapa `estrutura` sai **falhou** e diz qual. Correção de cada caso: `docs/camadas.md`, "Deu erro";
+- errar o nome de uma chave em qualquer nível (por exemplo `politca:` ou `dotnet.solucao`): o arquivo é inválido (código 3), e a mensagem sugere o nome parecido (`politca (quis dizer politica?)`). O `doutor` diz o mesmo antes do commit. Desde 08/12/2026 (AB#79); antes, a chave errada era ignorada em silêncio;
 - errar o nome de um limiar em `arquitetura.limiares` (por exemplo `complexidade`): o perfil é inválido (código 3). O depsnitch não ignora limiar que não conhece. Como usar: `docs/arquitetura.md`, "Trocar os limiares".
 
 ## 4. Etapas

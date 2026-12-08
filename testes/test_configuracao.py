@@ -378,3 +378,37 @@ def test_solution_continua_exigida_quando_uma_etapa_a_le_ou_quando_foi_declarada
 
 def test_toda_etapa_de_dotnet_do_padrao_esta_na_lista_das_que_leem_a_solution():
     assert set(C.ETAPAS_QUE_LEEM_A_SOLUTION) == set(C.ETAPAS_PADRAO) - {"segredos", "dependencias"}
+
+
+# ------------------------------------------------------------------ chave desconhecida (AB#79)
+@pytest.mark.parametrize("texto, trecho", [
+    # o caso que motivou: o projeto ficava sem gate e ninguem percebia
+    (MINIMO + "politca:\n  modo: portao\n  regras: [G1]\n", "chaves desconhecidas no .depsnitch.yml: politca (quis dizer politica?)"),
+    (MINIMO + "etapa: [testes]\n", "etapa (quis dizer etapas?)"),
+    (MINIMO + "build: {}\n", "chaves desconhecidas no .depsnitch.yml: build (aceitas: nome, etapas"),
+    ("dotnet:\n  solution: Produto.sln\n  testprojects: [t]\n", "chaves desconhecidas em dotnet: testprojects (quis dizer test_projects?)"),
+    (MINIMO + "sast:\n  pasta: web/src\n", "chaves desconhecidas em sast: pasta"),
+    (MINIMO + "politica:\n  modo: portao\n  regra: [G1]\n", "chaves desconhecidas em politica: regra (quis dizer regras?)"),
+    (MINIMO + "timeouts:\n  teste: 600\n", "chaves desconhecidas em timeouts: teste (quis dizer testes?)"),
+    (MINIMO + "timeouts:\n  testes: 0\n", "timeouts.testes tem de ser um numero de segundos maior que zero"),
+    (MINIMO + "timeouts: 600\n", "timeouts tem de ser um mapa"),
+    (MINIMO + "sast: web/src\n", "sast tem de ser um mapa"),
+])
+def test_chave_que_o_depsnitch_nao_conhece_para_a_corrida_e_diz_o_nome_certo(texto, trecho):
+    with pytest.raises(C.ErroDeConfiguracao, match=None) as erro:
+        C.ler(texto, C.ETAPAS_CONHECIDAS)
+    assert trecho in str(erro.value)
+
+
+def test_todas_as_chaves_que_o_codigo_le_sao_aceitas():
+    texto = (MINIMO + "nome: Loja\netapas: [segredos, sast, testes, estrutura, cobertura]\n"
+             "  \nsast:\n  caminho: web/src\n  regras: [r.yml]\npolitica:\n  modo: portao\n  regras: [G1]\n"
+             "timeouts:\n  segredos: 1\n  dependencias: 1\n  sast: 1\n  testes: 1\n  estrutura: 1\n  cobertura: 1\n"
+             "arquitetura:\n  limiares:\n    parametros: 6\n")
+    texto = texto.replace("dotnet:\n  solution: Produto.sln\n", "dotnet:\n  solution: Produto.sln\n  test_projects: [t]\n")
+    assert C.ler(texto, C.ETAPAS_CONHECIDAS)["timeouts"]["estrutura"] == 1
+
+
+def test_as_etapas_que_o_arquivo_aceita_sao_as_que_a_corrida_roda():
+    from depsnitch import __main__ as M
+    assert C.ETAPAS_CONHECIDAS == frozenset(F.CATALOGO) | frozenset(M.COM_ARTEFATO)
