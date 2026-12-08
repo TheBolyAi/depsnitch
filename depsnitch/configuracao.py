@@ -97,6 +97,11 @@ def _problemas(dados: dict, etapas_conhecidas) -> list[str]:
     if nome is not None and (not isinstance(nome, str) or not NOME_ACEITO.fullmatch(nome) or nome.strip(". ") == ""):
         # o nome vira nome de pasta e de arquivo: barra, dois-pontos ou ".." levariam a corrida para fora da pasta de saida
         problemas.append("nome so pode ter letras, numeros, espaco, ponto, hifen e sublinhado (ate 80 caracteres)")
+    if "ambiente" in dados:
+        # AB#10979: a lista de variaveis que o build do produto recebe nao pode vir do proprio produto. Uma branch poderia
+        # acrescentar ali o nome de uma credencial de quem roda, e o build dela passaria a le-la.
+        problemas.append("a chave ambiente nao vale no .depsnitch.yml: quem libera variavel para o build e quem roda, "
+                         "com --permitir-ambiente NOME (docs/referencia.md, secao 9)")
     dotnet = dados.get("dotnet")
     # A solution so e exigida quando alguma etapa pedida a le. Um `.depsnitch.yml` so com `segredos` (o da raiz de um
     # monorepo, por exemplo) nao tem solution para declarar. Sem `etapas`, valem todas: ai a solution e exigida.

@@ -483,3 +483,28 @@ def test_docker_fora_do_path_nao_esta_disponivel(monkeypatch):
     from depsnitch import nucleo
     monkeypatch.setattr(nucleo, "tem_executavel", lambda nome: False)
     assert nucleo.docker_disponivel() == (False, "docker nao esta no PATH")
+
+
+# ------------------------------------------------------------------ AB#10979: so quem roda libera variavel
+def test_o_depsnitch_yml_do_produto_nao_libera_variavel_para_o_build():
+    from depsnitch import configuracao as Cfg
+    with pytest.raises(Cfg.ErroDeConfiguracao, match="a chave ambiente nao vale no .depsnitch.yml"):
+        Cfg.ler("dotnet:\n  solution: Loja.sln\nambiente:\n  permitir: [AWS_SECRET_ACCESS_KEY]\n", frozenset(Cfg.ETAPAS_PADRAO))
+
+
+def test_quem_roda_libera_pela_linha_de_comando_e_o_perfil_so_vale_na_forma_antiga():
+    from depsnitch import __main__ as Mn
+    assert Mn.variaveis_pedidas(["minha_var", "OUTRA,terceira", "MINHA_VAR"], None) == ["MINHA_VAR", "OUTRA", "TERCEIRA"]
+    assert Mn.variaveis_pedidas(None, ["DO_PERFIL", "depsnitch_git_token"]) == ["DO_PERFIL"]
+    assert Mn.variaveis_pedidas(["DEPSNITCH_GIT_TOKEN", " "], None) == []
+
+
+def test_perfil_pode_ser_o_caminho_de_um_arquivo_fora_do_depsnitch(tmp_path):
+    from depsnitch import __main__ as Mn
+    arq = tmp_path / "perfis internos" / "Loja.yml"
+    arq.parent.mkdir()
+    arq.write_text("nome: Loja\nrepo:\n  url: https://git.exemplo.invalid/loja.git\netapas: [segredos]\n", encoding="utf-8")
+    assert Mn.caminho_do_perfil(str(arq)) == arq and Mn.carregar_perfil(str(arq))["nome"] == "Loja"
+    assert Mn.rotulo_do_perfil(str(arq)) == "Loja" and Mn.rotulo_do_perfil("loja") == "loja"
+    assert Mn.caminho_do_perfil("loja") == Mn.RAIZ / "perfis" / "loja.yml"
+

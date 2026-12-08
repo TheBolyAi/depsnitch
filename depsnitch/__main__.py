@@ -41,8 +41,23 @@ COM_ARTEFATO = {"sbom": ferramentas.sbom_dotnet, "estrutura": etapa_estrutura.ex
 POR_ULTIMO = ("cobertura",)
 
 
+def caminho_do_perfil(nome: str) -> Path:
+    """`loja` e `perfis/loja.yml` do depsnitch; um nome terminado em `.yml` ou `.yaml` e o caminho de um arquivo.
+
+    O caminho existe para perfil que nao pode ficar no repositorio do depsnitch (o de um produto interno, por exemplo).
+    """
+    if nome.lower().endswith((".yml", ".yaml")):
+        return Path(nome).expanduser()
+    return RAIZ / "perfis" / f"{nome}.yml"
+
+
+def rotulo_do_perfil(nome: str) -> str:
+    """O nome que a corrida leva: o do perfil, sem pasta e sem extensao."""
+    return caminho_do_perfil(nome).stem
+
+
 def carregar_perfil(nome: str) -> dict:
-    caminho = RAIZ / "perfis" / f"{nome}.yml"
+    caminho = caminho_do_perfil(nome)
     if not caminho.exists():
         disponiveis = ", ".join(p.stem for p in (RAIZ / "perfis").glob("*.yml")) or "(nenhum)"
         _erro(f"perfil '{nome}' nao existe. Disponiveis: {disponiveis}")
@@ -109,7 +124,7 @@ def _corrida_por_perfil(args) -> Corrida:
     except RuntimeError as exc:
         _erro(f"[depsnitch] {exc}")
     # O clone por URL traz `origin/HEAD`: a branch principal e a do remoto.
-    return Corrida(args.perfil, p, alvo, commit, ref, gates.url_sem_credencial(p["repo"]["url"]),
+    return Corrida(rotulo_do_perfil(args.perfil), p, alvo, commit, ref, gates.url_sem_credencial(p["repo"]["url"]),
                    Path(args.saida) if args.saida else RAIZ / "relatorios", linha_de_base.descobrir(alvo, commit))
 
 
@@ -210,6 +225,12 @@ def _limpar_o_clone(alvo: Path, manter: bool) -> None:
               "ela tem o historico do repositorio.", file=sys.stderr)
 
 
+def variaveis_pedidas(da_linha_de_comando, do_perfil) -> list[str]:
+    """Os nomes que quem roda liberou, em maiuscula, sem repeticao. `DEPSNITCH_*` nunca: e onde mora o token."""
+    nomes = [n.strip() for item in (da_linha_de_comando or []) for n in str(item).split(",")] + [str(n) for n in (do_perfil or [])]
+    return list(dict.fromkeys(n.upper() for n in nomes if n.strip() and not n.strip().upper().startswith("DEPSNITCH_")))
+
+
 def etapas_desconhecidas(etapas: list[str]) -> list[str]:
     return [e for e in etapas if e not in ferramentas.CATALOGO and e not in COM_ARTEFATO]
 
@@ -223,7 +244,12 @@ def _rodar_a_corrida(args, c: Corrida, inicio: float, comecou_em: datetime) -> i
         # Etapa que nao existe nao pode ser pulada em silencio: `--so segredo` (sem o s) terminaria "leitura completa".
         conhecidas = ", ".join(sorted([*ferramentas.CATALOGO, *COM_ARTEFATO]))
         _erro(f"[depsnitch] etapa desconhecida: {', '.join(estranhas)}. As que existem: {conhecidas}")
-    permitir_no_ambiente((p.get("ambiente") or {}).get("permitir"))
+    # AB#10979: so quem roda libera variavel para o build e os testes: pela linha de comando, ou pelo perfil (que fica
+    # no repositorio do depsnitch). O `.depsnitch.yml` do produto nao pode: a configuracao dele recusa a chave.
+    liberadas = variaveis_pedidas(args.permitir_ambiente, (p.get("ambiente") or {}).get("permitir") if args.perfil else None)
+    permitir_no_ambiente(liberadas)
+    if liberadas:
+        print(f"[depsnitch] variaveis liberadas para o build e os testes do produto: {', '.join(liberadas)}")
     print(f"[depsnitch] clone em {alvo} · commit {commit}")
 
     # UM carimbo, com SEGUNDOS, calculado no inicio e reusado no HTML la embaixo.
@@ -413,12 +439,14 @@ def main() -> int:
     a.set_defaults(fn=cmd_plano)
 
     b = sub.add_parser("executar", help="analisa o repositorio da pasta atual (.depsnitch.yml), ou o de um perfil")
-    b.add_argument("--perfil", help="forma antiga: usa perfis/<nome>.yml do depsnitch e clona pela URL do perfil")
+    b.add_argument("--perfil", help="forma antiga: usa perfis/<nome>.yml do depsnitch (ou o caminho de um .yml) e clona pela URL do perfil")
     b.add_argument("--so", help="roda so uma etapa")
     b.add_argument("--repo", help="sem --perfil: pasta do repositorio (padrao: a atual). Com --perfil: sobrescreve repo.url")
     b.add_argument("--ref", help="com --perfil: sobrescreve repo.ref")
     b.add_argument("--saida", help="pasta onde gravar o relatorio (padrao: depsnitch/relatorios na pasta do usuario)")
     b.add_argument("--manter-clone", action="store_true", help="nao apaga o clone ao final")
+    b.add_argument("--permitir-ambiente", action="append", metavar="NOME",
+                   help="libera uma variavel de ambiente para o build e os testes do produto (pode repetir, ou separar por virgula)")
     b.add_argument("--historico", action="store_true",
                    help="sem --perfil: grava o ponto desta corrida em depsnitch-historico.json, no repositorio (docs/arquitetura.md)")
     b.set_defaults(fn=cmd_executar)

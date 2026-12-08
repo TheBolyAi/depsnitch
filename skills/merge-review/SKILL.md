@@ -1,54 +1,51 @@
 ---
 name: merge-review
-description: Revisar um merge/MR antes de integrar, com veredito de APROVA ou REPROVA e o porquê de cada um. Roda no terminal do Daniel, nunca no CI (o GitLab não tem runner). Use quando o usuário pedir "revisa esse merge", "olha essa diff", "posso mergear?", "code review disso", "revisa o MR do Torini", "essa branch está pronta pra main?", "analisa o que mudou antes de subir". Também aplica antes de qualquer merge que o próprio Claude for propor. Cobre verificação factual (a afirmação bate com o código?), superfície de risco (o que muda no runtime, qual o rollback) e qualidade com catraca (só o que a diff introduz ou piora). Mede com o depsnitch em vez de opinar.
+description: Revisar um merge request antes de integrar, com veredito de APROVA ou REPROVA e o porquê de cada um. Roda no terminal de quem revisa, antes do merge. Use quando pedirem "revisa esse merge", "olha essa diff", "posso mergear?", "code review disso", "essa branch está pronta pra main?", "analisa o que mudou antes de subir". Também vale antes de qualquer merge que o próprio agente for propor. Cobre verificação factual (a afirmação bate com o código?), superfície de risco (o que muda quando roda, qual o rollback) e qualidade com catraca (só o que a diff introduz ou piora). Mede com o depsnitch em vez de opinar.
 ---
 
-# Revisão de merge — AgentFlow
+# Revisão de merge
 
-Decide se uma diff entra. **Veredito obrigatório**, com o porquê escrito — tanto no aprova quanto no
-reprova.
+Decide se uma diff entra. **Veredito obrigatório**, com o porquê escrito, tanto no aprova quanto no reprova.
 
-**Roda:** terminal, antes de abrir o MR.
-**Não roda:** CI. O GitLab da TP não tem runner e não tem licença para approval rule. Sem fingir
-que tem.
+**Roda:** no terminal de quem revisa, antes do merge.
+**Não substitui:** a esteira. Se o repositório tem CI, esta revisão vem antes dele, não no lugar.
+
+Este arquivo é um modelo. Copie para a pasta de skills do seu agente e troque os exemplos (`Loja`, os caminhos) pelos do seu produto.
 
 ---
 
-## Regra zero — o veredito vem de comando executado, não de leitura
+## Regra zero: o veredito vem de comando executado, não de leitura
 
-Toda afirmação deste relatório tem que ter atrás dela um comando que **você rodou nesta sessão** e
-cuja saída você viu. Ler a diff e achar que está certo não é revisão.
+Cada afirmação do relatório aponta para o que a provou:
 
+- "o teste passa" → a saída do `dotnet test`
 - "o campo é lido" → o `grep` que provou, com o resultado colado
-- "os testes passam" → a linha `Passed!` do `dotnet test`
-- "não aumenta warning" → dois números medidos **do mesmo jeito**, hoje
-- não deu para verificar? Escreva **`NAO VERIFICADO`** no achado. Não preencha com plausibilidade.
+- "não há segredo novo" → a etapa `segredos` do depsnitch
+
+Não deu para verificar? Escreva **`NAO VERIFICADO`** no achado. Não preencha com plausibilidade.
 
 Um relatório com um `NAO VERIFICADO` honesto vale mais do que um verde inteiro que ninguém checou.
 
 ---
 
-## Por que esta skill não é sobre SOLID
+## Por que esta revisão não começa por SOLID
 
-Levantamento do dia 04/08/2026 — o que custou tempo de verdade:
+O que costuma custar tempo de verdade num produto em andamento:
 
-| o que quebrou | revisão de SOLID/clean arch pegaria? |
+| o que quebra | uma revisão de SOLID pegaria? |
 |---|---|
-| correção existia em branch não mergeada (`bb11352`) | ❌ |
-| card `9098` dizia "O QUE FOI FEITO" com código fora da main | ❌ |
-| cinco campos de portal que ninguém lia | ❌ |
-| doc de transferência contradizendo o código desde a origem | ❌ |
-| `9026` com premissa invertida bloqueando 10 cards | ❌ |
-| dois segredos vivos no fonte e no bundle | ✅ só com secret scanning |
-| teto de dreno herdado do contexto errado | 🟡 se alguém perguntasse "por que esse número?" |
+| a correção existe, mas numa branch que nunca entrou | não |
+| o card diz "feito" e o código está fora da `main` | não |
+| campo de configuração que ninguém lê | não |
+| documento que contradiz o código | não |
+| segredo no fonte | só com varredura de segredo |
+| número mágico herdado de outro contexto | só se alguém perguntar "por que esse número?" |
 
-**Seis de sete eram sobre a verdade, não sobre a forma.** Por isso a ordem das seções é A → B → C, e
-não o contrário. Uma skill que abre com SOLID gera 500 achados no `SipGatewayService` de 9.700 linhas
-e em duas semanas ninguém lê.
+**Quase tudo é sobre a verdade, não sobre a forma.** Por isso a ordem das seções é A, B, C. Uma revisão que abre com SOLID gera centenas de achados num arquivo grande e em duas semanas ninguém lê.
 
 ---
 
-## Passo 0 — estabelecer o terreno
+## Passo 0: estabelecer o terreno
 
 ```bash
 git -C <repo> fetch --all --prune
@@ -58,140 +55,91 @@ git -C <repo> log --oneline <branch>..origin/main    # o que a branch NAO tem
 git -C <repo> diff --stat $BASE..<branch>
 ```
 
-> ⚠️ **Use três pontos, ou `merge-base` explícito.** `git diff main <branch>` (dois pontos) mistura
-> o que **a main ganhou** com o que a branch mudou. Numa branch 34 à frente e 5 atrás — situação real
-> em 04/08 — isso põe commit de outra pessoa no seu relatório e você revisa o que não é seu.
+> **Use o `merge-base`, ou três pontos.** `git diff main <branch>` (dois pontos) mistura o que **a main ganhou** com o que a branch mudou. Numa branch atrasada, isso põe commit de outra pessoa no seu relatório.
 
-Antes de revisar, diga em uma linha: **N commits, N arquivos, +N/-N linhas, e quantos commits a
-branch está atrás.** Se estiver atrás, a ordem segura é sempre **`main` → branch primeiro**: o
-conflito se resolve no terreno da branch, com os testes para provar. Resolver na main quebra a main.
+Antes de revisar, diga em uma linha: **N commits, N arquivos, +N/-N linhas, e quantos commits a branch está atrás.** Se estiver atrás, a ordem segura é **`main` → branch primeiro**: o conflito se resolve no terreno da branch, com os testes para provar.
 
 ---
 
-## Seção A — Verificação factual
+## Seção A: verificação factual
 
 A que pega os erros reais. Rode **todas**; cada uma tem um comando.
 
-### A1. Toda afirmação do MR/card é conferida contra o código
+### A1. Toda afirmação do MR ou do card é conferida contra o código
 
-Pegue cada frase do MR ou do card que afirma um fato ("passa a usar X", "o timeout agora é 25s",
-"corrige o Y") e confirme em `arquivo:linha`. A frase que não bate vira **REPROVA**.
+Pegue cada frase que afirma um fato ("passa a usar X", "o timeout agora é 25 s", "corrige o Y") e confirme em `arquivo:linha`. A frase que não bate vira **REPROVA**.
 
 ### A2. Campo de configuração novo tem consumidor comprovado
 
 ```bash
-git -C <repo> diff $BASE..<branch> | grep -E '^\+.*"[A-Z][A-Za-z]+"\s*:' # candidatos
-grep -rn "NomeDoCampo" <repo> --include=*.cs --include=*.ts             # quem le
+git -C <repo> diff $BASE..<branch> | grep -E '^\+.*"[A-Z][A-Za-z]+"\s*:'   # candidatos
+grep -rn "NomeDoCampo" <repo> --include=*.cs --include=*.ts               # quem lê
 ```
 
-Só conta consumidor **que executa**: leitura em `IConfiguration`, binding em classe de options que
-é injetada. Aparecer só no `appsettings` e no DTO **não é consumidor**.
+Só conta consumidor **que executa**: leitura em `IConfiguration`, binding em classe de options que é injetada. Aparecer só no `appsettings` e no DTO **não é consumidor**. Campo que ninguém lê é o pior tipo de defeito: parece configuração e é decoração.
 
-> ⚠️ Em 04/08 apareceram **cinco campos do portal** que ninguém lia. O operador mexia, salvava, e
-> nada acontecia — o pior tipo de defeito, porque parece configuração e é decoração.
+### A3. Flag nova: o "desligado" é exatamente o comportamento anterior?
 
-### A3. Flag nova: o "off" é byte a byte o comportamento anterior?
+Achou `if (flag)` novo? Leia o caminho do `else` e responda **explicitamente**: com a flag desligada, o código executa o que executava antes do commit? Qualquer diferença (ordem de chamada, log a mais, alocação) e a flag **não é reversível**, o que muda o rollback da seção B.
 
-Achou `if (flag)` novo? Leia o caminho do `else` e responda **explicitamente**: com a flag desligada,
-o código executa exatamente o que executava antes do commit? Se houver qualquer diferença — ordem de
-chamada, log a mais, alocação — a flag **não é reversível**, e isso muda o rollback da seção B.
-
-> ⚠️ Precedente: `interruptibility="blocked"` **sem `when`** bloqueava tudo. O "off" não era o
-> anterior, e ninguém tinha olhado.
-
-### A4. Card citado diz "feito"? Então o commit tem que estar alcançável da main
+### A4. O card diz "feito"? Então o commit tem de estar alcançável da `main`
 
 ```bash
 git -C <repo> branch -a --contains <commit> | grep -E 'main$'
 ```
 
-Vazio = o card mente. Em 04/08 isso custou um dia no MetLife: a correção existia, em branch parada.
+Vazio: o card está errado.
 
-### A5. Doc alterado aponta para linha que existe?
+### A5. Documento alterado aponta para linha que existe?
 
-Todo `arquivo:linha` citado em `.md` tocado pela diff: o arquivo existe e a linha diz aquilo?
-Doc que contradiz o código é pior que doc ausente — foi o caso do doc de transferência.
-
----
-
-## Seção B — Superfície de risco
-
-O que muda quando isso roda em ligação de verdade.
-
-1. **Flags nos valores de PRODUÇÃO, não nos defaults do código.** O default do `appsettings` do repo
-   não é o que está no `.env` do 102/103. Se não der para conferir o valor de produção, escreva
-   `NAO VERIFICADO — valor de producao desconhecido`.
-2. **Rollback: qual é, e quanto tempo leva.** Flag (segundos), imagem anterior (minutos), revert +
-   build (dezenas de minutos). Se a resposta for "não tem", isso é achado de risco alto.
-3. **Caminho quente.** Toca thread de RTP (janela de 20 ms), handler de evento do VoiceLive, ou
-   parsing por pacote? Alocação e log nesses pontos custam. Precedente: use-after-free do GTCRN na
-   thread de RTP.
-4. **Teste que exercita o comportamento novo** — ou declaração explícita de que não existe.
-   Suíte verde sem teste do que mudou é suíte que não viu a mudança.
-
-> ⚠️ **Teste que reimplementa a lógica não é cobertura.** Registrado em 30/07: o teste do som de
-> fundo repetia o cálculo em vez de chamar o código, e passou verde enquanto 2 dos 3 caminhos reais
-> continuavam quebrados.
+Todo `arquivo:linha` citado em `.md` tocado pela diff: o arquivo existe e a linha diz aquilo? Documento que contradiz o código é pior que documento ausente.
 
 ---
 
-## Seção C — Qualidade, com catraca
+## Seção B: superfície de risco
 
-**Só entra no relatório o que a diff INTRODUZ ou PIORA.** Código que a diff apenas encosta fica de
-fora, mesmo sendo ruim.
+O que muda quando isso roda de verdade.
 
-Sem essa trava a régua morre na primeira semana: hoje quase tudo reprovaria, todo MR nasceria
-vermelho, e em duas semanas ninguém lê o relatório. A catraca faz a qualidade subir de forma
-monotônica sem travar entrega.
+1. **Flags nos valores de produção, não nos de partida do código.** O `appsettings` do repositório não é o que está no ambiente. Se não der para conferir o valor de produção, escreva `NAO VERIFICADO: valor de producao desconhecido`.
+2. **Rollback: qual é, e quanto tempo leva.** Flag (segundos), imagem anterior (minutos), revert e build (dezenas de minutos). Se a resposta for "não tem", é achado de risco alto.
+3. **Caminho quente.** A mudança toca código que roda muitas vezes por segundo (laço de mensagens, processamento por pacote, handler de evento)? Alocação e log nesses pontos custam.
+4. **Teste que exercita o comportamento novo**, ou declaração explícita de que não existe. Suíte verde sem teste do que mudou é suíte que não viu a mudança.
 
-O que olhar no código **novo**: responsabilidade única de verdade (método novo de 300 linhas),
-dependência de infra vazando para dentro do domínio, duplicação do que já existe no repo, nome que
-mente sobre o que a coisa faz.
-
-> ⚠️ Rótulo que mente é achado de seção A, não de C. Precedente: `sip-voice-live-pure` que não era
-> puro, e `RuntimeMode = "hybrid"` comparado contra `"voice-live-hybrid"` — a policy nunca rodou.
+> **Teste que reimplementa a lógica não é cobertura.** Um teste que repete o cálculo em vez de chamar o código passa verde enquanto o código real continua quebrado.
 
 ---
 
-## A medição — depsnitch, e por que sempre nos dois lados
+## Seção C: qualidade, com catraca
 
-A catraca precisa de número. O número vem do `depsnitch` (`E:\Teleperformance CRM SA\Arquitetura\Fontes\depsnitch`),
-que roda contra **clone limpo**, nunca contra o worktree.
+**Só entra no relatório o que a diff INTRODUZ ou PIORA.** Código que a diff apenas encosta fica de fora, mesmo sendo ruim.
+
+Sem essa trava a régua morre na primeira semana: quase tudo reprovaria, e ninguém leria o relatório. A catraca faz a qualidade subir sem travar a entrega.
+
+O que olhar no código **novo**: método novo enorme, dependência de infraestrutura vazando para o domínio, duplicação do que já existe no repositório, nome que mente sobre o que a coisa faz.
+
+> Nome que mente é achado da seção A, não da C: um rótulo de modo comparado contra outro texto faz a política nunca rodar.
+
+O G3 do depsnitch já faz essa catraca para a arquitetura: dependência proibida nova, namespace que entrou em ciclo, método ou tipo que passou de um limiar. Use o cartão dele em vez de procurar à mão.
+
+---
+
+## A medição: depsnitch, e sempre nos dois lados
+
+A catraca precisa de número, e o número vem do depsnitch, que analisa uma **cópia limpa** do commit, nunca a pasta de trabalho.
 
 **Meça os dois lados agora, na mesma máquina, com a mesma versão do depsnitch:**
 
 ```bash
-cd "E:/Teleperformance CRM SA/Arquitetura/Fontes/depsnitch"
-REPO="E:/Teleperformance CRM SA/Arquitetura/Fontes/AgentFlowMonolitico/agentflow"
-
-python -m depsnitch executar --perfil agentflow --so testes --repo "$REPO" --ref <merge-base>
-python -m depsnitch executar --perfil agentflow --so testes --repo "$REPO" --ref <branch>
+cd <repositório do produto>
+git switch --detach <merge-base> && python -m depsnitch executar --so testes
+git switch <branch>              && python -m depsnitch executar --so testes
 ```
 
-> ⚠️ **Nunca compare contra um número anotado antes.** Baseline guardada não carrega o método com
-> que foi tirada, e método diferente dá número diferente **no mesmo commit**. Medido em 04/08 contra
-> `0056375`, mesma árvore, mesmo código:
->
-> | build | linhas cruas | distintas |
-> |---|---|---|
-> | árvore limpa, `--no-incremental` | 84 | **41** |
-> | árvore já compilada, incremental | 4 | 1 |
-> | árvore já compilada, `--no-incremental` | 84 | **41** |
->
-> A linha do meio é o que acontecia quando o `sast-dotnet` compilava o clone antes: o MSBuild pulava
-> os projetos já atualizados e os warnings deles nunca eram impressos. **95% de queda por ordem de
-> execução, zero linha de código.** Uma catraca ancorada nesse 4 aprovaria qualquer regressão em
-> silêncio. Corrigido em `f0833b4` (`--no-incremental` + contagem de distintos), mas a regra fica:
-> dois números tirados hoje, ou nenhum número.
+Com o `.depsnitch.yml` do produto ligando o G3, uma corrida só na branch já compara a arquitetura com o ponto de onde ela saiu.
 
-Referência atual: **41 warnings distintos** e **625 testes verdes** em `0056375`.
+> **Nunca compare contra um número anotado antes.** O número guardado não carrega o método com que foi tirado, e método diferente dá número diferente **no mesmo commit**. Exemplo real: contar os warnings de um build incremental, numa árvore já compilada, deu 1 onde o build completo dava 41, porque o MSBuild pula os projetos já atualizados e não imprime os warnings deles. Uma catraca ancorada nesse 1 aprovaria qualquer regressão em silêncio. A regra: dois números tirados hoje, ou nenhum número.
 
-Para o relatório completo (segredo, SAST, dependência, SBOM), rode sem `--so`. Leva dezenas de
-minutos e é isso mesmo — é o retrato do nível, não um gate de MR.
-
-> ⚠️ Sem `DEPSNITCH_GIT_TOKEN` no ambiente o clone do GitLab falha (`terminal prompts disabled`). Use
-> `--repo` com o caminho local: continua sendo clone limpo, mas só enxerga o que o local já buscou —
-> então `git fetch` antes, sempre.
+Para o relatório completo (segredos, análise de código, dependências, SBOM, arquitetura), rode sem `--so`. É o retrato do nível do produto, não um gate de merge.
 
 ---
 
@@ -201,66 +149,52 @@ Qualquer um destes, sozinho, reprova. Sem ponderação, sem "mas o resto está b
 
 | # | condição | como conferir |
 |---|---|---|
-| 1 | **segredo novo** na diff | `gitleaks` / etapa `segredos` do depsnitch |
-| 2 | **teste vermelho** | `Failed: 0` na saída do `dotnet test` |
-| 3 | **build quebrado** | código de saída do `dotnet build` |
+| 1 | **segredo novo** na diff | etapa `segredos` do depsnitch (gate G2) |
+| 2 | **teste vermelho** | etapa `testes` do depsnitch (gate G1) |
+| 3 | **build quebrado** | etapa `testes` do depsnitch (gate G1) |
 | 4 | **warnings distintos aumentaram** | dois runs de hoje, mesmo método (acima) |
 | 5 | **afirmação do MR contradita pelo código** | A1 |
-| 6 | **campo de config sem consumidor** | A2 |
-| 7 | **flag cujo "off" não é idêntico ao anterior** | A3 |
-| 8 | **card diz "feito" com commit não alcançável da main** | A4 |
+| 6 | **campo de configuração sem consumidor** | A2 |
+| 7 | **flag cujo "desligado" não é idêntico ao anterior** | A3 |
+| 8 | **card diz "feito" com commit fora da `main`** | A4 |
 
-Tudo o mais é achado com severidade, não bloqueio.
+Se o produto liga o G3, a arquitetura que piorou também reprova. Tudo o mais é achado com severidade, não bloqueio.
 
 ---
 
 ## O relatório
 
-Sempre nesta ordem. **Veredito primeiro** — quem lê quer saber se pode mergear.
+Sempre nesta ordem. **Veredito primeiro**: quem lê quer saber se pode mergear.
 
 ```
 VEREDITO: APROVA | REPROVA
-  <uma frase dizendo por quê. No aprova também — "aprovado" sem motivo não ensina nada.>
+  <uma frase dizendo por quê. No aprova também: "aprovado" sem motivo não ensina nada.>
 
 TERRENO
   <branch> · N commits · N arquivos · +N/-N · N commits atras da main
 
 REPROVA POR   (some quando aprova)
-  [n] <condicao> — <evidencia com arquivo:linha ou saida de comando>
+  [n] <condicao> - <evidencia com arquivo:linha ou saida de comando>
 
 A. FACTUAL      <achado ou "conferido: A1-A5 sem divergencia">
 B. RISCO        <flags em producao, rollback e tempo, caminho quente, teste do novo>
 C. QUALIDADE    <so o que a diff introduz ou piora; "nada" e uma resposta legitima>
 
 MEDIDO
-  warnings distintos: <base> -> <branch>   testes: <n> verdes
+  warnings distintos: <base> -> <branch>   testes: <n> verdes   gates: <veredito do depsnitch>
   <os dois medidos hoje, mesmo metodo>
 
 NAO VERIFICADO
   <o que voce nao conseguiu conferir e por que. Vazio e otimo; omitir e desonesto.>
 ```
 
-No **APROVA**, escreva o porquê com a mesma seriedade do reprova: o que foi conferido e o que
-justifica a confiança. Foi pedido explicitamente em 04/08 — "ambos com descrição e porquês".
+No **APROVA**, escreva o porquê com a mesma seriedade do reprova: o que foi conferido e o que justifica a confiança.
 
 ---
 
 ## Depois do veredito
 
-- **A aprovação do merge é do Daniel.** A skill dá veredito; quem integra é ele. Não rode `git merge`
-  nem `git push` por conta própria.
-- Ordem quando a branch está atrás: **`main` → branch**, resolver conflito lá, testes verdes, e só
-  então branch → main.
-- Merge de terceiro (Torini, Thiago) vai **sozinho**, num MR só dele, para o diff ficar legível.
-- ⚠️ Merge do Thiago em `CriarAgentesPage.tsx` conflita sempre no mesmo ponto, por causa do
-  `resetForm` removido.
-- Decisão técnica mora no **repo** (commit + `docs/`). O Obsidian **aponta** para o repo, nunca copia
-  — senão viram duas verdades, que foi exatamente o problema do doc de transferência.
-
----
-
-## Sincronia deste arquivo
-
-Canônico: `skills/merge-review/SKILL.md` **no repo do depsnitch**. `~/.claude/skills/merge-review` é uma
-junction para cá — é o mesmo arquivo, não uma cópia. Se um dia a junction virar cópia de verdade,
-o repo é que manda.
+- **Quem aprova o merge é uma pessoa.** A revisão dá veredito; não rode `git merge` nem `git push` por conta própria.
+- Ordem quando a branch está atrás: **`main` → branch**, resolver o conflito lá, testes verdes, e só então branch → `main`.
+- Merge de terceiro vai **sozinho**, num MR só dele, para a diff ficar legível.
+- Decisão técnica mora no **repositório** (commit e `docs/`). Outras anotações apontam para o repositório, nunca copiam: senão viram duas verdades.

@@ -147,7 +147,7 @@ _ambiente_extra: set[str] = set()
 
 
 def permitir_no_ambiente(nomes) -> None:
-    """Acrescenta variaveis a lista permitida (bloco `ambiente.permitir` do perfil).
+    """Acrescenta variaveis a lista permitida (`--permitir-ambiente`, ou o bloco `ambiente.permitir` do perfil).
 
     `DEPSNITCH_*` nunca entra, nem a pedido: e onde vive o token do depsnitch.
     """

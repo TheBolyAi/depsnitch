@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 RAIZ = Path(__file__).resolve().parent.parent
-PUBLICOS = [RAIZ / "README.md", *sorted((RAIZ / "docs").rglob("*.md"))]
+PUBLICOS = [RAIZ / "README.md", *sorted((RAIZ / "docs").rglob("*.md")), *sorted((RAIZ / "skills").rglob("*.md"))]
 # Montado em pedacos para este arquivo nao ser, ele mesmo, um lugar onde os nomes aparecem inteiros.
 INTERNO = re.compile("|".join(["tele" "performance", "text" "analyzer", "tp" "text", "agent" "flow", "amo" "rim"]), re.IGNORECASE)
 # caminho de usuario do Windows com um nome de verdade (C:\Users\voce e o exemplo aceito)

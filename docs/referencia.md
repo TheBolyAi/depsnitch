@@ -61,12 +61,13 @@ Sem `etapas`, rodam todas as de .NET: `segredos`, `dependencias`, `dependencias-
 
 | opção | efeito |
 |---|---|
-| `--perfil` | nome do arquivo em `perfis/`, sem `.yml` |
+| `--perfil` | nome do arquivo em `perfis/`, sem `.yml`; ou o caminho de um arquivo `.yml` em qualquer pasta, para perfil que não deve ficar no repositório do depsnitch |
 | `--ref` | sobrescreve `repo.ref`. Vai para `git clone --branch`: aceita **branch ou tag**, não hash |
 | `--repo` | sobrescreve `repo.url`. Aceita URL https ou caminho local |
 | `--so` | roda só uma etapa. Nome de etapa que não existe encerra a corrida com código 3, antes de rodar qualquer coisa. Com política de portão, os gates cujas etapas não rodaram ficam NÃO EXECUTADO (código 4) |
 | `--saida` | a pasta onde gravar o relatório e a pasta da corrida. Sem ela: `depsnitch\relatorios` na pasta do usuário (sem `--perfil`), `relatorios\` do depsnitch (com `--perfil`), ou `/saida` dentro da imagem |
 | `--manter-clone` | não tenta apagar o clone no fim |
+| `--permitir-ambiente` | libera uma variável de ambiente para o build e os testes do produto. Pode repetir. Ver seção 9 |
 | `--historico` | só sem `--perfil`. Depois da corrida, grava o ponto do commit analisado em `depsnitch-historico.json`, na raiz do repositório. O commit do arquivo é seu. Ver `docs/arquitetura.md`, "Tendência" |
 
 `plano` só mostra o que rodaria e se o Docker responde.
@@ -344,14 +345,17 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 - **O clone é apagado ao fim da corrida.** O depsnitch tira o atributo somente-leitura dos arquivos do `.git` antes de remover e confere que a pasta sumiu. Se não sumir, sai o aviso `nao consegui apagar o clone em <pasta>`: apague à mão, porque ela tem o histórico inteiro e os segredos dele. Com `--manter-clone` a pasta fica de propósito.
 - **`DEPSNITCH_GIT_TOKEN` não vai para a URL nem para o disco.** O git recebe o token como cabeçalho `Authorization`, só para o servidor do repositório, por configuração passada em variável de ambiente (`GIT_CONFIG_COUNT`). Nada é gravado no `.git/config`, e o Gerenciador de Credenciais do Windows fica desligado nesse clone. Conferido em 24/11/2026 com um token falso: o cabeçalho é enviado, o servidor responde 401 e o clone falha sem cair no gerenciador. **Ainda não conferido com um token válido.** Use só `read_repository`, com validade curta.
 - **O build e os testes do repositório analisado executam código desse repositório**, com o seu usuário. Eles recebem só uma lista fixa de variáveis de ambiente (as que git, dotnet, MSBuild, NuGet e Docker precisam; a lista está em `depsnitch/nucleo.py`). `DEPSNITCH_GIT_TOKEN`, credenciais de nuvem e tokens de outras ferramentas não passam. Medido em 24/11/2026: o espião da fixture passou de `token_visivel=24` para `token_visivel=0`. Isso reduz o que o código vê no ambiente; não impede que ele leia arquivos do seu usuário. Rode o depsnitch só contra repositórios em que você confia para executar código.
-- **Se o build do produto precisar de uma variável que não está na lista**, declare no perfil:
+- **Se o build do produto precisar de uma variável que não está na lista**, quem roda libera, na linha de comando:
 
-  ```yaml
-  ambiente:
-    permitir: [NOME_DA_VARIAVEL]
+  ```text
+  python -m depsnitch executar --permitir-ambiente NOME_DA_VARIAVEL
   ```
 
-  Nomes que começam com `DEPSNITCH_` nunca passam, nem declarados.
+  Pode repetir a opção, ou separar os nomes por vírgula. O terminal diz quais variáveis foram liberadas. Na forma antiga, o perfil ainda aceita o bloco `ambiente.permitir`, porque o perfil fica no repositório do depsnitch.
+
+  **O `.depsnitch.yml` do produto não aceita a chave `ambiente`** (a configuração sai inválida, código 3). Ele está no repositório analisado: uma branch poderia acrescentar o nome de uma credencial de quem roda, e o build dela passaria a lê-la.
+
+  Nomes que começam com `DEPSNITCH_` nunca passam, nem liberados.
 - Os contêineres montam o clone como somente leitura.
 
 ## 10. Testes do próprio depsnitch

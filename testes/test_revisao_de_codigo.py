@@ -64,7 +64,7 @@ def test_commit_da_propria_principal_nao_tem_o_que_comparar_e_sem_base_conhecida
 
 # ------------------------------------------------------------------ 2 e 4. o clone some em qualquer saida; etapa que nao existe e erro
 def _args(**k):
-    return SimpleNamespace(**{"historico": False, "perfil": None, "so": None, "manter_clone": False, "repo": None, "ref": None, "saida": None, **k})
+    return SimpleNamespace(**{"historico": False, "perfil": None, "so": None, "manter_clone": False, "repo": None, "ref": None, "saida": None, "permitir_ambiente": None, **k})
 
 
 def _corrida(tmp_path: Path) -> M.Corrida:
