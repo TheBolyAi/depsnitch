@@ -1,3 +1,4 @@
 testes/fixtures/arq/estrutura.json text eol=lf
 # roda dentro de conteiner Linux: fim de linha do Windows quebra o sh
 testes/linux/*.sh text eol=lf
+app/linux/*.sh text eol=lf

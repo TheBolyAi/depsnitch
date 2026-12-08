@@ -103,3 +103,15 @@ def test_os_programas_do_app_sao_os_mesmos_da_imagem_e_da_linha_de_comando():
     for nome in ("GITLEAKS", "OSV"):
         sha_linux = re.search(rf"^ARG {nome}_SHA256=([0-9a-f]{{64}})$", dockerfile, re.M)[1]
         assert sha_linux in texto, nome
+
+
+def test_o_build_de_linux_gera_deb_e_appimage_da_distribuicao_a_partir_do_commit():
+    """AB#66: o build de Linux roda num conteiner com a base fixa por digest, clona o commit (a marca da distribuicao sai
+    limpa) e usa a mesma configuracao de distribuicao do Windows."""
+    dockerfile = (RAIZ / "app" / "linux" / "Dockerfile").read_text(encoding="utf-8")
+    gerar = (RAIZ / "app" / "linux" / "gerar.sh").read_text(encoding="utf-8")
+    assert re.search(r"^FROM \S+@sha256:[0-9a-f]{64}$", dockerfile, re.M)
+    assert "libwebkit2gtk-4.1-dev" in dockerfile
+    assert "git clone -q /src /w/repo" in gerar
+    assert "--bundles deb,appimage --config src-tauri/tauri.distribuicao.json" in gerar
+    assert b"\r" not in (RAIZ / "app" / "linux" / "gerar.sh").read_bytes()    # o bash do conteiner nao aceita CRLF
