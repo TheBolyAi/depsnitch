@@ -76,3 +76,10 @@ def test_as_sete_etapas_de_partida_sao_as_do_codigo():
 def test_a_chave_ambiente_que_a_skill_proibe_e_mesmo_recusada():
     with pytest.raises(C.ErroDeConfiguracao, match="ambiente"):
         C.ler("dotnet:\n  solution: Loja.sln\nambiente:\n  permitir: [X]\n", ETAPAS)
+
+
+def test_o_readme_das_skills_aponta_para_arquivos_que_existem_e_para_o_repositorio_certo():
+    leiame = (SKILL.parent / "README.md").read_text(encoding="utf-8")
+    for alvo in re.findall(r"\]\(([^)#]+)\)", leiame):
+        assert (SKILL.parent / alvo).resolve().exists(), alvo
+    assert "github.com/TheBolyAi/depsnitch.git" in leiame and "TheBolyAi/prumo" not in leiame

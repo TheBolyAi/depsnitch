@@ -142,6 +142,7 @@ O porquê de cada escolha, com as medições, está em [`docs/por-que.md`](docs/
 
 **Para agentes de IA**
 
+- [`skills/README.md`](skills/README.md): o que baixar e como instalar as skills.
 - [`skills/configurar-depsnitch/`](skills/configurar-depsnitch/SKILL.md): criar o `.depsnitch.yml` de um projeto, em conversa com o dono dele.
 - [`skills/merge-review/`](skills/merge-review/SKILL.md): revisar um merge antes de integrar, medindo com o depsnitch.
 

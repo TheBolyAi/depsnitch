@@ -50,7 +50,7 @@ quebrado) também acerta: é a única etapa que se denuncia.
 
 ## O que ainda não está congelado
 
-- **Golden de repositório real.** O plano previa `agentflow-7bd889f4`. Em 2026-11-11 o AgentFlow saiu
+- **Golden de repositório real.** O plano previa um produto real como amostra. Em 2026-11-11 esse produto saiu
   da responsabilidade do arquiteto, e a amostra real ficou para decidir. Até lá, só a fixture.
   Quando houver amostra: golden **só de contagens** (`extrair(..., modo="contagens")`), nunca
   `arquivo:linha` de segredo; as contagens de osv e semgrep marcadas como voláteis (dependem da base
@@ -245,7 +245,7 @@ gravação mudaram só duração, identificadores do TRX e horários.
 
 Conferido fora dos testes, em 24/11:
 
-- piloto TextAnalyzer, `--so testes`, com o ambiente mínimo: G1 `PASSOU`, igual à corrida de antes da mudança;
+- produto piloto, `--so testes`, com o ambiente mínimo: G1 `PASSOU`, igual à corrida de antes da mudança;
 - a corrida não deixou pasta `depsnitch-*` no `%TEMP%`. As quatro corridas do mesmo dia, anteriores à correção, tinham deixado 7 arquivos cada;
 - clone com token falso contra o servidor real: cabeçalho `Authorization` enviado, resposta 401, falha sem cair no gerenciador de credenciais, token ausente da saída.
 

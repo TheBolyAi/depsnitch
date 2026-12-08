@@ -4,17 +4,17 @@ Há três jeitos de ter o depsnitch na máquina. Todos analisam do mesmo jeito; 
 
 | jeito | para quem | o que baixa |
 |---|---|---|
-| **App de desktop** (Windows) | quem prefere janela a terminal | o instalador, nas [versões publicadas](https://github.com/TheBolyAi/prumo/releases) |
+| **App de desktop** (Windows) | quem prefere janela a terminal | o instalador, nas [versões publicadas](https://github.com/TheBolyAi/depsnitch/releases) |
 | **Linha de comando** | quem roda no terminal ou numa esteira | o repositório, com `git clone` |
 | **Imagem de contêiner** | quem não quer instalar Python nem SDK, só o Docker | `ghcr.io/thebolyai/depsnitch` |
 
-O repositório e a imagem ainda são **privados**: para baixar, sua conta do GitHub precisa ter acesso à organização. Peça à Arquitetura.
+O repositório é público: o app e a linha de comando se baixam sem conta. A imagem de contêiner ainda é **privada**: para baixar, sua conta do GitHub precisa de acesso à organização.
 
 ---
 
 ## App de desktop para Windows
 
-**Versão atual:** 0.1.0, prévia. [Página da versão](https://github.com/TheBolyAi/prumo/releases/tag/app-v0.1.0).
+**Versão atual:** 0.1.0, prévia. [Página da versão](https://github.com/TheBolyAi/depsnitch/releases/tag/app-v0.1.0).
 
 | arquivo | tamanho | SHA-256 |
 |---|---|---|
@@ -58,7 +58,7 @@ O app ainda não tem instalador para Linux nem para macOS. Use a linha de comand
 ## Linha de comando
 
 ```text
-git clone https://github.com/TheBolyAi/prumo.git depsnitch
+git clone https://github.com/TheBolyAi/depsnitch.git
 cd depsnitch
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt        (no Linux: .venv/bin/python)
@@ -78,7 +78,7 @@ docker login ghcr.io
 docker pull ghcr.io/thebolyai/depsnitch:<versão>
 ```
 
-Tudo vem dentro da imagem: Python, SDK do .NET, as ferramentas e o Opengrep. Na máquina, só o Docker. Como rodar e montar o repositório: [`imagem.md`](imagem.md).
+Tudo vem dentro da imagem: Python, SDK do .NET e as ferramentas. Na máquina, só o Docker. A imagem publicada é de 02/12/2026, anterior à análise do front com o Opengrep; a próxima publicação a traz. Como rodar e montar o repositório: [`imagem.md`](imagem.md).
 
 ---
 
@@ -87,7 +87,7 @@ Tudo vem dentro da imagem: Python, SDK do .NET, as ferramentas e o Opengrep. Na 
 Depois de instalado, o repositório do produto precisa de um `.depsnitch.yml`. Dois caminhos:
 
 - à mão, pelo [`guia-rapido.md`](guia-rapido.md), passo 4;
-- com um agente de IA, pela skill [`skills/configurar-depsnitch`](../skills/configurar-depsnitch/SKILL.md): o agente lê o repositório, pergunta ao dono só o que é decisão e escreve o arquivo.
+- com um agente de IA, pela skill `configurar-depsnitch`: o agente lê o repositório, pergunta ao dono só o que é decisão e escreve o arquivo. O que baixar e como instalar: [`skills/README.md`](../skills/README.md).
 
 ## Versões publicadas
 
