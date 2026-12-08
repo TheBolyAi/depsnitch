@@ -18,7 +18,7 @@ O repositório é público: o app e a linha de comando se baixam sem conta. A im
 
 | arquivo | tamanho | SHA-256 |
 |---|---|---|
-| `depsnitch-app_0.2.0_x64-setup.exe` | 64 MB | `2b6e437aa07f62e2bf5f375e5981def06c19635b7f53ac53569832406ca15723` |
+| `depsnitch-app_0.2.0_x64-setup.exe` | 64 MB | `27a33aebc241261a9bb8da4671b4d7aecba82b22c9b0ccc593488b5bc012ac7a` |
 
 **O que vem dentro.** O depsnitch, um Python portátil e as ferramentas (gitleaks, osv-scanner e Opengrep), nas mesmas versões da linha de comando e conferidos pelo SHA-256. Não precisa de Python, de Docker nem de clonar nada.
 
