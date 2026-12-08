@@ -140,6 +140,17 @@ def test_a_versao_do_programa_e_a_que_ele_mesmo_diz(monkeypatch):
     assert P.versao_do_programa("opengrep") == "nao instalado na imagem"
 
 
+def test_fora_da_imagem_o_opengrep_entra_no_envelope_como_programa_e_passa_no_schema(monkeypatch, tmp_path):
+    """Regressao de 08/12/2026: "2.1.0 · sha256:<12>" era lido como imagem de conteiner e o envelope nao era gravado."""
+    from depsnitch import envelope as E
+    monkeypatch.delenv(N.VARIAVEL_DA_IMAGEM, raising=False)
+    monkeypatch.setattr(N, "rodar", lambda cmd, **k: N.Saida(0, "x\n", "", 0.1))
+    versoes = dict(P.coletar(tmp_path, tmp_path, ["sast"]))
+    assert versoes["opengrep"] == f"opengrep {F.opengrep.VERSAO}"
+    ferramenta = E._ferramenta(N.Resultado("opengrep", "sast", N.Estado.OK), versoes)
+    assert ferramenta == {"nome": "opengrep", "versao": F.opengrep.VERSAO, "imagem": None}   # imagem so de conteiner
+
+
 def test_na_imagem_a_proveniencia_nao_chama_o_docker(dentro, monkeypatch, tmp_path):
     vistos = []
 

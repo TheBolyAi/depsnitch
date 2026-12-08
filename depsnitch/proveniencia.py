@@ -98,13 +98,13 @@ def coletar(raiz_do_depsnitch: Path, alvo: Path, etapas: list[str]) -> list[tupl
         listagem = nucleo.rodar(["dotnet", "tool", "list", "-g"], timeout=60)
         itens.append(("coverlet", versao_da_ferramenta_dotnet(listagem.out if listagem.codigo == 0 else "", "coverlet.console")))
     if "sast" in etapas:
-        # o Opengrep nao roda em conteiner (ADR-0063): a versao fixa e o SHA-256 conferido dizem o que rodou
+        # O Opengrep nao roda em conteiner (ADR-0063). Fora da imagem, a versao e a fixa: o binario so roda se o SHA-256
+        # dela bateu. O formato e o de programa ("opengrep 2.1.0"), nao o de imagem: o envelope le "x · sha256:" como
+        # imagem de conteiner, e o schema recusa (achado em 08/12/2026, AB#11071).
         if nucleo.na_imagem():
             itens.append(("opengrep", versao_do_programa("opengrep")))
         else:
-            chave = opengrep.plataforma()
-            sha = opengrep.BINARIOS.get(chave, ("", ""))[1]
-            itens.append(("opengrep", f"{opengrep.VERSAO} · sha256:{sha[:12]}" if sha else NAO_IDENTIFICADO))
+            itens.append(("opengrep", f"opengrep {opengrep.VERSAO}"))
     em_conteiner = [e for e in etapas if e in _IMAGENS]
     if em_conteiner and nucleo.na_imagem():
         for etapa in em_conteiner:
