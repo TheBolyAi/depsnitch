@@ -40,7 +40,7 @@ jobs:
       - name: Conferir que a imagem roda
         run: |
           docker run --rm "${IMAGEM}:main" --help > /dev/null
-          docker run --rm --entrypoint sh "${IMAGEM}:main" -c 'gitleaks version && osv-scanner --version && dotnet --version && id -u'
+          docker run --rm --entrypoint sh "${IMAGEM}:main" -c 'gitleaks version && osv-scanner --version && opengrep --version && dotnet --version && id -u'
 
       - name: Publicar
         env:
