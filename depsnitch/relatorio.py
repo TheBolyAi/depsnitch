@@ -539,7 +539,7 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
             if cid == "testes":
                 # os numeros antes da lista de achados; a cobertura, quando a corrida mediu, logo depois dos testes
                 falharam = sum(p.get("falharam") or 0 for p in (testes or {}).get("projetos") or [])
-                corpo = relatorio_testes.secao(testes) + cobertura.secao((testes or {}).get("cobertura"), falharam) + corpo
+                corpo = relatorio_testes.secao(testes) + cobertura.secao((testes or {}).get("cobertura"), falharam, arquitetura) + corpo
             if cid == "sbom":
                 corpo = relatorio_sbom.secao(sbom) + corpo                 # o inventario antes da lista de achados
         nav.append(f"<a class='aba' href='#aba-{_e(cid)}' data-aba='{_e(cid)}'>{_e(rotulo)}{cont_txt}</a>")

@@ -262,3 +262,41 @@ def test_o_coverlet_tem_versao_fixa_na_imagem():
     assert "ARG COVERLET_VERSAO=10.0.1" in docker and 'dotnet tool install --global coverlet.console --version "${COVERLET_VERSAO}"' in docker
     assert json.dumps(sorted(ferramentas.CATALOGO))                     # a etapa nova nao entra no catalogo das etapas simples
     assert "cobertura" not in ferramentas.CATALOGO and "cobertura" in M.COM_ARTEFATO
+
+
+# ------------------------------------------------------------------ complexo e sem teste (CRAP)
+def test_crap_e_a_formula_do_artigo():
+    assert C.crap(10, 1.0) == 10 and C.crap(10, 0.0) == 110 and C.crap(20, 0.5) == pytest.approx(70)
+
+
+def _arq(*metodos):
+    return {"metodos": [{"tipo": "Loja.Pedido", "nome": f"{n}()", "assembly": asm, "arquivo": "src/Loja/Pedido.cs", "linha": linha,
+                         "gerado": False, "complexidadeDeFonte": c, "complexidadeIl": c, "acima": acima}
+                        for n, asm, linha, c, acima in metodos]}
+
+
+def test_cruza_pela_linha_e_ordena_pelo_crap(tmp_path):
+    resumo = C.resumo_do_arquivo(_xml(tmp_path, PEDIDO))          # Fechar: linha 10, 1 de 2 cobertas; Abrir: linha 20, 0 de 1
+    arq = _arq(("Fechar", "Loja", 10, 18, ["complexidadeDeFonte"]), ("Abrir", "Loja", 20, 16, ["complexidadeIl"]),
+               ("SoGrande", "Loja", 10, 40, ["linhasLogicas"]),                  # acima so de tamanho: nao e "complexo"
+               ("Sumido", "Loja", 99, 30, ["complexidadeDeFonte"]),               # assembly medido, linha que nao casa: fora
+               ("NaApi", "Loja.Api", 5, 20, ["complexidadeDeFonte"]))             # assembly que nenhum teste carregou
+    itens = C.complexos_sem_teste(resumo, arq)
+    assert [(i["metodo"], round(i["cobertura"], 2), i["crap"], i["assemblySemTeste"]) for i in itens] == [
+        ("NaApi()", 0.0, 420.0, True), ("Abrir()", 0.0, 272.0, False), ("Fechar()", 0.5, 58.5, False)]
+
+
+def test_metodo_coberto_inteiro_nao_entra_e_sem_medida_nao_ha_lista(tmp_path):
+    inteiro = PEDIDO.replace('hits="0"', 'hits="1"').replace("50% (1/2)", "100% (2/2)")
+    resumo = C.resumo_do_arquivo(_xml(tmp_path, inteiro))
+    assert C.complexos_sem_teste(resumo, _arq(("Fechar", "Loja", 10, 18, ["complexidadeDeFonte"]))) == []
+    assert C.complexos_sem_teste(None, _arq()) == [] and C.complexos_sem_teste(resumo, None) == []
+
+
+def test_o_cartao_mostra_a_lista_quando_ha_arquitetura_e_some_sem_ela(tmp_path):
+    resumo = C.resumo_do_arquivo(_xml(tmp_path, PEDIDO))
+    arq = _arq(("Fechar", "Loja", 10, 18, ["complexidadeDeFonte"]))
+    h = C.secao(resumo, 0, arq)
+    assert "<h4>Complexos e com pouco teste</h4>" in h and "Pedido.<b>Fechar</b>" in h and "<b>1</b> estão acima" in h
+    assert "Complexos e com pouco teste" not in C.secao(resumo)
+

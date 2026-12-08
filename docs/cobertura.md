@@ -69,8 +69,32 @@ No relatório, aba **Build e testes**, cartão **Cobertura de teste**:
 | **343 linhas que nenhum teste executa** | onde um defeito passaria sem nenhum teste notar |
 | tabela **por assembly** | a mesma conta para cada parte do produto. É onde aparece o módulo bem testado ao lado do módulo sem teste |
 | **arquivos com mais linhas sem teste** | por onde começar, se a ideia é aumentar a cobertura |
+| **Complexos e com pouco teste** | os métodos acima do limiar de complexidade que os testes não cobrem inteiros (veja abaixo). Só aparece quando a corrida também rodou a etapa `estrutura` |
 
 **Linha executada não é linha conferida.** A cobertura diz que o teste passou por ali. Não diz que ele verificou o resultado. Use o número para achar o que **não** tem teste; não use como prova de que o que tem teste está certo.
+
+### Complexos e com pouco teste
+
+É o cruzamento que mais diz onde mexer dá medo: o método difícil de entender **e** sem teste. A lista usa o **CRAP** (Savoia e Evans, 2007):
+
+```text
+CRAP = complexidade² × (1 − cobertura)³ + complexidade
+```
+
+| Método | Complexidade | Cobertura | CRAP |
+|---|---|---|---|
+| bem coberto | 18 | 100% | 18 (não aparece na lista) |
+| metade coberto | 22 | 65% | 42 |
+| sem teste nenhum | 18 | 0% | 342 |
+
+Acima de **30**, o corte do artigo original, o número sai em vermelho: mudar esse método é arriscado. Para baixar, escreva teste para ele (a cobertura pesa ao cubo) ou divida-o (a complexidade pesa ao quadrado).
+
+Como a lista é montada:
+
+1. Entram os métodos que a aba Arquitetura já marca como acima do limiar de complexidade (de fonte ou do binário). Método só grande, sem ser complexo, fica de fora.
+2. A cobertura de cada um é a das linhas dele, casadas pelo arquivo e pela primeira linha, que o extrator e o coverlet leem do mesmo lugar.
+3. Método de um assembly que nenhum teste carregou entra com 0% e a nota "nenhum teste carrega este assembly".
+4. Método coberto inteiro não entra: o problema dele é só a complexidade, e isso a aba Arquitetura mostra.
 
 ### Um exemplo
 
@@ -113,8 +137,7 @@ Número que não bate com o da sua máquina, ou dúvida que não está aqui: lev
 2. **Não entra na nota de Testes** do painel.
 3. **Não mede front-end**, nem teste que não é do .NET.
 4. **Não reaproveita a corrida dos testes.** Os testes rodam duas vezes: uma na etapa `testes`, de onde sai o gate G1, e outra aqui. Foi de propósito: para medir, o coverlet troca os binários do produto por versões com contadores, e o resultado do G1 não pode depender disso. Pelo mesmo motivo a cobertura é sempre a última etapa: a de arquitetura lê esses binários e já terminou quando ela começa.
-5. **Não cruza com a complexidade.** "Código complexo e sem teste" é o próximo passo, ainda não feito.
-6. **Não conta código que nenhum teste carrega.** Um assembly que nenhum projeto de teste referencia não aparece na tabela, em vez de aparecer com 0%.
+5. **Não conta código que nenhum teste carrega.** Um assembly que nenhum projeto de teste referencia não aparece na tabela, em vez de aparecer com 0%.
 
 ## Como foi conferido
 

@@ -332,6 +332,71 @@ def executar(alvo: Path, perfil: dict, saida: Path) -> Resultado:
     return Resultado(FERRAMENTA, "testes", Estado.OK, gasto, faltas[:400], achados, [arquivo], alcance)
 
 
+# --------------------------------------------------------------------------- complexo e sem teste
+LIMITE_DO_CRAP = 30            # o corte do artigo original do CRAP: acima dele, mudar o metodo e arriscado
+COMPLEXOS_NA_TELA = 15
+
+
+def crap(complexidade: int, cobertura: float) -> float:
+    """CRAP (Savoia e Evans, 2007): `c² × (1 - cobertura)³ + c`. Cresce com a complexidade e com o que falta de teste.
+
+    Metodo com cobertura total vale a propria complexidade; sem teste nenhum, `c² + c`.
+    """
+    return complexidade ** 2 * (1 - cobertura) ** 3 + complexidade
+
+
+def complexos_sem_teste(resumo: dict | None, arquitetura: dict | None) -> list[dict]:
+    """Os metodos acima do limiar de complexidade, cruzados com a cobertura de cada um, do maior CRAP para o menor.
+
+    O cruzamento e pelo arquivo e pela primeira linha do metodo, que o extrator e o coverlet tiram do mesmo PDB. Metodo
+    de assembly que nenhum teste carregou entra com cobertura zero e a marca `assemblySemTeste`: e verdade que nenhum
+    teste o executa. Metodo de assembly medido que nao casou com nenhum da cobertura fica de fora: nao ha como dizer.
+    Metodo totalmente coberto nao entra: o problema dele e so a complexidade, e isso a aba Arquitetura ja mostra.
+    """
+    if not resumo or not resumo.get("metodos") or not arquitetura:
+        return []
+    por_linha = {(m["arquivo"], m["linha"]): m for m in resumo["metodos"]}
+    medidos = {p["projeto"] for p in resumo["projetos"]}
+    saida = []
+    for m in arquitetura.get("metodos") or []:
+        if m.get("gerado") or not ({"complexidadeDeFonte", "complexidadeIl"} & set(m.get("acima") or [])):
+            continue
+        complexidade = m.get("complexidadeDeFonte") or m.get("complexidadeIl") or 0
+        coberto = por_linha.get((m.get("arquivo"), m.get("linha")))
+        if coberto is not None and coberto["validas"]:
+            fracao, sem_assembly = coberto["cobertas"] / coberto["validas"], False
+        elif m.get("assembly") not in medidos:
+            fracao, sem_assembly = 0.0, True
+        else:
+            continue
+        if fracao >= 1:
+            continue
+        saida.append({"tipo": m["tipo"], "metodo": m["nome"], "arquivo": m.get("arquivo"), "linha": m.get("linha"),
+                      "complexidade": complexidade, "cobertura": fracao, "crap": round(crap(complexidade, fracao), 1),
+                      "assemblySemTeste": sem_assembly})
+    return sorted(saida, key=lambda x: (-x["crap"], x["tipo"], x["metodo"]))
+
+
+def _secao_dos_complexos(itens: list[dict]) -> str:
+    if not itens:
+        return ""
+    acima = sum(1 for i in itens if i["crap"] > LIMITE_DO_CRAP)
+    linhas = "".join(
+        f"<tr><td class='tt-nome' title='{_e(i['tipo'])}.{_e(i['metodo'])}'>{_e(i['tipo'].rsplit('.', 1)[-1])}.<b>{_e(i['metodo'].split('(')[0])}</b>"
+        + (f"<br><span class='tt-sub'>{_e(i['arquivo'])}:{i['linha']}</span>" if i.get("arquivo") else "")
+        + ("<br><span class='tt-sub'>nenhum teste carrega este assembly</span>" if i["assemblySemTeste"] else "") + "</td>"
+        f"<td class='num'>{_n(i['complexidade'])}</td><td class='num'>{_n(100 * i['cobertura'], 0)}%</td>"
+        f"<td class='num{' tt-v-erro' if i['crap'] > LIMITE_DO_CRAP else ''}'>{_n(i['crap'], 0)}</td></tr>"
+        for i in itens[:COMPLEXOS_NA_TELA])
+    resto = f" Aparecem os {COMPLEXOS_NA_TELA} primeiros de {_n(len(itens))}." if len(itens) > COMPLEXOS_NA_TELA else ""
+    return ("<h4>Complexos e com pouco teste</h4>"
+            f"<p class='tt-nota'>Os métodos acima do limiar de complexidade que os testes não cobrem inteiros, pelo <b>CRAP</b>: "
+            f"complexidade² × (1 − cobertura)³ + complexidade. Ele cresce com o que é difícil de entender e com o que falta de teste. "
+            f"Acima de {LIMITE_DO_CRAP}, mudar o método é arriscado: <b>{_n(acima)}</b> estão acima.{resto}</p>"
+            "<table class='tt-tab'><thead><tr><th>Método</th><th class='num'>Complexidade</th><th class='num'>Cobertura</th>"
+            f"<th class='num'>CRAP</th></tr></thead><tbody>{linhas}</tbody></table>")
+
+
 # --------------------------------------------------------------------------- o cartao do relatorio
 def _e(v) -> str:
     return html.escape(str(v), quote=True)
@@ -349,7 +414,7 @@ def percentual(fracao: dict | None) -> str:
     return f"{_n(100 * fracao['cobertas'] / fracao['validas'], 1)}%"
 
 
-def secao(resumo: dict | None, testes_que_falharam: int = 0) -> str:
+def secao(resumo: dict | None, testes_que_falharam: int = 0, arquitetura: dict | None = None) -> str:
     """O cartao da cobertura, na aba de testes. Vazio sem medida.
 
     `testes_que_falharam` vem do resumo dos testes da mesma corrida: com teste falhando, a cobertura sai subestimada,
@@ -392,6 +457,6 @@ def secao(resumo: dict | None, testes_que_falharam: int = 0) -> str:
     return (f"<div class='cartao largo ttx'><div class='tt'><h3>Cobertura de teste</h3>"
             "<p class='cartao-sub'>Quanto do código do produto foi <b>executado</b> pelos testes desta corrida. "
             "Linha executada não é linha conferida: o número diz onde não há teste nenhum, não onde o teste é bom.</p>"
-            f"{aviso}<div class='tt-tiles'>{tiles}</div>{tabela}{bloco_piores}"
+            f"{aviso}<div class='tt-tiles'>{tiles}</div>{tabela}{_secao_dos_complexos(complexos_sem_teste(resumo, arquitetura))}{bloco_piores}"
             f"<p class='tt-nota'>A medida é do coverlet. A lista inteira, linha a linha, está em <code>{ARQUIVO}</code>, na pasta da corrida. "
             "Não entra em nenhum gate nem na nota de Testes.</p></div></div>")
