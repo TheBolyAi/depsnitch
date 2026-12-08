@@ -25,7 +25,7 @@ class Maquina:
 
     def __init__(self, monkeypatch, *, no_path=("git", "dotnet", "docker"), sdks="10.0.403 [C:\\dotnet\\sdk]\n",
                  ferramentas_dotnet="Id do Pacote      Versão      Comandos\n----\ncyclonedx      5.5.0      dotnet-CycloneDX\n",
-                 docker=(True, "27.4.0"), imagens=(F.IMG_GITLEAKS, F.IMG_OSV, F.IMG_SEMGREP)):
+                 docker=(True, "27.4.0"), imagens=(F.IMG_GITLEAKS, F.IMG_OSV)):
         self.rodados: list[list[str]] = []
         self.sdks, self.ferramentas_dotnet, self.imagens = sdks, ferramentas_dotnet, imagens
         monkeypatch.setattr(D.nucleo, "tem_executavel", lambda nome: nome in no_path)
@@ -123,7 +123,7 @@ def test_sem_docker_falta_diz_o_que_trava_e_nao_pergunta_pelas_imagens(monkeypat
     m = Maquina(monkeypatch, docker=(False, motivo))
     itens = D.docker()
     assert len(itens) == 1 and (itens[0].estado, itens[0].detalhe, itens[0].resolver) == ("falta", motivo, como)
-    assert itens[0].trava == ("segredos", "dependencias", "sast", "a versão que corrige os pacotes") and m.rodados == []
+    assert itens[0].trava == ("segredos", "dependencias", "a versão que corrige os pacotes") and m.rodados == []  # o sast nao usa Docker (ADR-0063)
 
 
 def test_imagem_que_nao_esta_na_maquina_e_aviso_com_o_comando_para_baixar(monkeypatch):
@@ -202,7 +202,7 @@ def test_o_codigo_e_0_com_aviso_e_1_quando_falta_algo():
 def test_o_texto_mostra_o_estado_o_que_trava_e_o_que_fazer():
     itens = [D.Item("git", D.PRONTO, "2.52.0"),
              D.Item("Docker", D.FALTA, "daemon parado", ("segredos", "sast"), "abra o Docker Desktop"),
-             D.Item("Imagem do semgrep", D.AVISO, "não está na máquina", (), "docker pull x")]
+             D.Item("Imagem do osv-scanner", D.AVISO, "não está na máquina", (), "docker pull x")]
     saida_ = D.texto(itens)
     assert "  pronto  git: 2.52.0\n" in saida_
     assert "  falta   Docker: daemon parado\n          sem isto não roda: segredos, sast\n          o que fazer: abra o Docker Desktop\n" in saida_

@@ -15,15 +15,14 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import bases, configuracao, etapa_estrutura, ferramentas, modulo, nucleo, proveniencia
+from . import bases, configuracao, etapa_estrutura, ferramentas, modulo, nucleo, opengrep, proveniencia
 
 PRONTO, AVISO, FALTA = "pronto", "aviso", "falta"
 PYTHON_MINIMO = (3, 11)            # abaixo disso o depsnitch nao foi rodado
 PYTHON_TESTADO = (3, 13)           # a versao em que a suite roda
 MODULOS = {"yaml": "pyyaml", "jsonschema": "jsonschema"}        # modulo importado -> nome no requirements.txt
 ETAPAS_DOTNET = ("dependencias-dotnet", "sast-dotnet", "testes", "sbom", "estrutura")
-IMAGENS = (("segredos", "gitleaks", ferramentas.IMG_GITLEAKS), ("dependencias", "osv-scanner", ferramentas.IMG_OSV),
-           ("sast", "semgrep", ferramentas.IMG_SEMGREP))
+IMAGENS = (("segredos", "gitleaks", ferramentas.IMG_GITLEAKS), ("dependencias", "osv-scanner", ferramentas.IMG_OSV))
 
 
 @dataclass
@@ -134,6 +133,17 @@ def docker() -> list[Item]:
     return itens
 
 
+def programa_opengrep() -> Item:
+    """O Opengrep da etapa sast (ADR-0063): nao roda em conteiner. Fora da imagem, vem baixado e conferido no cache."""
+    exe, motivo = opengrep.localizar()
+    if exe is not None:
+        return Item("Programa opengrep", PRONTO, f"opengrep {opengrep.VERSAO}")
+    if nucleo.na_imagem():
+        return Item("Programa opengrep", AVISO, motivo, ("sast",), "use a imagem mais nova do depsnitch")
+    return Item("Programa opengrep", AVISO, motivo, (),
+                "nada a fazer: a primeira corrida da etapa sast baixa (precisa de rede). Para baixar já: python -m depsnitch atualizar")
+
+
 def base_de_avisos() -> Item:
     """A base local do OSV (ADR-0037). Ausente ou velha e aviso: a conferencia cai para a rede."""
     e = bases.estado()
@@ -186,7 +196,7 @@ def conferir(pasta: Path) -> list[Item]:
     itens = [*python(), git()]
     sdk = dotnet()
     tem_dotnet = sdk.estado == PRONTO
-    itens += [sdk, cyclonedx(tem_dotnet), coverlet(tem_dotnet), extrator(tem_dotnet), *docker(), base_de_avisos()]
+    itens += [sdk, cyclonedx(tem_dotnet), coverlet(tem_dotnet), extrator(tem_dotnet), *docker(), programa_opengrep(), base_de_avisos()]
     if any(i.nome == "git" and i.estado == PRONTO for i in itens):
         itens += repositorio(pasta)
     return itens

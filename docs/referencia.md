@@ -106,9 +106,9 @@ dotnet:
   test_projects:                    # pastas (ou .csproj) dos projetos de teste
     - Loja.Tests
 
-sast:                         # só para a etapa "sast" (semgrep), só front (ADR-0015)
+sast:                         # só para a etapa "sast" (Opengrep), só front (ADR-0015, ADR-0063)
   caminho: src                # padrão "."; aponte para a pasta do front
-  regras: [p/typescript, p/react]   # padrão [p/typescript]; regra de C# é recusada
+  regras: [.depsnitch/regras/loja.yml]   # opcional: regras a mais, dentro do repositório (docs/sast.md); regra de C# é recusada
 
 politica:                     # sem o bloco = modo relatório (sem gates)
   modo: portao                # "relatorio" ou "portao"
@@ -158,8 +158,9 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 **Modelos:** `perfis/_modelo-dotnet.yml` e `perfis/_modelo-react.yml`. O cabeçalho de cada um lista o que ele não cobre. Produto com back e front em repositórios separados tem dois perfis.
 
 **Erros comuns de perfil:**
-- pôr `sast` (semgrep) num repositório sem TypeScript: o semgrep não abre nenhum arquivo e a etapa sai **pulada**, com o motivo;
-- pôr regra de C# (`p/csharp` ou qualquer nome com `csharp`) em `sast.regras`: a etapa sai **falhou** sem rodar. O semgrep gratuito não lê C# 12 ou mais novo (ADR-0015); o C# é da etapa `sast-dotnet`;
+- pôr `sast` num repositório sem TypeScript nem JavaScript: o Opengrep não abre nenhum arquivo e a etapa sai **pulada**, com o motivo;
+- pôr regra de C# (`p/csharp` ou qualquer nome com `csharp`) em `sast.regras`: a etapa sai **falhou** sem rodar. O C# é da etapa `sast-dotnet`, com o compilador (ADR-0015);
+- deixar `p/typescript` ou `p/react` em `sast.regras` (perfil de antes de 08/12/2026): a etapa roda, e a observação avisa que esses nomes ficaram sem uso. Tire-os;
 - esquecer um projeto de teste em `test_projects`: o G1 fica NÃO EXECUTADO ("Projeto de teste fora do perfil");
 - apontar `solution` para um `.csproj` só: build, Roslyn e SBOM cobrem só aquele projeto;
   A etapa `estrutura` também lê só esse projeto: os projetos que ele referencia não entram nas métricas de arquitetura;
@@ -174,7 +175,7 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 | `segredos` | gitleaks `v8.30.1` (imagem pinada) | `detect` sobre o clone, somente leitura | o histórico inteiro, qualquer linguagem | sempre `critica` |
 | `dependencias` | osv-scanner `v1.9.1` (imagem pinada) | `--recursive` sobre o clone | os lockfiles que ele reconhece (`package-lock.json` etc.). Prova de leitura: saída em JSON, ao menos um arquivo lido e código coerente; a observação lista os arquivos lidos | a do advisory; sem rótulo vira `media` |
 | `dependencias-dotnet` | `dotnet list package --vulnerable --include-transitive` | nativo, depois de `dotnet restore` | o grafo restaurado da `solution`. Prova de leitura: código 0 e ao menos um projeto citado; a observação lista os projetos. Com a etapa `sbom` na mesma corrida, o depsnitch confere os pacotes no OSV: cada achado ganha a versão que corrige e o comando para atualizar, e o aviso que só o OSV conhece entra como achado desta etapa. Guia: [`pacote-vulneravel.md`](pacote-vulneravel.md). A etapa também avisa, por projeto, a versão do .NET que já saiu de suporte (regra `dotnet-sem-suporte`, média): [`dotnet-sem-suporte.md`](dotnet-sem-suporte.md) | a que o comando informa (`Critical`, `High`, `Moderate`, `Low`); palavra desconhecida vira `alta` |
-| `sast` | semgrep `1.97.0` (imagem pinada) | `scan` em `sast.caminho` com `sast.regras` | TypeScript/React. **Não C#:** regra de C# ou `.cs` lido em parte = `falhou` | `ERROR` alta, `WARNING` média, `INFO` baixa |
+| `sast` | Opengrep `2.1.0` (binário conferido por SHA-256; [`sast.md`](sast.md)) | nativo, `scan --taint-intrafile` em `sast.caminho` com as regras do depsnitch e as de `sast.regras` | TypeScript e JavaScript: React, Angular, DOM, Node/Express. **Não C#:** regra de C# ou `.cs` lido em parte = `falhou` | `ERROR` alta, `WARNING` média, `INFO` baixa |
 | `sast-dotnet` | analisadores do .NET SDK (Roslyn) | `dotnet build` com `AnalysisMode=All` | C# da `solution`. Prova de leitura: build com código 0 e ao menos uma linha `Projeto -> ….dll` | `CA5xxx` e regras de injeção/cripto alta; correção média; estilo baixa |
 | `testes` | `dotnet build --no-incremental` e `dotnet test --logger trx`. Projeto no executor novo do .NET (Microsoft.Testing.Platform, pedido no `global.json`) roda com `dotnet test --project`, da pasta do `global.json`: ver [`junit.md`](junit.md), "O executor novo de testes do .NET" | nativo | a `solution` e cada projeto de `test_projects` | ver G1 |
 | `sbom` | `dotnet CycloneDX` (tool global) | nativo | componentes NuGet e licenças | copyleft alta; licença não identificada baixa |
@@ -184,7 +185,8 @@ Tempos fixos no código: clone 1.800 s, `dotnet restore` 1.800 s, `dotnet list` 
 **Limites conhecidos** (lista completa em `testes/golden/CONHECIDOS.md`):
 - **osv não lê NuGet sem `packages.lock.json`.** Num repositório .NET sem lockfile a etapa sai **pulada**, com o motivo, e entra no aviso "Leitura incompleta". Quem cobre o NuGet é o `dotnet list`. Gerar o lockfile no clone é da Onda 4.
 - **osv sem rede ou com imagem que não sobe** sai **falhou**, com o motivo.
-- **semgrep sem rede ou com imagem que não sobe** sai **falhou**, com o motivo. Se ele não abrir nenhum arquivo (repositório sem front com a etapa ligada), sai **pulada**.
+- **Opengrep que não baixou** (primeira corrida sem rede) sai **não rodou**, com o motivo. Regra que não carrega sai **falhou**. Se ele não abrir nenhum arquivo (repositório sem front com a etapa ligada), sai **pulada**.
+- **O fluxo de dado do Opengrep não sai do arquivo.** A entrada que chega na rota e vira SQL em outro arquivo não é seguida ([`sast.md`](sast.md), "Limites").
 - **Roslyn com erro de compilação** aparece como **falhou**, com a primeira linha `error CS…` (ADR-0015). Os achados CA lidos antes da falha continuam no relatório.
 - **O fluxo de dado do Roslyn (CA3001 a CA3012) não atravessa assembly.** Uma entrada que chega na API e vira SQL num projeto de repositório separado não é seguida (ADR-0015).
 - **Não existem:** `npm audit`, SBOM npm, testes de front, DAST.
@@ -305,7 +307,7 @@ Decisão: ADR-0014. Um arquivo HTML, autocontido: nenhum CSS, fonte, imagem ou s
 | ajuda do achado | ao abrir um grupo, antes da lista de ocorrências: **o que é**, **por que importa** e **como corrigir**, em passos, e onde ler mais |
 
 - **Ajuda do achado.** O texto vem de um catálogo do depsnitch (`depsnitch/ajuda.py`). Toda regra que o depsnitch emite tem a sua (build quebrado, teste vermelho, dependência proibida, ciclo, licença...). As regras das ferramentas têm ajuda por família: segredo, pacote com vulnerabilidade, regra do analisador do .NET (`CA…`; as de segurança têm texto próprio) e regra do semgrep. Achado sem entrada no catálogo aparece sem o bloco. A ajuda diz o caminho geral; o detalhe daquela regra está no link do identificador, na linha do grupo.
-- **Links** (só `href`, nada é carregado): regra `CA…` na Microsoft; `GHSA-…` no GitHub Advisories; `CVE-…` na NVD; outros ids no OSV; regra do semgrep; arquivo no GitLab, na linha e no commit analisado. O link de arquivo só existe para repositório GitLab por https.
+- **Links** (só `href`, nada é carregado): regra `CA…` na Microsoft; `GHSA-…` no GitHub Advisories; `CVE-…` na NVD; outros ids no OSV; regra do semgrep (corrida antiga; as do depsnitch não têm link: a mensagem é a explicação); arquivo no GitLab, na linha e no commit analisado. O link de arquivo só existe para repositório GitLab por https.
 - **Sem script** (pré-visualização do Teams e do e-mail): a página aparece empilhada, com os grupos recolhidos, sem abas nem busca.
 - **"Leitura incompleta":** faixa que lista toda etapa que não terminou `ok`. Ausência de achado numa etapa que não rodou não é ausência de problema.
 - **O relatório é desenhado a partir do `envelope.json` da corrida.** O que não está no JSON não aparece no HTML: os dois não têm como discordar. Formato do JSON: [`envelope.md`](envelope.md).

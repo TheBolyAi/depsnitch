@@ -16,12 +16,13 @@ views {
     include depsnitch.cli.executar
     include depsnitch.etapas, depsnitch.arquitetura.etapaEstrutura, depsnitch.extrator
     include depsnitch.politica, depsnitch.envelope.montar, depsnitch.relatorio.doEnvelope, depsnitch.relatorio.pagina
-    include repositorio, sdkDotnet, motorDeConteiner
+    include repositorio, sdkDotnet, motorDeConteiner, opengrep
     include pastaDaCorrida.envelopeJson, pastaDaCorrida.arquiteturaJson, pastaDaCorrida.relatorioHtml
 
     // fora do mapa: o que cada ferramenta le do repositorio (esta nas vistas de etapas) e o que os gates leem (na vista dos gates)
     exclude depsnitch.etapas -> depsnitch.nucleo
     exclude motorDeConteiner -> repositorio
+    exclude opengrep -> repositorio
     exclude sdkDotnet -> repositorio
     exclude depsnitch.politica -> repositorio
     exclude depsnitch.politica -> depsnitch.etapas
@@ -30,7 +31,8 @@ views {
 
     include dev -> depsnitch.cli.executar with { title 'depsnitch executar' }
     include depsnitch.cli.executar -> depsnitch.etapas with { title 'roda as etapas' }
-    include depsnitch.etapas -> motorDeConteiner with { title 'gitleaks, osv-scanner, semgrep' }
+    include depsnitch.etapas -> motorDeConteiner with { title 'gitleaks, osv-scanner' }
+    include depsnitch.etapas -> opengrep with { title 'Opengrep, no front' }
     include depsnitch.etapas -> sdkDotnet with { title 'build, test, pacotes, SBOM' }
 
     rank source { dev }
@@ -43,19 +45,21 @@ views {
     description 'Quem usa o depsnitch e de que ele depende. Comece por aqui.'
 
     include dev, arquiteto, revisor
-    include depsnitch, repositorio, motorDeConteiner, sdkDotnet, osv, pastaDaCorrida, navegador
+    include depsnitch, repositorio, motorDeConteiner, opengrep, sdkDotnet, osv, pastaDaCorrida, navegador
 
     // no contexto, cada linha ganha o resumo dela (por baixo ha varias, que as outras vistas mostram)
     include dev -> depsnitch with { title 'roda antes do merge' }
     include depsnitch -> repositorio with { title 'lê o código e as regras' }
     include depsnitch -> sdkDotnet with { title 'compila, testa e lista pacotes' }
-    include depsnitch -> motorDeConteiner with { title 'roda gitleaks, osv-scanner e semgrep' }
+    include depsnitch -> motorDeConteiner with { title 'roda gitleaks e osv-scanner' }
+    include depsnitch -> opengrep with { title 'lê o front' }
     include depsnitch -> osv with { title 'baixa a base de avisos' }
     include depsnitch -> pastaDaCorrida with { title 'grava o relatório e o JSON da corrida' }
     include arquiteto -> repositorio with { title 'define as regras e o que é aceito' }
 
     // o que as ferramentas de fora leem do repositorio e detalhe das vistas de etapas
     exclude motorDeConteiner -> repositorio
+    exclude opengrep -> repositorio
     exclude sdkDotnet -> repositorio
     exclude motorDeConteiner -> osv
 
@@ -101,10 +105,11 @@ views {
     description 'O mesmo C2, olhando para fora: qual parte do depsnitch fala com o repositório, com o SDK do .NET, com as ferramentas em contêiner e com a base de avisos.'
 
     include depsnitch.cli, depsnitch.etapas, depsnitch.arquitetura, depsnitch.politica, depsnitch.nucleo
-    include repositorio, sdkDotnet, motorDeConteiner, osv, cacheLocal
+    include repositorio, sdkDotnet, motorDeConteiner, opengrep, osv, cacheLocal
 
     exclude depsnitch.* -> depsnitch.*
     exclude motorDeConteiner -> repositorio
+    exclude opengrep -> repositorio
     exclude sdkDotnet -> repositorio
 
     style depsnitch {
@@ -129,12 +134,13 @@ views {
   }
 
   view etapasEmConteiner of depsnitch.etapas {
-    title 'C3 · Etapas que rodam em contêiner'
-    description 'Segredos, pacotes do front e análise do front: cada etapa chama a sua ferramenta numa imagem com versão e sha256 fixos. E de onde vem a versão que corrige um pacote.'
+    title 'C3 · Etapas que não são do .NET'
+    description 'Segredos e pacotes do front, cada um na sua imagem com versão fixa; e a análise do front, com o Opengrep conferido pelo SHA-256, sem contêiner. E de onde vem a versão que corrige um pacote.'
 
     include depsnitch.etapas.segredos, depsnitch.etapas.dependencias, depsnitch.etapas.sast
     include depsnitch.etapas.correcao, depsnitch.etapas.bases
     include motorDeConteiner.*
+    include opengrep
     include osv, cacheLocal, repositorio
 
     exclude depsnitch.etapas.correcao -> motorDeConteiner.osvScanner
@@ -246,6 +252,7 @@ views {
     include motorDeConteiner, sdkDotnet
 
     exclude depsnitch.etapas -> motorDeConteiner
+    exclude depsnitch.etapas -> opengrep
     exclude depsnitch.etapas -> sdkDotnet
     exclude depsnitch.arquitetura -> sdkDotnet
     exclude depsnitch.* -> depsnitch.*
@@ -276,7 +283,8 @@ views {
     depsnitch.cli.executar -> depsnitch.cli.configuracao 'lê o .depsnitch.yml'
     depsnitch.cli.executar -> repositorio 'copia o commit'
     depsnitch.cli.executar -> depsnitch.etapas 'roda as etapas'
-    depsnitch.etapas -> motorDeConteiner 'gitleaks, osv-scanner, semgrep'
+    depsnitch.etapas -> motorDeConteiner 'gitleaks, osv-scanner'
+    depsnitch.etapas -> opengrep 'Opengrep, no front'
     depsnitch.etapas -> sdkDotnet 'build, test, list package, SBOM'
     depsnitch.cli.executar -> depsnitch.arquitetura.etapaEstrutura 'roda a etapa estrutura'
     depsnitch.arquitetura.etapaEstrutura -> depsnitch.extrator.programa 'lê os binários'

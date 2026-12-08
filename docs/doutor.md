@@ -38,8 +38,8 @@ python -m depsnitch doutor --repo C:\src\loja
           o que fazer: dotnet tool install --global CycloneDX
   pronto  Extrator de estrutura: já compilado
   pronto  Docker: 27.4.0
-  aviso   Imagem do semgrep: semgrep/semgrep:1.97.0 não está na máquina
-          o que fazer: a primeira corrida da etapa sast baixa (precisa de rede). Para baixar já: docker pull semgrep/semgrep:1.97.0
+  aviso   Programa opengrep: o opengrep 2.1.0 ainda nao foi baixado
+          o que fazer: nada a fazer: a primeira corrida da etapa sast baixa (precisa de rede). Para baixar já: python -m depsnitch atualizar
   pronto  .depsnitch.yml: válido; etapas: segredos, dependencias-dotnet, testes, sbom, estrutura
   pronto  Solution: Loja.sln
 
@@ -66,7 +66,8 @@ Debaixo de cada `falta`, a linha **sem isto não roda** lista as etapas que fica
 | **coverlet (cobertura)** | a ferramenta global `coverlet.console` | só se for usar a etapa `cobertura`: `dotnet tool install --global coverlet.console`. Sem ela a linha é `aviso` |
 | **Extrator de estrutura** | se o extrator do depsnitch já foi compilado | nada: a primeira corrida da etapa `estrutura` compila (precisa do NuGet uma vez) |
 | **Docker** | o Docker instalado **e respondendo**. Docker Desktop fechado conta como falta | abra o Docker Desktop. Sem ele não rodam `segredos`, `dependencias` e `sast`, e os pacotes vulneráveis ficam sem a versão que corrige |
-| **Imagem do gitleaks, do osv-scanner, do semgrep** | se a imagem de cada etapa em contêiner já está na máquina | nada: a primeira corrida baixa. Para baixar antes, o `docker pull` que a linha mostra |
+| **Imagem do gitleaks, do osv-scanner** | se a imagem de cada etapa em contêiner já está na máquina | nada: a primeira corrida baixa. Para baixar antes, o `docker pull` que a linha mostra |
+| **Programa opengrep** | se o Opengrep da etapa `sast` já foi baixado e conferido pelo SHA-256 ([`sast.md`](sast.md)) | nada: a primeira corrida baixa. Para baixar antes: `python -m depsnitch atualizar` |
 | **Base de avisos** | se a base de avisos está na máquina e tem menos de 24 h | nada quebra: a conferência dos pacotes vai pela rede. Para rodar sem rede: `python -m depsnitch atualizar` ([guia](atualizar.md)) |
 | **`.depsnitch.yml`** | se existe na raiz do repositório e se é válido. O erro é o mesmo que o `executar` daria | crie ou corrija o arquivo, e commite |
 | **Solution** | se o arquivo de `dotnet.solution` existe | corrija o caminho no `.depsnitch.yml` |
@@ -96,4 +97,4 @@ Serve para script: `python -m depsnitch doutor && python -m depsnitch executar`.
 
 **Não uso as etapas em contêiner. O Docker em "falta" me impede?** Não impede a corrida: as etapas que precisam dele saem "indisponível" e as outras rodam. O doutor marca "falta" porque o relatório fica incompleto.
 
-**E dentro da imagem do depsnitch?** O doutor mostra os programas (`Programa gitleaks`, `Programa osv-scanner`) no lugar do Docker e das imagens. O aviso do semgrep é esperado: ele não vem na imagem ([`imagem.md`](imagem.md)).
+**E dentro da imagem do depsnitch?** O doutor mostra os programas (`Programa gitleaks`, `Programa osv-scanner`) no lugar do Docker e das imagens. O Opengrep vem na imagem desde 08/12/2026; numa imagem mais antiga, o aviso dele é esperado ([`imagem.md`](imagem.md)).

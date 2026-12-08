@@ -23,13 +23,18 @@ ARG GITLEAKS_VERSAO=8.30.1
 ARG GITLEAKS_SHA256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 ARG OSV_VERSAO=1.9.1
 ARG OSV_SHA256=c52d68f857d9aa6d6a2e98fcf0fda9e75307d59ee1fe1db26ffc588f1c5fda33
+# o Opengrep da etapa sast (ADR-0063): a mesma versao e o mesmo SHA-256 de depsnitch/opengrep.py
+ARG OPENGREP_VERSAO=2.1.0
+ARG OPENGREP_SHA256=d6a68a84c01a3d8ee933f60847decf1b4d0fd7791a26833b32b95922baf28974
 RUN set -eu; mkdir /programas; cd /tmp; \
     curl -fsSL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSAO}/gitleaks_${GITLEAKS_VERSAO}_linux_x64.tar.gz"; \
     echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -; \
     tar -xzf gitleaks.tgz -C /programas gitleaks; \
     curl -fsSL -o /programas/osv-scanner "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSAO}/osv-scanner_linux_amd64"; \
     echo "${OSV_SHA256}  /programas/osv-scanner" | sha256sum -c -; \
-    chmod 0755 /programas/gitleaks /programas/osv-scanner
+    curl -fsSL -o /programas/opengrep "https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSAO}/opengrep_linux_x86"; \
+    echo "${OPENGREP_SHA256}  /programas/opengrep" | sha256sum -c -; \
+    chmod 0755 /programas/gitleaks /programas/osv-scanner /programas/opengrep
 
 # ---- a imagem
 FROM ${SDK}

@@ -358,7 +358,7 @@ def test_toda_etapa_do_depsnitch_tem_descritor():
 
 # =========================================================================== 3. os cenarios gravados
 ETAPA_DA_FERRAMENTA = {"gitleaks": "segredos", "osv-scanner": "dependencias", "dotnet-vulnerable": "dependencias-dotnet",
-                       "semgrep": "sast", "roslyn": "sast-dotnet", "dotnet-test": "testes", "cyclonedx-dotnet": "sbom"}
+                       "semgrep": "sast", "opengrep": "sast", "roslyn": "sast-dotnet", "dotnet-test": "testes", "cyclonedx-dotnet": "sbom"}
 
 
 @pytest.fixture

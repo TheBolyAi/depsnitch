@@ -117,11 +117,11 @@ Três regras que o desenho mostra:
 
 ![C3 linha de comando](img/cli.png)
 
-### Etapas que rodam em contêiner
+### Etapas que não são do .NET
 
-**Pergunta:** que ferramenta cada etapa chama, e de onde vem a versão que corrige um pacote?
+**Pergunta:** que ferramenta cada etapa chama, e de onde vem a versão que corrige um pacote? O gitleaks e o osv-scanner rodam em contêiner; o Opengrep, da análise do front, roda direto na máquina ([`../sast.md`](../sast.md)).
 
-![C3 etapas em contêiner](img/etapasEmConteiner.png)
+![C3 etapas que não são do .NET](img/etapasEmConteiner.png)
 
 ### Etapas que rodam com o SDK do .NET
 
@@ -201,7 +201,7 @@ O `depsnitch relatorio <pasta>` não roda etapa nenhuma: confere o envelope e re
 
 ![Fluxo da corrida na imagem](img/corridaNaImagem.png)
 
-O mesmo caminho, para quem usa a imagem ([`../imagem.md`](../imagem.md)). Quem sobe o contêiner é o motor da máquina; lá dentro não há outro contêiner. O núcleo pergunta "estou na imagem?" e, se sim, chama o gitleaks e o osv-scanner como programas.
+O mesmo caminho, para quem usa a imagem ([`../imagem.md`](../imagem.md)). Quem sobe o contêiner é o motor da máquina; lá dentro não há outro contêiner. O núcleo pergunta "estou na imagem?" e, se sim, chama o gitleaks e o osv-scanner como programas. O Opengrep já é programa nos dois jeitos.
 
 ## Distribuição e implantação
 
@@ -217,7 +217,7 @@ A receita (`imagem/Dockerfile`) fica no repositório. O workflow de publicação
 
 ![Implantação direta](img/implantacaoDireta.png)
 
-`python -m depsnitch`: o Python e o SDK são os da máquina, e cada ferramenta de fora sobe no contêiner dela.
+`python -m depsnitch`: o Python e o SDK são os da máquina, o gitleaks e o osv-scanner sobem cada um no contêiner dele, e o Opengrep roda do cache, baixado e conferido na primeira vez.
 
 ### Dentro da imagem
 

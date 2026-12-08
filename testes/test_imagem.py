@@ -56,7 +56,6 @@ def test_a_variavel_do_modo_nao_vaza_para_o_que_roda_codigo_do_produto(dentro):
 
 def test_o_programa_sai_do_nome_da_imagem_da_ferramenta():
     assert N.programa_da_imagem(F.IMG_GITLEAKS) == "gitleaks" and N.programa_da_imagem(F.IMG_OSV) == "osv-scanner"
-    assert N.programa_da_imagem(F.IMG_SEMGREP) == "semgrep"
     assert N.programa_da_imagem("registro.exemplo:5000/grupo/ferramenta@sha256:abc") == "ferramenta"
 
 
@@ -67,7 +66,7 @@ def test_o_ponto_de_montagem_vira_o_caminho_de_verdade_e_so_ele():
 
 
 def test_entrypoint_vazio_quer_dizer_que_o_programa_ja_esta_nos_argumentos():
-    assert N.comando_na_imagem(F.IMG_SEMGREP, ["semgrep", "scan", "/alvo/web"], Path("/c"), entrypoint="") == ["semgrep", "scan", "/c/web"]
+    assert N.comando_na_imagem(F.IMG_GITLEAKS, ["gitleaks", "detect", "/alvo/web"], Path("/c"), entrypoint="") == ["gitleaks", "detect", "/c/web"]
     assert N.comando_na_imagem(F.IMG_OSV, ["-V"], Path("/c"), entrypoint="sh") == ["sh", "-V"]
 
 
@@ -112,11 +111,18 @@ def test_fora_da_imagem_a_base_continua_pelo_docker(monkeypatch, chamadas, tmp_p
     assert chamadas[0].cmd == B.comando_sem_rede(tmp_path / "bases", tmp_path / "corrida", "sbom-dotnet.json")
 
 
-# ------------------------------------------------------------------ o que a imagem nao traz
-def test_na_imagem_a_etapa_do_semgrep_diz_que_ele_nao_vem_e_nao_finge_que_rodou(dentro, monkeypatch, tmp_path):
-    monkeypatch.setattr(F, "tem_executavel", lambda nome: False)
-    r = F.sast(tmp_path, {"sast": {"regras": ["p/typescript"]}})
-    assert r.estado is Estado.INDISPONIVEL and r.mensagem == F.SEM_SEMGREP_NA_IMAGEM and "docs/imagem.md" in r.mensagem
+# ------------------------------------------------------------------ o opengrep na imagem (ADR-0063)
+def test_na_imagem_o_opengrep_e_o_programa_instalado_e_nada_e_baixado(dentro, monkeypatch):
+    monkeypatch.setattr(F.opengrep.shutil, "which", lambda nome: "/usr/local/bin/opengrep" if nome == "opengrep" else None)
+    monkeypatch.setattr(F.opengrep, "baixar", lambda **k: pytest.fail("na imagem nao se baixa nada"))
+    assert F.opengrep.obter() == (Path("/usr/local/bin/opengrep"), "")
+
+
+def test_imagem_antiga_sem_o_opengrep_deixa_a_etapa_indisponivel_e_nao_finge_que_rodou(dentro, monkeypatch, tmp_path):
+    monkeypatch.setattr(F.opengrep.shutil, "which", lambda nome: None)
+    monkeypatch.setattr(F.opengrep, "baixar", lambda **k: pytest.fail("na imagem nao se baixa nada"))
+    r = F.sast(tmp_path, {"sast": {}})
+    assert r.estado is Estado.INDISPONIVEL and "nao traz o opengrep" in r.mensagem
 
 
 # ------------------------------------------------------------------ com que versoes rodou
@@ -128,10 +134,10 @@ def test_na_imagem_a_versao_do_depsnitch_e_o_commit_com_que_a_imagem_foi_feita(d
 
 
 def test_a_versao_do_programa_e_a_que_ele_mesmo_diz(monkeypatch):
-    monkeypatch.setattr(N, "tem_executavel", lambda nome: nome != "semgrep")
+    monkeypatch.setattr(N, "tem_executavel", lambda nome: nome != "opengrep")
     monkeypatch.setattr(N, "rodar", lambda cmd, **k: N.Saida(0, {"gitleaks": "8.30.1\n", "osv-scanner": "osv-scanner version: 1.9.1\ncommit: x\n"}[cmd[0]], "", 0.1))
     assert P.versao_do_programa("gitleaks") == "gitleaks 8.30.1" and P.versao_do_programa("osv-scanner") == "osv-scanner 1.9.1"
-    assert P.versao_do_programa("semgrep") == "nao instalado na imagem"
+    assert P.versao_do_programa("opengrep") == "nao instalado na imagem"
 
 
 def test_na_imagem_a_proveniencia_nao_chama_o_docker(dentro, monkeypatch, tmp_path):
@@ -148,12 +154,15 @@ def test_na_imagem_a_proveniencia_nao_chama_o_docker(dentro, monkeypatch, tmp_pa
 
 
 def test_na_imagem_o_doutor_confere_os_programas_e_avisa_do_que_nao_vem(dentro, monkeypatch):
-    monkeypatch.setattr(N, "tem_executavel", lambda nome: nome != "semgrep")
+    monkeypatch.setattr(N, "tem_executavel", lambda nome: nome != "osv-scanner")
     monkeypatch.setattr(P, "versao_do_programa", lambda nome: f"{nome} 1.0.0")
     itens = {i.nome: i for i in D.docker()}
-    assert itens["Programa gitleaks"].estado == D.PRONTO and itens["Programa osv-scanner"].detalhe == "osv-scanner 1.0.0"
-    assert itens["Programa semgrep"].estado == D.AVISO and itens["Programa semgrep"].trava == ("sast",)
+    assert itens["Programa gitleaks"].estado == D.PRONTO and itens["Programa gitleaks"].detalhe == "gitleaks 1.0.0"
+    assert itens["Programa osv-scanner"].estado == D.AVISO and itens["Programa osv-scanner"].trava == ("dependencias",)
     assert not any("Docker" in nome for nome in itens)
+    monkeypatch.setattr(F.opengrep.shutil, "which", lambda nome: None)
+    og = D.programa_opengrep()
+    assert og.estado == D.AVISO and og.trava == ("sast",)
 
 
 # ------------------------------------------------------------------ onde as coisas ficam
@@ -197,13 +206,16 @@ def test_toda_imagem_de_base_e_fixada_por_digest():
 
 def test_todo_programa_baixado_e_conferido_por_sha256_antes_de_entrar():
     baixados = len(re.findall(r"curl -fsSL -o", DOCKERFILE))
-    assert baixados == 2 and DOCKERFILE.count("sha256sum -c -") == baixados
-    for nome in ("GITLEAKS", "OSV"):
+    assert baixados == 3 and DOCKERFILE.count("sha256sum -c -") == baixados
+    for nome in ("GITLEAKS", "OSV", "OPENGREP"):
         assert re.search(rf"^ARG {nome}_VERSAO=\d+\.\d+\.\d+$", DOCKERFILE, re.M) and re.search(rf"^ARG {nome}_SHA256=[0-9a-f]{{64}}$", DOCKERFILE, re.M)
 
 
 def test_as_versoes_da_imagem_sao_as_mesmas_que_o_depsnitch_usa_fora_dela():
     assert f"GITLEAKS_VERSAO={F.IMG_GITLEAKS.split(':v')[1]}" in DOCKERFILE and f"OSV_VERSAO={F.IMG_OSV.split(':v')[1]}" in DOCKERFILE
+    # o opengrep da imagem e o mesmo que o depsnitch baixa fora dela (ADR-0063)
+    assert f"OPENGREP_VERSAO={F.opengrep.VERSAO}" in DOCKERFILE
+    assert f"OPENGREP_SHA256={F.opengrep.BINARIOS[('linux', 'x86_64')][1]}" in DOCKERFILE
 
 
 def test_a_imagem_nao_roda_como_root_e_liga_o_modo():

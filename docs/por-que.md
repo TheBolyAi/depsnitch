@@ -32,15 +32,15 @@ Docker fechado, programa ausente ou tempo esgotado entram no relatório como "n�
 
 Isso não contradiz a regra anterior: a corrida termina, mas o gate daquela etapa não aprova.
 
-## Por que a análise de C# não usa o semgrep
+## Por que a análise de C# não usa o semgrep (nem o Opengrep)
 
 **O que foi medido.** Num produto .NET 10 de verdade, o semgrep gratuito leu só parte de dezenas de arquivos (erro de `PartialParsing`) e devolveu um achado. O leitor de C# dele parou numa versão antiga da linguagem; o leitor novo é da versão paga. Os mesmos arquivos, pelos analisadores do próprio compilador, deram milhares de achados em dezenas de regras.
 
 **O que foi decidido.**
 
 1. C# é lido pelos analisadores do .NET SDK. Com o compilador não existe "não consegui ler": se ele não lesse, o build não compilaria.
-2. O semgrep fica só para o front, onde lê bem.
-3. O depsnitch **recusa** regra de C# no semgrep, e a etapa sai "falhou" se algum `.cs` for lido só em parte.
+2. O front fica com o Opengrep e as regras do depsnitch ([`sast.md`](sast.md)). Em 08/12/2026 o Opengrep 2.1.0 leu um exemplo de C# 12 sem erro, mas o C# continua com o compilador: as regras de C# dele são as que o .NET mantém, e o depsnitch não tem regras de C# para o Opengrep.
+3. O depsnitch **recusa** regra de C# na etapa `sast`, e a etapa sai "falhou" se algum `.cs` for lido só em parte.
 
 **O que custa.** Os analisadores ligam tudo, inclusive regra de estilo. Por isso o relatório separa segurança de qualidade e dá peso por família de regra ([`codigo.md`](codigo.md)).
 

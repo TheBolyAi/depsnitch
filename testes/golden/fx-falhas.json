@@ -19,9 +19,8 @@
  "leituraIncompleta": [
   "F1 gitleaks imagem inexistente :: gitleaks",
   "F2 osv imagem inexistente :: osv-scanner",
-  "F3 semgrep imagem inexistente :: semgrep",
+  "F3 opengrep sem download :: opengrep",
   "F4b osv sem rede :: osv-scanner",
-  "F4c semgrep sem rede :: semgrep",
   "F5a roslyn com C# quebrado :: roslyn",
   "F5b testes com C# quebrado :: dotnet-test"
  ],
@@ -69,18 +68,11 @@
    "obs": "1 projeto(s) conferido(s): Fx"
   },
   {
-   "ferramenta": "F3 semgrep imagem inexistente :: semgrep",
+   "ferramenta": "F3 opengrep sem download :: opengrep",
    "categoria": "sast",
-   "estado": "falhou",
+   "estado": "não rodou",
    "achados": 0,
-   "obs": "sem prova de leitura: a saida do semgrep nao e JSON com paths.scanned (rc=125). docker: Error response from daemon: failed to resolve reference \"docker.io/semgrep/semgrep:0.0.0-nao-existe\": docker.io/semgrep/semgrep:0.0.0-nao-existe: not found."
-  },
-  {
-   "ferramenta": "F4c semgrep sem rede :: semgrep",
-   "categoria": "sast",
-   "estado": "falhou",
-   "achados": 0,
-   "obs": "sem prova de leitura: a saida do semgrep nao e JSON com paths.scanned (rc=2)."
+   "obs": "nao deu para baixar o opengrep 2.1.0 (sem rede). A etapa sast precisa de rede na primeira vez"
   },
   {
    "ferramenta": "F5a roslyn com C# quebrado :: roslyn",
@@ -190,13 +182,7 @@
    ]
   },
   {
-   "secao": "sast · F3 semgrep imagem inexistente :: semgrep",
-   "total": 0,
-   "contagem": {},
-   "achados": []
-  },
-  {
-   "secao": "sast · F4c semgrep sem rede :: semgrep",
+   "secao": "sast · F3 opengrep sem download :: opengrep",
    "total": 0,
    "contagem": {},
    "achados": []

@@ -35,7 +35,7 @@ PERFIL_FX = {
     "repo": {"url": "(fixture gerada)", "ref": "main"},
     "etapas": ["segredos", "dependencias", "dependencias-dotnet", "sast", "sast-dotnet", "testes", "sbom"],
     "dotnet": {"solution": "src/Fx/Fx.csproj", "test_projects": ["tests/Fx.Tests"]},
-    "sast": {"caminho": "web/src", "regras": ["p/typescript", "p/react"]},
+    "sast": {"caminho": "web/src"},
     "timeouts": {"segredos": 600, "dependencias": 600, "sast": 1200},
     "politica": {"modo": "portao", "regras": ["G1", "G2"]},
 }
@@ -98,16 +98,22 @@ def _falhas(alvo_main: Path, alvo_q: Path, saida: Path) -> list[Resultado]:
         r.ferramenta = f"{rotulo} :: {r.ferramenta}"
         resultados.append(r)
 
-    # F1-F3: imagem que nao sobe (tag inexistente): mesmo caminho de um pull barrado pelo proxy
+    # F1-F2: imagem que nao sobe (tag inexistente): mesmo caminho de um pull barrado pelo proxy
     for const, fn, nome in [("IMG_GITLEAKS", F.segredos, "F1 gitleaks imagem inexistente"),
-                            ("IMG_OSV", F.dependencias_osv, "F2 osv imagem inexistente"),
-                            ("IMG_SEMGREP", F.sast, "F3 semgrep imagem inexistente")]:
+                            ("IMG_OSV", F.dependencias_osv, "F2 osv imagem inexistente")]:
         antiga = getattr(F, const)
         setattr(F, const, antiga.split(":")[0] + ":0.0.0-nao-existe")
         try:
             caso(nome, fn, alvo_main)
         finally:
             setattr(F, const, antiga)
+    # F3: o opengrep nao baixou (sem rede na primeira vez, ou proxy): a etapa diz o motivo, nunca "0 achados"
+    obter = F.opengrep.obter
+    F.opengrep.obter = lambda: (None, "nao deu para baixar o opengrep 2.1.0 (sem rede). A etapa sast precisa de rede na primeira vez")
+    try:
+        caso("F3 opengrep sem download", F.sast, alvo_main)
+    finally:
+        F.opengrep.obter = obter
 
     # F4: conteiner sem rede (maquina offline, proxy que bloqueia tudo)
     original = F.rodar_container
@@ -123,7 +129,6 @@ def _falhas(alvo_main: Path, alvo_q: Path, saida: Path) -> list[Resultado]:
     try:
         caso("F4a gitleaks sem rede", F.segredos, alvo_main)
         caso("F4b osv sem rede", F.dependencias_osv, alvo_main)
-        caso("F4c semgrep sem rede", F.sast, alvo_main)
     finally:
         F.rodar_container = original
 
@@ -143,7 +148,7 @@ def _falhas(alvo_main: Path, alvo_q: Path, saida: Path) -> list[Resultado]:
 
 # No fx-falhas a ferramenta vem como "F1 ... :: gitleaks": a etapa e a da ferramenta depois do "::".
 ETAPA_DA_FERRAMENTA = {"gitleaks": "segredos", "osv-scanner": "dependencias", "dotnet-vulnerable": "dependencias-dotnet",
-                       "semgrep": "sast", "roslyn": "sast-dotnet", "dotnet-test": "testes", "cyclonedx-dotnet": "sbom",
+                       "semgrep": "sast", "opengrep": "sast", "roslyn": "sast-dotnet", "dotnet-test": "testes", "cyclonedx-dotnet": "sbom",
                        "depsnitch-estrutura": "estrutura"}
 INICIO_FX = datetime(2026, 11, 26, 10, 15, 0, tzinfo=timezone.utc)
 

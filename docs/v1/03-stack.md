@@ -55,7 +55,7 @@ Decisão de 24/11: **a imagem leva esses runtimes.** Sem eles, o G1 de um produt
 
 | Ferramenta | Motivo |
 |---|---|
-| semgrep | a V1 é só .NET, e a versão gratuita não lê C# moderno |
+| semgrep | a V1 é só .NET, e a versão gratuita não lê C# moderno. Desde 08/12/2026 o front é lido pelo Opengrep ([`../sast.md`](../sast.md)) |
 | Trivy, KICS | imagem e infraestrutura como código não estão no escopo da V1 |
 | SonarQube | não tem visão de arquitetura, e os analisadores não são software livre |
 

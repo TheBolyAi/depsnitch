@@ -20,7 +20,7 @@ O depsnitch é o dedo-duro das dependências (`dep` de dependência, `snitch` de
 | `sbom` | inventário de componentes e licenças | CycloneDX |
 | `estrutura` | quem depende de quem, ciclos, camadas, dívida técnica, e o que a branch piorou | extrator próprio, sobre o binário compilado |
 | `cobertura` (opcional) | quanto do código os testes executam, e onde não há teste nenhum | coverlet |
-| `sast` (opcional) | problema no TypeScript e no JavaScript | semgrep |
+| `sast` (opcional) | problema de segurança no TypeScript e no JavaScript ([`docs/sast.md`](docs/sast.md)) | Opengrep, com regras do depsnitch |
 
 Só .NET 6 ou mais novo.
 
@@ -153,4 +153,4 @@ O porquê de cada escolha, com as medições, está em [`docs/por-que.md`](docs/
 
 MIT. O texto está em [`LICENSE`](LICENSE). Pode usar, copiar, alterar e distribuir, inclusive em produto comercial; só mantenha o aviso de copyright.
 
-As ferramentas que o depsnitch chama (gitleaks, osv-scanner, semgrep, CycloneDX, SDK do .NET) têm cada uma a sua licença.
+As ferramentas que o depsnitch chama (gitleaks, osv-scanner, Opengrep, CycloneDX, SDK do .NET) têm cada uma a sua licença. As regras de SAST em `depsnitch/regras_sast/` são do depsnitch, sob a mesma licença MIT.

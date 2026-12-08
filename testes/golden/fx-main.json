@@ -40,10 +40,10 @@
    "obs": "1 projeto(s) conferido(s): Fx"
   },
   {
-   "ferramenta": "semgrep",
+   "ferramenta": "opengrep",
    "categoria": "sast",
    "estado": "executou",
-   "achados": 2,
+   "achados": 3,
    "obs": "3 arquivos lidos · ⚠️ 1 com erro de parsing (achado ausente pode ser cegueira, nao limpeza)"
   },
   {
@@ -150,23 +150,30 @@
    ]
   },
   {
-   "secao": "sast · semgrep",
-   "total": 2,
+   "secao": "sast · opengrep",
+   "total": 3,
    "contagem": {
-    "media|typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml": 2
+    "media|depsnitch.security.codigo-montado-em-execucao": 1,
+    "media|depsnitch.security.react-html-sem-sanitizar": 2
    },
    "achados": [
     {
      "sev": "media",
-     "titulo": "Detection of dangerouslySetInnerHTML from non-constant definition. This can inadvertently expose users to cross-site scripting (XSS) attacks if this comes from user-provided input.",
-     "local": "web/src/App.tsx:5",
-     "regra": "typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml"
+     "titulo": "`eval` ou `Function` com texto que não é fixo. Se algum pedaço vier do usuário ou do banco, é execução de código. Troque por uma tabela de funções ou por `JSON.parse`.",
+     "local": "web/src/App.tsx:4",
+     "regra": "depsnitch.security.codigo-montado-em-execucao"
     },
     {
      "sev": "media",
-     "titulo": "Detection of dangerouslySetInnerHTML from non-constant definition. This can inadvertently expose users to cross-site scripting (XSS) attacks if this comes from user-provided input.",
+     "titulo": "`dangerouslySetInnerHTML` com conteúdo que não é fixo nem passou por sanitização: se ele vier do usuário, é XSS. Passe por `DOMPurify.sanitize`, ou renderize como texto.",
+     "local": "web/src/App.tsx:5",
+     "regra": "depsnitch.security.react-html-sem-sanitizar"
+    },
+    {
+     "sev": "media",
+     "titulo": "`dangerouslySetInnerHTML` com conteúdo que não é fixo nem passou por sanitização: se ele vier do usuário, é XSS. Passe por `DOMPurify.sanitize`, ou renderize como texto.",
      "local": "web/src/QuebradoComXss.tsx:5",
-     "regra": "typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml"
+     "regra": "depsnitch.security.react-html-sem-sanitizar"
     }
    ]
   },

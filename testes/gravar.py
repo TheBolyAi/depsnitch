@@ -4,7 +4,7 @@
     python -m testes.gravar fx-main fx-falhas    # so estes
     python -m testes.gravar --sem-golden ...     # grava, mas nao toca nos golden
 
-Precisa de Docker, do SDK .NET e de rede (NuGet, registry do semgrep, base do osv). E a UNICA parte da
+Precisa de Docker, do SDK .NET e de rede (NuGet, download do opengrep na primeira vez, base do osv). E a UNICA parte da
 Onda 0 que precisa disso: o pytest so reproduz.
 
 O golden e gerado a partir da REPRODUCAO, nao da gravacao, numa pasta diferente: assim o golden

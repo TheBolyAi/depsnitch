@@ -12,6 +12,9 @@ resposta seria o mesmo defeito que a Onda 1 corrige no produto (MOD-001).
 Na gravacao, os segredos plantados e qualquer coisa com formato de token sao trocados por um marcador,
 e o caminho do perfil do usuario vira <HOME>. A gravacao vai para o repositorio: ela nao pode ter
 segredo (mesmo falso: o gitleaks do depsnitch pegaria) nem dado pessoal.
+
+O Opengrep (ADR-0063) e um binario baixado para o cache, nao uma imagem: na gravacao a pasta dele entra no PATH e o
+comando gravado e so `opengrep`; na reproducao nada e baixado. As regras do depsnitch viram <REGRAS_SAST>.
 """
 from __future__ import annotations
 
@@ -20,7 +23,7 @@ import os
 import re
 from pathlib import Path
 
-from depsnitch import ferramentas, nucleo
+from depsnitch import ferramentas, nucleo, opengrep
 
 ENV_NA_CHAVE = ("DOTNET_CLI_UI_LANGUAGE",)
 MARCA_SEGREDO = "REDIGIDO-NA-GRAVACAO"
@@ -63,6 +66,12 @@ class Gravador:
                 (str(p), f"<{nome}>"),
                 (p.as_posix(), f"<{nome}_POSIX>"),
             ]
+        regras = opengrep.REGRAS
+        # o opengrep poe a pasta de regras na frente do id, com pontos: "Pasta.Sub.depsnitch.regras_sast.<id>"
+        pontos = ".".join(re.sub(r"[^\w-]", "", parte) for parte in regras.parts[1:])
+        trocas += [(pontos, "<REGRAS_SAST_PONTOS>")]
+        trocas += [(str(regras).replace("\\", "\\\\"), "<REGRAS_SAST_JSON>"), (str(regras), "<REGRAS_SAST>"),
+                   (regras.as_posix(), "<REGRAS_SAST_POSIX>")]
         casa = Path.home()
         trocas += [(str(casa).replace("\\", "\\\\"), "<HOME_JSON>"), (str(casa), "<HOME>"), (casa.as_posix(), "<HOME_POSIX>")]
         # o mais longo primeiro: o clone fica dentro do %TEMP%, que fica dentro do perfil
@@ -174,10 +183,19 @@ class Gravador:
         self._antes = (nucleo.rodar, ferramentas.rodar, nucleo.tem_executavel, ferramentas.tem_executavel)
         nucleo.rodar = ferramentas.rodar = self._rodar
         nucleo.tem_executavel = ferramentas.tem_executavel = self._tem_executavel
+        self._obter_original, self._path_original = opengrep.obter, os.environ.get("PATH", "")
+        if self.modo == "gravar":
+            exe, motivo = self._obter_original()
+            if exe is None:
+                raise RuntimeError(f"a gravacao precisa do opengrep: {motivo}")
+            os.environ["PATH"] = str(exe.parent) + os.pathsep + self._path_original
+        opengrep.obter = lambda: (Path(opengrep.NOME), "")
         return self
 
     def __exit__(self, *exc):
         nucleo.rodar, ferramentas.rodar, nucleo.tem_executavel, ferramentas.tem_executavel = self._antes
+        opengrep.obter = self._obter_original
+        os.environ["PATH"] = self._path_original
         if self.modo == "gravar" and exc[0] is None:
             self.salvar()
         return False

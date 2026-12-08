@@ -21,7 +21,7 @@ Uma imagem de contêiner com tudo o que uma corrida precisa, em versão fixa:
 
 **Por que existe.** O mesmo artefato roda igual na máquina de qualquer pessoa e, mais adiante, na esteira. Ninguém precisa acertar versão de ferramenta.
 
-**O que não vem:** o semgrep. A imagem cobre .NET. Se o `.depsnitch.yml` pedir a etapa `sast` (front), ela sai como "não disponível", com o motivo; as outras etapas rodam normalmente.
+**O front também:** desde 08/12/2026 a imagem traz o Opengrep da etapa `sast` ([`sast.md`](sast.md)), conferido pelo SHA-256. Ele não precisa de Node.
 
 ## Passo a passo
 
@@ -55,7 +55,7 @@ Dentro da pasta do produto (a que tem o `.depsnitch.yml`):
 docker run --rm -v "${PWD}:/repo:ro" depsnitch:local doutor
 ```
 
-Sai uma lista com `pronto`, `aviso` ou `falta` para cada peça. Dois avisos são esperados: o do semgrep (não vem na imagem) e o da base de avisos, até você fazer o passo 4.
+Sai uma lista com `pronto`, `aviso` ou `falta` para cada peça. Um aviso é esperado: o da base de avisos, até você fazer o passo 4.
 
 ### 3. Rodar
 
@@ -100,7 +100,7 @@ Igual a uma corrida fora da imagem: mesmo relatório, mesmo `envelope.json`, mes
 |---|---|---|
 | `nao esta dentro de um repositorio git` | você rodou fora da pasta do produto, ou montou uma subpasta | rode na raiz do repositorio; em monorepo, monte a raiz e passe `--repo /repo/<modulo>` |
 | todas as etapas de .NET falham logo de início | o contêiner não alcança o NuGet (sem rede, ou atrás de proxy) | com rede: rode de novo. Com proxy: passe `-e HTTPS_PROXY=...`. Sem rede: faça uma corrida com rede usando o volume `depsnitch-nuget` do passo 4 |
-| a etapa `sast` sai "não disponível" | a imagem não traz o semgrep | tire a etapa do `.depsnitch.yml`, ou rode o depsnitch fora da imagem para o front |
+| a etapa `sast` sai "não disponível" com `nao traz o opengrep` | a imagem é de antes de 08/12/2026 | use a imagem mais nova |
 | não aparece relatório nenhum na sua máquina | faltou montar `/saida` | acrescente `-v "<pasta>:/saida"` |
 | `permission denied` ao gravar em `/saida` (Linux) | a pasta é de outro usuário; o contêiner roda com um usuário sem privilégio (10001) | crie a pasta e libere a escrita para ela, ou monte um volume do Docker em `/saida` |
 | projeto `net*-windows` (WinForms, WPF) não compila | a imagem é Linux | esse projeto só é analisado fora da imagem, no Windows |
@@ -110,7 +110,7 @@ Dúvida que não está aqui, ou resultado diferente do que a sua máquina dá fo
 ## O que a imagem não faz
 
 1. **Não se publica sozinha.** A publicação é um workflow do repositório (`.github/workflows/imagem.yml`) que só roda quando alguém pede. A imagem nasce privada.
-2. **Não roda front.** Sem semgrep e sem Node.
+2. **Front só na análise de código.** Sem Node: nada de `npm audit` nem teste de front.
 3. **Só `linux/amd64`.** Em máquina ARM (Mac com Apple Silicon) roda por emulação, mais lenta; não foi medida.
 4. **Não compila projeto que só existe no Windows.**
 5. **Não isola a rede de cada ferramenta.** Fora da imagem, a conferência com a base local roda com a rede desligada; dentro, quem garante que ela não consulta nada é a opção de modo offline do próprio osv-scanner. Para garantir por fora, rode o contêiner com `--network none` (com os dois volumes do passo 4 já preenchidos; as etapas `dependencias` e `dependencias-dotnet` precisam de rede e vão falhar).

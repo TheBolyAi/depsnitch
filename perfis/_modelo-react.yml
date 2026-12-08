@@ -5,8 +5,8 @@
 # O QUE ESTE MODELO NAO COBRE (leia antes de confiar no relatorio):
 # - Testes do front: o depsnitch nao tem etapa npm. O G1 e "nao se aplica" so se o clone nao tiver .sln/.csproj.
 # - SBOM npm: a etapa nao existe (ALV-001, Onda 4).
-# - semgrep sem rede baixa 0 regras e diz "executou, 0 arquivos lidos" (F4c, fora do escopo dos gates).
-# - semgrep com p/typescript + p/react nao pega `eval` (limite da ferramenta, golden fx-main).
+# - A etapa sast usa o Opengrep com as regras do depsnitch (docs/sast.md). A primeira corrida baixa o programa:
+#   sem rede, a etapa sai "nao rodou", com o motivo.
 nome: <Produto> front
 
 repo:
@@ -20,9 +20,7 @@ etapas:
 
 sast:
   caminho: src
-  regras:
-    - p/typescript
-    - p/react
+  # regras: [.depsnitch/regras/loja.yml]    # opcional: regras a mais, dentro do repositorio (docs/sast.md)
 
 # Lido a partir da Fase 4 (ADR-0013). Antes disso o depsnitch ignora este bloco.
 politica:

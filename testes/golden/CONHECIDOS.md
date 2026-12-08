@@ -1275,3 +1275,16 @@ A fixture de arquitetura foi regravada. Os golden não mudam.
 
 A fixture não tem método acima dos dois: o documento de arquitetura só ganha os dois limiares. Os golden não mudam.
 
+### A etapa sast troca o semgrep pelo Opengrep com regras do depsnitch (2026-12-08, AB#10965, ADR-0063)
+
+| o quê | antes | depois |
+|---|---|---|
+| ferramenta da etapa `sast` | `semgrep` (imagem `semgrep/semgrep:1.97.0`, regras `p/typescript` e `p/react` do registro) | `opengrep` 2.1.0, binário conferido por SHA-256, regras em `depsnitch/regras_sast/` |
+| fx-main e fx-quebrado-cs | só o `dangerouslySetInnerHTML` | também o `eval(props.expr)` plantado em `App.tsx`, que o semgrep não pegava (`codigo-montado-em-execucao`, média) |
+| fx-falhas, F3 | imagem do semgrep que não sobe: `falhou` | opengrep que não baixou: `não rodou`, com o motivo |
+| fx-falhas, F4c | semgrep sem rede: `falhou` | caso removido: o Opengrep não usa rede depois de baixado |
+| resposta guardada | `brutos/sast.semgrep.json` | `brutos/sast.opengrep.json`, com o id da regra sem o caminho da máquina |
+| gravações | | o comando gravado é `opengrep`; a pasta das regras vira `<REGRAS_SAST>` e o prefixo que o Opengrep põe no id vira `<REGRAS_SAST_PONTOS>` |
+
+As gravações e os golden dos quatro cenários foram regravados.
+

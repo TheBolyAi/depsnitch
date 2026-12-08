@@ -1,6 +1,6 @@
 """Nucleo do depsnitch: modelo de achado, clone limpo e execucao de processo.
 
-Nada aqui sabe o que e gitleaks ou semgrep — isso vive em ferramentas.py. Este modulo cuida do
+Nada aqui sabe o que e gitleaks ou opengrep — isso vive em ferramentas.py. Este modulo cuida do
 que toda ferramenta precisa: rodar um comando sem travar a execucao inteira quando ele falha.
 """
 from __future__ import annotations

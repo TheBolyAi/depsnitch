@@ -8,8 +8,8 @@
 # - Projeto de teste fora de test_projects nao roda, e o G1 acusa ("Projeto de teste fora do perfil").
 # - Framework fora de suporte (net7.0 etc.) vira aviso no relatorio: docs/dotnet-sem-suporte.md.
 # - Front no mesmo repositorio: junte o bloco sast do _modelo-react.yml e aponte sast.caminho.
-# - Sem 'sast' (semgrep) de proposito: sem TypeScript, ele nao abre nenhum arquivo e a etapa sai "pulada".
-#   E NUNCA ponha p/csharp: o semgrep gratuito nao le C# 12+ e a etapa sai "falhou" (ADR-0015).
+# - Sem 'sast' (Opengrep) de proposito: sem TypeScript, ele nao abre nenhum arquivo e a etapa sai "pulada".
+#   E NUNCA ponha regra de C#: a etapa sai "falhou" sem rodar; o C# e da etapa sast-dotnet (ADR-0015).
 #   O C# e coberto pelo sast-dotnet (Roslyn), cujo fluxo de dado nao atravessa assembly.
 nome: <Produto>
 

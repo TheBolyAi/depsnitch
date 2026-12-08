@@ -218,14 +218,15 @@ Procure o texto que apareceu no cartão do gate ou no terminal.
 | `... nao esta dentro de um repositorio git` | você rodou fora da pasta do produto | entre na pasta do repositório, ou passe `--repo` |
 | `AVISO: N arquivo(s) com alteracao nao commitada` | há mudança sua que não entrou na análise | se ela importa, faça commit e rode de novo |
 | `.depsnitch.yml invalido: ...` | uma chave errada no arquivo | a mensagem diz qual. As chaves aceitas estão em [`referencia.md`](referencia.md) |
-| aviso "não rodou": `semgrep` com `regra de C# recusada` | a configuração pede `p/csharp`. O semgrep não lê C# moderno (ADR-0015) | tire a regra de `sast.regras`; o C# já é analisado pelo `roslyn` |
-| aviso "não rodou": `semgrep` com `arquivo(s) .cs lido(s) so em parte` | o `sast.caminho` inclui código C# | aponte o `sast.caminho` só para a pasta do front |
+| aviso "não rodou": `opengrep` com `regra de C# recusada` | a configuração pede regra de C#. O C# é lido pelo compilador, na etapa `sast-dotnet` (ADR-0015) | tire a regra de `sast.regras`; o C# já é analisado pelo `roslyn` |
+| aviso "não rodou": `opengrep` com `arquivo(s) .cs lido(s) so em parte` | o `sast.caminho` inclui código C# | aponte o `sast.caminho` só para a pasta do front |
 | aviso "não rodou": `roslyn` com `build falhou (rc=...)` | o código não compila (o G1 também vai reprovar) ou faltou o SDK do framework | se o G1 reprovou, o autor corrige; senão, confira o SDK e a rede e rode de novo |
 | aviso "não rodou": `osv-scanner` com `nao achou arquivo de dependencia que ele leia` | o repositório não tem lockfile (`package-lock.json`, `packages.lock.json`). É o normal em produto só .NET | nada a fazer: os pacotes NuGet são conferidos pelo `dotnet-vulnerable`. Confira que ele está "executou" |
 | aviso "não rodou": `osv-scanner` com `sem prova de leitura` | a imagem não subiu ou a consulta à base de vulnerabilidades falhou (rede, VPN, proxy) | confira a rede e o Docker e rode de novo |
 | aviso "não rodou": `dotnet-vulnerable` com `dotnet list falhou (rc=...)` | o `dotnet list` não conseguiu ler a `solution` ou falar com o NuGet | leia o erro que vem depois dos dois-pontos; em geral é rede. Rode de novo |
-| aviso "não rodou": `semgrep` com `sem prova de leitura` | a imagem não subiu ou as regras não baixaram (rede, VPN, proxy) | confira a rede e o Docker e rode de novo |
-| aviso "não rodou": `semgrep` com `nao abriu nenhum arquivo` | o `sast.caminho` não tem TypeScript, ou o repositório não tem front | corrija o caminho ou tire a etapa `sast` |
+| aviso "não rodou": `opengrep` com `nao deu para baixar` | a primeira corrida não conseguiu baixar o Opengrep (rede, VPN, proxy) | confira a rede e rode `python -m depsnitch atualizar` |
+| aviso "não rodou": `opengrep` com `sem prova de leitura` ou `regra que o opengrep nao carregou` | o Opengrep não respondeu em JSON, ou uma regra de `sast.regras` tem erro | a mensagem diz qual; corrija a regra do repositório ou leve para a Arquitetura |
+| aviso "não rodou": `opengrep` com `nao abriu nenhum arquivo` | o `sast.caminho` não tem TypeScript, ou o repositório não tem front | corrija o caminho ou tire a etapa `sast` |
 
 ## O G2 reprovou por segredo. E agora?
 

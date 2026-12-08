@@ -193,6 +193,17 @@ SEMGREP = Ajuda(
      "Se for falso positivo, suprima só aquela linha com `// nosemgrep: <id da regra>`, dizendo o motivo no comentário."),
     ("docs/referencia.md, seção 4, \"Etapas\"",))
 
+# desde 08/12/2026 (ADR-0063) o front e lido pelo Opengrep, com as regras do proprio depsnitch
+OPENGREP = Ajuda(
+    "O Opengrep achou no código do front um trecho que uma regra do depsnitch marca como risco de segurança.",
+    "A mensagem do achado diz o risco e o que fazer. Quando a regra é de fluxo de dado, o dado que entrou pela "
+    "requisição ou pela URL chega até a linha indicada, mesmo passando por outra função do mesmo arquivo.",
+    ("Leia a mensagem e siga o caminho do dado até a linha indicada.",
+     "Corrija como a mensagem orienta: parâmetro na consulta, sanitização antes do HTML, lista do que é permitido.",
+     "Se for falso positivo, suprima só aquela linha com `// nosemgrep: <id da regra>`, dizendo o motivo no comentário. "
+     "Na dúvida, leve o caso para a Arquitetura."),
+    ("docs/sast.md",))
+
 _REGRA_DE_SEGURANCA_DO_ROSLYN = re.compile(r"CA(2100|3\d{3}|5\d{3})$")
 _REGRA_DO_ROSLYN = re.compile(r"CA\d{4}$")
 _AVISO_DE_PACOTE = re.compile(r"(GHSA-|CVE-|[A-Za-z]+-\d{4}-)")
@@ -202,12 +213,12 @@ def de_seguranca(regra: str, ferramenta: str = "") -> bool:
     """A regra de analise de codigo e de seguranca? Serve para o relatorio separar seguranca de qualidade e estilo.
 
     No analisador do .NET, sao as familias que a Microsoft publica como "Security": CA2100, CA3xxx e CA5xxx.
-    No semgrep, a regra diz no proprio identificador (`...security...`). O que nao cai em nenhum dos dois e
+    No semgrep e no opengrep, a regra diz no proprio identificador (`...security...`). O que nao cai em nenhum dos dois e
     tratado como qualidade: errar para esse lado so deixa o achado na lista maior, nao o esconde.
     """
     if _REGRA_DE_SEGURANCA_DO_ROSLYN.match(regra or ""):
         return True
-    return ferramenta == "semgrep" and ".security." in f".{(regra or '').lower()}."
+    return ferramenta in ("semgrep", "opengrep") and ".security." in f".{(regra or '').lower()}."
 
 
 def para(categoria: str, regra: str = "", ferramenta: str = "") -> Ajuda | None:
@@ -222,6 +233,8 @@ def para(categoria: str, regra: str = "", ferramenta: str = "") -> Ajuda | None:
         return ROSLYN_SEGURANCA
     if _REGRA_DO_ROSLYN.match(regra):
         return ROSLYN
-    if ferramenta == "semgrep":
+    if ferramenta == "opengrep":
+        return OPENGREP
+    if ferramenta == "semgrep":                 # corrida de antes de 08/12/2026
         return SEMGREP
     return None

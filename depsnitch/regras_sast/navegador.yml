@@ -1,0 +1,221 @@
+# Regras de SAST do depsnitch para TypeScript e JavaScript, lidas pelo Opengrep (ADR-0063).
+# Licença MIT, como o resto do repositório. Cada regra tem exemplos em testes/regras_sast/.
+# O bloco de fontes se repete em cada regra de taint de propósito: o formato não aceita referência.
+
+rules:
+- id: depsnitch.security.react-html-sem-sanitizar
+  languages:
+  - typescript
+  - javascript
+  severity: WARNING
+  message: '`dangerouslySetInnerHTML` com conteúdo que não é fixo nem passou por sanitização: se ele vier do usuário, é XSS. Passe por `DOMPurify.sanitize`, ou renderize como texto.'
+  patterns:
+  - pattern-either:
+    - pattern-inside: '<$T dangerouslySetInnerHTML={{__html: $X}} />'
+    - pattern-inside: '<$T dangerouslySetInnerHTML={{__html: $X}}>...</$T>'
+    - pattern-inside: '{dangerouslySetInnerHTML: {__html: $X}}'
+  - focus-metavariable: $X
+  - pattern: $X
+  - metavariable-regex:
+      metavariable: $X
+      regex: ^(?!(['\"])[^'\"]*\1$)(?!`[^`$]*`$)(?![\w.]*\b(sanitize|sanitizeHtml|xss|escapeHtml|escape)\()
+  metadata:
+    category: security
+    cwe: 'CWE-79: Cross-site Scripting'
+- id: depsnitch.security.angular-confianca-sem-sanitizar
+  languages:
+  - typescript
+  - javascript
+  severity: WARNING
+  message: '`bypassSecurityTrust...` desliga a proteção do Angular contra XSS para um conteúdo que não é fixo. Se ele vier do usuário ou do servidor, é XSS. Deixe o Angular sanitizar (`[innerHTML]` sem
+    bypass).'
+  patterns:
+  - pattern: $S.$M($X)
+  - metavariable-regex:
+      metavariable: $M
+      regex: ^bypassSecurityTrust(Html|Script|Style|Url|ResourceUrl)$
+  - metavariable-regex:
+      metavariable: $X
+      regex: ^(?!(['\"])[^'\"]*\1$)(?!`[^`$]*`$)(?![\w.]*\b(sanitize|sanitizeHtml|xss|escapeHtml|escape)\()
+  metadata:
+    category: security
+    cwe: 'CWE-79: Cross-site Scripting'
+- id: depsnitch.security.dom-html-sem-sanitizar
+  languages:
+  - typescript
+  - javascript
+  severity: WARNING
+  message: HTML que não é fixo vai direto para a página (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`). Se vier do usuário, é XSS. Use `textContent`, ou passe por `DOMPurify.sanitize`.
+  patterns:
+  - pattern-either:
+    - patterns:
+      - pattern-either:
+        - pattern: $E.innerHTML = $X
+        - pattern: $E.outerHTML = $X
+        - pattern: $E.innerHTML += $X
+    - pattern: $E.insertAdjacentHTML($P, $X)
+    - pattern: document.write($X)
+    - pattern: document.writeln($X)
+  - metavariable-regex:
+      metavariable: $X
+      regex: ^(?!(['\"])[^'\"]*\1$)(?!`[^`$]*`$)(?![\w.]*\b(sanitize|sanitizeHtml|xss|escapeHtml|escape)\()
+  metadata:
+    category: security
+    cwe: 'CWE-79: Cross-site Scripting'
+- id: depsnitch.security.url-de-fora-no-navegador
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: Dado da URL ou de outra janela chega a um ponto que executa ou navega (`href`, `src`, `location`, `eval`). `javascript:` na URL vira XSS, e endereço de fora vira redirecionamento aberto. Confira
+    o esquema e o destino.
+  mode: taint
+  options:
+    taint_intrafile: true
+  pattern-sources:
+  - pattern-either:
+    - pattern: location.search
+    - pattern: location.hash
+    - pattern: location.href
+    - pattern: location.pathname
+    - pattern: window.location.search
+    - pattern: window.location.hash
+    - pattern: window.location.href
+    - pattern: document.location.$X
+    - pattern: document.URL
+    - pattern: document.documentURI
+    - pattern: document.referrer
+    - pattern: window.name
+    - pattern: new URLSearchParams(...).get(...)
+    - pattern: new URL(...).searchParams.get(...)
+    - patterns:
+      - pattern-inside: 'const [$P, $SET] = useSearchParams(...)
+
+          ...
+
+          '
+      - pattern: $P.get(...)
+    - patterns:
+      - pattern-inside: 'const [$P] = useSearchParams(...)
+
+          ...
+
+          '
+      - pattern: $P.get(...)
+    - patterns:
+      - pattern-inside: 'const $P = useSearchParams(...)
+
+          ...
+
+          '
+      - pattern: $P.get(...)
+    - pattern: useParams(...)
+    - pattern: $R.snapshot.queryParams
+    - pattern: $R.snapshot.params
+    - pattern: $R.snapshot.queryParamMap.get(...)
+    - pattern: $R.snapshot.paramMap.get(...)
+    - pattern: $R.snapshot.fragment
+    - patterns:
+      - pattern-either:
+        - pattern-inside: window.addEventListener('message', ($E) => { ... })
+        - pattern-inside: window.addEventListener('message', function ($E) { ... })
+        - pattern-inside: addEventListener('message', ($E) => { ... })
+      - pattern: $E.data
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: location.href = $X
+      - pattern-inside: window.location.href = $X
+      - pattern-inside: location = $X
+      - pattern-inside: window.location = $X
+      - pattern-inside: location.assign($X)
+      - pattern-inside: location.replace($X)
+      - pattern-inside: window.location.assign($X)
+      - pattern-inside: window.location.replace($X)
+      - pattern-inside: window.open($X, ...)
+      - pattern-inside: eval($X)
+      - pattern-inside: new Function(..., $X)
+      - pattern-inside: setTimeout($X, ...)
+      - pattern-inside: $E.innerHTML = $X
+      - pattern-inside: $E.outerHTML = $X
+      - pattern-inside: document.write($X)
+      - pattern-inside: $E.insertAdjacentHTML($P, $X)
+      - pattern-inside: $E.src = $X
+      - pattern-inside: $E.href = $X
+      - pattern-inside: $E.setAttribute($A, $X)
+    - pattern: $X
+  - patterns:
+    - pattern-either:
+      - pattern-inside: <$T href={$X} ... />
+      - pattern-inside: <$T href={$X} ...>...</$T>
+      - pattern-inside: <$T src={$X} ... />
+      - pattern-inside: <$T src={$X} ...>...</$T>
+      - pattern-inside: '<$T dangerouslySetInnerHTML={{__html: $X}} ... />'
+    - focus-metavariable: $X
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: parseInt(...)
+    - pattern: parseFloat(...)
+    - pattern: Number(...)
+    - pattern: Number.parseInt(...)
+    - pattern: Math.$F(...)
+    - pattern: $V.length
+    - patterns:
+      - pattern-either:
+        - pattern: $F(...)
+        - pattern: $O.$F(...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: (?i)^.*(escape|sanitiz|purify|encodeuri|validat|isvalid|allow).*$
+  - pattern: encodeURIComponent(...)
+  metadata:
+    category: security
+    cwe: 'CWE-79: Cross-site Scripting'
+- id: depsnitch.security.mensagem-sem-conferir-origem
+  languages:
+  - typescript
+  - javascript
+  severity: WARNING
+  message: 'O tratador de `message` usa o dado sem conferir `event.origin`: qualquer site que abra esta página manda mensagem para ela. Confira a origem contra uma lista antes de usar `event.data`.'
+  patterns:
+  - pattern-either:
+    - pattern-inside: window.addEventListener('message', ($E) => { ... })
+    - pattern-inside: window.addEventListener('message', function ($E) { ... })
+    - pattern-inside: window.onmessage = ($E) => { ... }
+    - pattern-inside: window.onmessage = function ($E) { ... }
+    - pattern-inside: 'const $H = ($E: MessageEvent) => { ... }
+
+        ...
+
+        window.addEventListener(''message'', $H)'
+    - pattern-inside: 'function $H($E: MessageEvent) { ... }
+
+        ...
+
+        window.addEventListener(''message'', $H)'
+  - pattern: $E.data
+  - pattern-not-inside: 'if (<... $E.origin ...>) { ... }
+
+      ...
+
+      '
+  - pattern-not-inside: 'if (<... $E.origin ...>) return;
+
+      ...
+
+      '
+  - pattern-not-inside: if (<... $E.origin ...>) { ... }
+  - pattern-not-inside: if (<... $E.origin ...>) $S;
+  metadata:
+    category: security
+    cwe: 'CWE-346: Origin Validation Error'
+- id: depsnitch.security.mensagem-para-qualquer-origem
+  languages:
+  - typescript
+  - javascript
+  severity: WARNING
+  message: '`postMessage` com `''*''` entrega a mensagem a qualquer página que esteja na janela de destino. Passe a origem esperada.'
+  pattern: $W.postMessage($M, '*', ...)
+  metadata:
+    category: security
+    cwe: 'CWE-345: Insufficient Verification of Data Authenticity'

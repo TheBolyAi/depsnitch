@@ -191,7 +191,7 @@ Ao lado do `envelope.json` fica a pasta `brutos/`, com o que cada ferramenta res
 | `segredos.gitleaks.json` | a resposta do gitleaks |
 | `dependencias.osv-scanner.json` | a resposta do osv-scanner |
 | `dependencias-dotnet.dotnet-list.txt` | a saída do `dotnet list package --vulnerable` |
-| `sast.semgrep.json` | a resposta do semgrep |
+| `sast.opengrep.json` | a resposta do Opengrep, com o id da regra sem o caminho da máquina (corrida antiga: `sast.semgrep.json`) |
 | `sast-dotnet.build-analisadores.log` | o log do build com os analisadores ligados |
 | `testes.build.log` | o log do build |
 | `testes.testes-0.trx`, `testes.testes-1.trx`... | o resultado de cada projeto de teste, na ordem da configuração |

@@ -46,10 +46,11 @@ model {
       description 'Procura pacote com aviso de vulnerabilidade nos arquivos de dependência e no SBOM.'
       technology 'imagem ghcr.io/google/osv-scanner'
     }
-    semgrep = ferramenta 'semgrep' {
-      description 'Análise de código do front, com as regras que o .depsnitch.yml pede. Não vem na imagem do depsnitch.'
-      technology 'imagem semgrep/semgrep'
-    }
+  }
+
+  opengrep = externo 'Opengrep' {
+    description 'Lê o TypeScript e o JavaScript do front com as regras do depsnitch, seguindo o dado de uma função para outra. Fora da imagem, é baixado na primeira corrida e conferido pelo SHA-256; dentro dela, já vem instalado.'
+    technology 'programa, sem contêiner (LGPL)'
   }
 
   sdkDotnet = externo 'SDK do .NET' {
@@ -219,7 +220,7 @@ model {
         description 'Pacote NuGet com aviso.'
       }
       sast = componente 'sast' {
-        description 'Análise de código do front. Dentro da imagem do depsnitch sai "não disponível", com o motivo.'
+        description 'Análise de segurança do front (TypeScript e JavaScript), com as regras de depsnitch/regras_sast.'
       }
       sastDotnet = componente 'sast-dotnet' {
         description 'Análise de código de C#, pelos analisadores do .NET.'
@@ -550,7 +551,7 @@ model {
 
   depsnitch.etapas.segredos -[chama]-> motorDeConteiner.gitleaks
   depsnitch.etapas.dependencias -[chama]-> motorDeConteiner.osvScanner
-  depsnitch.etapas.sast -[chama]-> motorDeConteiner.semgrep
+  depsnitch.etapas.sast -[chama]-> opengrep 'scan com as regras do depsnitch'
   depsnitch.etapas.dependenciasDotnet -[chama]-> sdkDotnet.listPackage
   depsnitch.etapas.sastDotnet -[chama]-> sdkDotnet.build 'com os analisadores ligados'
   depsnitch.etapas.testes -[chama]-> sdkDotnet.build
@@ -568,7 +569,7 @@ model {
   depsnitch.etapas.sastDotnet -[comanda]-> depsnitch.etapas.suporte 'versão do .NET de cada projeto'
   motorDeConteiner.osvScanner -[le]-> osv 'consulta, quando não há base local'
   motorDeConteiner.gitleaks -[le]-> repositorio 'lê o histórico'
-  motorDeConteiner.semgrep -[le]-> repositorio
+  opengrep -[le]-> repositorio 'lê o front'
   sdkDotnet -[le]-> repositorio 'compila e testa'
 
   // =====================================================================================  ligacoes: arquitetura
@@ -653,7 +654,10 @@ deployment {
         description 'Um contêiner por ferramenta, com o clone montado só para leitura.'
         instanceOf motorDeConteiner.gitleaks
         instanceOf motorDeConteiner.osvScanner
-        instanceOf motorDeConteiner.semgrep
+      }
+      processo opengrepDaMaquina 'Opengrep do cache' {
+        description 'Baixado uma vez e conferido pelo SHA-256, em AppData ou ~/.cache.'
+        instanceOf opengrep
       }
       volume pastaDoUsuario 'Pasta do usuário' {
         description 'depsnitch/relatorios, e o cache em AppData ou ~/.cache.'
@@ -676,6 +680,7 @@ deployment {
         instanceOf sdkDotnet
         instanceOf motorDeConteiner.gitleaks
         instanceOf motorDeConteiner.osvScanner
+        instanceOf opengrep
       }
       volume montagemDoRepositorio '/repo' {
         description 'O repositório do produto, montado só para leitura.'

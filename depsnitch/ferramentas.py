@@ -8,10 +8,13 @@ subiu seria pior que o problema que a ferramenta ia achar.
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
-from . import alcance, brutos, modulo, suporte_dotnet
+import yaml
+
+from . import alcance, brutos, modulo, opengrep, suporte_dotnet
 from .nucleo import (
     Achado,
     Alcance,
@@ -30,11 +33,6 @@ from .nucleo import (
 # acusava como segredo o que o produto ja tinha revisado e liberado.
 IMG_GITLEAKS = "zricethezav/gitleaks:v8.30.1"
 IMG_OSV = "ghcr.io/google/osv-scanner:v1.9.1"
-IMG_SEMGREP = "semgrep/semgrep:1.97.0"
-
-
-SEM_SEMGREP_NA_IMAGEM = ("a imagem do depsnitch nao traz o semgrep: ela cobre .NET (docs/imagem.md). "
-                         "Para o front, rode o depsnitch fora da imagem, com Docker.")
 
 
 def _sem_docker(nome: str, categoria: str, motivo: str) -> Resultado:
@@ -391,100 +389,165 @@ def _sev_dotnet_list(linha: str) -> Severidade:
 
 
 # --------------------------------------------------------------------------- SAST
+REGISTRO_DO_SEMGREP = ("p/", "r/")        # pacotes do registro do semgrep: licenca propria, e o Opengrep nao os le
+
+
+def regras_do_perfil(alvo: Path, regras: list) -> tuple[list[Path], list[str], str]:
+    """(arquivos de regra a mais, pacotes do registro ignorados, erro). As regras do depsnitch entram sempre.
+
+    `sast.regras` lista arquivos ou pastas de regra DENTRO do repositorio, no formato do Opengrep. Nome do registro do
+    semgrep (`p/typescript`) e de perfil antigo: sai numa nota, e as regras do depsnitch cobrem o mesmo assunto.
+    """
+    extras, do_registro = [], []
+    for r in regras:
+        texto = str(r).strip()
+        if texto.startswith(REGISTRO_DO_SEMGREP):
+            do_registro.append(texto)
+            continue
+        caminho = (alvo / texto).resolve()
+        if alvo.resolve() not in (caminho, *caminho.parents):
+            return [], [], f"sast.regras: '{texto}' fica fora do repositorio; so vale arquivo de regra dentro dele"
+        if not caminho.exists():
+            return [], [], f"sast.regras: '{texto}' nao existe no repositorio"
+        extras.append(caminho)
+    return extras, do_registro, ""
+
+
+def ids_das_regras(arquivos: list[Path]) -> list[str]:
+    """Os ids declarados nos arquivos (ou pastas) de regra. Regra que nao se le fica de fora: o opengrep acusa."""
+    ids = []
+    for arq in arquivos:
+        for yml in ([arq] if arq.is_file() else sorted([*arq.rglob("*.yml"), *arq.rglob("*.yaml")])):
+            try:
+                ids += [str(r["id"]) for r in (yaml.safe_load(yml.read_text(encoding="utf-8")) or {}).get("rules") or []]
+            except (OSError, yaml.YAMLError, AttributeError, KeyError, TypeError):
+                continue
+    return sorted(set(ids), key=len, reverse=True)
+
+
+def id_da_regra(check_id: str, conhecidos: list[str]) -> str:
+    """O id que a regra declara. O opengrep poe na frente o caminho da pasta de regras, com pontos no lugar das barras
+    (`Usuarios.fulano.depsnitch.regras_sast.depsnitch.security.x`): isso e caminho da maquina e nao pode sair."""
+    for conhecido in conhecidos:                  # o mais longo primeiro
+        if check_id == conhecido or check_id.endswith("." + conhecido):
+            return conhecido
+    return check_id
+
+
+def bruto_do_opengrep(texto: str, dados, conhecidos: list[str]) -> str:
+    """A resposta do opengrep para a pasta da corrida, sem o caminho da maquina: o id da regra sai limpo, e o caminho
+    da pasta de regras do depsnitch (que aparece quando uma regra nao carrega) vira um marcador."""
+    if not isinstance(dados, dict):
+        return texto
+    limpo = json.loads(json.dumps(dados))
+    for r in limpo.get("results") or []:
+        if isinstance(r, dict) and "check_id" in r:
+            r["check_id"] = id_da_regra(str(r["check_id"]), conhecidos)
+    for e in limpo.get("errors") or []:
+        if isinstance(e, dict) and "rule_id" in e:
+            e["rule_id"] = id_da_regra(str(e["rule_id"]), conhecidos)
+    saida = json.dumps(limpo, ensure_ascii=False)
+    for forma in (str(opengrep.REGRAS).replace("\\", "\\\\"), str(opengrep.REGRAS), opengrep.REGRAS.as_posix()):
+        saida = saida.replace(forma, "<regras do depsnitch>")
+    return saida
+
+
 def sast(alvo: Path, perfil: dict) -> Resultado:
-    """Semgrep — ⚠️ SO no front.
+    """Opengrep com as regras do depsnitch — ⚠️ SO no front (AB#10965, ADR-0063).
 
-    MEDIDO em 04/08/2026 contra este repositorio: com p/csharp o semgrep escaneou 320 arquivos e
-    devolveu 37 erros de PartialParsing e UM achado. O parser de C# dele esta atras da linguagem
-    (o projeto e .NET 10 / C# 13: expressoes de colecao `= []`, construtores primarios, namespace
-    com escopo de arquivo) — ele le parte do arquivo e desiste do resto, em silencio.
+    Ate 08/12/2026 era o semgrep com os pacotes do registro dele (`p/typescript`), baixados a cada corrida: licenca que
+    nao e aberta e resultado que mudava sem aviso. MEDIDO em 08/12 no OWASP Juice Shop: o semgrep achou 10 dos 18 tipos
+    de falha que o projeto sabidamente tem; o Opengrep com as regras do depsnitch achou os 18. No front de um produto
+    real, 2 achados e nenhum erro de leitura.
 
-    Um SAST que nao consegue parsear o codigo devolve "nenhum problema encontrado", que e a pior
-    resposta possivel: parece aprovacao.
-
-    No TypeScript funciona: 146 arquivos, 1 erro, e o achado foi um XSS real (AB#9058).
-    Para C#, quem faz esse trabalho e `sast_dotnet`, com o parser do proprio compilador.
-
-    ADR-0015 (13/11/2026): REMEDIDO num produto real (.NET 10, 201 .cs). O semgrep 1.97.0 e o
-    1.184.0 dao o mesmo resultado: 41 arquivos com PartialParsing. O parser novo de C# e "Pro only" e vai
-    so ate o C# 13. Por isso a etapa RECUSA C#: regra de C# no perfil ou erro de parsing em `.cs` vira
-    FALHOU, nunca "executou, 0".
+    C# continua fora (ADR-0015): quem le C# e `sast_dotnet`, com o parser do compilador. Regra de C# no perfil e
+    recusada, e `.cs` lido so em parte faz a etapa falhar, como antes.
     """
     cfg = perfil.get("sast", {})
-    regras = cfg.get("regras", ["p/typescript"])
+    regras = cfg.get("regras") or []
     caminho = cfg.get("caminho", ".")
 
     de_csharp = [r for r in regras if "csharp" in str(r).lower()]
     if de_csharp:
-        return Resultado("semgrep", "sast", Estado.FALHOU, mensagem=(
-            f"regra de C# recusada ({', '.join(de_csharp)}): o semgrep gratuito nao le C# 12 ou mais novo "
-            "(ADR-0015). Tire a regra do perfil; o C# e coberto pela etapa sast-dotnet."))
+        return Resultado("opengrep", "sast", Estado.FALHOU, mensagem=(
+            f"regra de C# recusada ({', '.join(map(str, de_csharp))}): o C# e coberto pela etapa sast-dotnet, com o "
+            "parser do compilador (ADR-0015). Tire a regra do perfil."))
+    extras, do_registro, erro = regras_do_perfil(alvo, regras)
+    if erro:
+        return Resultado("opengrep", "sast", Estado.FALHOU, mensagem=erro)
 
-    ok, motivo = docker_disponivel()
-    if not ok:
-        return _sem_docker("semgrep", "sast", motivo)
-    if nucleo_na_imagem() and not tem_executavel("semgrep"):
-        return _sem_docker("semgrep", "sast", SEM_SEMGREP_NA_IMAGEM)
+    programa, motivo = opengrep.obter()
+    if programa is None:
+        return _sem_docker("opengrep", "sast", motivo)
 
-    args = ["semgrep", "scan", "--json", "--quiet", "--metrics=off"]
-    for r in regras:
-        args += ["--config", r]
-    args.append(f"/alvo/{caminho}".rstrip("/."))
-
-    s = rodar_container(
-        IMG_SEMGREP, args, alvo,
-        timeout=perfil.get("timeouts", {}).get("sast", 5400),
-        entrypoint="",
-    )
-    brutos.guardar("semgrep.json", s.out, s.codigo)
-    if s.expirou:
-        return Resultado("semgrep", "sast", Estado.TIMEOUT, s.duracao_s, s.err)
-
+    args = [str(programa), "scan", "--json", "--quiet", "--taint-intrafile", "--config", str(opengrep.REGRAS)]
+    for r in extras:
+        args += ["--config", str(r)]
+    args.append(caminho)
+    s = rodar(args, cwd=alvo, timeout=perfil.get("timeouts", {}).get("sast", 5400))
     dados = ler_json(s.out)
-    falta = prova_semgrep(s.codigo, s.err, dados)
+    conhecidos = ids_das_regras([opengrep.REGRAS, *extras])
+    brutos.guardar("opengrep.json", bruto_do_opengrep(s.out, dados, conhecidos), s.codigo)
+    if s.expirou:
+        return Resultado("opengrep", "sast", Estado.TIMEOUT, s.duracao_s, s.err)
+
+    falta = prova_opengrep(s.codigo, s.err, dados)
     if falta:
-        # MOD-001: imagem que nao sobe (rc 125) e regras que nao baixam (rc 2) saiam "executou, 0".
-        return Resultado("semgrep", "sast", Estado.FALHOU, s.duracao_s, falta)
+        return Resultado("opengrep", "sast", Estado.FALHOU, s.duracao_s, falta)
+    regra_quebrada = [e for e in (dados.get("errors") or []) if "rule" in str(e.get("type", "")).lower()
+                      or "yaml" in str(e.get("type", "")).lower()]
+    if regra_quebrada:
+        # regra que nao carrega some em silencio: "0 achados" pareceria aprovacao
+        return Resultado("opengrep", "sast", Estado.FALHOU, s.duracao_s,
+                         f"regra que o opengrep nao carregou: {str(regra_quebrada[0].get('message', ''))[:200]}")
     if not dados["paths"]["scanned"]:
-        return Resultado("semgrep", "sast", Estado.PULADA, s.duracao_s, (
-            f"o semgrep nao abriu nenhum arquivo em '{caminho}' com as regras {', '.join(map(str, regras))}. "
-            "Confira sast.caminho e sast.regras no perfil, ou tire a etapa se o repositorio nao tem front."))
+        return Resultado("opengrep", "sast", Estado.PULADA, s.duracao_s, (
+            f"o opengrep nao abriu nenhum arquivo TypeScript ou JavaScript em '{caminho}'. "
+            "Confira sast.caminho no perfil, ou tire a etapa se o repositorio nao tem front."))
 
     # Sem isto, "0 achados" e indistinguivel de "nao consegui ler o codigo".
     caminhos = dados.get("paths") or {}
-    erros_parse = sum(1 for e in (dados.get("errors") or []) if "Parsing" in str(e.get("type", "")))
+    erros_parse = sum(1 for e in (dados.get("errors") or []) if "Parsing" in str(e.get("type", "")) or "Syntax" in str(e.get("type", "")))
     nota = f"{len(caminhos.get('scanned') or [])} arquivos lidos"
     if erros_parse:
         nota += f" · ⚠️ {erros_parse} com erro de parsing (achado ausente pode ser cegueira, nao limpeza)"
+    if do_registro:
+        nota += (f" · {', '.join(do_registro)} no perfil e do registro do semgrep: o depsnitch usa as regras dele "
+                 "(ADR-0063); tire do sast.regras")
     cs_cegos = _cs_com_erro_de_parsing(dados)
 
-    achados = [
-        Achado(
-            "semgrep",
+    vistos, achados = set(), []
+    for r in dados.get("results") or []:
+        arquivo = str(r.get("path", "")).replace("\\", "/").removeprefix("./")
+        linha = (r.get("start") or {}).get("line")
+        regra = id_da_regra(r.get("check_id", ""), conhecidos)
+        if (regra, arquivo, linha) in vistos:          # o mesmo dado por dois caminhos: um achado so
+            continue
+        vistos.add((regra, arquivo, linha))
+        achados.append(Achado(
+            "opengrep",
             "sast",
             {"ERROR": Severidade.ALTA, "WARNING": Severidade.MEDIA, "INFO": Severidade.BAIXA}.get(
                 (r.get("extra") or {}).get("severity", ""), Severidade.MEDIA
             ),
-            ((r.get("extra") or {}).get("message") or r.get("check_id", "?"))[:180],
-            arquivo=str(r.get("path", "")).replace("/alvo/", ""),
-            linha=(r.get("start") or {}).get("line"),
-            regra=r.get("check_id", ""),
-        )
-        for r in (dados.get("results") or [])
-    ]
+            ((r.get("extra") or {}).get("message") or regra or "?")[:180],
+            arquivo=arquivo,
+            linha=linha,
+            regra=regra,
+        ))
     if cs_cegos:
         # ADR-0015, d2: os achados lidos ficam, mas a etapa nao pode parecer aprovacao.
-        return Resultado("semgrep", "sast", Estado.FALHOU, s.duracao_s, (
-            f"{cs_cegos} arquivo(s) .cs lido(s) so em parte: o semgrep gratuito nao le C# 12 ou mais novo "
-            f"(ADR-0015). Restrinja sast.caminho/regras ao front; o C# e da etapa sast-dotnet. {nota}"), achados)
-    return Resultado("semgrep", "sast", Estado.OK, s.duracao_s, nota, achados,
+        return Resultado("opengrep", "sast", Estado.FALHOU, s.duracao_s, (
+            f"{cs_cegos} arquivo(s) .cs lido(s) so em parte: restrinja sast.caminho ao front; o C# e da etapa "
+            f"sast-dotnet (ADR-0015). {nota}"), achados)
+    return Resultado("opengrep", "sast", Estado.OK, s.duracao_s, nota, achados,
                      alcance=Alcance("arquivos", len(caminhos.get("scanned") or []), falhas_parse=erros_parse))
 
 
-def prova_semgrep(codigo: int, err: str, dados) -> str:
-    """Devolve o motivo da FALTA de prova de leitura, ou "" se o semgrep provou que rodou.
+def prova_opengrep(codigo: int, err: str, dados) -> str:
+    """Devolve o motivo da FALTA de prova de leitura, ou "" se o opengrep provou que rodou.
 
-    Duas coisas (MOD-001; formato conferido nas gravacoes da 1.97.0): stdout em JSON com a lista
+    Duas coisas (MOD-001; o formato do Opengrep e o do semgrep, conferido na 2.1.0): stdout em JSON com a lista
     `paths.scanned`, e codigo 0 ou 1 (o 1 so aparece com `--error`, quando ha achado). Lista vazia nao e
     falta de prova: e "nao abriu nenhum arquivo", que quem chama trata como etapa pulada.
     """
@@ -492,14 +555,14 @@ def prova_semgrep(codigo: int, err: str, dados) -> str:
     motivo = next((l for l in linhas if re.search(r"error|failed", l, re.IGNORECASE)), linhas[-1] if linhas else "")
     caminhos = dados.get("paths") if isinstance(dados, dict) else None
     if not isinstance(caminhos, dict) or not isinstance(caminhos.get("scanned"), list):
-        return f"sem prova de leitura: a saida do semgrep nao e JSON com paths.scanned (rc={codigo}). {motivo}"[:300].rstrip()
+        return f"sem prova de leitura: a saida do opengrep nao e JSON com paths.scanned (rc={codigo}). {motivo}"[:300].rstrip()
     if codigo not in (0, 1):
-        return f"semgrep saiu com rc={codigo} apesar do JSON. {motivo}"[:300].rstrip()
+        return f"opengrep saiu com rc={codigo} apesar do JSON. {motivo}"[:300].rstrip()
     return ""
 
 
 def _cs_com_erro_de_parsing(dados: dict) -> int:
-    """Arquivos `.cs` distintos com erro de parsing na saida do semgrep (ADR-0015).
+    """Arquivos `.cs` distintos com erro de parsing na saida do opengrep (ADR-0015).
 
     O `type` vem como texto ("PartialParsing", "Syntax error") ou lista (["PartialParsing", [...]]),
     conforme a versao; os dois formatos foram vistos em 13/11 (1.97.0 e 1.184.0).
@@ -542,7 +605,8 @@ def _sev_ca(regra: str) -> Severidade:
 def sast_dotnet(alvo: Path, perfil: dict) -> Resultado:
     """SAST de C# pelos analisadores do proprio compilador.
 
-    Por que nao semgrep: ver o docstring de `sast`. O parser dele nao le C# 13.
+    Por que nao o semgrep: o parser dele nao le C# moderno (ADR-0015). O opengrep 2.1.0 leu C# 12 num exemplo (08/12/2026),
+    mas as regras de C# sao as que o .NET mantem; o depsnitch nao tem regras de C# para o opengrep (ADR-0063).
 
     Os analisadores do .NET SDK (CAxxxx) usam o parser do Roslyn — o mesmo que compila — entao
     nao existe a classe de erro "nao consegui ler". `AnalysisMode=All` liga o conjunto completo

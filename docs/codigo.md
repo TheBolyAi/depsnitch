@@ -1,6 +1,6 @@
 # Aba Código: como ler sem se afogar
 
-**Para que serve.** A aba Código junta o que os analisadores acharam no código: os do .NET (regras `CA...`) e, no front, o semgrep. Num produto de verdade isso passa de dez mil linhas, e quase tudo é regra de estilo. Esta página mostra como chegar no que importa.
+**Para que serve.** A aba Código junta o que os analisadores acharam no código: os do .NET (regras `CA...`) e, no front, o Opengrep ([`sast.md`](sast.md)). Num produto de verdade isso passa de dez mil linhas, e quase tudo é regra de estilo. Esta página mostra como chegar no que importa.
 
 ## O cartão do topo
 
@@ -20,7 +20,7 @@ Quando poucas regras concentram o volume, uma linha diz quais são e quanto soma
 | ferramenta | regra de segurança é |
 |---|---|
 | analisadores do .NET | as famílias que a Microsoft publica como "Security": `CA2100`, `CA3xxx` e `CA5xxx` |
-| semgrep | a regra que traz `security` no próprio identificador |
+| Opengrep (e o semgrep, em corrida antiga) | a regra que traz `security` no próprio identificador. Todas as regras do depsnitch trazem |
 
 O que não cai em nenhuma das duas fica em qualidade e estilo. Errar para esse lado só deixa o achado na lista maior; ele não some.
 

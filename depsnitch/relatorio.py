@@ -69,6 +69,8 @@ def link_regra(regra: str) -> str:
         return f"https://nvd.nist.gov/vuln/detail/{regra}"
     if re.fullmatch(r"[A-Za-z]+-\d{4}-[\w-]+", regra):  # outros ids do OSV (PYSEC-, RUSTSEC-, GO-...)
         return f"https://osv.dev/vulnerability/{regra}"
+    if regra.startswith("depsnitch."):          # regra do proprio depsnitch (ADR-0063): a mensagem do achado e a explicacao
+        return ""
     if "." in regra and " " not in regra and "/" not in regra and len(regra) > 12:  # check_id do semgrep
         return f"https://semgrep.dev/r?q={regra}"
     return ""

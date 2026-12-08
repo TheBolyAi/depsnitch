@@ -1,0 +1,1336 @@
+# Regras de SAST do depsnitch para TypeScript e JavaScript, lidas pelo Opengrep (ADR-0063).
+# Licença MIT, como o resto do repositório. Cada regra tem exemplos em testes/regras_sast/.
+# O bloco de fontes se repete em cada regra de taint de propósito: o formato não aceita referência.
+
+rules:
+- id: depsnitch.security.injecao-de-sql
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: Dado de quem chama a API entra no texto de uma consulta SQL. Use parâmetro (`replacements`, `$1`, `?`) em vez de montar o texto.
+  mode: taint
+  options:
+    taint_intrafile: true
+  pattern-sources:
+  - patterns:
+    - pattern: $REQ.$CAMPO
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req|ctx\.request|ctx)$
+    - metavariable-regex:
+        metavariable: $CAMPO
+        regex: ^(body|query|params|cookies|headers|files|file|originalUrl|url|path|hostname)$
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., body, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., body, ...}: Request, ...) { ... }'
+    - pattern: body
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., query, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., query, ...}: Request, ...) { ... }'
+    - pattern: query
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., params, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., params, ...}: Request, ...) { ... }'
+    - pattern: params
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., cookies, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., cookies, ...}: Request, ...) { ... }'
+    - pattern: cookies
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., headers, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., headers, ...}: Request, ...) { ... }'
+    - pattern: headers
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., file, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., file, ...}: Request, ...) { ... }'
+    - pattern: file
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., files, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., files, ...}: Request, ...) { ... }'
+    - pattern: files
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: $DB.query($SQL, ...)
+      - pattern-inside: $DB.raw($SQL, ...)
+      - pattern-inside: $DB.$queryRawUnsafe($SQL, ...)
+      - pattern-inside: $DB.$executeRawUnsafe($SQL, ...)
+      - pattern-inside: $DB.execute($SQL, ...)
+      - pattern-inside: $DB.whereRaw($SQL, ...)
+      - pattern-inside: $DB.orderByRaw($SQL, ...)
+      - pattern-inside: sequelize.literal($SQL)
+    - pattern: $SQL
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: parseInt(...)
+    - pattern: parseFloat(...)
+    - pattern: Number(...)
+    - pattern: Number.parseInt(...)
+    - pattern: Math.$F(...)
+    - pattern: $V.length
+    - patterns:
+      - pattern-either:
+        - pattern: $F(...)
+        - pattern: $O.$F(...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: (?i)^.*(escape|sanitiz|purify|encodeuri|validat|isvalid|allow).*$
+  - patterns:
+    - pattern-either:
+      - pattern: $O.$M($K)
+      - pattern: await $O.$M($K)
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(get|has|findOne|findByPk|findById|findAll|findUnique|findFirst|findMany|count)$
+    - metavariable-regex:
+        metavariable: $O
+        regex: (?i)^(?!(req|request|ctx|app|router|axios|got|needle|superagent|request|http|https)$)(?!.*(axios|http|client|api)$).*$
+    - pattern-not: new URLSearchParams(...).get(...)
+  metadata:
+    category: security
+    cwe: 'CWE-89: SQL Injection'
+- id: depsnitch.security.injecao-nosql
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: Dado de quem chama a API vira código do banco (`$where`) ou o próprio filtro. Use o valor dentro de um filtro fixo e converta para o tipo esperado.
+  mode: taint
+  options:
+    taint_intrafile: true
+  pattern-sources:
+  - patterns:
+    - pattern: $REQ.$CAMPO
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req|ctx\.request|ctx)$
+    - metavariable-regex:
+        metavariable: $CAMPO
+        regex: ^(body|query|params|cookies|headers|files|file|originalUrl|url|path|hostname)$
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., body, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., body, ...}: Request, ...) { ... }'
+    - pattern: body
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., query, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., query, ...}: Request, ...) { ... }'
+    - pattern: query
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., params, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., params, ...}: Request, ...) { ... }'
+    - pattern: params
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., cookies, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., cookies, ...}: Request, ...) { ... }'
+    - pattern: cookies
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., headers, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., headers, ...}: Request, ...) { ... }'
+    - pattern: headers
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., file, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., file, ...}: Request, ...) { ... }'
+    - pattern: file
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., files, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., files, ...}: Request, ...) { ... }'
+    - pattern: files
+  pattern-sinks:
+  - patterns:
+    - pattern-inside: '{..., $where: $X, ...}'
+    - pattern: $X
+  - patterns:
+    - pattern-inside: $C.$M($Q, ...)
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(find|findOne|findOneAndUpdate|findOneAndDelete|update|updateOne|updateMany|deleteOne|deleteMany|remove|count|countDocuments|aggregate)$
+    - pattern: $Q
+    - pattern-not: '{...}'
+    - pattern-not: (...) => $B
+    - pattern-not: (...) => { ... }
+    - pattern-not: function (...) { ... }
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: parseInt(...)
+    - pattern: parseFloat(...)
+    - pattern: Number(...)
+    - pattern: Number.parseInt(...)
+    - pattern: Math.$F(...)
+    - pattern: $V.length
+    - patterns:
+      - pattern-either:
+        - pattern: $F(...)
+        - pattern: $O.$F(...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: (?i)^.*(escape|sanitiz|purify|encodeuri|validat|isvalid|allow).*$
+  metadata:
+    category: security
+    cwe: 'CWE-943: NoSQL Injection'
+- id: depsnitch.security.execucao-de-codigo
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: 'Dado de quem chama a API é executado como código. Não use `eval`, `Function` nem o módulo `vm` com entrada de fora: o `vm` não é uma caixa de areia.'
+  mode: taint
+  options:
+    taint_intrafile: true
+  pattern-sources:
+  - patterns:
+    - pattern: $REQ.$CAMPO
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req|ctx\.request|ctx)$
+    - metavariable-regex:
+        metavariable: $CAMPO
+        regex: ^(body|query|params|cookies|headers|files|file|originalUrl|url|path|hostname)$
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., body, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., body, ...}: Request, ...) { ... }'
+    - pattern: body
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., query, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., query, ...}: Request, ...) { ... }'
+    - pattern: query
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., params, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., params, ...}: Request, ...) { ... }'
+    - pattern: params
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., cookies, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., cookies, ...}: Request, ...) { ... }'
+    - pattern: cookies
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., headers, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., headers, ...}: Request, ...) { ... }'
+    - pattern: headers
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., file, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., file, ...}: Request, ...) { ... }'
+    - pattern: file
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., files, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., files, ...}: Request, ...) { ... }'
+    - pattern: files
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: eval($X)
+      - pattern-inside: new Function(..., $X)
+      - pattern-inside: Function(..., $X)
+      - pattern-inside: setTimeout($X, ...)
+      - pattern-inside: setInterval($X, ...)
+      - pattern-inside: vm.runInContext($X, ...)
+      - pattern-inside: vm.runInNewContext($X, ...)
+      - pattern-inside: vm.runInThisContext($X, ...)
+      - pattern-inside: vm.runInContext($C, $X, ...)
+      - pattern-inside: vm.runInNewContext($C, $X, ...)
+      - pattern-inside: new vm.Script($X, ...)
+      - pattern-inside: vm.compileFunction($X, ...)
+    - pattern: $X
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: parseInt(...)
+    - pattern: parseFloat(...)
+    - pattern: Number(...)
+    - pattern: Number.parseInt(...)
+    - pattern: Math.$F(...)
+    - pattern: $V.length
+    - patterns:
+      - pattern-either:
+        - pattern: $F(...)
+        - pattern: $O.$F(...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: (?i)^.*(escape|sanitiz|purify|encodeuri|validat|isvalid|allow).*$
+  - patterns:
+    - pattern-either:
+      - pattern: $O.$M($K)
+      - pattern: await $O.$M($K)
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(get|has|findOne|findByPk|findById|findAll|findUnique|findFirst|findMany|count)$
+    - metavariable-regex:
+        metavariable: $O
+        regex: (?i)^(?!(req|request|ctx|app|router|axios|got|needle|superagent|request|http|https)$)(?!.*(axios|http|client|api)$).*$
+    - pattern-not: new URLSearchParams(...).get(...)
+  metadata:
+    category: security
+    cwe: 'CWE-94: Code Injection'
+- id: depsnitch.security.execucao-de-comando
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: 'Dado de quem chama a API entra num comando do sistema. Use `execFile`/`spawn` com a lista de argumentos e sem `shell: true`.'
+  mode: taint
+  options:
+    taint_intrafile: true
+  pattern-sources:
+  - patterns:
+    - pattern: $REQ.$CAMPO
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req|ctx\.request|ctx)$
+    - metavariable-regex:
+        metavariable: $CAMPO
+        regex: ^(body|query|params|cookies|headers|files|file|originalUrl|url|path|hostname)$
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., body, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., body, ...}: Request, ...) { ... }'
+    - pattern: body
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., query, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., query, ...}: Request, ...) { ... }'
+    - pattern: query
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., params, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., params, ...}: Request, ...) { ... }'
+    - pattern: params
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., cookies, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., cookies, ...}: Request, ...) { ... }'
+    - pattern: cookies
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., headers, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., headers, ...}: Request, ...) { ... }'
+    - pattern: headers
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., file, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., file, ...}: Request, ...) { ... }'
+    - pattern: file
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., files, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., files, ...}: Request, ...) { ... }'
+    - pattern: files
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: $CP.exec($X, ...)
+      - pattern-inside: $CP.execSync($X, ...)
+      - pattern-inside: exec($X, ...)
+      - pattern-inside: execSync($X, ...)
+      - pattern-inside: '$CP.spawn($X, ..., {..., shell: true, ...})'
+      - pattern-inside: '$CP.spawnSync($X, ..., {..., shell: true, ...})'
+    - pattern: $X
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: parseInt(...)
+    - pattern: parseFloat(...)
+    - pattern: Number(...)
+    - pattern: Number.parseInt(...)
+    - pattern: Math.$F(...)
+    - pattern: $V.length
+    - patterns:
+      - pattern-either:
+        - pattern: $F(...)
+        - pattern: $O.$F(...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: (?i)^.*(escape|sanitiz|purify|encodeuri|validat|isvalid|allow).*$
+  - patterns:
+    - pattern-either:
+      - pattern: $O.$M($K)
+      - pattern: await $O.$M($K)
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(get|has|findOne|findByPk|findById|findAll|findUnique|findFirst|findMany|count)$
+    - metavariable-regex:
+        metavariable: $O
+        regex: (?i)^(?!(req|request|ctx|app|router|axios|got|needle|superagent|request|http|https)$)(?!.*(axios|http|client|api)$).*$
+    - pattern-not: new URLSearchParams(...).get(...)
+  metadata:
+    category: security
+    cwe: 'CWE-78: OS Command Injection'
+- id: depsnitch.security.caminho-de-arquivo
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: 'Dado de quem chama a API escolhe o arquivo lido ou gravado: `../` sai da pasta. Use `path.basename` ou confira que o caminho resolvido continua dentro da pasta.'
+  mode: taint
+  options:
+    taint_intrafile: true
+  pattern-sources:
+  - patterns:
+    - pattern: $REQ.$CAMPO
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req|ctx\.request|ctx)$
+    - metavariable-regex:
+        metavariable: $CAMPO
+        regex: ^(body|query|params|cookies|headers|files|file|originalUrl|url|path|hostname)$
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., body, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., body, ...}: Request, ...) { ... }'
+    - pattern: body
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., query, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., query, ...}: Request, ...) { ... }'
+    - pattern: query
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., params, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., params, ...}: Request, ...) { ... }'
+    - pattern: params
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., cookies, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., cookies, ...}: Request, ...) { ... }'
+    - pattern: cookies
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., headers, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., headers, ...}: Request, ...) { ... }'
+    - pattern: headers
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., file, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., file, ...}: Request, ...) { ... }'
+    - pattern: file
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., files, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., files, ...}: Request, ...) { ... }'
+    - pattern: files
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: $RES.sendFile($X, ...)
+      - pattern-inside: $RES.download($X, ...)
+      - pattern-inside: fs.$F($X, ...)
+      - pattern-inside: fsp.$F($X, ...)
+      - pattern-inside: $FS.promises.$F($X, ...)
+      - pattern-inside: readFile($X, ...)
+      - pattern-inside: writeFile($X, ...)
+      - pattern-inside: createReadStream($X, ...)
+      - pattern-inside: createWriteStream($X, ...)
+      - pattern-inside: unlink($X, ...)
+      - pattern-inside: readdir($X, ...)
+      - pattern-inside: rm($X, ...)
+    - pattern: $X
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: parseInt(...)
+    - pattern: parseFloat(...)
+    - pattern: Number(...)
+    - pattern: Number.parseInt(...)
+    - pattern: Math.$F(...)
+    - pattern: $V.length
+    - patterns:
+      - pattern-either:
+        - pattern: $F(...)
+        - pattern: $O.$F(...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: (?i)^.*(escape|sanitiz|purify|encodeuri|validat|isvalid|allow).*$
+  - pattern: path.basename(...)
+  - patterns:
+    - pattern-either:
+      - pattern: $O.$M($K)
+      - pattern: await $O.$M($K)
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(get|has|findOne|findByPk|findById|findAll|findUnique|findFirst|findMany|count)$
+    - metavariable-regex:
+        metavariable: $O
+        regex: (?i)^(?!(req|request|ctx|app|router|axios|got|needle|superagent|request|http|https)$)(?!.*(axios|http|client|api)$).*$
+    - pattern-not: new URLSearchParams(...).get(...)
+  metadata:
+    category: security
+    cwe: 'CWE-22: Path Traversal'
+- id: depsnitch.security.requisicao-forjada-no-servidor
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: 'Dado de quem chama a API escolhe o endereço que o servidor acessa (SSRF): dá para alcançar a rede interna. Confira o endereço contra uma lista do que é permitido.'
+  mode: taint
+  options:
+    taint_intrafile: true
+  pattern-sources:
+  - patterns:
+    - pattern: $REQ.$CAMPO
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req|ctx\.request|ctx)$
+    - metavariable-regex:
+        metavariable: $CAMPO
+        regex: ^(body|query|params|cookies|headers|files|file|originalUrl|url|path|hostname)$
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., body, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., body, ...}: Request, ...) { ... }'
+    - pattern: body
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., query, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., query, ...}: Request, ...) { ... }'
+    - pattern: query
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., params, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., params, ...}: Request, ...) { ... }'
+    - pattern: params
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., cookies, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., cookies, ...}: Request, ...) { ... }'
+    - pattern: cookies
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., headers, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., headers, ...}: Request, ...) { ... }'
+    - pattern: headers
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., file, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., file, ...}: Request, ...) { ... }'
+    - pattern: file
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., files, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., files, ...}: Request, ...) { ... }'
+    - pattern: files
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: fetch($X, ...)
+      - pattern-inside: axios($X, ...)
+      - pattern-inside: axios.$M($X, ...)
+      - pattern-inside: http.get($X, ...)
+      - pattern-inside: https.get($X, ...)
+      - pattern-inside: http.request($X, ...)
+      - pattern-inside: https.request($X, ...)
+      - pattern-inside: got($X, ...)
+      - pattern-inside: got.$M($X, ...)
+      - pattern-inside: request($X, ...)
+      - pattern-inside: needle.$M($X, ...)
+      - pattern-inside: superagent.$M($X, ...)
+    - pattern: $X
+  - patterns:
+    - pattern-inside: $AX.$M($X, ...)
+    - metavariable-regex:
+        metavariable: $AX
+        regex: (?i)^(this\.)?(.*axios.*|.*httpclient|.*http|.*apiclient|api|client)$
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(get|post|put|patch|delete|head|request)$
+    - pattern: $X
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: parseInt(...)
+    - pattern: parseFloat(...)
+    - pattern: Number(...)
+    - pattern: Number.parseInt(...)
+    - pattern: Math.$F(...)
+    - pattern: $V.length
+    - patterns:
+      - pattern-either:
+        - pattern: $F(...)
+        - pattern: $O.$F(...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: (?i)^.*(escape|sanitiz|purify|encodeuri|validat|isvalid|allow).*$
+  - patterns:
+    - pattern-either:
+      - pattern: $O.$M($K)
+      - pattern: await $O.$M($K)
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(get|has|findOne|findByPk|findById|findAll|findUnique|findFirst|findMany|count)$
+    - metavariable-regex:
+        metavariable: $O
+        regex: (?i)^(?!(req|request|ctx|app|router|axios|got|needle|superagent|request|http|https)$)(?!.*(axios|http|client|api)$).*$
+    - pattern-not: new URLSearchParams(...).get(...)
+  metadata:
+    category: security
+    cwe: 'CWE-918: Server-Side Request Forgery'
+- id: depsnitch.security.redirecionamento-aberto
+  languages:
+  - typescript
+  - javascript
+  severity: WARNING
+  message: Dado de quem chama a API escolhe para onde o usuário é mandado. Redirecione só para caminho do próprio site ou para endereço de uma lista fixa.
+  mode: taint
+  options:
+    taint_intrafile: true
+  pattern-sources:
+  - patterns:
+    - pattern: $REQ.$CAMPO
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req|ctx\.request|ctx)$
+    - metavariable-regex:
+        metavariable: $CAMPO
+        regex: ^(body|query|params|cookies|headers|files|file|originalUrl|url|path|hostname)$
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., body, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., body, ...}: Request, ...) { ... }'
+    - pattern: body
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., query, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., query, ...}: Request, ...) { ... }'
+    - pattern: query
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., params, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., params, ...}: Request, ...) { ... }'
+    - pattern: params
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., cookies, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., cookies, ...}: Request, ...) { ... }'
+    - pattern: cookies
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., headers, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., headers, ...}: Request, ...) { ... }'
+    - pattern: headers
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., file, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., file, ...}: Request, ...) { ... }'
+    - pattern: file
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., files, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., files, ...}: Request, ...) { ... }'
+    - pattern: files
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: $RES.redirect($X)
+      - pattern-inside: $RES.redirect($S, $X)
+      - pattern-inside: $RES.location($X)
+    - pattern: $X
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: parseInt(...)
+    - pattern: parseFloat(...)
+    - pattern: Number(...)
+    - pattern: Number.parseInt(...)
+    - pattern: Math.$F(...)
+    - pattern: $V.length
+    - patterns:
+      - pattern-either:
+        - pattern: $F(...)
+        - pattern: $O.$F(...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: (?i)^.*(escape|sanitiz|purify|encodeuri|validat|isvalid|allow).*$
+  - patterns:
+    - pattern: $A + $B
+    - metavariable-regex:
+        metavariable: $A
+        regex: ^[\"'`]/[^/\\]
+  - patterns:
+    - pattern: '`$A`'
+    - metavariable-regex:
+        metavariable: $A
+        regex: ^/[^/\\]
+  - patterns:
+    - pattern-either:
+      - pattern: $O.$M($K)
+      - pattern: await $O.$M($K)
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(get|has|findOne|findByPk|findById|findAll|findUnique|findFirst|findMany|count)$
+    - metavariable-regex:
+        metavariable: $O
+        regex: (?i)^(?!(req|request|ctx|app|router|axios|got|needle|superagent|request|http|https)$)(?!.*(axios|http|client|api)$).*$
+    - pattern-not: new URLSearchParams(...).get(...)
+  metadata:
+    category: security
+    cwe: 'CWE-601: Open Redirect'
+- id: depsnitch.security.xss-refletido
+  languages:
+  - typescript
+  - javascript
+  severity: WARNING
+  message: Dado de quem chama a API volta na resposta como HTML, sem escape. Devolva JSON (`res.json`) ou escape o texto antes.
+  mode: taint
+  options:
+    taint_intrafile: true
+  pattern-sources:
+  - patterns:
+    - pattern: $REQ.$CAMPO
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req|ctx\.request|ctx)$
+    - metavariable-regex:
+        metavariable: $CAMPO
+        regex: ^(body|query|params|cookies|headers|files|file|originalUrl|url|path|hostname)$
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., body, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., body, ...}: Request, ...) { ... }'
+    - pattern: body
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., query, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., query, ...}: Request, ...) { ... }'
+    - pattern: query
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., params, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., params, ...}: Request, ...) { ... }'
+    - pattern: params
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., cookies, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., cookies, ...}: Request, ...) { ... }'
+    - pattern: cookies
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., headers, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., headers, ...}: Request, ...) { ... }'
+    - pattern: headers
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., file, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., file, ...}: Request, ...) { ... }'
+    - pattern: file
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., files, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., files, ...}: Request, ...) { ... }'
+    - pattern: files
+  pattern-sinks:
+  - patterns:
+    - patterns:
+      - pattern-either:
+        - pattern-inside: $RES.send($X)
+        - pattern-inside: $RES.write($X)
+        - pattern-inside: $RES.end($X)
+      - pattern: $X
+    - pattern-not: '{...}'
+    - pattern-not: '[...]'
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: parseInt(...)
+    - pattern: parseFloat(...)
+    - pattern: Number(...)
+    - pattern: Number.parseInt(...)
+    - pattern: Math.$F(...)
+    - pattern: $V.length
+    - patterns:
+      - pattern-either:
+        - pattern: $F(...)
+        - pattern: $O.$F(...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: (?i)^.*(escape|sanitiz|purify|encodeuri|validat|isvalid|allow).*$
+  - pattern: JSON.stringify(...)
+  - patterns:
+    - pattern-either:
+      - pattern: $O.$M($K)
+      - pattern: await $O.$M($K)
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(get|has|findOne|findByPk|findById|findAll|findUnique|findFirst|findMany|count)$
+    - metavariable-regex:
+        metavariable: $O
+        regex: (?i)^(?!(req|request|ctx|app|router|axios|got|needle|superagent|request|http|https)$)(?!.*(axios|http|client|api)$).*$
+    - pattern-not: new URLSearchParams(...).get(...)
+  metadata:
+    category: security
+    cwe: 'CWE-79: Cross-site Scripting'
+- id: depsnitch.security.expressao-regular-de-fora
+  languages:
+  - typescript
+  - javascript
+  severity: WARNING
+  message: 'Dado de quem chama a API vira expressão regular: uma expressão maliciosa trava o processo (ReDoS). Escape o texto ou use busca simples (`includes`).'
+  mode: taint
+  options:
+    taint_intrafile: true
+  pattern-sources:
+  - patterns:
+    - pattern: $REQ.$CAMPO
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req|ctx\.request|ctx)$
+    - metavariable-regex:
+        metavariable: $CAMPO
+        regex: ^(body|query|params|cookies|headers|files|file|originalUrl|url|path|hostname)$
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., body, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., body, ...}: Request, ...) { ... }'
+    - pattern: body
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., query, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., query, ...}: Request, ...) { ... }'
+    - pattern: query
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., params, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., params, ...}: Request, ...) { ... }'
+    - pattern: params
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., cookies, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., cookies, ...}: Request, ...) { ... }'
+    - pattern: cookies
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., headers, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., headers, ...}: Request, ...) { ... }'
+    - pattern: headers
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., file, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., file, ...}: Request, ...) { ... }'
+    - pattern: file
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., files, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., files, ...}: Request, ...) { ... }'
+    - pattern: files
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: new RegExp($X, ...)
+      - pattern-inside: RegExp($X, ...)
+    - pattern: $X
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: parseInt(...)
+    - pattern: parseFloat(...)
+    - pattern: Number(...)
+    - pattern: Number.parseInt(...)
+    - pattern: Math.$F(...)
+    - pattern: $V.length
+    - patterns:
+      - pattern-either:
+        - pattern: $F(...)
+        - pattern: $O.$F(...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: (?i)^.*(escape|sanitiz|purify|encodeuri|validat|isvalid|allow).*$
+  - patterns:
+    - pattern-either:
+      - pattern: $O.$M($K)
+      - pattern: await $O.$M($K)
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(get|has|findOne|findByPk|findById|findAll|findUnique|findFirst|findMany|count)$
+    - metavariable-regex:
+        metavariable: $O
+        regex: (?i)^(?!(req|request|ctx|app|router|axios|got|needle|superagent|request|http|https)$)(?!.*(axios|http|client|api)$).*$
+    - pattern-not: new URLSearchParams(...).get(...)
+  metadata:
+    category: security
+    cwe: 'CWE-1333: ReDoS'
+- id: depsnitch.security.poluicao-de-prototipo
+  languages:
+  - typescript
+  - javascript
+  severity: WARNING
+  message: 'Objeto de quem chama a API é mesclado em outro: `__proto__` no corpo altera todos os objetos. Copie só os campos esperados.'
+  mode: taint
+  options:
+    taint_intrafile: true
+  pattern-sources:
+  - patterns:
+    - pattern: $REQ.$CAMPO
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req|ctx\.request|ctx)$
+    - metavariable-regex:
+        metavariable: $CAMPO
+        regex: ^(body|query|params|cookies|headers|files|file|originalUrl|url|path|hostname)$
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., body, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., body, ...}: Request, ...) { ... }'
+    - pattern: body
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., query, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., query, ...}: Request, ...) { ... }'
+    - pattern: query
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., params, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., params, ...}: Request, ...) { ... }'
+    - pattern: params
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., cookies, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., cookies, ...}: Request, ...) { ... }'
+    - pattern: cookies
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., headers, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., headers, ...}: Request, ...) { ... }'
+    - pattern: headers
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., file, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., file, ...}: Request, ...) { ... }'
+    - pattern: file
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., files, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., files, ...}: Request, ...) { ... }'
+    - pattern: files
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: _.merge($A, $X, ...)
+      - pattern-inside: _.mergeWith($A, $X, ...)
+      - pattern-inside: _.defaultsDeep($A, $X, ...)
+      - pattern-inside: merge($A, $X, ...)
+      - pattern-inside: $.extend(true, $A, $X)
+      - pattern-inside: deepmerge($A, $X)
+    - pattern: $X
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: parseInt(...)
+    - pattern: parseFloat(...)
+    - pattern: Number(...)
+    - pattern: Number.parseInt(...)
+    - pattern: Math.$F(...)
+    - pattern: $V.length
+    - patterns:
+      - pattern-either:
+        - pattern: $F(...)
+        - pattern: $O.$F(...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: (?i)^.*(escape|sanitiz|purify|encodeuri|validat|isvalid|allow).*$
+  - patterns:
+    - pattern-either:
+      - pattern: $O.$M($K)
+      - pattern: await $O.$M($K)
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(get|has|findOne|findByPk|findById|findAll|findUnique|findFirst|findMany|count)$
+    - metavariable-regex:
+        metavariable: $O
+        regex: (?i)^(?!(req|request|ctx|app|router|axios|got|needle|superagent|request|http|https)$)(?!.*(axios|http|client|api)$).*$
+    - pattern-not: new URLSearchParams(...).get(...)
+  metadata:
+    category: security
+    cwe: 'CWE-1321: Prototype Pollution'
+- id: depsnitch.security.desserializacao-insegura
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: Dado de quem chama a API é desserializado por uma biblioteca que executa código (`node-serialize`, `funcster`). Use `JSON.parse`.
+  mode: taint
+  options:
+    taint_intrafile: true
+  pattern-sources:
+  - patterns:
+    - pattern: $REQ.$CAMPO
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req|ctx\.request|ctx)$
+    - metavariable-regex:
+        metavariable: $CAMPO
+        regex: ^(body|query|params|cookies|headers|files|file|originalUrl|url|path|hostname)$
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., body, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., body, ...}: Request, ...) { ... }'
+    - pattern: body
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., query, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., query, ...}: Request, ...) { ... }'
+    - pattern: query
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., params, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., params, ...}: Request, ...) { ... }'
+    - pattern: params
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., cookies, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., cookies, ...}: Request, ...) { ... }'
+    - pattern: cookies
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., headers, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., headers, ...}: Request, ...) { ... }'
+    - pattern: headers
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., file, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., file, ...}: Request, ...) { ... }'
+    - pattern: file
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., files, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., files, ...}: Request, ...) { ... }'
+    - pattern: files
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: unserialize($X, ...)
+      - pattern-inside: $S.unserialize($X, ...)
+      - pattern-inside: funcster.deepDeserialize($X)
+    - pattern: $X
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: parseInt(...)
+    - pattern: parseFloat(...)
+    - pattern: Number(...)
+    - pattern: Number.parseInt(...)
+    - pattern: Math.$F(...)
+    - pattern: $V.length
+    - patterns:
+      - pattern-either:
+        - pattern: $F(...)
+        - pattern: $O.$F(...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: (?i)^.*(escape|sanitiz|purify|encodeuri|validat|isvalid|allow).*$
+  - patterns:
+    - pattern-either:
+      - pattern: $O.$M($K)
+      - pattern: await $O.$M($K)
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(get|has|findOne|findByPk|findById|findAll|findUnique|findFirst|findMany|count)$
+    - metavariable-regex:
+        metavariable: $O
+        regex: (?i)^(?!(req|request|ctx|app|router|axios|got|needle|superagent|request|http|https)$)(?!.*(axios|http|client|api)$).*$
+    - pattern-not: new URLSearchParams(...).get(...)
+  metadata:
+    category: security
+    cwe: 'CWE-502: Deserialization of Untrusted Data'
+- id: depsnitch.security.template-de-fora
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: Dado de quem chama a API vira o próprio template (injeção de template no servidor). Passe o dado como variável do template, nunca como o texto dele.
+  mode: taint
+  options:
+    taint_intrafile: true
+  pattern-sources:
+  - patterns:
+    - pattern: $REQ.$CAMPO
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req|ctx\.request|ctx)$
+    - metavariable-regex:
+        metavariable: $CAMPO
+        regex: ^(body|query|params|cookies|headers|files|file|originalUrl|url|path|hostname)$
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., body, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., body, ...}: Request, ...) { ... }'
+    - pattern: body
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., query, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., query, ...}: Request, ...) { ... }'
+    - pattern: query
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., params, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., params, ...}: Request, ...) { ... }'
+    - pattern: params
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., cookies, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., cookies, ...}: Request, ...) { ... }'
+    - pattern: cookies
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., headers, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., headers, ...}: Request, ...) { ... }'
+    - pattern: headers
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., file, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., file, ...}: Request, ...) { ... }'
+    - pattern: file
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '({..., files, ...}: Request, ...) => { ... }'
+      - pattern-inside: 'function $F({..., files, ...}: Request, ...) { ... }'
+    - pattern: files
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: pug.compile($X, ...)
+      - pattern-inside: pug.render($X, ...)
+      - pattern-inside: ejs.render($X, ...)
+      - pattern-inside: ejs.compile($X, ...)
+      - pattern-inside: Handlebars.compile($X, ...)
+      - pattern-inside: handlebars.compile($X, ...)
+      - pattern-inside: _.template($X, ...)
+      - pattern-inside: nunjucks.renderString($X, ...)
+      - pattern-inside: $RES.render($X, ...)
+    - pattern: $X
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: parseInt(...)
+    - pattern: parseFloat(...)
+    - pattern: Number(...)
+    - pattern: Number.parseInt(...)
+    - pattern: Math.$F(...)
+    - pattern: $V.length
+    - patterns:
+      - pattern-either:
+        - pattern: $F(...)
+        - pattern: $O.$F(...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: (?i)^.*(escape|sanitiz|purify|encodeuri|validat|isvalid|allow).*$
+  - patterns:
+    - pattern-either:
+      - pattern: $O.$M($K)
+      - pattern: await $O.$M($K)
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(get|has|findOne|findByPk|findById|findAll|findUnique|findFirst|findMany|count)$
+    - metavariable-regex:
+        metavariable: $O
+        regex: (?i)^(?!(req|request|ctx|app|router|axios|got|needle|superagent|request|http|https)$)(?!.*(axios|http|client|api)$).*$
+    - pattern-not: new URLSearchParams(...).get(...)
+  metadata:
+    category: security
+    cwe: 'CWE-1336: Server-Side Template Injection'
+- id: depsnitch.security.zip-slip
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: 'O nome de um arquivo de dentro do zip escolhe onde ele é gravado: `../` no nome sai da pasta. Confira que o caminho resolvido continua dentro da pasta de destino.'
+  mode: taint
+  options:
+    taint_intrafile: true
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: for (const $E of $D.files) { ... }
+      - pattern-inside: for (const $E of $D.entries) { ... }
+      - pattern-inside: $Z.on('entry', ($E, ...) => { ... })
+      - pattern-inside: $Z.on('entry', function ($E, ...) { ... })
+      - pattern-inside: $Z.getEntries().forEach(($E) => { ... })
+    - pattern-either:
+      - pattern: $E.path
+      - pattern: $E.fileName
+      - pattern: $E.entryName
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: fs.$F($X, ...)
+      - pattern-inside: createWriteStream($X, ...)
+      - pattern-inside: writeFile($X, ...)
+      - pattern-inside: $Z.extractEntryTo($E, $X, ...)
+    - pattern: $X
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  metadata:
+    category: security
+    cwe: 'CWE-22: Path Traversal'
+- id: depsnitch.security.template-montado-em-execucao
+  languages:
+  - typescript
+  - javascript
+  severity: WARNING
+  message: O texto do template é montado em tempo de execução. Se algum pedaço vier do usuário ou do banco, é injeção de template. Use um template fixo e passe os dados como variáveis.
+  patterns:
+  - pattern-either:
+    - pattern: pug.compile($T, ...)
+    - pattern: pug.render($T, ...)
+    - pattern: ejs.render($T, ...)
+    - pattern: Handlebars.compile($T, ...)
+    - pattern: handlebars.compile($T, ...)
+    - pattern: _.template($T, ...)
+    - pattern: nunjucks.renderString($T, ...)
+  - pattern-not: $F("...", ...)
+  - pattern-not: $O.$F("...", ...)
+  - pattern-not: $O.$F(`...`, ...)
+  - pattern-not-inside: $O.$F(fs.readFileSync(...), ...)
+  metadata:
+    category: security
+    cwe: 'CWE-1336: Server-Side Template Injection'
+- id: depsnitch.security.codigo-montado-em-execucao
+  languages:
+  - typescript
+  - javascript
+  severity: WARNING
+  message: '`eval` ou `Function` com texto que não é fixo. Se algum pedaço vier do usuário ou do banco, é execução de código. Troque por uma tabela de funções ou por `JSON.parse`.'
+  patterns:
+  - pattern-either:
+    - pattern: eval($X)
+    - pattern: new Function(..., $X)
+    - pattern: Function(..., $X)
+  - metavariable-regex:
+      metavariable: $X
+      regex: ^(?!(['\"])[^'\"]*\1$)(?!`[^`$]*`$)(?![\w.]*\b(sanitize|sanitizeHtml|xss|escapeHtml|escape)\()
+  metadata:
+    category: security
+    cwe: 'CWE-95: Eval Injection'
+- id: depsnitch.security.listagem-de-pasta
+  languages:
+  - typescript
+  - javascript
+  severity: WARNING
+  message: '`serve-index` mostra o conteúdo da pasta para quem acessar a URL. Tire, ou deixe só atrás de autenticação.'
+  pattern: serveIndex(...)
+  metadata:
+    category: security
+    cwe: 'CWE-548: Directory Listing'
+- id: depsnitch.security.tls-sem-verificacao
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: 'A verificação do certificado TLS está desligada: qualquer um no meio do caminho lê e altera o tráfego. Confie no certificado da CA em vez de desligar a verificação.'
+  pattern-either:
+  - pattern: '{..., rejectUnauthorized: false, ...}'
+  - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = $V
+  - pattern: 'new https.Agent({..., rejectUnauthorized: false, ...})'
+  metadata:
+    category: security
+    cwe: 'CWE-295: Improper Certificate Validation'
+- id: depsnitch.security.cors-aberto-com-credencial
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: 'CORS aceita qualquer origem e manda credencial junto: qualquer site lê as respostas em nome do usuário logado. Liste as origens permitidas.'
+  pattern-either:
+  - pattern: 'cors({..., origin: true, ..., credentials: true, ...})'
+  - pattern: 'cors({..., credentials: true, ..., origin: true, ...})'
+  - pattern: 'cors({..., origin: ''*'', ..., credentials: true, ...})'
+  - pattern: 'cors({..., credentials: true, ..., origin: ''*'', ...})'
+  metadata:
+    category: security
+    cwe: 'CWE-942: Permissive Cross-domain Policy'
+- id: depsnitch.security.jwt-com-segredo-no-codigo
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: O JWT é assinado ou conferido com uma chave escrita no código. Leia a chave de um cofre ou de variável de ambiente.
+  patterns:
+  - pattern-either:
+    - pattern: jwt.sign($P, "$S", ...)
+    - pattern: jwt.verify($T, "$S", ...)
+    - patterns:
+      - pattern-inside: 'const $K = "$S"
+
+          ...
+
+          '
+      - pattern-either:
+        - pattern: jwt.sign($P, $K, ...)
+        - pattern: jwt.verify($T, $K, ...)
+    - patterns:
+      - pattern-inside: 'const $K = `$S`
+
+          ...
+
+          '
+      - pattern-either:
+        - pattern: jwt.sign($P, $K, ...)
+        - pattern: jwt.verify($T, $K, ...)
+  metadata:
+    category: security
+    cwe: 'CWE-798: Hard-coded Credentials'
+- id: depsnitch.security.jwt-sem-algoritmo
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: 'O JWT aceita o algoritmo `none`: um token sem assinatura passa. Liste só os algoritmos esperados em `algorithms`.'
+  pattern-either:
+  - pattern: 'jwt.verify($T, $K, {..., algorithms: [..., ''none'', ...], ...})'
+  - pattern: 'jwt.sign($P, $K, {..., algorithm: ''none'', ...})'
+  metadata:
+    category: security
+    cwe: 'CWE-347: Improper Verification of Cryptographic Signature'
+- id: depsnitch.security.hash-fraco
+  languages:
+  - typescript
+  - javascript
+  severity: WARNING
+  message: MD5 e SHA-1 não servem para senha nem para assinatura. Para senha use bcrypt, scrypt ou argon2; para integridade, SHA-256.
+  patterns:
+  - pattern-either:
+    - pattern: crypto.createHash($A)
+    - pattern: createHash($A)
+  - metavariable-regex:
+      metavariable: $A
+      regex: (?i)^[\"'`](md4|md5|sha1|sha-1)[\"'`]$
+  metadata:
+    category: security
+    cwe: 'CWE-328: Use of Weak Hash'
+- id: depsnitch.security.cifra-fraca
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: 'Cifra quebrada (DES, RC4, Blowfish) ou modo ECB: dá para ler ou alterar o que foi cifrado. Use AES-GCM com IV aleatório.'
+  patterns:
+  - pattern-either:
+    - pattern: crypto.createCipheriv($A, ...)
+    - pattern: createCipheriv($A, ...)
+    - pattern: crypto.createCipher($A, ...)
+    - pattern: createCipher($A, ...)
+  - metavariable-regex:
+      metavariable: $A
+      regex: (?i)^[\"'`](des|des-.*|3des|rc2.*|rc4.*|bf.*|blowfish.*|.*-ecb)[\"'`]$
+  metadata:
+    category: security
+    cwe: 'CWE-327: Broken Cryptographic Algorithm'
+- id: depsnitch.security.xml-com-entidade-externa
+  languages:
+  - typescript
+  - javascript
+  severity: ERROR
+  message: 'O XML é lido com entidades externas ligadas (XXE): um arquivo XML lê arquivos do servidor. Tire `noent`/`XML_PARSE_NOENT` e `dtdload`.'
+  pattern-either:
+  - pattern: '{..., noent: true, ...}'
+  - pattern: $L.ParseOption.XML_PARSE_NOENT
+  - pattern: '{..., dtdload: true, ...}'
+  metadata:
+    category: security
+    cwe: 'CWE-611: XML External Entity'

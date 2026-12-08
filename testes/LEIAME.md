@@ -22,7 +22,7 @@ O pytest **não precisa** de Docker, SDK .NET nem rede: ele só reproduz respost
 .venv\Scripts\python -m testes.gravar --sem-golden fx-main
 ```
 
-Precisa de Docker ligado, do SDK .NET e de rede (NuGet, registry do semgrep, base do osv), **fora do
+Precisa de Docker ligado, do SDK .NET e de rede (NuGet, download do opengrep na primeira vez, base do osv), **fora do
 proxy**. Se gravar com a rede quebrada, o erro de rede fica congelado como se fosse o normal.
 
 Toda regravação muda `gravacoes/` e `golden/`. A diferença precisa ser explicada no commit.

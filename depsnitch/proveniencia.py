@@ -14,7 +14,7 @@ import platform
 import re
 from pathlib import Path
 
-from . import ferramentas, nucleo
+from . import ferramentas, nucleo, opengrep
 
 NAO_IDENTIFICADO = "nao identificado"
 
@@ -22,7 +22,6 @@ NAO_IDENTIFICADO = "nao identificado"
 _IMAGENS = {
     "segredos": ("gitleaks", ferramentas.IMG_GITLEAKS),
     "dependencias": ("osv-scanner", ferramentas.IMG_OSV),
-    "sast": ("semgrep", ferramentas.IMG_SEMGREP),
 }
 _ETAPAS_DOTNET = frozenset({"dependencias-dotnet", "sast-dotnet", "testes", "sbom", "estrutura"})
 
@@ -54,7 +53,7 @@ def digest_da_imagem(saida: nucleo.Saida) -> str:
 
 # programa -> o comando que diz a versao dele (dentro da imagem do depsnitch, onde nao ha digest de imagem a ler)
 _COMANDO_DE_VERSAO = {"gitleaks": ["gitleaks", "version"], "osv-scanner": ["osv-scanner", "--version"],
-                      "semgrep": ["semgrep", "--version"]}
+                      "opengrep": ["opengrep", "--version"]}
 VARIAVEL_DA_VERSAO_DA_IMAGEM = "DEPSNITCH_IMAGEM"      # o Dockerfile grava aqui o commit com que a imagem foi feita
 
 
@@ -98,6 +97,14 @@ def coletar(raiz_do_depsnitch: Path, alvo: Path, etapas: list[str]) -> list[tupl
     if "cobertura" in etapas:
         listagem = nucleo.rodar(["dotnet", "tool", "list", "-g"], timeout=60)
         itens.append(("coverlet", versao_da_ferramenta_dotnet(listagem.out if listagem.codigo == 0 else "", "coverlet.console")))
+    if "sast" in etapas:
+        # o Opengrep nao roda em conteiner (ADR-0063): a versao fixa e o SHA-256 conferido dizem o que rodou
+        if nucleo.na_imagem():
+            itens.append(("opengrep", versao_do_programa("opengrep")))
+        else:
+            chave = opengrep.plataforma()
+            sha = opengrep.BINARIOS.get(chave, ("", ""))[1]
+            itens.append(("opengrep", f"{opengrep.VERSAO} · sha256:{sha[:12]}" if sha else NAO_IDENTIFICADO))
     em_conteiner = [e for e in etapas if e in _IMAGENS]
     if em_conteiner and nucleo.na_imagem():
         for etapa in em_conteiner:

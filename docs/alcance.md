@@ -45,7 +45,7 @@ Ausência de achado no que não foi lido não é ausência de problema.
 | `segredos` | commits | não informado | os commits que o gitleaks diz ter lido |
 | `dependencias` | arquivos de dependência | não informado | os arquivos que o osv-scanner diz ter lido |
 | `dependencias-dotnet` | projetos | os projetos da solution | os que o `dotnet list` citou |
-| `sast` | arquivos | não informado | os que o semgrep leu; os lidos só em parte vão à parte |
+| `sast` | arquivos | não informado | os que o Opengrep leu; os lidos só em parte vão à parte |
 | `sast-dotnet` | projetos | os projetos da solution | os que o build compilou |
 | `testes` | projetos de teste | os projetos de teste do repositório | os que executaram ao menos um teste |
 | `sbom` | componentes | não informado | os componentes do SBOM |

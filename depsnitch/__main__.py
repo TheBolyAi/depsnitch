@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import (bases, brutos, cobertura, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base, modulo, relatorio_painel, relatorio_testes,
+from . import (bases, brutos, cobertura, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base, modulo, opengrep, relatorio_painel, relatorio_testes,
                proveniencia, relatorio, relatorio_do_envelope)
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel, na_imagem,
                      permitir_no_ambiente, repositorio_local)
@@ -421,6 +421,14 @@ def cmd_atualizar(args) -> int:
     print("[depsnitch] atualizar: baixando a base de avisos (usa rede)...")
     deu_certo, o_que = bases.atualizar()
     print(f"[depsnitch] atualizar: {o_que}", file=sys.stdout if deu_certo else sys.stderr)
+    if not na_imagem():
+        # o programa da etapa sast (ADR-0063): baixado uma vez, conferido pelo SHA-256
+        exe, motivo = opengrep.obter()
+        if exe is None:
+            print(f"[depsnitch] atualizar: {motivo}", file=sys.stderr)
+            deu_certo = False
+        else:
+            print(f"[depsnitch] atualizar: opengrep {opengrep.VERSAO} pronto, conferido pelo SHA-256")
     return 0 if deu_certo else 1
 
 
@@ -456,7 +464,7 @@ def main() -> int:
     f.add_argument("--saida", help="arquivo HTML a gravar (padrao: relatorio.html dentro da pasta da corrida)")
     f.set_defaults(fn=cmd_relatorio)
 
-    e = sub.add_parser("atualizar", help="baixa a base de avisos de vulnerabilidade para a maquina (usa rede)")
+    e = sub.add_parser("atualizar", help="baixa a base de avisos de vulnerabilidade e o opengrep para a maquina (usa rede)")
     e.set_defaults(fn=cmd_atualizar)
 
     d = sub.add_parser("doutor", help="confere se a maquina esta pronta para rodar, e diz o que falta")

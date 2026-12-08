@@ -5,6 +5,8 @@ onda que corrige muda o teste de proposito, e a diferenca aparece no diff do tes
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from depsnitch import ferramentas as F
@@ -182,48 +184,119 @@ def test_prova_roslyn(codigo, out, esperado):
     assert F.prova_roslyn(codigo, out).startswith(esperado) if esperado else F.prova_roslyn(codigo, out) == ""
 
 
-# ------------------------------------------------------------------ semgrep recusa C# (ADR-0015, d2)
-def _semgrep(monkeypatch, tmp_path, regras, dados: dict):
+# ------------------------------------------------------------------ sast com o opengrep (ADR-0063); C# recusado (ADR-0015)
+def _opengrep(monkeypatch, tmp_path, regras, dados: dict, codigo: int = 0):
     import json
     chamou = []
-    monkeypatch.setattr(F, "docker_disponivel", lambda: (True, ""))
+    monkeypatch.setattr(F.opengrep, "obter", lambda: (Path("opengrep"), ""))
 
-    def fake(*a, **k):
-        chamou.append(a)
-        return Saida(0, json.dumps(dados), "", 1.0)
-    monkeypatch.setattr(F, "rodar_container", fake)
+    def fake(cmd, cwd=None, timeout=0, **k):
+        chamou.append((cmd, cwd))
+        return Saida(codigo, json.dumps(dados) if dados is not None else "", "", 1.0)
+    monkeypatch.setattr(F, "rodar", fake)
     r = F.sast(tmp_path, {"sast": {"caminho": "web/src", "regras": regras}})
     return r, chamou
 
 
 @pytest.mark.parametrize("regras", [["p/csharp"], ["p/typescript", "p/CSharp"], ["r/csharp.lang.security"]])
-def test_semgrep_recusa_regra_de_csharp_sem_rodar(monkeypatch, tmp_path, regras):
-    r, chamou = _semgrep(monkeypatch, tmp_path, regras, {})
+def test_sast_recusa_regra_de_csharp_sem_rodar(monkeypatch, tmp_path, regras):
+    r, chamou = _opengrep(monkeypatch, tmp_path, regras, {})
     assert r.estado.value == "falhou"
     assert "ADR-0015" in r.mensagem and "sast-dotnet" in r.mensagem
-    assert chamou == []  # nem sobe o conteiner
+    assert chamou == []  # nem chama o programa
 
 
-def test_semgrep_parsing_em_cs_falha_e_mantem_achados(monkeypatch, tmp_path):
+def test_sast_roda_o_opengrep_com_as_regras_do_depsnitch_e_seguindo_o_dado_entre_funcoes(monkeypatch, tmp_path):
+    r, chamou = _opengrep(monkeypatch, tmp_path, [], {"paths": {"scanned": ["web/src/App.tsx"]}, "results": [], "errors": []})
+    (cmd, cwd), = chamou
+    assert cmd[:2] == ["opengrep", "scan"] and "--taint-intrafile" in cmd and cwd == tmp_path
+    assert cmd[cmd.index("--config") + 1] == str(F.opengrep.REGRAS) and cmd[-1] == "web/src"
+    assert r.estado.value == "ok" and r.ferramenta == "opengrep"
+
+
+def test_pacote_do_registro_do_semgrep_vira_nota_e_regra_do_repositorio_entra(monkeypatch, tmp_path):
+    (tmp_path / "regras").mkdir()
+    (tmp_path / "regras" / "loja.yml").write_text("rules: []", encoding="utf-8")
+    r, chamou = _opengrep(monkeypatch, tmp_path, ["p/typescript", "p/react", "regras/loja.yml"],
+                          {"paths": {"scanned": ["web/src/App.tsx"]}, "results": [], "errors": []})
+    (cmd, _), = chamou
+    assert cmd.count("--config") == 2 and str((tmp_path / "regras" / "loja.yml").resolve()) in cmd
+    assert "p/typescript, p/react no perfil e do registro do semgrep" in r.mensagem and r.estado.value == "ok"
+
+
+@pytest.mark.parametrize("regra, trecho", [("../fora.yml", "fora do repositorio"), ("regras/nao-existe.yml", "nao existe")])
+def test_regra_fora_do_repositorio_ou_que_nao_existe_falha_sem_rodar(monkeypatch, tmp_path, regra, trecho):
+    r, chamou = _opengrep(monkeypatch, tmp_path, [regra], {})
+    assert r.estado.value == "falhou" and trecho in r.mensagem and chamou == []
+
+
+def test_sem_o_opengrep_a_etapa_fica_indisponivel_com_o_motivo(monkeypatch, tmp_path):
+    monkeypatch.setattr(F.opengrep, "obter", lambda: (None, "nao deu para baixar o opengrep 2.1.0 (sem rede)"))
+    r = F.sast(tmp_path, {"sast": {"caminho": "web/src"}})
+    assert r.estado.value == "indisponivel" and "sem rede" in r.mensagem
+
+
+def test_regra_que_nao_carrega_falha_em_vez_de_zero(monkeypatch, tmp_path):
+    dados = {"paths": {"scanned": ["web/src/App.tsx"]}, "results": [],
+             "errors": [{"type": "Rule parse error", "message": "Invalid pattern"}]}
+    r, _ = _opengrep(monkeypatch, tmp_path, [], dados)
+    assert r.estado.value == "falhou" and "nao carregou" in r.mensagem
+
+
+def test_o_mesmo_achado_por_dois_caminhos_vira_um_e_o_caminho_sai_com_barra(monkeypatch, tmp_path):
+    achado = {"check_id": "depsnitch.security.injecao-de-sql", "path": "web\\src\\api.ts", "start": {"line": 3},
+              "extra": {"severity": "ERROR", "message": "SQL"}}
+    dados = {"paths": {"scanned": ["web/src/api.ts"]}, "errors": [], "results": [achado, dict(achado)]}
+    r, _ = _opengrep(monkeypatch, tmp_path, [], dados)
+    assert [(a.arquivo, a.linha, a.severidade) for a in r.achados] == [("web/src/api.ts", 3, Severidade.ALTA)]
+
+
+def test_o_id_da_regra_sai_sem_o_caminho_da_pasta_de_regras(monkeypatch, tmp_path):
+    """O opengrep poe o caminho da pasta de regras na frente do id: e caminho da maquina, e nao pode sair."""
+    (tmp_path / "regras").mkdir()
+    (tmp_path / "regras" / "loja.yml").write_text("rules:\n  - id: loja.sem-console\n", encoding="utf-8")
+    dados = {"paths": {"scanned": ["web/src/api.ts"]}, "errors": [], "results": [
+        {"check_id": "Usuarios.fulano.depsnitch.regras_sast.depsnitch.security.injecao-de-sql", "path": "web/src/api.ts",
+         "start": {"line": 3}, "extra": {"severity": "ERROR", "message": "SQL"}},
+        {"check_id": "tmp.clone.regras.loja.sem-console", "path": "web/src/api.ts", "start": {"line": 9},
+         "extra": {"severity": "WARNING", "message": "console"}}]}
+    r, _ = _opengrep(monkeypatch, tmp_path, ["regras"], dados)
+    assert [a.regra for a in r.achados] == ["depsnitch.security.injecao-de-sql", "loja.sem-console"]
+
+
+def test_a_resposta_guardada_na_pasta_da_corrida_tambem_sai_sem_o_caminho(monkeypatch, tmp_path):
+    from depsnitch import brutos
+    brutos.recolher()
+    regras = str(F.opengrep.REGRAS)
+    dados = {"paths": {"scanned": ["web/src/api.ts"]}, "errors": [], "results": [
+        {"check_id": "Usuarios.fulano.depsnitch.regras_sast.depsnitch.security.injecao-de-sql", "path": "web/src/api.ts",
+         "start": {"line": 3}, "extra": {"severity": "ERROR", "message": f"veja {regras}"}}]}
+    _opengrep(monkeypatch, tmp_path, [], dados)
+    guardado, = [b for b in brutos.recolher() if b.nome == "opengrep.json"]
+    assert "Usuarios" not in guardado.texto and regras not in guardado.texto
+    assert '"check_id": "depsnitch.security.injecao-de-sql"' in guardado.texto
+
+
+def test_sast_parsing_em_cs_falha_e_mantem_achados(monkeypatch, tmp_path):
     dados = {
-        "paths": {"scanned": ["/alvo/web/src/App.tsx", "/alvo/web/src/A.cs", "/alvo/web/src/B.cs"]},
+        "paths": {"scanned": ["web/src/App.tsx", "web/src/A.cs", "web/src/B.cs"]},
         # os dois formatos de `type` medidos em 13/11; o mesmo arquivo duas vezes conta uma
-        "errors": [{"type": "PartialParsing", "path": "/alvo/web/src/A.cs"},
-                   {"type": ["PartialParsing", []], "path": "/alvo/web/src/B.cs"},
-                   {"type": "Syntax error", "path": "/alvo/web/src/B.cs"}],
-        "results": [{"check_id": "x.y.regular-expression-dos", "path": "/alvo/web/src/App.tsx",
+        "errors": [{"type": "PartialParsing", "path": "web/src/A.cs"},
+                   {"type": ["PartialParsing", []], "path": "web/src/B.cs"},
+                   {"type": "Syntax error", "path": "web/src/B.cs"}],
+        "results": [{"check_id": "x.y.regular-expression-dos", "path": "web/src/App.tsx",
                      "start": {"line": 3}, "extra": {"severity": "WARNING", "message": "ReDoS"}}],
     }
-    r, _ = _semgrep(monkeypatch, tmp_path, ["p/default"], dados)
+    r, _ = _opengrep(monkeypatch, tmp_path, [], dados)
     assert r.estado.value == "falhou"
     assert r.mensagem.startswith("2 arquivo(s) .cs lido(s) so em parte")
     assert [a.arquivo for a in r.achados] == ["web/src/App.tsx"]
 
 
-def test_semgrep_parsing_so_no_front_continua_ok(monkeypatch, tmp_path):
-    dados = {"paths": {"scanned": ["/alvo/web/src/App.tsx"]},
-             "errors": [{"type": "PartialParsing", "path": "/alvo/web/src/App.tsx"}], "results": []}
-    r, _ = _semgrep(monkeypatch, tmp_path, ["p/typescript"], dados)
+def test_sast_parsing_so_no_front_continua_ok(monkeypatch, tmp_path):
+    dados = {"paths": {"scanned": ["web/src/App.tsx"]},
+             "errors": [{"type": "PartialParsing", "path": "web/src/App.tsx"}], "results": []}
+    r, _ = _opengrep(monkeypatch, tmp_path, [], dados)
     assert r.estado.value == "ok"
     assert r.mensagem == "1 arquivos lidos · ⚠️ 1 com erro de parsing (achado ausente pode ser cegueira, nao limpeza)"
 
@@ -362,39 +435,35 @@ def test_dotnet_list_com_prova_diz_os_projetos(monkeypatch, tmp_path):
     assert [a.severidade for a in r.achados] == [Severidade.ALTA]
 
 
-# ------------------------------------------------------------------ prova de leitura do semgrep (Onda 1, MOD-001)
-_SG_OK = {"version": "1.97.0", "results": [], "errors": [], "paths": {"scanned": ["/alvo/web/src/App.tsx"]}}
+# ------------------------------------------------------------------ prova de leitura do opengrep (Onda 1, MOD-001)
+_SG_OK = {"version": "2.1.0", "results": [], "errors": [], "paths": {"scanned": ["web/src/App.tsx"]}}
 
 
 @pytest.mark.parametrize("codigo, err, dados, esperado", [
     (0, "", _SG_OK, ""),
     (1, "", _SG_OK, ""),                                   # com --error, 1 e "achou"
     (0, "", {"paths": {"scanned": []}}, ""),               # lista vazia nao e falta de prova: quem chama pula
-    # F4c: sem rede as regras nao baixam; rc 2 e stdout vazio
-    (2, "", None, "sem prova de leitura: a saida do semgrep nao e JSON com paths.scanned (rc=2)"),
-    # F3: imagem que nao sobe
-    (125, "Unable to find image\ndocker: Error response from daemon: not found.\nSee 'docker run --help'.", None,
-     "sem prova de leitura: a saida do semgrep nao e JSON com paths.scanned (rc=125). docker: Error response"),
+    # opcao que o programa nao conhece: rc 2 e stdout vazio
+    (2, "opengrep scan: unknown option --metrics", None,
+     "sem prova de leitura: a saida do opengrep nao e JSON com paths.scanned (rc=2)"),
     (0, "", {"results": []}, "sem prova de leitura"),      # JSON sem paths.scanned
     (0, "", {"paths": {"scanned": None}}, "sem prova de leitura"),
-    (2, "Fatal error", _SG_OK, "semgrep saiu com rc=2 apesar do JSON. Fatal error"),
+    (2, "Fatal error", _SG_OK, "opengrep saiu com rc=2 apesar do JSON. Fatal error"),
 ])
-def test_prova_semgrep(codigo, err, dados, esperado):
-    obtido = F.prova_semgrep(codigo, err, dados)
+def test_prova_opengrep(codigo, err, dados, esperado):
+    obtido = F.prova_opengrep(codigo, err, dados)
     assert obtido.startswith(esperado) if esperado else obtido == ""
 
 
-def test_semgrep_que_nao_abre_arquivo_e_pulado_nunca_ok(monkeypatch, tmp_path):
+def test_sast_que_nao_abre_arquivo_e_pulado_nunca_ok(monkeypatch, tmp_path):
     # repositorio sem front com a etapa ligada: "0 achados" ali e cegueira
-    r, _ = _semgrep(monkeypatch, tmp_path, ["p/typescript"], {"paths": {"scanned": []}, "results": [], "errors": []})
+    r, _ = _opengrep(monkeypatch, tmp_path, [], {"paths": {"scanned": []}, "results": [], "errors": []})
     assert r.estado.value == "pulada"
-    assert "web/src" in r.mensagem and "p/typescript" in r.mensagem
+    assert "web/src" in r.mensagem and "TypeScript" in r.mensagem
 
 
-def test_semgrep_sem_json_falha_em_vez_de_zero(monkeypatch, tmp_path):
-    monkeypatch.setattr(F, "docker_disponivel", lambda: (True, ""))
-    monkeypatch.setattr(F, "rodar_container", lambda *a, **k: Saida(2, "", "", 1.0))
-    r = F.sast(tmp_path, {"sast": {"caminho": "web/src", "regras": ["p/typescript"]}})
+def test_sast_sem_json_falha_em_vez_de_zero(monkeypatch, tmp_path):
+    r, _ = _opengrep(monkeypatch, tmp_path, [], None, codigo=2)
     assert r.estado.value == "falhou" and r.mensagem.startswith("sem prova de leitura")
 
 
