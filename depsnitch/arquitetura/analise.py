@@ -110,9 +110,12 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
                                                              limiar=limiares["distancia"])
     for n in namespaces:
         n["assemblies"] = sorted({asm_de[t] for t in tipo_info if ns_de[t] == n["nome"]})
-    nivel_ns = grafo.niveis(grafo_ns, {n: bool(fora_ns[n]) for n in grafo_ns})
+    # O grafo que vale para ciclo e para nivel: sem a ligacao em que um dos lados e tipo gerado (AB#10973, AB#10978)
+    grafo_escrito = _grafo_dos_ciclos(tipo_info, usa_dentro, ns_de)
+    nivel_ns = grafo.niveis(grafo_escrito, {n: bool(fora_ns[n]) for n in grafo_escrito})
     for n in namespaces:
         n["nivel"] = nivel_ns[n["nome"]]
+        n["usaSemGerados"] = sorted(grafo_escrito[n["nome"]])
     nivel_asm = grafo.niveis(grafo_asm, {a: True for a in grafo_asm})
     for a in assemblies:
         a["nivel"] = nivel_asm[a["nome"]]
@@ -128,7 +131,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
         raise ValueError(f"regra de dependencia proibida cita camada nao declarada: {', '.join(fora)}")
     regras = regua_de_camadas.conferir(proibido, camada_de, usa_dentro, tipo_info)
 
-    ciclos_ns = grafo.ciclos(_grafo_dos_ciclos(tipo_info, usa_dentro, ns_de))
+    ciclos_ns = grafo.ciclos(grafo_escrito)
     ciclos_tipo = grafo.ciclos(usa_dentro)
     metodos, records = _metodos_acima_do_limiar(tipo_info, limiares)
 

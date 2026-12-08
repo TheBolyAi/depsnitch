@@ -334,3 +334,44 @@ def test_no_desenho_as_ligacoes_novas_somam_o_total_em_qualquer_nivel_e_as_marca
     assert len(cadeia) == 3 and all(s["marcas"][i]["v"] == 1 for i in cadeia)
     assert "＋" in s["texto"][novo] and "＋1" in s["texto"][cadeia[-1]]
     assert sum(k["v"] for i, k in enumerate(s["marcas"]) if d["nos"][i]["e"] == "a") == 1
+
+
+# ------------------------------------------------------------------ AB#10978: tipo gerado nao fecha ciclo na tela
+def _doc_com_gerado(gerado: bool) -> dict:
+    from .test_arquitetura import _estrutura_com_program_e_gerado
+    return analise.analisar(_estrutura_com_program_e_gerado(gerado))
+
+
+def test_a_matriz_nao_marca_ciclo_que_so_existe_por_tipo_gerado():
+    from depsnitch import relatorio_arquitetura as RA
+    gerado, escrito = _doc_com_gerado(True), _doc_com_gerado(False)
+    m = RA.matriz_de_dependencia(gerado["namespaces"], gerado["dependencias"]["namespaces"])
+    corpo = m.split("<tbody>")[1]                                           # a legenda, antes da tabela, cita o simbolo
+    assert "↺" not in corpo and "arq-tras" not in corpo
+    m2 = RA.matriz_de_dependencia(escrito["namespaces"], escrito["dependencias"]["namespaces"])
+    assert "↺" in m2.split("<tbody>")[1]
+    # documento gravado antes do campo novo: vale o grafo inteiro, como era
+    antigo = [{k: v for k, v in n.items() if k != "usaSemGerados"} for n in gerado["namespaces"]]
+    assert "↺" in RA.matriz_de_dependencia(antigo, gerado["dependencias"]["namespaces"]).split("<tbody>")[1]
+
+
+def test_o_nivel_do_namespace_nao_some_por_causa_de_tipo_gerado():
+    niveis = {n["nome"]: n["nivel"] for n in _doc_com_gerado(True)["namespaces"]}
+    assert all(v is not None for v in niveis.values()), niveis
+    assert any(n["nivel"] is None for n in _doc_com_gerado(False)["namespaces"])
+
+
+@com_node
+def test_o_mapa_nao_marca_ciclo_que_so_existe_por_tipo_gerado(tmp_path):
+    def desenhar(doc):
+        (tmp_path / "nucleo.js").write_text(M.NUCLEO_JS, encoding="utf-8")
+        (tmp_path / "sonda.js").write_text(SONDA, encoding="utf-8")
+        (tmp_path / "dados.json").write_text(json.dumps(M.dados(doc)), encoding="utf-8")
+        r = subprocess.run([NODE, str(tmp_path / "sonda.js"), str(tmp_path / "nucleo.js"), str(tmp_path / "dados.json")],
+                           capture_output=True, text=True, encoding="utf-8", timeout=60)
+        assert r.returncode == 0, r.stderr
+        return json.loads(r.stdout)["aberto"]
+    com_gerado = desenhar(_doc_com_gerado(True))
+    assert com_gerado["emCiclo"] == [] and not any(a["ciclo"] for a in com_gerado["arestas"])
+    assert com_gerado["arestas"]                                              # a ligacao continua desenhada
+    assert desenhar(_doc_com_gerado(False))["emCiclo"]

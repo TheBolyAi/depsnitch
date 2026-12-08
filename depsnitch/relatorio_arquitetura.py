@@ -159,12 +159,15 @@ def tabela_de_pacotes(pacotes: list[dict], rotulo: str, limiar: float = metricas
 def matriz_de_dependencia(pacotes: list[dict], dependencias: list[dict]) -> str:
     """Linha usa coluna. Na ordem de dependencia, codigo em camadas fica abaixo da diagonal."""
     nomes = [p["nome"] for p in pacotes]
-    usa = {n: set(p["usa"]) for n, p in zip(nomes, pacotes)}
+    # A ordem e o ciclo seguem o grafo sem a ligacao de tipo gerado, o mesmo do cartao Ciclos (AB#10978). Documento
+    # gravado antes nao tem o campo: vale o grafo inteiro, como era.
+    usa = {n: set(p.get("usaSemGerados", p["usa"])) for n, p in zip(nomes, pacotes)}
     ordem = grafo.ordem_de_dependencia(usa)
     posicao = {n: i for i, n in enumerate(ordem)}
     peso = {(d["de"], d["para"]): d["tipos"] for d in dependencias}
     maior = max(peso.values(), default=1)
-    em_ciclo = {n for c in grafo.ciclos(usa) for n in c}
+    ciclo_de = {n: i for i, c in enumerate(grafo.ciclos(usa)) for n in c}
+    em_ciclo = set(ciclo_de)
 
     cab = "".join(f"<th class='arq-col' title='{_e(n)}' scope='col'>{i + 1}</th>" for i, n in enumerate(ordem))
     linhas = []
@@ -178,7 +181,8 @@ def matriz_de_dependencia(pacotes: list[dict], dependencias: list[dict]) -> str:
             if not n:
                 celulas.append("<td></td>")
                 continue
-            para_tras = posicao[para] > posicao[de]          # acima da diagonal: so acontece em ciclo
+            # acima da diagonal e no mesmo ciclo; ligacao que so existe por tipo gerado fica fora da conta do ciclo
+            para_tras = posicao[para] > posicao[de] and de in ciclo_de and ciclo_de.get(para) == ciclo_de[de]
             forca = 1 + min(3, int(3 * math.log1p(n) / math.log1p(maior))) if maior > 1 else 2
             classe = "arq-tras" if para_tras else f"arq-f{forca}"
             marca = "↺" if para_tras else ""

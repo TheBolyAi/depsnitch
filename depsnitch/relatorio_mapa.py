@@ -241,7 +241,7 @@ function visivelDe(m,i){
 }
 // ligacoes entre os blocos visiveis; o peso e o numero de ligacoes entre tipos (o mesmo do arquitetura.json)
 function ligacoes(m){
-  var vis=[],i,j,t=m.d.tipos,peso={},novas={},u,v,ch,saida=[],nv;
+  var vis=[],i,j,t=m.d.tipos,peso={},novas={},escritas={},u,v,ch,saida=[],nv,nos=m.d.nos;
   for(i=0;i<m.d.nos.length;i++)vis.push(visivelDe(m,i));
   for(i=0;i<t.length;i++){
     u=vis[t[i][0]];nv=t[i][2];
@@ -249,10 +249,12 @@ function ligacoes(m){
       v=vis[t[t[i][1][j]][0]];
       if(u===v)continue;
       ch=u+','+v;peso[ch]=(peso[ch]||0)+1;
+      // ligacao em que nenhum dos dois tipos e gerado: so ela conta para ciclo (a mesma regra do arquitetura.json)
+      if(!nos[t[i][0]].g&&!nos[t[t[i][1][j]][0]].g)escritas[ch]=(escritas[ch]||0)+1;
       if(nv&&nv.indexOf(t[i][1][j])>=0)novas[ch]=(novas[ch]||0)+1;
     }
   }
-  Object.keys(peso).forEach(function(ch){var p=ch.split(',');saida.push({de:+p[0],para:+p[1],peso:peso[ch],novas:novas[ch]||0})});
+  Object.keys(peso).forEach(function(ch){var p=ch.split(',');saida.push({de:+p[0],para:+p[1],peso:peso[ch],novas:novas[ch]||0,escritas:escritas[ch]||0})});
   saida.sort(function(a,b){return a.de-b.de||a.para-b.para});
   return saida;
 }
@@ -408,11 +410,11 @@ function desenhar(m){
   // ciclo e atalho, no grafo que esta na tela
   var nos=Object.keys(caixas).map(Number).filter(function(v){return !caixas[v].aberto}),adj={};
   nos.forEach(function(v){adj[v]=[]});
-  ar.forEach(function(a){adj[a.de].push(a.para)});
+  ar.forEach(function(a){if(a.escritas)adj[a.de].push(a.para)});
   var comp=componentes(nos,adj),tamanhoDoComp={};
   nos.forEach(function(v){tamanhoDoComp[comp[v]]=(tamanhoDoComp[comp[v]]||0)+1});
   ar.forEach(function(a){
-    a.ciclo=comp[a.de]===comp[a.para];
+    a.ciclo=a.escritas>0&&comp[a.de]===comp[a.para];
     a.atalho=false;
     if(a.ciclo||ar.length>MAX_ATALHO)return;
     var visto={},fila=adj[a.de].filter(function(b){return b!==a.para}),n;visto[a.de]=1;
