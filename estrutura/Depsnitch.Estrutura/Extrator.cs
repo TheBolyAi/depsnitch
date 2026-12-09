@@ -218,7 +218,10 @@ public sealed class Extrator
         }
 
         var metodos = LerMetodos(tipo, gerados);
-        var primeiro = metodos.Where(m => m.Arquivo is not null).OrderBy(m => m.Linha).FirstOrDefault();
+        // O arquivo do tipo e o do primeiro metodo, olhando antes os arquivos que alguem escreveu: num tipo parcial com
+        // [GeneratedRegex], a outra parte fica em obj/.../RegexGenerator.g.cs, numa linha menor (AB#87).
+        var primeiro = metodos.Where(m => m.Arquivo is not null)
+            .OrderBy(m => ArquivoGerado(m.Arquivo!)).ThenBy(m => m.Linha).FirstOrDefault();
 
         return new Tipo(
             Nomes.Completo(tipo),
@@ -612,6 +615,11 @@ public sealed class Extrator
     // ------------------------------------------------------------------ caminhos
 
     /// <summary>Caminho relativo a raiz, com barra normal. Null se o arquivo estiver fora dela: caminho absoluto nao sai no JSON.</summary>
+    /// <summary>Arquivo que um gerador de fonte escreveu no build: fica em obj/ ou termina em .g.cs.</summary>
+    internal static bool ArquivoGerado(string relativo) =>
+        relativo.StartsWith("obj/", StringComparison.Ordinal) || relativo.Contains("/obj/", StringComparison.Ordinal)
+        || relativo.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase) || relativo.EndsWith(".g.i.cs", StringComparison.OrdinalIgnoreCase);
+
     private string? Relativo(string caminho)
     {
         if (string.IsNullOrEmpty(caminho))
