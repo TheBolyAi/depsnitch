@@ -563,6 +563,8 @@ O modelo (dívida, custo de reescrever, razão e nota) e as fórmulas de tempo v
 
 Código gerado que o depsnitch não reconhece conta como escrito à mão. O caso típico é o `OnModelCreating` criado pelo scaffold do EF Core: ele aparece entre os maiores devedores e também aumenta o custo de reescrever.
 
+**Tipo com uma parte escrita e outra gerada.** Uma classe parcial com `[GeneratedRegex]` (ou outro gerador de fonte) tem uma parte em `obj/`, que o gerador escreve no build. O arquivo que aparece ao lado do tipo, na lista dos que mais devem e no resto do relatório, é sempre o que alguém escreveu; o gerado só aparece quando o tipo não tem outro.
+
 ### Trocar os números da conta
 
 Quatro números da conta podem ser trocados no `.depsnitch.yml` do produto:
