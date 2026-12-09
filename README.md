@@ -62,6 +62,10 @@ O depsnitch analisa **o que está commitado**. Ele copia o commit para uma pasta
 
 O terminal diz onde ele ficou. No topo estão o veredito e os gates; depois, uma nota de A a E por assunto (segurança, dependências, testes, arquitetura) e uma aba para cada um.
 
+O que cada aba mostra, com fotos de uma corrida real: [`docs/relatorio.md`](docs/relatorio.md).
+
+![Visão geral do relatório](docs/img/relatorio/relatorio-visao-geral.png)
+
 ---
 
 ## Gates: quando ele barra o merge
@@ -120,6 +124,7 @@ O porquê de cada escolha, com as medições, está em [`docs/por-que.md`](docs/
 
 - [`docs/download.md`](docs/download.md): baixar o app de desktop, a linha de comando ou a imagem.
 - [`docs/guia-rapido.md`](docs/guia-rapido.md): instalar, rodar e ler o relatório.
+- [`docs/relatorio.md`](docs/relatorio.md): o relatório aba por aba, com fotos.
 - [`docs/imagem.md`](docs/imagem.md): rodar pela imagem de contêiner.
 - [`docs/app.md`](docs/app.md): o app de desktop, para Windows e Linux.
 - [`docs/sast.md`](docs/sast.md): a análise do front e as regras do depsnitch.
