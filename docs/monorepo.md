@@ -77,7 +77,7 @@ O **mais perto** de onde você chamou o depsnitch, subindo pasta por pasta até 
 | etapa | na corrida do módulo |
 |---|---|
 | `dependencias-dotnet`, `sast-dotnet`, `sbom`, `estrutura` | a solution do módulo |
-| `testes` | o build da solution e **os projetos de teste que estão dentro da pasta do módulo** |
+| `testes` | o build da solution e **os projetos de teste que estão dentro da pasta do módulo**, ou os que `dotnet.test_projects` lista, mesmo fora dela (ver a pergunta "Os testes do módulo ficam em outra pasta") |
 | `dependencias` | os arquivos de dependência de dentro da pasta |
 | `sast` | a pasta de `sast.caminho`, relativa ao módulo |
 | `segredos` | o histórico é do repositório inteiro, mas só ficam os segredos em arquivo de dentro da pasta. Os outros são contados na observação da etapa |
@@ -116,4 +116,17 @@ Sem etapa de .NET na lista, o arquivo não precisa declarar `dotnet.solution`. R
 
 **Criei o `.depsnitch.yml` do módulo e o depsnitch não achou.** Faltou commitar.
 
-**A corrida disse "Módulo X sem nenhum projeto de teste na pasta dele", e o módulo tem testes.** Os testes dele ficam em outra pasta do repositório (uma pasta `tests` na raiz, por exemplo). A corrida do módulo só enxerga a pasta dele. Duas saídas: mover os testes para dentro do módulo, ou dar um `.depsnitch.yml` à pasta dos testes, que passa a ser um módulo também.
+**A corrida disse "Módulo X sem nenhum projeto de teste na pasta dele", e o módulo tem testes.** Os testes dele ficam em outra pasta do repositório (uma pasta `tests` na raiz, por exemplo). Sem `dotnet.test_projects`, a corrida do módulo só procura teste na pasta dele. Veja a pergunta abaixo.
+
+**Os testes do módulo ficam em outra pasta. Como entram na nota dele?** Liste-os em `dotnet.test_projects`, com o caminho a partir da pasta do módulo:
+
+```yaml
+# pedidos/.depsnitch.yml
+dotnet:
+  solution: Loja.Pedidos.slnx
+  test_projects:
+    - tests/Loja.Pedidos.Testes                       # dentro da pasta do módulo
+    - ../tests/integracao/Loja.Pedidos.Integracao     # numa pasta comum do repositório
+```
+
+A corrida de `pedidos` passa a rodar os dois, e a nota de Testes conta os dois. O caminho tem de ficar dentro do repositório: `../../` que sai dele, ou caminho absoluto, faz o depsnitch parar com código 3. O projeto de fora continua rodando também na corrida do módulo em que ele está, se a pasta dele tiver um `.depsnitch.yml`. Valor de segredo e arquivo de dependência continuam sendo só os da pasta do módulo.

@@ -103,7 +103,7 @@ etapas:                       # rodam nesta ordem; "sbom" e "estrutura" sempre d
 
 dotnet:
   solution: Loja.sln      # .sln ou .csproj, relativo à raiz do clone
-  test_projects:                    # pastas (ou .csproj) dos projetos de teste
+  test_projects:                    # pastas (ou .csproj) dos projetos de teste; num módulo, pode ser fora da pasta dele (../tests/X)
     - Loja.Tests
 
 sast:                         # só para a etapa "sast" (Opengrep), só front (ADR-0015, ADR-0063)
