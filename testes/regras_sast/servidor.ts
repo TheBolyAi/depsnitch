@@ -43,6 +43,17 @@ app.get('/rastreio/:id', ({ params }: Request, res: Response) => {
   pedidos.findOne({ numero: String(params.id) })
   // ok: depsnitch.security.injecao-nosql
   lista.find((x: any) => x.numero === params.id)
+  // O `update` do hash e do HMAC nao e o do banco (AB#80)
+  // ok: depsnitch.security.injecao-nosql
+  const marca = crypto.createHmac('sha256', chaveDaLoja).update(params.id).digest('hex')
+  const resumo = crypto.createHash('sha256')
+  // ruleid: depsnitch.security.injecao-nosql
+  pedidos.findOne(params)
+  // ok: depsnitch.security.injecao-nosql
+  resumo.update(params.id)
+  // ruleid: depsnitch.security.injecao-nosql
+  pedidos.update(params, { visto: true })
+  res.json({ marca, resumo: resumo.digest('hex') })
 })
 
 // ---------------------------------------------------------------- codigo e comando

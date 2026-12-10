@@ -159,6 +159,19 @@ rules:
     - metavariable-regex:
         metavariable: $M
         regex: ^(find|findOne|findOneAndUpdate|findOneAndDelete|update|updateOne|updateMany|deleteOne|deleteMany|remove|count|countDocuments|aggregate)$
+    # O `update` do hash, do HMAC e da cifra (`crypto.createHash(...).update(dado)`, `hmac.update(dado)`) nao e o do
+    # banco (AB#80).
+    - metavariable-regex:
+        metavariable: $C
+        regex: ^(?![\s\S]*(?i:crypto|hash|hmac|cipher))
+    - pattern-not-inside: |
+        const $C = crypto.$F(...);
+        ...
+        $C.$M(...);
+    - pattern-not-inside: |
+        let $C = crypto.$F(...);
+        ...
+        $C.$M(...);
     - pattern: $Q
     - pattern-not: '{...}'
     - pattern-not: (...) => $B
