@@ -55,6 +55,35 @@ rules:
   metadata:
     category: security
     cwe: 'CWE-79: Cross-site Scripting'
+# Vue e Svelte (AB#81): `v-html` e `{@html}` sao o dangerouslySetInnerHTML deles. O Opengrep nao le o template do Svelte
+# como codigo, entao as duas regras olham o texto do arquivo, so nas extensoes dele. Fixo e: texto entre aspas sem
+# variavel no meio. Sanitizado e: passa por funcao com nome de sanitizacao, como nas outras regras de HTML.
+- id: depsnitch.security.vue-html-sem-sanitizar
+  languages:
+  - regex
+  paths:
+    include:
+    - '*.vue'
+  severity: WARNING
+  message: '`v-html` (ou `:innerHTML`) com conteúdo que não é fixo nem passou por sanitização: se ele vier do usuário, é XSS. Passe por `DOMPurify.sanitize`, ou mostre como texto (`{{ }}`).'
+  pattern-either:
+  - pattern-regex: (?i:v-html|:inner-?html|v-bind:inner-?html)\s*=\s*"(?!\s*'[^']*'\s*")(?!\s*`[^`$]*`\s*")(?![^"]*\b(?:sanitize|sanitizeHtml|DOMPurify|purify|xss|escapeHtml|escape)\b)[^"]+"
+  - pattern-regex: (?i:v-html|:inner-?html|v-bind:inner-?html)\s*=\s*'(?!\s*"[^"]*"\s*')(?!\s*`[^`$]*`\s*')(?![^']*\b(?:sanitize|sanitizeHtml|DOMPurify|purify|xss|escapeHtml|escape)\b)[^']+'
+  metadata:
+    category: security
+    cwe: 'CWE-79: Cross-site Scripting'
+- id: depsnitch.security.svelte-html-sem-sanitizar
+  languages:
+  - regex
+  paths:
+    include:
+    - '*.svelte'
+  severity: WARNING
+  message: '`{@html}` com conteúdo que não é fixo nem passou por sanitização: se ele vier do usuário, é XSS. Passe por `DOMPurify.sanitize`, ou mostre como texto (`{valor}`).'
+  pattern-regex: \{@html\s+(?!(['"])[^'"]*\1\s*\})(?!`[^`$]*`\s*\})(?![^}]*\b(?:sanitize|sanitizeHtml|DOMPurify|purify|xss|escapeHtml|escape)\b)[^}]+\}
+  metadata:
+    category: security
+    cwe: 'CWE-79: Cross-site Scripting'
 - id: depsnitch.security.dom-html-sem-sanitizar
   languages:
   - typescript
