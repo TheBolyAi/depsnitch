@@ -120,6 +120,8 @@ O porquê de cada escolha, com as medições, está em [`docs/por-que.md`](docs/
 
 ## Documentação
 
+**Para contribuir:** [`CONTRIBUTING.md`](CONTRIBUTING.md), do clone ao pull request.
+
 **Para usar**
 
 - [`docs/download.md`](docs/download.md): baixar o app de desktop, a linha de comando ou a imagem.
