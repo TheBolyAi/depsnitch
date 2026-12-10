@@ -265,7 +265,7 @@ def test_com_base_a_arquitetura_dela_e_gravada_com_as_regras_da_branch(produto, 
     sem = analise.analisar(ESTRUTURA, camadas=doc and E.configuracao.camadas_de_arquitetura(PERFIL),
                            proibido=E.configuracao.proibido_de_arquitetura(PERFIL))
     from depsnitch.arquitetura import comparacao
-    assert {k: v for k, v in doc.items() if k not in ("linhaDeBase", "tendencia", "pontosQuentes", "mudancasDeCodigo")} == comparacao.comparar(sem, base)
+    assert {k: v for k, v in doc.items() if k not in ("linhaDeBase", "tendencia", "pontosQuentes", "mudamJuntos", "mudancasDeCodigo")} == comparacao.comparar(sem, base)
     # e a comparacao so acrescenta campos: tirando-os, e o documento de uma corrida sem base
     puro = analise.analisar(ESTRUTURA, camadas=E.configuracao.camadas_de_arquitetura(PERFIL),
                             proibido=E.configuracao.proibido_de_arquitetura(PERFIL))
@@ -277,7 +277,7 @@ def test_com_base_a_arquitetura_dela_e_gravada_com_as_regras_da_branch(produto, 
         item.pop("cruzou"), item.pop("piorou")
     for t in doc["tipos"]:
         t.pop("novo"), t.pop("usaNovo")               # a comparacao de estrutura (AB#10943) tambem so acrescenta
-    assert {k: v for k, v in doc.items() if k not in ("linhaDeBase", "comparacao", "tendencia", "pontosQuentes", "mudancasDeCodigo")} == puro
+    assert {k: v for k, v in doc.items() if k not in ("linhaDeBase", "comparacao", "tendencia", "pontosQuentes", "mudamJuntos", "mudancasDeCodigo")} == puro
 
 
 def test_base_que_nao_deu_para_ler_nao_falha_a_etapa(produto, tmp_path, monkeypatch):

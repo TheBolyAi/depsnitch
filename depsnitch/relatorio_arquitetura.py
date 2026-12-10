@@ -1133,6 +1133,40 @@ def pontos_quentes_html(doc: dict, quantos: int = 15) -> str:
             f"arquivo renomeado conta como novo. Só entra arquivo de código do produto; nenhum nome de autor é lido.{resto}</p></div>")
 
 
+def mudam_juntos_html(doc: dict, quantos: int = 15) -> str:
+    """O cartao dos arquivos que mudam juntos (AB#77). Vazio em documento sem o campo."""
+    mj = doc.get("mudamJuntos")
+    if not mj:
+        return ""
+    cab = ("<h3>Arquivos que mudam juntos</h3><p class='cartao-sub'>Dois arquivos de pastas diferentes que quase sempre mudam "
+           "no mesmo commit: quem mexe num mexe no outro, mesmo quando o grafo de dependência não liga os dois. É acoplamento "
+           "escondido: vale ver se um deles deveria estar junto do outro, ou se falta algo que os dois compartilham.</p>")
+    if mj.get("estado") != "ok":
+        return f"<div class='cartao largo'>{cab}<p class='arq-nota'>Não calculado nesta corrida: {_e(mj.get('motivo') or 'sem o histórico do git')}.</p></div>"
+    regra = (f"Entram os pares que mudaram juntos em <b>{_n(mj['minimo'], 0)} commits ou mais</b>, e em pelo menos "
+             f"<b>{_n(100 * mj['fracao'], 0)}%</b> das mudanças do arquivo que muda menos, nos {_n(mj['janelaMeses'], 0)} meses antes do "
+             f"commit analisado (desde {_e(mj['desde'])}). Commit com mais de {_n(mj['maximoPorCommit'], 0)} arquivos não conta: "
+             f"{_n(mj['commitsGrandesIgnorados'], 0)} de {_n(mj['commits'], 0)} ficaram de fora.")
+    parcial = (" <b>O histórico desta cópia do repositório está incompleto</b> (clone raso): os números podem estar baixos."
+               if mj.get("historicoParcial") else "")
+    pares = mj.get("pares") or []
+    if not pares:
+        return f"<div class='cartao largo'>{cab}<p class='arq-nota'>Nenhum par no período. {regra}{parcial}</p></div>"
+    linhas = "".join(
+        f"<tr><td class='arq-nome mono'>{_e(p['a'])}<br>{_e(p['b'])}</td>"
+        f"<td class='num'>{_n(p['juntos'], 0)}</td>"
+        f"<td class='num'>{_n(p['mudancasA'], 0)} e {_n(p['mudancasB'], 0)}</td>"
+        f"<td class='num'>{_n(100 * p['fracao'], 0)}%</td></tr>" for p in pares[:quantos])
+    total = mj.get("total", len(pares))
+    resto = (f" Aparecem os {quantos} primeiros de {_n(total, 0)}; os {_n(len(pares), 0)} primeiros estão em <code>arquitetura.json</code>, "
+             "campo <code>mudamJuntos</code>." if total > quantos else "")
+    return (f"<div class='cartao largo'>{cab}"
+            "<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>Os dois arquivos</th><th class='num'>Juntos</th>"
+            "<th class='num'>Mudanças de cada um</th><th class='num'>Das mudanças do que muda menos</th></tr></thead>"
+            f"<tbody>{linhas}</tbody></table></div><p class='arq-nota'>{regra}{parcial} Só entra arquivo de código do produto; "
+            f"nenhum nome de autor é lido. Não entra em gate nem em nota.{resto}</p></div>")
+
+
 CODIGO_NA_TELA = 40
 
 
@@ -1249,6 +1283,7 @@ def secao(doc: dict | None) -> str:
         ("onde", "Onde mexer", "Os tipos e os métodos que mais pedem atenção. Quem passou de um limiar nesta branch vem primeiro.",
          relatorio_calor.html_do_calor(doc)
          + pontos_quentes_html(doc)
+         + mudam_juntos_html(doc)
          + tipos_que_merecem_olhar(doc["tipos"], limiar_de_dependencias=limiares["dependenciasDoTipo"])
          + tipos_acima_do_limiar(doc["tipos"], limiares=limiares)
          + metodos_que_merecem_olhar(doc.get("metodos", []), limiares=limiares)
