@@ -50,8 +50,9 @@ docker run --rm -v "${PWD}:/repo:ro" -v "${HOME}/depsnitch-relatorios:/saida" de
 **Direto na máquina** (precisa de Python 3.11+, do SDK do .NET e de Docker para as ferramentas de fora). O passo a passo está em [`docs/guia-rapido.md`](docs/guia-rapido.md):
 
 ```text
-python -m depsnitch doutor      # confere se a máquina está pronta e diz o que falta
-python -m depsnitch executar    # de dentro do repositório do produto
+pipx install git+https://github.com/TheBolyAi/depsnitch.git    # instala o comando depsnitch (docs/download.md)
+depsnitch doutor      # confere se a máquina está pronta e diz o que falta
+depsnitch executar    # de dentro do repositório do produto
 ```
 
 **Pela janela** (em construção; por enquanto com o mesmo que o jeito direto pede): o app de desktop escolhe a pasta, roda a análise e mostra o relatório. Ver [`docs/app.md`](docs/app.md).
