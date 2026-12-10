@@ -1,6 +1,6 @@
 # A etapa `sast`: o código do front
 
-**Para que serve.** A etapa `sast` lê o TypeScript e o JavaScript do repositório (React, Angular, Node/Express) e aponta o trecho que vira falha de segurança: injeção de SQL, XSS, execução de código, caminho de arquivo escolhido de fora, chave escrita no código. O C# não passa por aqui: ele é lido pela etapa `sast-dotnet`, com o compilador ([`por-que.md`](por-que.md)).
+**Para que serve.** A etapa `sast` lê o TypeScript e o JavaScript do repositório (React, Angular, Node/Express) e o HTML dos templates de Vue e Svelte e aponta o trecho que vira falha de segurança: injeção de SQL, XSS, execução de código, caminho de arquivo escolhido de fora, chave escrita no código. O C# não passa por aqui: ele é lido pela etapa `sast-dotnet`, com o compilador ([`por-que.md`](por-que.md)).
 
 **Com o quê.** Com o [Opengrep](https://github.com/opengrep/opengrep) (licença LGPL) e as regras do próprio depsnitch, que ficam em `depsnitch/regras_sast/` (licença MIT, como o resto do repositório). Até 08/12/2026 a etapa usava o semgrep com os pacotes do registro dele (`p/typescript`), que têm licença própria e mudavam sem aviso de uma corrida para outra.
 
@@ -48,13 +48,15 @@ Há dois tipos de regra:
 | `cifra-fraca` | DES, RC4, Blowfish ou modo ECB | alta |
 | `xml-com-entidade-externa` | XML lido com entidades externas ligadas (XXE) | alta |
 
-**Navegador (React, Angular, DOM)**, em `depsnitch/regras_sast/navegador.yml`:
+**Navegador (React, Angular, Vue, Svelte, DOM)**, em `depsnitch/regras_sast/navegador.yml`:
 
 | regra | o que acha | severidade |
 |---|---|---|
 | `url-de-fora-no-navegador` | dado da URL ou de outra janela chega em `href`, `src`, `location`, `innerHTML` ou `eval` | alta |
 | `react-html-sem-sanitizar` | `dangerouslySetInnerHTML` com conteúdo que não é fixo nem sanitizado | média |
 | `angular-confianca-sem-sanitizar` | `bypassSecurityTrust...` com conteúdo que não é fixo | média |
+| `vue-html-sem-sanitizar` | `v-html` (ou `:innerHTML`) num `.vue` com conteúdo que não é fixo nem sanitizado | média |
+| `svelte-html-sem-sanitizar` | `{@html}` num `.svelte` com conteúdo que não é fixo nem sanitizado | média |
 | `dom-html-sem-sanitizar` | `innerHTML`, `insertAdjacentHTML` ou `document.write` com HTML que não é fixo | média |
 | `mensagem-sem-conferir-origem` | tratador de `message` da janela que usa o dado sem conferir `event.origin` | média |
 | `mensagem-para-qualquer-origem` | `postMessage` com `'*'` | média |
@@ -119,7 +121,7 @@ Caminho fora do repositório, ou que não existe, faz a etapa sair **falhou** se
 
 - **O dado é seguido dentro do mesmo arquivo.** Uma entrada que chega na rota e vira SQL num repositório em outro arquivo não é seguida. O modo entre arquivos do Opengrep foi medido e ficou desligado: ver "A análise entre arquivos do Opengrep", acima.
 - **Dado salvo no banco e lido depois** não é tratado como dado de fora pelas regras de fluxo. As regras de padrão (`codigo-montado-em-execucao`, `template-montado-em-execucao`, as de HTML) cobrem parte disso.
-- **Vue e Svelte** (`v-html`, `{@html}`) ainda não têm regra.
+- **Vue e Svelte: só o HTML do template.** As regras de `v-html` e `{@html}` leem o texto do arquivo, não seguem o dado: dizem que o conteúdo não é fixo, não de onde ele veio. O código dentro de `<script>` de um `.vue` ou `.svelte` não passa pelas outras regras.
 - **Não é DAST.** Nada aqui roda a aplicação.
 
 ## Para quem mantém o depsnitch
