@@ -1,0 +1,521 @@
+{
+  "esquema": "depsnitch-estrutura/1",
+  "extrator": {
+    "versao": "1.0.0",
+    "cecil": "0.11.6.0"
+  },
+  "assemblies": [
+    {
+      "nome": "Fx.Duplicado",
+      "versao": "1.0.0.0",
+      "arquivo": "Fx.Duplicado/bin/Debug/net8.0/Fx.Duplicado.dll",
+      "temPdb": true,
+      "referencias": [
+        "System.Collections",
+        "System.Runtime"
+      ],
+      "tipos": [
+        {
+          "nome": "Fx.Duplicado.Estoque.Reserva",
+          "namespace": "Fx.Duplicado.Estoque",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "gerado": false,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "profundidadeDeHeranca": 1,
+          "interfaces": [],
+          "arquivo": "Fx.Duplicado/Estoque/Reserva.cs",
+          "linha": 8,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "complexidadeDeFonte": null,
+              "pontosDeSequencia": 0,
+              "arquivo": null,
+              "linha": null,
+              "camposAcessados": [],
+              "metodosChamados": [],
+              "corpo": "d3b46e962b0953b4",
+              "variaveis": 0,
+              "aninhamentoDeFonte": null,
+              "linhasDeComentario": null,
+              "formaDoCorpo": null
+            },
+            {
+              "nome": "Arredondar(System.Decimal)",
+              "especie": "metodo",
+              "estatico": true,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "complexidadeDeFonte": 1,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Duplicado/Estoque/Reserva.cs",
+              "linha": 42,
+              "camposAcessados": [],
+              "metodosChamados": [],
+              "corpo": "cc95b9b785aab179",
+              "variaveis": 0,
+              "aninhamentoDeFonte": 0,
+              "linhasDeComentario": 0,
+              "formaDoCorpo": "d7631c21c5187d86"
+            },
+            {
+              "nome": "Parecido(System.Decimal,System.Int32,System.Boolean)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 3,
+              "instrucoes": 78,
+              "desviosIl": 7,
+              "complexidadeDeFonte": 5,
+              "pontosDeSequencia": 15,
+              "arquivo": "Fx.Duplicado/Estoque/Reserva.cs",
+              "linha": 25,
+              "camposAcessados": [],
+              "metodosChamados": [],
+              "corpo": "29a6d1d89f97a043",
+              "variaveis": 7,
+              "aninhamentoDeFonte": 1,
+              "linhasDeComentario": 0,
+              "formaDoCorpo": "ba78262a7487b7db"
+            },
+            {
+              "nome": "Prazo(System.Decimal,System.Int32,System.Boolean)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 3,
+              "instrucoes": 74,
+              "desviosIl": 7,
+              "complexidadeDeFonte": 5,
+              "pontosDeSequencia": 14,
+              "arquivo": "Fx.Duplicado/Estoque/Reserva.cs",
+              "linha": 8,
+              "camposAcessados": [],
+              "metodosChamados": [],
+              "corpo": "070e4497bcab16e8",
+              "variaveis": 7,
+              "aninhamentoDeFonte": 1,
+              "linhasDeComentario": 0,
+              "formaDoCorpo": "10cda8a4d53bde6c"
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "System.Boolean",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 2,
+                "corpo": 8
+              }
+            },
+            {
+              "tipo": "System.Decimal",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 6,
+                "corpo": 41
+              }
+            },
+            {
+              "tipo": "System.Int32",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 2,
+                "corpo": 2
+              }
+            },
+            {
+              "tipo": "System.Math",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 3
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Duplicado.Pedidos.Aviso",
+          "namespace": "Fx.Duplicado.Pedidos",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": false,
+          "gerado": false,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "profundidadeDeHeranca": 1,
+          "interfaces": [],
+          "arquivo": "Fx.Duplicado/Pedidos/Aviso.cs",
+          "linha": 8,
+          "campos": [
+            {
+              "nome": "_enviados",
+              "tipo": "System.Collections.Generic.List`1<System.String>",
+              "estatico": false,
+              "autoPropriedade": false
+            }
+          ],
+          "metodos": [
+            {
+              "nome": ".ctor()",
+              "especie": "construtor",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 0,
+              "instrucoes": 7,
+              "desviosIl": 0,
+              "complexidadeDeFonte": null,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Duplicado/Pedidos/Aviso.cs",
+              "linha": 8,
+              "camposAcessados": [
+                "_enviados"
+              ],
+              "metodosChamados": [],
+              "corpo": "c911d86acb1bde2b",
+              "variaveis": 0,
+              "aninhamentoDeFonte": null,
+              "linhasDeComentario": null,
+              "formaDoCorpo": null
+            },
+            {
+              "nome": "Enviar(System.String,System.Threading.CancellationToken)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 2,
+              "instrucoes": 120,
+              "desviosIl": 0,
+              "complexidadeDeFonte": 2,
+              "pontosDeSequencia": 5,
+              "arquivo": "Fx.Duplicado/Pedidos/Aviso.cs",
+              "linha": 11,
+              "camposAcessados": [
+                "_enviados"
+              ],
+              "metodosChamados": [],
+              "corpo": "42a5df4fa4a05891",
+              "variaveis": 1,
+              "aninhamentoDeFonte": 1,
+              "linhasDeComentario": 0,
+              "formaDoCorpo": "9d477ba81f9444ce"
+            },
+            {
+              "nome": "Enviar(System.Threading.CancellationToken)",
+              "especie": "metodo",
+              "estatico": false,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 157,
+              "desviosIl": 0,
+              "complexidadeDeFonte": 3,
+              "pontosDeSequencia": 9,
+              "arquivo": "Fx.Duplicado/Pedidos/Aviso.cs",
+              "linha": 20,
+              "camposAcessados": [
+                "_enviados"
+              ],
+              "metodosChamados": [],
+              "corpo": "8a43b3a9aadbf56b",
+              "variaveis": 1,
+              "aninhamentoDeFonte": 2,
+              "linhasDeComentario": 0,
+              "formaDoCorpo": "75fbe0334c7fc57d"
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "System.Boolean",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 2
+              }
+            },
+            {
+              "tipo": "System.Collections.Generic.List`1",
+              "assembly": "System.Collections",
+              "origens": {
+                "campo": 1,
+                "corpo": 8
+              }
+            },
+            {
+              "tipo": "System.Collections.Generic.List`1+Enumerator",
+              "assembly": "System.Collections",
+              "origens": {
+                "corpo": 10
+              }
+            },
+            {
+              "tipo": "System.Diagnostics.DebuggerStepThroughAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 2
+              }
+            },
+            {
+              "tipo": "System.Exception",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 4
+              }
+            },
+            {
+              "tipo": "System.IDisposable",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Int32",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 2,
+                "corpo": 50
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 3,
+                "heranca": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.AsyncStateMachineAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 2
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 26
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.IAsyncStateMachine",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 2
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "assembly": "System.Runtime",
+              "origens": {
+                "atributo": 1
+              }
+            },
+            {
+              "tipo": "System.Runtime.CompilerServices.TaskAwaiter",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 18
+              }
+            },
+            {
+              "tipo": "System.String",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "campo": 1,
+                "corpo": 29
+              }
+            },
+            {
+              "tipo": "System.Threading.CancellationToken",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 2,
+                "corpo": 6
+              }
+            },
+            {
+              "tipo": "System.Threading.Tasks.Task",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 4
+              }
+            },
+            {
+              "tipo": "System.Threading.Tasks.Task`1",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 2
+              }
+            },
+            {
+              "tipo": "System.Void",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 6
+              }
+            }
+          ]
+        },
+        {
+          "nome": "Fx.Duplicado.Pedidos.Frete",
+          "namespace": "Fx.Duplicado.Pedidos",
+          "especie": "classe",
+          "abstrato": false,
+          "estatico": true,
+          "gerado": false,
+          "visibilidade": "public",
+          "base": "System.Object",
+          "profundidadeDeHeranca": 1,
+          "interfaces": [],
+          "arquivo": "Fx.Duplicado/Pedidos/Frete.cs",
+          "linha": 8,
+          "campos": [],
+          "metodos": [
+            {
+              "nome": "Arredondar(System.Decimal)",
+              "especie": "metodo",
+              "estatico": true,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 1,
+              "instrucoes": 4,
+              "desviosIl": 0,
+              "complexidadeDeFonte": 1,
+              "pontosDeSequencia": 1,
+              "arquivo": "Fx.Duplicado/Pedidos/Frete.cs",
+              "linha": 24,
+              "camposAcessados": [],
+              "metodosChamados": [],
+              "corpo": "cc95b9b785aab179",
+              "variaveis": 0,
+              "aninhamentoDeFonte": 0,
+              "linhasDeComentario": 0,
+              "formaDoCorpo": "d7631c21c5187d86"
+            },
+            {
+              "nome": "Calcular(System.Decimal,System.Int32,System.Boolean)",
+              "especie": "metodo",
+              "estatico": true,
+              "abstrato": false,
+              "visibilidade": "public",
+              "sintetizado": false,
+              "parametros": 3,
+              "instrucoes": 74,
+              "desviosIl": 7,
+              "complexidadeDeFonte": 5,
+              "pontosDeSequencia": 14,
+              "arquivo": "Fx.Duplicado/Pedidos/Frete.cs",
+              "linha": 8,
+              "camposAcessados": [],
+              "metodosChamados": [],
+              "corpo": "dcf83795cfad0b15",
+              "variaveis": 7,
+              "aninhamentoDeFonte": 1,
+              "linhasDeComentario": 0,
+              "formaDoCorpo": "10cda8a4d53bde6c"
+            }
+          ],
+          "dependencias": [
+            {
+              "tipo": "System.Boolean",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 4
+              }
+            },
+            {
+              "tipo": "System.Decimal",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 4,
+                "corpo": 19
+              }
+            },
+            {
+              "tipo": "System.Int32",
+              "assembly": "System.Runtime",
+              "origens": {
+                "assinatura": 1,
+                "corpo": 1
+              }
+            },
+            {
+              "tipo": "System.Math",
+              "assembly": "System.Runtime",
+              "origens": {
+                "corpo": 2
+              }
+            },
+            {
+              "tipo": "System.Object",
+              "assembly": "System.Runtime",
+              "origens": {
+                "heranca": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "naoCobre": [
+    "uso de nameof(X) e de constante de outro tipo: o compilador troca pelo valor e nao sobra referencia no IL",
+    "tipo declarado com 'file' (C# 11): o nome gerado pelo compilador faz ele ser tratado como codigo gerado",
+    "lambda, async, iterador ou funcao local em metodo com sobrecarga: o codigo gerado e somado a todas as sobrecargas de mesmo nome",
+    "chamada por reflexao, dynamic ou injecao de dependencia configurada por texto",
+    "complexidade de fonte de codigo que nao e C#, de construtor sem declaracao (implicito ou primario) e de membro que o compilador escreveu"
+  ],
+  "avisos": []
+}

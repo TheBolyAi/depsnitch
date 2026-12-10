@@ -396,11 +396,15 @@ public sealed class Extrator
     {
         // Corpos que o compilador gerou, agrupados pelo nome do metodo escrito a que pertencem.
         var geradosPorDono = new Dictionary<string, List<MethodDefinition>>(StringComparer.Ordinal);
+        // A ordem em que cada corpo foi lido: a impressao do corpo depende dela, e ela nao pode mudar so porque a maquina
+        // de estados passou a ser ligada pelo atributo.
+        var ordem = new Dictionary<MethodDefinition, int>();
         var orfaos = 0;
         void Dobrar(MethodDefinition corpo, string? dono)
         {
             if (!corpo.HasBody)
                 return;
+            ordem[corpo] = ordem.Count;
             if (dono is null)
             {
                 orfaos++;
@@ -411,10 +415,31 @@ public sealed class Extrator
             lista.Add(corpo);
         }
 
+        // A maquina de estados de um metodo async ou iterador e de UM metodo: o atributo dele diz qual. Pelo nome, duas
+        // sobrecargas async com o mesmo nome levavam as duas maquinas, e saiam com a mesma linha e o mesmo corpo (AB#76).
+        var maquinaDe = new Dictionary<TypeDefinition, MethodDefinition>();
+        foreach (var m in tipo.Methods)
+            foreach (var a in m.CustomAttributes.Where(a => a.AttributeType.Name is "AsyncStateMachineAttribute"
+                         or "IteratorStateMachineAttribute" or "AsyncIteratorStateMachineAttribute"))
+                if (a.ConstructorArguments.Count == 1 && a.ConstructorArguments[0].Value is TypeReference r && r.Resolve() is { } maquina)
+                    maquinaDe[maquina] = m;
+        var daMaquina = new Dictionary<MethodDefinition, List<MethodDefinition>>();
+
         foreach (var m in tipo.Methods.Where(Nomes.MetodoGerado))
             Dobrar(m, Nomes.DonoPeloNome(m.Name));
         foreach (var g in gerados)
         {
+            if (MaquinaNaCadeia(g, tipo, maquinaDe) is { } dono)
+            {
+                if (!daMaquina.TryGetValue(dono, out var lista))
+                    daMaquina[dono] = lista = [];
+                foreach (var m in g.Methods.Where(m => m.HasBody))    // como antes: o construtor da maquina conta no metodo
+                {
+                    ordem[m] = ordem.Count;
+                    lista.Add(m);
+                }
+                continue;
+            }
             var donoDoTipo = DonoPelaCadeia(g, tipo);
             // O construtor de uma closure ou maquina de estados nao e codigo de ninguem: nao entra em metodo nenhum.
             foreach (var m in g.Methods.Where(m => !m.IsConstructor || donoDoTipo is not null))
@@ -426,9 +451,11 @@ public sealed class Extrator
         // O codigo gerado guarda o nome do metodo de origem sem os sinais: o lambda de "<Main>$" se chama
         // "<<Main>$>b__0_0", e o dono lido dali e "Main". Por isso a segunda busca, pelo nome sem os sinais.
         List<MethodDefinition> GeradosDe(MethodDefinition m) =>
-            geradosPorDono.GetValueOrDefault(m.Name)
-            ?? (Nomes.DonoPeloNome(m.Name) is { } semSinais ? geradosPorDono.GetValueOrDefault(semSinais) : null)
-            ?? [];
+            [.. (daMaquina.GetValueOrDefault(m) ?? [])
+                .Concat(geradosPorDono.GetValueOrDefault(m.Name)
+                        ?? (Nomes.DonoPeloNome(m.Name) is { } semSinais ? geradosPorDono.GetValueOrDefault(semSinais) : null)
+                        ?? [])
+                .OrderBy(c => ordem[c])];
 
         var camposDeInstancia = tipo.Fields.Where(c => !c.IsStatic)
             .ToDictionary(c => c.Name, c => Nomes.PropriedadeDoCampo(c.Name) ?? c.Name, StringComparer.Ordinal);
@@ -437,6 +464,15 @@ public sealed class Extrator
             .Select(m => LerMetodo(tipo, m, GeradosDe(m), camposDeInstancia))
             .OrderBy(m => m.Nome, StringComparer.Ordinal)
             .ToList();
+    }
+
+    /// <summary>O metodo dono da maquina de estados que e `gerado` ou que contem `gerado`, ou null.</summary>
+    private static MethodDefinition? MaquinaNaCadeia(TypeDefinition gerado, TypeDefinition tipo, Dictionary<TypeDefinition, MethodDefinition> maquinaDe)
+    {
+        for (var atual = gerado; atual is not null && !ReferenceEquals(atual, tipo); atual = atual.DeclaringType)
+            if (maquinaDe.TryGetValue(atual, out var dono))
+                return dono;
+        return null;
     }
 
     /// <summary>Nome do metodo de origem, olhando o tipo gerado e os tipos gerados que o contem.</summary>
@@ -497,7 +533,8 @@ public sealed class Extrator
             corpos.Count == 0 ? null : ImpressaoDoCorpo(corpos),
             metodo.HasBody ? metodo.Body.Variables.Count : 0,
             fonte?.Aninhamento,
-            fonte?.LinhasDeComentario);
+            fonte?.LinhasDeComentario,
+            fonte?.Forma);
     }
 
     // O compilador numera o que gera (`<Fechar>b__3_0`, `<>c__DisplayClass3_0`, `<Abrir>d__5`, `<Fechar>g__Local|3_1`) pela posicao do metodo

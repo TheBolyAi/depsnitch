@@ -49,7 +49,8 @@
               "corpo": "b6b6441bdcd39544",
               "variaveis": 0,
               "aninhamentoDeFonte": null,
-              "linhasDeComentario": null
+              "linhasDeComentario": null,
+              "formaDoCorpo": null
             },
             {
               "nome": "CepValido(System.String)",
@@ -72,7 +73,8 @@
               "corpo": "9e5c0bda07d0f040",
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
-              "linhasDeComentario": 0
+              "linhasDeComentario": 0,
+              "formaDoCorpo": "ced5ee7d3d7fa8df"
             }
           ],
           "dependencias": [
@@ -136,7 +138,7 @@
           ]
         },
         {
-          "nome": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>FD09296CF09C04C26A0C9271A5C307FA13DE7C583539C5CA293E709CCF2CE1A6F__Cep_0+RunnerFactory",
+          "nome": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>F4F5FF4E3052FEE7F3B7794C7E657FF6CB340BC4F48343755CDEFAD9198DBBF9C__Cep_0+RunnerFactory",
           "namespace": "System.Text.RegularExpressions.Generated",
           "especie": "classe",
           "abstrato": false,
@@ -169,7 +171,8 @@
               "corpo": "c3ec60a04ce65f08",
               "variaveis": 0,
               "aninhamentoDeFonte": null,
-              "linhasDeComentario": null
+              "linhasDeComentario": null,
+              "formaDoCorpo": null
             },
             {
               "nome": "CreateInstance()",
@@ -190,7 +193,8 @@
               "corpo": "e4d775dac823b23a",
               "variaveis": 0,
               "aninhamentoDeFonte": null,
-              "linhasDeComentario": null
+              "linhasDeComentario": null,
+              "formaDoCorpo": null
             }
           ],
           "dependencias": [
@@ -202,7 +206,7 @@
               }
             },
             {
-              "tipo": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>FD09296CF09C04C26A0C9271A5C307FA13DE7C583539C5CA293E709CCF2CE1A6F__Cep_0+RunnerFactory+Runner",
+              "tipo": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>F4F5FF4E3052FEE7F3B7794C7E657FF6CB340BC4F48343755CDEFAD9198DBBF9C__Cep_0+RunnerFactory+Runner",
               "assembly": "Fx.Gerador",
               "origens": {
                 "corpo": 1
@@ -233,7 +237,7 @@
           ]
         },
         {
-          "nome": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>FD09296CF09C04C26A0C9271A5C307FA13DE7C583539C5CA293E709CCF2CE1A6F__Cep_0+RunnerFactory+Runner",
+          "nome": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>F4F5FF4E3052FEE7F3B7794C7E657FF6CB340BC4F48343755CDEFAD9198DBBF9C__Cep_0+RunnerFactory+Runner",
           "namespace": "System.Text.RegularExpressions.Generated",
           "especie": "classe",
           "abstrato": false,
@@ -266,7 +270,8 @@
               "corpo": "7596b76c66044812",
               "variaveis": 0,
               "aninhamentoDeFonte": null,
-              "linhasDeComentario": null
+              "linhasDeComentario": null,
+              "formaDoCorpo": null
             },
             {
               "nome": "Scan(System.ReadOnlySpan`1<System.Char>)",
@@ -290,7 +295,8 @@
               "corpo": "a1e1a73e983109a8",
               "variaveis": 1,
               "aninhamentoDeFonte": null,
-              "linhasDeComentario": null
+              "linhasDeComentario": null,
+              "formaDoCorpo": null
             },
             {
               "nome": "TryFindNextPossibleStartingPosition(System.ReadOnlySpan`1<System.Char>)",
@@ -311,7 +317,8 @@
               "corpo": "f950184effbc6119",
               "variaveis": 4,
               "aninhamentoDeFonte": null,
-              "linhasDeComentario": null
+              "linhasDeComentario": null,
+              "formaDoCorpo": null
             },
             {
               "nome": "TryMatchAtCurrentPosition(System.ReadOnlySpan`1<System.Char>)",
@@ -332,7 +339,8 @@
               "corpo": "480f13627b5b5d16",
               "variaveis": 7,
               "aninhamentoDeFonte": null,
-              "linhasDeComentario": null
+              "linhasDeComentario": null,
+              "formaDoCorpo": null
             }
           ],
           "dependencias": [

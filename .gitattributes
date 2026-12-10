@@ -3,3 +3,4 @@ testes/fixtures/arq/estrutura.json text eol=lf
 testes/linux/*.sh text eol=lf
 app/linux/*.sh text eol=lf
 testes/fixtures/gerador/estrutura.json text eol=lf
+testes/fixtures/duplicado/estrutura.json text eol=lf

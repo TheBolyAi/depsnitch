@@ -135,6 +135,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
     ciclos_tipo = grafo.ciclos(usa_dentro)
     metodos, records = _metodos_acima_do_limiar(tipo_info, limiares)
     sem_chamada = metodos_sem_chamada(tipo_info)
+    duplicados = codigo_duplicado(tipo_info)
 
     return divida.calcular({
         "esquema": ESQUEMA,
@@ -158,6 +159,8 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
             "metodosAcimaDoLimiar": sum(1 for m in metodos if not m["gerado"]),
             "recordsComMuitosCampos": sum(1 for r in records if not r["gerado"]),
             "metodosSemChamada": len(sem_chamada),
+            "gruposDeCodigoDuplicado": len(duplicados),
+            "metodosDuplicados": sum(len(g["metodos"]) for g in duplicados),
             "pontosDeSequencia": sum(t["pontosDeSequencia"] for t in tipos),
             "ciclosDeNamespace": len(ciclos_ns),
             "namespacesEmCiclo": sum(len(c) for c in ciclos_ns),
@@ -176,6 +179,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
         "ciclos": {"namespaces": ciclos_ns, "tipos": ciclos_tipo},
         "recordsComMuitosCampos": records,
         "metodosSemChamada": sem_chamada,
+        "codigoDuplicado": duplicados,
         "naoCobre": list(estrutura.get("naoCobre", [])),
         "avisos": list(estrutura.get("avisos", [])),
     }, dict(constantes_da_divida or {}))
@@ -330,6 +334,35 @@ def metodos_sem_chamada(tipo_info: dict[str, dict]) -> list[dict]:
             saida.append({"tipo": nome_do_tipo, "metodo": m["nome"], "assembly": t["assembly"], "arquivo": m.get("arquivo"),
                           "linha": m.get("linha"), "linhasLogicas": m.get("pontosDeSequencia", 0)})
     return sorted(saida, key=lambda x: (-x["linhasLogicas"], x["tipo"], x["metodo"]))
+
+
+DUPLICADO_MINIMO = 10      # linhas logicas do metodo, para contar como codigo duplicado (AB#76)
+
+
+def codigo_duplicado(tipo_info: dict[str, dict], minimo: int = DUPLICADO_MINIMO) -> list[dict]:
+    """Os metodos copiados (AB#76, decisao do arquiteto em 10/12/2026): mesma forma de corpo, com `minimo` linhas logicas
+    ou mais. A forma vem do extrator: os simbolos do corpo com cada nome e cada valor fixo trocados por um marcador, entao
+    pega a copia exata e a copia com nomes trocados; nao pega a copia com uma linha a mais ou a menos.
+
+    Fica de fora o que o compilador ou uma ferramenta escreveu, e o metodo sem fonte casado (sem forma). Cada grupo tem
+    dois ou mais metodos; o maior grupo, de metodos maiores, vem primeiro.
+    """
+    por_forma: dict[str, list[dict]] = defaultdict(list)
+    for nome_do_tipo, t in tipo_info.items():
+        if t.get("gerado"):
+            continue
+        for m in t["metodos"]:
+            forma, linhas = m.get("formaDoCorpo"), m.get("pontosDeSequencia") or 0
+            if not forma or m.get("sintetizado") or linhas < minimo or not m.get("arquivo"):
+                continue
+            por_forma[forma].append({"tipo": nome_do_tipo, "metodo": m["nome"], "assembly": t["assembly"],
+                                     "arquivo": m["arquivo"], "linha": m.get("linha"), "linhasLogicas": linhas})
+    grupos = []
+    for metodos in por_forma.values():
+        if len(metodos) > 1:
+            metodos.sort(key=lambda x: (x["arquivo"], x["linha"] or 0, x["metodo"]))
+            grupos.append({"linhasLogicas": max(x["linhasLogicas"] for x in metodos), "metodos": metodos})
+    return sorted(grupos, key=lambda g: (-g["linhasLogicas"] * len(g["metodos"]), g["metodos"][0]["arquivo"], g["metodos"][0]["linha"] or 0))
 
 
 def campos_do_record_posicional(tipo: dict) -> int | None:

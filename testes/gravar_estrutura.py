@@ -2,6 +2,7 @@
 
     python -m testes.gravar_estrutura            # a fixture `arq` (a solution de 3 projetos)
     python -m testes.gravar_estrutura gerador    # a fixture `gerador` (codigo de gerador de fonte, AB#87)
+    python -m testes.gravar_estrutura duplicado  # a fixture `duplicado` (codigo copiado, AB#76)
 
 Copia `testes/fixtures/arq` para uma pasta temporaria (com espaco e acento no nome, de proposito), compila,
 roda o extrator DUAS vezes e so grava se as duas saidas forem identicas byte a byte. O resultado vai para o
@@ -21,7 +22,8 @@ from depsnitch import etapa_estrutura, nucleo
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 # fixture -> (o que compilar, os projetos que o extrator le)
 CONHECIDAS = {"arq": ("Fx.sln", ("Fx.Nucleo", "Fx.App", "Fx.Exe")),
-              "gerador": ("Fx.Gerador/Fx.Gerador.csproj", ("Fx.Gerador",))}
+              "gerador": ("Fx.Gerador/Fx.Gerador.csproj", ("Fx.Gerador",)),
+              "duplicado": ("Fx.Duplicado/Fx.Duplicado.csproj", ("Fx.Duplicado",))}
 FIXTURE = FIXTURES / "arq"
 ESPERADA = FIXTURE / "estrutura.json"
 PROJETOS = CONHECIDAS["arq"][1]
