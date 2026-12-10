@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -26,7 +27,15 @@ from .nucleo import Achado, Estado, Resultado, Severidade
 
 NOME = "depsnitch-estrutura"
 CATEGORIA = "arquitetura"
-PROJETO_DO_EXTRATOR = Path(__file__).resolve().parent.parent / "estrutura" / "Depsnitch.Estrutura"
+def _projeto_do_extrator() -> Path:
+    """O codigo do extrator: no repositorio (clone, imagem, app), ao lado do pacote; instalado com pip ou pipx (AB#72),
+    em <prefixo>/share/depsnitch/estrutura. Sem nenhum dos dois, o do repositorio (a etapa diz que nao achou)."""
+    no_repositorio = Path(__file__).resolve().parent.parent / "estrutura" / "Depsnitch.Estrutura"
+    instalado = Path(sys.prefix) / "share" / "depsnitch" / "estrutura" / "Depsnitch.Estrutura"
+    return no_repositorio if no_repositorio.is_dir() or not instalado.is_dir() else instalado
+
+
+PROJETO_DO_EXTRATOR = _projeto_do_extrator()
 _RESUMO = re.compile(r"^depsnitch-estrutura: (\d+) assemblies, (\d+) tipos, (\d+) dependencias, (\d+) avisos\s*$", re.MULTILINE)
 
 

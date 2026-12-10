@@ -6,3 +6,8 @@ __pycache__/
 # a pagina navegavel da arquitetura e gerada (docs/c4/README.md)
 docs/c4/site/
 /depsnitch-versao.txt
+
+# pacote gerado com pip wheel (AB#72)
+/dist/
+/build/
+*.egg-info/
