@@ -42,7 +42,7 @@ No relatório HTML, a aba **Arquitetura** tem cinco seções. No topo da aba há
 | **Dívida e tendência** | quanto custaria corrigir tudo, e para onde isso vai? | a nota de A a E, a razão de dívida, a divisão por tipo de problema e os que mais devem; depois, a razão de dívida ao longo do histórico. Ver "Dívida técnica" e "Tendência" |
 | **Camadas e regras** | o código segue o desenho combinado? | as camadas que o repositório declarou, quem usa quem, e cada dependência proibida: cumprida ou quebrada, com as ligações que a quebram. Guia: [`camadas.md`](camadas.md) |
 | **Estrutura** | quem depende de quem? | o equilíbrio dos pacotes (um ponto por assembly e por namespace), a matriz de dependência entre namespaces, o mapa de dependência (assemblies, namespaces e classes, um dentro do outro) e os ciclos |
-| **Onde mexer** | por onde eu começo? | o mapa de calor do código, os pontos quentes, os tipos mais usados, os que mais dependem de outros, os que juntam coisas que não conversam, os tipos e métodos acima de um limiar, os records com muitos campos e os métodos privados que ninguém chama. Quem passou do limiar nesta branch vem primeiro |
+| **Onde mexer** | por onde eu começo? | o mapa de calor do código, os pontos quentes, os arquivos que mudam juntos, os tipos mais usados, os que mais dependem de outros, os que juntam coisas que não conversam, os tipos e métodos acima de um limiar, os records com muitos campos e os métodos privados que ninguém chama. Quem passou do limiar nesta branch vem primeiro |
 
 Como ler cada desenho:
 
@@ -199,6 +199,34 @@ A ordem é **mudanças vezes dívida**. O primeiro da lista é o que mais vale a
 **"Não calculado nesta corrida".** O depsnitch não conseguiu ler o histórico do git. O resto da aba não é afetado.
 
 No `arquitetura.json`, o campo é `pontosQuentes`: `estado`, `janelaMeses`, `desde`, `commits`, `arquivosAlterados`, `historicoParcial` e `arquivos` (até 30, com `mudancas`, `linhasMexidas`, `dividaMinutos`, `maiorComplexidade`, `linhasLogicas`, `tipos` e `pontuacao`).
+
+### Arquivos que mudam juntos
+
+**Para que serve.** Mostrar o acoplamento que o grafo de dependência não vê. Dois arquivos de pastas diferentes que quase sempre mudam no mesmo commit: nenhum usa o outro, mas quem mexe num tem de mexer no outro. Pode ser regra de negócio repetida nos dois lugares, um contrato copiado, ou uma peça que deveria estar junto da outra.
+
+**Onde fica.** Na seção **Onde mexer**, logo depois dos pontos quentes.
+
+**Que par entra.** Decisão de 10/12/2026:
+
+- os dois são arquivos de código do produto (código gerado por ferramenta, teste e configuração ficam de fora) e estão em **pastas diferentes**;
+- mudaram juntos em **5 commits ou mais** no período;
+- e em **pelo menos metade** das mudanças do arquivo que muda menos. Um arquivo que muda toda hora não forma par com tudo o que muda de vez em quando;
+- commit com **mais de 30 arquivos** não conta, nem para o par nem para as mudanças de cada um: renomeação em massa e formatação juntam tudo com tudo.
+
+O período é o mesmo dos pontos quentes: os 12 meses antes do commit analisado.
+
+**Como ler a tabela.**
+
+| coluna | o que é |
+|---|---|
+| Os dois arquivos | o par |
+| Juntos | em quantos commits os dois apareceram |
+| Mudanças de cada um | em quantos commits cada um apareceu, contando os que não tinham o outro |
+| Das mudanças do que muda menos | juntos dividido pelas mudanças do que muda menos: 100% é "toda vez que um mudou, o outro também" |
+
+A ordem é **juntos**, depois a porcentagem. Como os pontos quentes, a lista **não é gate**, não entra em nota e **não lê nome de autor**. Arquivo renomeado conta como novo, e clone raso deixa os números baixos (o cartão avisa).
+
+No `arquitetura.json`, o campo é `mudamJuntos`: `estado`, `janelaMeses`, `desde`, `commits`, `historicoParcial`, `minimo`, `fracao`, `maximoPorCommit`, `commitsContados`, `commitsGrandesIgnorados`, `total` e `pares` (até 30, com `a`, `b`, `juntos`, `mudancasA`, `mudancasB` e `fracao`).
 
 ### Ver um projeto só
 
