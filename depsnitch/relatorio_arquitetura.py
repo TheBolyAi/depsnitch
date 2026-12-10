@@ -557,6 +557,36 @@ def metodos_sem_chamada_html(doc: dict, quantos: int = 20) -> str:
             f"<tbody>{linhas}</tbody></table></div></div>")
 
 
+def codigo_duplicado_html(doc: dict, quantos: int = 15) -> str:
+    """Os metodos copiados (AB#76): grupos de metodos com a mesma forma de corpo. Informacao: nao entram na divida nem em gate.
+    Documento antigo, sem o campo, fica sem cartao."""
+    if "codigoDuplicado" not in doc:
+        return ""
+    grupos = doc.get("codigoDuplicado") or []
+    cab = ("<h3>Código duplicado</h3><p class='cartao-sub'>Métodos com o mesmo corpo, em mais de um lugar: corrigir um e esquecer "
+           "o outro é o defeito que isso costuma dar. Entram os métodos de <b>10 linhas lógicas ou mais</b> que são cópia exata, ou "
+           "cópia com os nomes e os valores trocados. Cópia com uma linha a mais ou a menos não entra. Só C#; não entra na dívida "
+           "nem em gate.</p>")
+    if not grupos:
+        return f"<div class='cartao largo'>{cab}<p class='arq-nota'>Nenhum método duplicado nesta corrida.</p></div>"
+
+    def metodo(m: dict) -> str:
+        return (f"<div><span title='{_e(m['tipo'])}'>{_e(_curto(m['tipo'], 60)).replace('.', '.<wbr>')}</span>."
+                f"<b>{_e(_curto(m['metodo'].split('(')[0], 50))}</b>"
+                f"<span class='det'> {_e(m['arquivo'])}:{m['linha']}</span></div>")
+    linhas = "".join(
+        f"<tr><td class='arq-nome'>{''.join(metodo(m) for m in g['metodos'])}</td>"
+        f"<td class='num'>{_n(len(g['metodos']), 0)}</td><td class='num'>{_n(g['linhasLogicas'], 0)}</td></tr>"
+        for g in grupos[:quantos])
+    total = sum(len(g["metodos"]) for g in grupos)
+    resto = (f" Aparecem os {quantos} primeiros grupos; a lista inteira está em <code>arquitetura.json</code>, campo <code>codigoDuplicado</code>."
+             if len(grupos) > quantos else "")
+    return (f"<div class='cartao largo'>{cab}<p class='arq-nota'><b>{_n(len(grupos), 0)} grupo(s)</b>, {_n(total, 0)} método(s). "
+            f"O primeiro é o que mais linhas repete.{resto}</p>"
+            "<div class='arq-rolagem'><table class='arq-tab'><thead><tr><th>os métodos iguais</th><th class='num'>cópias</th>"
+            f"<th class='num'>linhas lógicas</th></tr></thead><tbody>{linhas}</tbody></table></div></div>")
+
+
 def records_com_muitos_campos(doc: dict, quantos: int = 15) -> str:
     """Os records posicionais com mais campos do que o limiar de parametros. Informacao: nao entram na divida (ADR-0058)."""
     records = [r for r in doc.get("recordsComMuitosCampos") or [] if not r.get("gerado")]
@@ -1284,6 +1314,7 @@ def secao(doc: dict | None) -> str:
          relatorio_calor.html_do_calor(doc)
          + pontos_quentes_html(doc)
          + mudam_juntos_html(doc)
+         + codigo_duplicado_html(doc)
          + tipos_que_merecem_olhar(doc["tipos"], limiar_de_dependencias=limiares["dependenciasDoTipo"])
          + tipos_acima_do_limiar(doc["tipos"], limiares=limiares)
          + metodos_que_merecem_olhar(doc.get("metodos", []), limiares=limiares)

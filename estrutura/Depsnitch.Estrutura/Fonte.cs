@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -68,7 +70,38 @@ public sealed class Fonte
         }
         var corpo = Corpo(membro, especie).ToList();
         return new MedidaDeFonte(1 + corpo.Count(Conta), corpo.Select(n => Profundidade(n, membro)).DefaultIfEmpty(0).Max(),
-                                 LinhasDeComentario(membro, especie, arquivo));
+                                 LinhasDeComentario(membro, especie, arquivo), Forma(membro, especie));
+    }
+
+    /// <summary>
+    /// A forma do corpo do membro (AB#76): os simbolos dele, com cada nome trocado por "I" e cada valor fixo por "L",
+    /// resumidos num hash. Dois metodos com a mesma forma sao copia um do outro, mesmo com nomes e valores trocados.
+    /// So o corpo entra: o nome do metodo, os parametros e o tipo de retorno nao. Comentario e espaco nao contam.
+    /// </summary>
+    private static string Forma(SyntaxNode membro, EspecieNoFonte especie)
+    {
+        IEnumerable<SyntaxToken> simbolos = especie == EspecieNoFonte.Principal
+            ? membro.ChildNodes().OfType<GlobalStatementSyntax>().SelectMany(g => g.DescendantTokens())
+            : membro switch
+            {
+                BaseMethodDeclarationSyntax m => ((SyntaxNode?)m.Body ?? m.ExpressionBody)?.DescendantTokens() ?? [],
+                AccessorDeclarationSyntax a => ((SyntaxNode?)a.Body ?? a.ExpressionBody)?.DescendantTokens() ?? [],
+                LocalFunctionStatementSyntax f => ((SyntaxNode?)f.Body ?? f.ExpressionBody)?.DescendantTokens() ?? [],
+                _ => membro.DescendantTokens(),
+            };
+        var texto = new StringBuilder();
+        foreach (var s in simbolos)
+        {
+            texto.Append(s.Kind() switch
+            {
+                SyntaxKind.IdentifierToken => "I",
+                SyntaxKind.NumericLiteralToken or SyntaxKind.StringLiteralToken or SyntaxKind.CharacterLiteralToken
+                    or SyntaxKind.InterpolatedStringTextToken or SyntaxKind.Utf8StringLiteralToken
+                    or SyntaxKind.SingleLineRawStringLiteralToken or SyntaxKind.MultiLineRawStringLiteralToken => "L",
+                var outro => ((int)outro).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            }).Append(' ');
+        }
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(texto.ToString())))[..16].ToLowerInvariant();
     }
 
     /// <summary>
@@ -212,7 +245,8 @@ public sealed class Fonte
 /// <param name="Complexidade">Ciclomatica, pela lista do NDepend.</param>
 /// <param name="Aninhamento">Maior numero de comandos de controle um dentro do outro (0: nenhum).</param>
 /// <param name="LinhasDeComentario">Linhas do membro que tem comentario, inclusive o de documentacao logo antes dele.</param>
-public sealed record MedidaDeFonte(int Complexidade, int Aninhamento, int LinhasDeComentario);
+/// <param name="Forma">A forma do corpo, para achar codigo duplicado (AB#76).</param>
+public sealed record MedidaDeFonte(int Complexidade, int Aninhamento, int LinhasDeComentario, string Forma);
 
 public enum EspecieNoFonte
 {
