@@ -2,7 +2,7 @@
 
 Para quem quer rodar o depsnitch sem instalar Python, SDK do .NET e ferramentas na máquina: só um motor de contêiner (Docker Engine, Docker Desktop ou Podman).
 
-> **Estado em 08/12/2026:** a imagem está publicada em `ghcr.io/thebolyai/depsnitch` (tags `main` e `db9ccaeae0ac`, com o Opengrep da análise do front), **privada**: só quem é da organização baixa. Quem não tem acesso constrói na própria máquina (passo 1, opção B).
+> **Estado em 10/12/2026:** a imagem está publicada em `ghcr.io/thebolyai/depsnitch` (tags `main` e `ea4e9969e425`, o depsnitch 2026.12.10), **privada**: só quem é da organização baixa. Quem não tem acesso constrói na própria máquina (passo 1, opção B).
 
 ## O que é
 

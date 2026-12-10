@@ -14,11 +14,11 @@ O repositório é público: o app e a linha de comando se baixam sem conta. A im
 
 ## App de desktop para Windows
 
-**Versão atual:** 0.2.0, prévia. [Página da versão](https://github.com/TheBolyAi/depsnitch/releases/tag/app-v0.2.0).
+**Versão atual:** 0.3.0, prévia, com o depsnitch 2026.12.10. [Página da versão](https://github.com/TheBolyAi/depsnitch/releases/tag/v2026.12.10).
 
 | arquivo | tamanho | SHA-256 |
 |---|---|---|
-| `depsnitch-app_0.2.0_x64-setup.exe` | 64 MB | `27a33aebc241261a9bb8da4671b4d7aecba82b22c9b0ccc593488b5bc012ac7a` |
+| `depsnitch-app_0.3.0_x64-setup.exe` | 64 MB | `819058219a760439b27c57ccb83636451fcd7cbef0d3d3d3dcfcdd55302aacab` |
 
 **O que vem dentro.** O depsnitch, um Python portátil e as ferramentas (gitleaks, osv-scanner e Opengrep), nas mesmas versões da linha de comando e conferidos pelo SHA-256. Não precisa de Python, de Docker nem de clonar nada.
 
@@ -30,7 +30,7 @@ O repositório é público: o app e a linha de comando se baixam sem conta. A im
 2. Confira que o arquivo é o publicado. No PowerShell, na pasta do download:
 
    ```powershell
-   (Get-FileHash .\depsnitch-app_0.2.0_x64-setup.exe -Algorithm SHA256).Hash
+   (Get-FileHash .\depsnitch-app_0.3.0_x64-setup.exe -Algorithm SHA256).Hash
    ```
 
    Tem de dar o SHA-256 da tabela acima (o PowerShell mostra em maiúsculas; é o mesmo número). Se não der, não instale: avise a Arquitetura.
@@ -60,12 +60,12 @@ O app ainda não tem instalador para macOS. Use a linha de comando ou a imagem.
 
 ## App de desktop para Linux
 
-**Versão atual:** 0.2.0, prévia, na mesma [página da versão](https://github.com/TheBolyAi/depsnitch/releases/tag/app-v0.2.0) do Windows. Para Linux de 64 bits (x86-64). Testado no Ubuntu 24.04.
+**Versão atual:** 0.3.0, prévia, na mesma [página da versão](https://github.com/TheBolyAi/depsnitch/releases/tag/v2026.12.10) do Windows. Para Linux de 64 bits (x86-64). Testado no Ubuntu 24.04.
 
 | arquivo | para quem | tamanho | SHA-256 |
 |---|---|---|---|
-| `depsnitch-app_0.2.0_amd64.deb` | Ubuntu, Debian e derivados: instala com o gerenciador de pacotes | 133 MB | `26aeea2d48fc72139d493f32f4f09002b81ed88f220c68a3c3b9adfcc4c8fdde` |
-| `depsnitch-app_0.2.0_amd64.AppImage` | as outras distribuições: um arquivo só, sem instalar | 164 MB | `b75353a9c59d141411aa05987e9990edff42a4432cd684e88bae3d6bd24fbbce` |
+| `depsnitch-app_0.3.0_amd64.deb` | Ubuntu, Debian e derivados: instala com o gerenciador de pacotes | 133 MB | `e211e44ce2848ae624436bfed88b25b53087944615d4b6ce5b677f9ef1e3096e` |
+| `depsnitch-app_0.3.0_amd64.AppImage` | as outras distribuições: um arquivo só, sem instalar | 164 MB | `8a93ee29938ec5c89b4218779758d91bd8d59b869e6ecf99a424521005bffacf` |
 
 Vem dentro o mesmo que no Windows: o depsnitch, um Python portátil, o gitleaks, o osv-scanner e o Opengrep. Da máquina, o app precisa do SDK do .NET do produto e do WebKitGTK (o `.deb` instala o WebKitGTK sozinho).
 
@@ -75,16 +75,16 @@ Vem dentro o mesmo que no Windows: o depsnitch, um Python portátil, o gitleaks,
 2. Confira que é o publicado, na pasta do download:
 
    ```text
-   sha256sum depsnitch-app_0.2.0_amd64.deb
+   sha256sum depsnitch-app_0.3.0_amd64.deb
    ```
 
    Tem de dar o SHA-256 da tabela acima. Se não der, não instale: avise a Arquitetura.
 3. Instale:
 
    ```text
-   sudo apt install ./depsnitch-app_0.2.0_amd64.deb          o .deb: abre pelo menu ou com depsnitch-app
-   chmod +x depsnitch-app_0.2.0_amd64.AppImage               o AppImage: marca como executável e abre
-   ./depsnitch-app_0.2.0_amd64.AppImage
+   sudo apt install ./depsnitch-app_0.3.0_amd64.deb          o .deb: abre pelo menu ou com depsnitch-app
+   chmod +x depsnitch-app_0.3.0_amd64.AppImage               o AppImage: marca como executável e abre
+   ./depsnitch-app_0.3.0_amd64.AppImage
    ```
 
    Se o AppImage não abrir por falta do FUSE (comum em contêiner), rode com `--appimage-extract-and-run`.
@@ -134,7 +134,7 @@ docker login ghcr.io
 docker pull ghcr.io/thebolyai/depsnitch:<versão>
 ```
 
-Tudo vem dentro da imagem: Python, SDK do .NET, as ferramentas e o Opengrep da análise do front. Na máquina, só o Docker. Publicada em 08/12/2026, nas tags `main` e `db9ccaeae0ac`. Como rodar e montar o repositório: [`imagem.md`](imagem.md).
+Tudo vem dentro da imagem: Python, SDK do .NET, as ferramentas e o Opengrep da análise do front. Na máquina, só o Docker. Publicada em 10/12/2026, nas tags `main` e `ea4e9969e425` (depsnitch 2026.12.10). Como rodar e montar o repositório: [`imagem.md`](imagem.md).
 
 ---
 
@@ -149,6 +149,7 @@ Depois de instalado, o repositório do produto precisa de um `.depsnitch.yml`. D
 
 | versão | data | o que mudou |
 |---|---|---|
+| depsnitch 2026.12.10 e app 0.3.0 | 10/12/2026 | instalar com pipx; código duplicado e arquivos que mudam juntos; Vue e Svelte; testes do módulo fora da pasta dele; correções do SAST do front e do extrator. Windows, Linux, wheel e imagem do mesmo commit |
 | app 0.2.0 para Linux | 08/12/2026 | o mesmo 0.2.0, em `.deb` e AppImage |
 | app 0.2.0 | 08/12/2026 | o app traz o depsnitch, um Python portátil e as ferramentas dentro: não precisa de Python, de Docker nem do repositório clonado |
 | app 0.1.0 | 08/12/2026 | primeira prévia do app de desktop: escolher a pasta, conferir a máquina, analisar, cancelar e ver o relatório. Usa o depsnitch da máquina |
