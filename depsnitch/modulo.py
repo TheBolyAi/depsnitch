@@ -9,14 +9,20 @@ Na raiz, o modulo e "" e nada muda: repositorio de um produto so continua como s
 
 Dentro de uma corrida de modulo:
 - os caminhos do `.depsnitch.yml` (solution, projetos de teste, pasta do front) sao relativos a pasta do modulo;
-- so entram os projetos de teste, os arquivos de dependencia e os segredos de dentro da pasta do modulo.
+- so entram os arquivos de dependencia e os segredos de dentro da pasta do modulo;
+- os projetos de teste sao os de dentro da pasta, ou os que `dotnet.test_projects` lista, mesmo fora dela
+  (`../tests/isolamento/X`): num monorepo, os testes de um modulo podem morar em outra pasta (decisao do arquiteto em
+  09/12/2026, AB#88). Caminho que sai do repositorio e recusado.
 
 Tudo aqui e funcao pura, menos `achar` e `outros`, que olham pastas.
 """
 from __future__ import annotations
 
 import copy
+import posixpath
 from pathlib import Path, PurePosixPath
+
+from . import configuracao
 
 ARQUIVO = ".depsnitch.yml"
 _PASTAS_QUE_NAO_SAO_MODULO = {".git", "bin", "obj", "node_modules", ".depsnitch", ".venv", "venv"}
@@ -55,8 +61,17 @@ def dentro(modulo: str, caminho: str) -> bool:
     return limpo == modulo or limpo.startswith(modulo + "/")
 
 
-def _na_pasta(modulo: str, caminho: str) -> str:
-    return (PurePosixPath(modulo) / str(caminho).replace("\\", "/")).as_posix()
+def _na_pasta(modulo: str, caminho: str, chave: str = "") -> str:
+    """`caminho` (relativo a pasta do modulo) relativo a raiz do repositorio, sem `..` no meio. Levanta se ele sai do
+    repositorio: o clone e o repositorio inteiro, e nada fora dele e lido."""
+    bruto = str(caminho).replace("\\", "/")
+    junto = posixpath.normpath(posixpath.join(modulo, bruto)) if modulo else posixpath.normpath(bruto)
+    if bruto.startswith("/") or junto == ".." or junto.startswith("../") or (len(bruto) > 1 and bruto[1] == ":"):
+        onde = f"{chave}: " if chave else ""
+        raise configuracao.ErroDeConfiguracao(
+            f"{onde}'{caminho}' sai do repositorio. Os caminhos do {ARQUIVO} sao relativos a pasta dele e tem de ficar"
+            " dentro do repositorio")
+    return "." if junto == "." else junto
 
 
 def aplicar(perfil: dict, modulo: str) -> dict:
@@ -67,17 +82,15 @@ def aplicar(perfil: dict, modulo: str) -> dict:
     """
     novo = copy.deepcopy(perfil)
     novo["modulo"] = modulo
-    if not modulo:
-        return novo
     dotnet = novo.get("dotnet")
     if isinstance(dotnet, dict):
         if dotnet.get("solution"):
-            dotnet["solution"] = _na_pasta(modulo, dotnet["solution"])
+            dotnet["solution"] = _na_pasta(modulo, dotnet["solution"], "dotnet.solution")
         if isinstance(dotnet.get("test_projects"), list):
-            dotnet["test_projects"] = [_na_pasta(modulo, p) for p in dotnet["test_projects"]]
+            dotnet["test_projects"] = [_na_pasta(modulo, p, "dotnet.test_projects") for p in dotnet["test_projects"]]
     sast = novo.get("sast")
-    if isinstance(sast, dict):
-        sast["caminho"] = _na_pasta(modulo, sast.get("caminho", "."))
+    if isinstance(sast, dict) and (modulo or "caminho" in sast):
+        sast["caminho"] = _na_pasta(modulo, sast.get("caminho", "."), "sast.caminho")
     return novo
 
 

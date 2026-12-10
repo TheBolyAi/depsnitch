@@ -906,8 +906,9 @@ def build_e_testes(alvo: Path, perfil: dict) -> Resultado:
         onde = f"Modulo {mod} sem nenhum projeto de teste na pasta dele" if mod else "Repositorio .NET sem nenhum projeto de teste"
         achados.append(Achado("dotnet-test", "testes", Severidade.MEDIA, onde, regra="sem-projeto-de-teste",
                               detalhe="O G1 nao tem o que verificar alem do build (ADR-0013, resposta 2-b)."
-                              + (" Projeto de teste que fica em outra pasta do repositorio nao entra na corrida deste modulo:"
-                                 " ele roda na corrida do modulo em que esta, ou numa corrida na raiz." if mod else "")))
+                              + (" Se os testes deste modulo moram em outra pasta do repositorio, liste-os em"
+                                 " dotnet.test_projects com o caminho a partir desta pasta (ex.: ../tests/X); sem a lista,"
+                                 " so entram os da pasta do modulo." if mod else "")))
 
     trx_dir = alvo / ".depsnitch" / "trx"
     limite = perfil.get("timeouts", {}).get("testes", LIMITE_DOS_TESTES)
