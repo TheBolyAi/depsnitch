@@ -113,7 +113,7 @@ def test_duracao(s, esperado):
 # ------------------------------------------------------------------ _mascarar
 def test_mascarar_com_token(monkeypatch):
     monkeypatch.setenv("DEPSNITCH_GIT_TOKEN", "FAKE-token-0001")
-    assert N._mascarar("falhou em https://oauth2:FAKE-token-0001@host/x.git") == "falhou em https://oauth2:***@host/x.git"
+    assert N._mascarar("falhou em https://oauth2:FAKE-token-0001@host/x.git") == "falhou em https://oauth2:***@host/x.git"  # gitleaks:allow (valor falso de teste)
 
 
 def test_mascarar_sem_token(monkeypatch):

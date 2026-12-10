@@ -348,7 +348,7 @@ def _html(tmp_path, resultados, v, repo="https://gitlab.exemplo/g/r.git", commit
 def test_topo_do_html(tmp_path):
     commit = "40a630c093a40e5f730fe5c1274bb704fe23054f"
     res = [segredos(n=1), res_testes(*VERDE)]
-    url = G.url_sem_credencial("https://oauth2:glpat-abcdefghijklmnopqrst@gitlab.exemplo/g/r.git")
+    url = G.url_sem_credencial("https://oauth2:glpat-abcdefghijklmnopqrst@gitlab.exemplo/g/r.git")  # gitleaks:allow (valor falso de teste)
     html = _html(tmp_path, res, veredito(res), repo=url)
     assert url == "https://gitlab.exemplo/g/r.git" and "glpat-" not in html
     ver = html.index("<section class='veredito")
