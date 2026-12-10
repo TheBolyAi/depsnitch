@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+import depsnitch
 from depsnitch import envelope, gates
 from depsnitch.nucleo import Achado, Estado, Resultado, Severidade
 
@@ -206,7 +207,7 @@ def test_o_envelope_montado_passa_no_schema():
     env = envelope.montar(_corrida(), _resultados(), VEREDITO, [("depsnitch", COMMIT), ("sistema", "Windows 11 (AMD64)")])
     assert envelope.validar(env) == []
     assert env["schemaVersion"] == envelope.VERSAO_DO_SCHEMA
-    assert env["corrida"]["depsnitch"] == {"versao": "0.1.0", "commit": COMMIT}
+    assert env["corrida"]["depsnitch"] == {"versao": depsnitch.__version__, "commit": COMMIT}
     assert [e["id"] for e in env["etapas"]] == ["segredos", "sast-dotnet", "dependencias", "sast", "testes", "estrutura"]
 
 

@@ -1,0 +1,50 @@
+# O depsnitch como pacote Python (AB#72): `pipx install` deixa o comando `depsnitch` no PATH.
+# docs/instalar.md explica de onde instalar. O pacote ainda nao e publicado no PyPI (decisao de 10/12/2026).
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "depsnitch"
+dynamic = ["version"]
+description = "Análise de um repositório .NET contra uma cópia limpa: segredos, pacotes, código, testes, SBOM e arquitetura, com relatório e gates."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+# As mesmas versoes fixas do requirements.txt: o mesmo depsnitch roda sempre com as mesmas pecas.
+dependencies = [
+    "pyyaml==6.0.3",
+    "jsonschema==4.26.0",
+    "attrs==26.1.0",
+    "jsonschema-specifications==2025.9.1",
+    "referencing==0.37.0",
+    "rpds-py==2026.9.1",
+]
+
+[project.scripts]
+depsnitch = "depsnitch.__main__:main"
+
+[project.urls]
+"Código" = "https://github.com/TheBolyAi/depsnitch"
+
+[tool.setuptools.dynamic]
+version = { attr = "depsnitch.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["depsnitch", "depsnitch.*"]
+
+[tool.setuptools.package-data]
+depsnitch = ["regras_sast/*.yml", "schema/*.json"]
+
+# O codigo do extrator de C#, que o depsnitch compila na primeira corrida da etapa estrutura. Fica fora do pacote no
+# repositorio; na instalacao vai para <prefixo>/share/depsnitch/estrutura (etapa_estrutura.py procura la).
+[tool.setuptools.data-files]
+"share/depsnitch/estrutura/Depsnitch.Estrutura" = [
+    "estrutura/Depsnitch.Estrutura/Depsnitch.Estrutura.csproj",
+    "estrutura/Depsnitch.Estrutura/Extrator.cs",
+    "estrutura/Depsnitch.Estrutura/Fonte.cs",
+    "estrutura/Depsnitch.Estrutura/Modelo.cs",
+    "estrutura/Depsnitch.Estrutura/Nomes.cs",
+    "estrutura/Depsnitch.Estrutura/Program.cs",
+]

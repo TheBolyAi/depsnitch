@@ -18,6 +18,7 @@ from pathlib import Path
 
 import yaml
 
+from . import __version__
 from . import (bases, brutos, cobertura, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base, modulo, opengrep, relatorio_painel, relatorio_testes,
                proveniencia, relatorio, relatorio_do_envelope)
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel, ferramentas_como_programa, na_imagem,
@@ -440,6 +441,7 @@ def cmd_doutor(args) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(prog="depsnitch", description="Analise de solucao contra clone limpo.")
+    ap.add_argument("--version", action="version", version=f"depsnitch {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     a = sub.add_parser("plano", help="mostra o que seria executado, sem executar")
