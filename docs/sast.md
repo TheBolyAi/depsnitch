@@ -74,7 +74,19 @@ Em 08/12/2026, antes da troca, as duas ferramentas leram o mesmo código:
 
 No Juice Shop, o que o semgrep não achou: XSS no Angular (`bypassSecurityTrustHtml`), injeção em `$where`, execução de código pelo `vm`, endereço de fora no `fetch` do servidor, zip slip, template montado em execução, XXE e MD5 de senha.
 
-No produto real, os dois achados: um `dangerouslySetInnerHTML` com um texto do próprio sistema (médio; confira e suprima com o motivo) e um `postMessage` com `'*'`.
+No produto real, os dois achados: um `dangerouslySetInnerHTML` com um texto do próprio sistema (médio; confira e suprima com o motivo) e um `postMessage` com `'*'`. O primeiro era um SVG do próprio build importado com `?raw`, que desde AB#85 conta como fixo.
+
+### A análise entre arquivos do Opengrep (AB#80)
+
+Em 10/12/2026, as mesmas regras rodaram nos dois modos do Opengrep 2.1.0: dentro do arquivo (`--taint-intrafile`, o de hoje) e entre arquivos (`--enable-interfile`, com `taint_interfile` nas regras de fluxo):
+
+| onde | achados dentro do arquivo | entre arquivos | tempo | memória |
+|---|---|---|---|---|
+| OWASP Juice Shop (537 arquivos) | 83 | 83: 4 novos, todos falsos, e 4 verdadeiros perdidos | 72 s → 39 s | 1,0 → 2,6 GB |
+| front de um produto real (247 arquivos) | 0 | 0 | 25 s → 71 s | 1,8 → 6,3 GB |
+| outro front do mesmo produto (5 arquivos) | 1 | 1 | 5 s → 12 s | 0,7 → 3,9 GB |
+
+**Decisão: o modo entre arquivos fica desligado.** Ele só lê os arquivos que entram no grafo do projeto TypeScript: no Juice Shop, 404 arquivos ficaram de fora, e neles as regras de fluxo **não rodaram**, sem falha nenhuma na etapa. Os 4 verdadeiros perdidos estavam ali. Os 4 novos eram um `vm.runInContext` com código fixo e três `update` do hash (`crypto.createHash(...).update(dado)`), que a regra de NoSQL confundia com o `update` do banco. Esse segundo caso também podia aparecer dentro do arquivo, e a regra foi corrigida. Medir de novo quando sair versão nova do Opengrep.
 
 ## Suprimir um falso positivo
 
@@ -105,7 +117,7 @@ Caminho fora do repositório, ou que não existe, faz a etapa sair **falhou** se
 
 ## Limites
 
-- **O dado é seguido dentro do mesmo arquivo.** Uma entrada que chega na rota e vira SQL num repositório em outro arquivo não é seguida.
+- **O dado é seguido dentro do mesmo arquivo.** Uma entrada que chega na rota e vira SQL num repositório em outro arquivo não é seguida. O modo entre arquivos do Opengrep foi medido e ficou desligado: ver "A análise entre arquivos do Opengrep", acima.
 - **Dado salvo no banco e lido depois** não é tratado como dado de fora pelas regras de fluxo. As regras de padrão (`codigo-montado-em-execucao`, `template-montado-em-execucao`, as de HTML) cobrem parte disso.
 - **Vue e Svelte** (`v-html`, `{@html}`) ainda não têm regra.
 - **Não é DAST.** Nada aqui roda a aplicação.
