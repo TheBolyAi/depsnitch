@@ -42,7 +42,7 @@ No relatório HTML, a aba **Arquitetura** tem cinco seções. No topo da aba há
 | **Dívida e tendência** | quanto custaria corrigir tudo, e para onde isso vai? | a nota de A a E, a razão de dívida, a divisão por tipo de problema e os que mais devem; depois, a razão de dívida ao longo do histórico. Ver "Dívida técnica" e "Tendência" |
 | **Camadas e regras** | o código segue o desenho combinado? | as camadas que o repositório declarou, quem usa quem, e cada dependência proibida: cumprida ou quebrada, com as ligações que a quebram. Guia: [`camadas.md`](camadas.md) |
 | **Estrutura** | quem depende de quem? | o equilíbrio dos pacotes (um ponto por assembly e por namespace), a matriz de dependência entre namespaces, o mapa de dependência (assemblies, namespaces e classes, um dentro do outro) e os ciclos |
-| **Onde mexer** | por onde eu começo? | o mapa de calor do código, os pontos quentes, os arquivos que mudam juntos, os tipos mais usados, os que mais dependem de outros, os que juntam coisas que não conversam, os tipos e métodos acima de um limiar, os records com muitos campos e os métodos privados que ninguém chama. Quem passou do limiar nesta branch vem primeiro |
+| **Onde mexer** | por onde eu começo? | o mapa de calor do código, os pontos quentes, os arquivos que mudam juntos, o código duplicado, os tipos mais usados, os que mais dependem de outros, os que juntam coisas que não conversam, os tipos e métodos acima de um limiar, os records com muitos campos e os métodos privados que ninguém chama. Quem passou do limiar nesta branch vem primeiro |
 
 Como ler cada desenho:
 
@@ -799,6 +799,24 @@ Ficam de fora: o que o compilador escreveu, construtor, finalizador e implementa
 **O que ainda não está aqui:** tipo e método público ou interno sem uso. Esses podem ser chamados por injeção de dependência, por rota de API ou por outro produto, e a lista teria muito falso positivo.
 
 No `arquitetura.json`: `metodosSemChamada` (tipo, método, assembly, arquivo, linha e linhas lógicas) e `resumo.metodosSemChamada`. Não entra na dívida nem em gate.
+
+### Código duplicado
+
+**Para que serve.** Achar o método copiado. Quem corrige um defeito numa cópia e esquece a outra deixa o defeito vivo; é o item de duplicação que o NDepend tem.
+
+**Onde fica.** Em **Onde mexer**, depois dos arquivos que mudam juntos.
+
+**Como é achado** (decisão de 10/12/2026). O extrator lê o corpo de cada método no fonte e troca cada nome (variável, parâmetro, campo, método chamado) por um marcador, e cada valor fixo (número, texto) por outro. O que sobra são as palavras da linguagem e a pontuação. Dois métodos com a mesma sequência são cópia um do outro. Entram:
+
+- a **cópia exata** e a **cópia com nomes e valores trocados**;
+- métodos de **10 linhas lógicas ou mais**: método curto repetido (`return Math.Round(valor, 2);`) é normal e não conta;
+- só **C#**, e só o código escrito por alguém: o que o compilador ou uma ferramenta gerou fica de fora.
+
+**O que não é achado.** Cópia com uma linha a mais ou a menos, ou com um `if` trocado de lugar: a sequência muda. Também não olha o front.
+
+**Como ler.** Cada linha da tabela é um grupo de métodos iguais, com tipo, método, arquivo e linha de cada um; o grupo que mais linhas repete vem primeiro. A correção costuma ser tirar o corpo para um lugar só e chamar dos dois.
+
+No `arquitetura.json`: `codigoDuplicado` (cada grupo com `linhasLogicas` e `metodos`: tipo, método, assembly, arquivo, linha e linhas lógicas), `resumo.gruposDeCodigoDuplicado` e `resumo.metodosDuplicados`. No `estrutura.json` do extrator, cada método traz `formaDoCorpo`, o hash da sequência. Não entra na dívida nem em gate.
 
 ## Linha de base
 
