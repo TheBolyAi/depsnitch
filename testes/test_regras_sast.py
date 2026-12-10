@@ -30,7 +30,10 @@ def test_as_duas_familias_de_regra_existem_e_os_ids_sao_unicos():
 def test_toda_regra_e_de_seguranca_diz_o_que_fazer_e_tem_cwe(regra):
     # o ".security." no id e o que faz o relatorio pôr o achado em "seguranca" (ajuda.de_seguranca)
     assert re.fullmatch(r"depsnitch\.security\.[a-z0-9-]+", regra["id"])
-    assert regra["severity"] in ("ERROR", "WARNING") and regra["languages"] == ["typescript", "javascript"]
+    assert regra["severity"] in ("ERROR", "WARNING")
+    # Vue e Svelte (AB#81): regra de texto, so nas extensoes do framework; o resto le TypeScript e JavaScript
+    assert regra["languages"] == ["typescript", "javascript"] or (
+        regra["languages"] == ["regex"] and regra["paths"]["include"] in (["*.vue"], ["*.svelte"]))
     assert len(regra["message"]) > 60 and regra["message"].endswith(".")
     assert regra["metadata"]["category"] == "security" and regra["metadata"]["cwe"].startswith("CWE-")
 
