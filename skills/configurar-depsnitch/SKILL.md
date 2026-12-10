@@ -52,7 +52,7 @@ São seis fases. Não pule a 1 nem a 3: arquivo escrito sem descoberta vira chut
 Leia o repositório e levante os fatos. Os comandos estão em [`descoberta.md`](descoberta.md). Ao fim, você precisa ter:
 
 - [ ] a raiz do repositório e a branch principal;
-- [ ] se é **um produto** ou **monorepo** (várias solutions em pastas diferentes, cada uma com o seu `src` e `tests`);
+- [ ] se é **um produto** ou **monorepo** (várias solutions em pastas diferentes, cada uma com o seu `src` e `tests`); no monorepo, se os testes de algum módulo moram **fora** da pasta dele (uma pasta `tests` comum): esses entram em `dotnet.test_projects` do módulo, com `../` (`docs/monorepo.md`);
 - [ ] a(s) solution(s): `.sln`, `.slnx`, ou o `.csproj` único;
 - [ ] os projetos de teste: os `.csproj` que referenciam `Microsoft.NET.Test.Sdk`, e se algum parece de integração (nome com `Integration`, `E2E`, `Integracao`; referência a `Testcontainers`, banco, fila);
 - [ ] os frameworks (`<TargetFramework>`): o depsnitch atende .NET 6 ou mais novo; versão fora de suporte vira aviso no relatório;

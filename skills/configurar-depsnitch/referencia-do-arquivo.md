@@ -71,7 +71,7 @@ Erros:
 | chave | tipo | o que é |
 |---|---|---|
 | `solution` | texto | `.sln`, `.slnx` ou `.csproj`, relativo à pasta do arquivo. Obrigatória quando roda alguma de `dependencias-dotnet`, `sast-dotnet`, `testes`, `sbom`, `estrutura` (ou quando `etapas` não existe). A `cobertura` também usa, porque roda junto com `testes` |
-| `test_projects` | lista | pastas ou `.csproj` dos projetos de teste. Sem a chave, roda todo projeto de teste da pasta. Com ela, projeto de teste que existe e não está na lista deixa o `G1` NÃO EXECUTADO |
+| `test_projects` | lista | pastas ou `.csproj` dos projetos de teste. Sem a chave, roda todo projeto de teste da pasta. Com ela, projeto de teste que existe e não está na lista deixa o `G1` NÃO EXECUTADO. No monorepo, pode apontar para fora da pasta do módulo (`../tests/X`), desde que dentro do repositório |
 
 ```yaml
 dotnet:
