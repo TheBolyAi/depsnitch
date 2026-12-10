@@ -86,7 +86,7 @@ RECUSADOS = [
     ("B7", "repositorio como caminho local",
      lambda e: e["corrida"]["alvo"].update(repositorio="E:/Fontes/pedidos-api")),
     ("B8", "repositorio com credencial na URL",
-     lambda e: e["corrida"]["alvo"].update(repositorio="https://oauth2:FAKE-token@gitlab.exemplo/x/pedidos-api.git")),
+     lambda e: e["corrida"]["alvo"].update(repositorio="https://oauth2:FAKE-token@gitlab.exemplo/x/pedidos-api.git")),  # gitleaks:allow (valor falso de teste)
     ("B9", "uri absoluta num achado",
      lambda e: _local(e, "sast-dotnet")["artifactLocation"].update(
          uri="file:///C:/Users/fulano/src/Pedidos.Infra/Relatorios/RelatorioDeDescontos.cs")),
