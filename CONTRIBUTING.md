@@ -24,7 +24,7 @@ python -m venv .venv
 .venv\Scripts\python -m pytest
 ```
 
-A suíte inteira roda em poucos minutos e tem de terminar **sem falha**. Um ou dois testes podem sair pulados (`s`): eles dependem de Docker ou do sistema e dizem o motivo com `pytest -rs`. Antes de abrir o PR, rode a suíte inteira, não só os testes do que você mexeu.
+A suíte inteira roda em um ou dois minutos e tem de terminar **sem falha**. Dois testes saem pulados (`s`) se você não pedir: o que compila o extrator com o SDK do .NET (`DEPSNITCH_TESTE_DOTNET=1`) e o que roda a suíte num contêiner Linux (`DEPSNITCH_TESTE_LINUX=1`, precisa de Docker). `pytest -rs` mostra os pulados e o motivo. Antes de abrir o PR, rode a suíte inteira, não só os testes do que você mexeu.
 
 Como a suíte funciona, as gravações e os golden: [`testes/LEIAME.md`](testes/LEIAME.md).
 
