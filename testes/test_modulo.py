@@ -195,4 +195,44 @@ def test_modulo_sem_teste_na_pasta_diz_modulo_e_nao_repositorio():
     """Achado no produto real: o maior modulo nao tem teste na pasta dele; os testes ficam numa pasta da raiz."""
     fonte = Path(F.__file__).read_text(encoding="utf-8")
     assert 'f"Modulo {mod} sem nenhum projeto de teste na pasta dele" if mod else "Repositorio .NET sem nenhum projeto de teste"' in fonte
-    assert "ele roda na corrida do modulo em que esta, ou numa corrida na raiz." in fonte
+    assert "dotnet.test_projects com o caminho a partir desta pasta (ex.: ../tests/X)" in fonte
+
+
+# ------------------------------------------------------------------ testes do modulo em outra pasta (AB#88)
+def test_o_projeto_de_teste_do_modulo_pode_morar_em_outra_pasta_do_repositorio():
+    """Decisao do arquiteto em 09/12/2026: num monorepo, os testes de um modulo podem ficar numa pasta comum
+    (`tests/isolamento`). O caminho e escrito a partir da pasta do modulo e sai relativo a raiz, sem `..`."""
+    perfil = MO.aplicar({"dotnet": {"solution": "Loja.Pedidos.slnx",
+                                    "test_projects": ["tests/Loja.Pedidos.Testes", "../tests/isolamento/Loja.Pedidos.Isolamento"]}},
+                        "pedidos")
+    assert perfil["dotnet"] == {"solution": "pedidos/Loja.Pedidos.slnx",
+                                "test_projects": ["pedidos/tests/Loja.Pedidos.Testes", "tests/isolamento/Loja.Pedidos.Isolamento"]}
+    assert MO.aplicar({"dotnet": {"test_projects": ["./tests/A"]}}, "")["dotnet"]["test_projects"] == ["tests/A"]
+
+
+@pytest.mark.parametrize("modulo, caminho", [("pedidos", "../../fora/Testes"), ("", "../fora"), ("pedidos", "/etc/Testes"),
+                                             ("pedidos", "C:/Testes")])
+def test_caminho_que_sai_do_repositorio_e_recusado(modulo, caminho):
+    with pytest.raises(MO.configuracao.ErroDeConfiguracao, match="sai do repositorio"):
+        MO.aplicar({"dotnet": {"test_projects": [caminho]}}, modulo)
+
+
+def test_a_etapa_de_testes_roda_o_projeto_listado_fora_da_pasta_do_modulo(monkeypatch, tmp_path):
+    arquivo(tmp_path, "pedidos/Loja.Pedidos.slnx", "<Solution />")
+    _teste(tmp_path, "tests/isolamento/Loja.Pedidos.Isolamento")
+    _teste(tmp_path, "estoque/tests/Loja.Estoque.Testes")
+    comandos = []
+
+    def rodar(cmd, cwd=None, timeout=None, **kw):
+        comandos.append(cmd)
+        return SimpleNamespace(out="", err="", codigo=0, expirou=False, duracao_s=0.1)
+    monkeypatch.setattr(F, "rodar", rodar)
+    monkeypatch.setattr(F, "tem_executavel", lambda nome: True)
+    perfil = MO.aplicar({"dotnet": {"solution": "Loja.Pedidos.slnx",
+                                    "test_projects": ["../tests/isolamento/Loja.Pedidos.Isolamento"]}}, "pedidos")
+    r = F.build_e_testes(tmp_path, perfil)
+    testados = [c[2] for c in comandos if c[:2] == ["dotnet", "test"]]
+    assert testados == [str(tmp_path / "tests/isolamento/Loja.Pedidos.Isolamento")]
+    regras = {a.regra for a in r.achados}
+    assert "teste-ausente-no-clone" not in regras and "sem-projeto-de-teste" not in regras
+    assert "teste-fora-do-perfil" not in regras            # o projeto do estoque e de outro modulo: nao e cobrado aqui
