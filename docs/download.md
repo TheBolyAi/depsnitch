@@ -99,6 +99,20 @@ O primeiro uso é o mesmo do Windows: **Conferir a máquina**, **Escolher pasta�
 
 ## Linha de comando
 
+**Com o pipx** (o jeito mais simples): instala o depsnitch num ambiente só dele e deixa o comando `depsnitch` no PATH.
+
+```text
+pipx install git+https://github.com/TheBolyAi/depsnitch.git
+depsnitch --version
+depsnitch doutor
+```
+
+Para fixar uma versão, use a tag dela (`...depsnitch.git@v2026.12.10`), ou baixe o arquivo `depsnitch-<versão>-py3-none-any.whl` da página da versão e rode `pipx install depsnitch-<versão>-py3-none-any.whl`. Para atualizar: `pipx upgrade depsnitch`. O pacote ainda não está no PyPI. Se não tiver o pipx: `python -m pip install --user pipx` e `python -m pipx ensurepath`.
+
+Instalado assim, o depsnitch é o mesmo da pasta clonada: as ferramentas de fora (gitleaks, osv-scanner) continuam rodando no Docker, e o SDK do .NET é o da máquina.
+
+**Com a pasta clonada** (para quem vai mexer no depsnitch):
+
 ```text
 git clone https://github.com/TheBolyAi/depsnitch.git
 cd depsnitch
