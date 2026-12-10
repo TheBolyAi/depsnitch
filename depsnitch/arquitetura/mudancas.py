@@ -1,16 +1,29 @@
-"""Pontos quentes: o codigo que deve muito E muda sempre.
+"""Pontos quentes e arquivos que mudam juntos, lidos do historico do git.
+
+Pontos quentes: o codigo que deve muito E muda sempre.
 
 Divida parada num arquivo que ninguem toca custa pouco. A mesma divida num arquivo mexido toda semana custa a cada
 mudanca. O ponto quente e o cruzamento dos dois: quantas vezes o arquivo mudou no periodo (do historico do git)
 e quanto os tipos dele devem (da analise de arquitetura). A ideia e de Adam Tornhill ("Your Code as a Crime Scene");
 a conta aqui e propria e simples, para qualquer pessoa refazer com o `git log` e o `arquitetura.json`.
 
+Arquivos que mudam juntos (AB#77, decisao do arquiteto em 10/12/2026): dois arquivos de codigo de pastas diferentes que
+apareceram juntos em 5 commits ou mais, e em pelo menos metade das mudancas do que muda menos. E acoplamento que o
+grafo de dependencia nao mostra: nenhum usa o outro, mas quem mexe num mexe no outro. Commit com mais de 30 arquivos nao
+conta (renomeacao em massa, formatacao). So informa; nenhum gate le.
+
 Funcoes puras: recebem o texto do `git log` e o documento. Nenhum nome de autor e lido: so arquivo e contagem.
 """
 from __future__ import annotations
 
+import posixpath
+from itertools import combinations
+
 JANELA_EM_MESES = 12
 QUANTOS = 30
+JUNTOS_MINIMO = 5             # vezes no mesmo commit
+JUNTOS_FRACAO = 0.5           # das mudancas do arquivo que muda menos
+JUNTOS_MAXIMO_POR_COMMIT = 30  # commit maior que isso nao conta
 MARCA = "@@"          # o que o `--format` poe na frente de cada commit, para separar um do outro
 # O comando que produz o texto que `ler_log` entende. `--no-renames`: arquivo renomeado conta como apagado e criado.
 FORMATO_DO_LOG = ["--no-renames", "--numstat", f"--format={MARCA}%H"]
@@ -36,6 +49,57 @@ def ler_log(texto: str) -> tuple[dict[str, dict], int]:
         item["mudancas"] += 1
         item["linhas"] += (int(postas) if postas.isdigit() else 0) + (int(tiradas) if tiradas.isdigit() else 0)
     return por_arquivo, commits
+
+
+def ler_commits(texto: str) -> list[list[str]]:
+    """Do mesmo `git log --numstat` de `ler_log`: a lista de arquivos de cada commit, na ordem do log."""
+    commits: list[list[str]] = []
+    for linha in (texto or "").splitlines():
+        if linha.startswith(MARCA):
+            commits.append([])
+            continue
+        partes = linha.split("\t")
+        if len(partes) == 3 and partes[2] and commits:
+            commits[-1].append(partes[2].replace("\\", "/"))
+    return commits
+
+
+def arquivos_de_codigo(doc: dict) -> set[str]:
+    """Os arquivos que tem tipo escrito a mao no produto (o gerado por ferramenta fica de fora)."""
+    return {(t.get("arquivo") or "").replace("\\", "/") for t in doc.get("tipos") or [] if t.get("arquivo") and not t.get("gerado")}
+
+
+def mudam_juntos(doc: dict, commits: list[list[str]], minimo: int = JUNTOS_MINIMO, fracao: float = JUNTOS_FRACAO,
+                 maximo_por_commit: int = JUNTOS_MAXIMO_POR_COMMIT, quantos: int = QUANTOS) -> dict:
+    """Os pares de arquivos de codigo, de pastas diferentes, que mudam juntos. O par que mais muda junto primeiro.
+
+    So contam os commits com ate `maximo_por_commit` arquivos (de qualquer tipo); as mudancas de cada arquivo sao
+    contadas nesses mesmos commits. `fracao` do par = vezes juntos / mudancas do arquivo que muda menos.
+    """
+    codigo = arquivos_de_codigo(doc)
+    mudancas_por_arquivo: dict[str, int] = {}
+    juntos: dict[tuple[str, str], int] = {}
+    contados = ignorados = 0
+    for arquivos in commits:
+        if len(arquivos) > maximo_por_commit:
+            ignorados += 1
+            continue
+        contados += 1
+        deste = sorted(set(a for a in arquivos if a in codigo))
+        for a in deste:
+            mudancas_por_arquivo[a] = mudancas_por_arquivo.get(a, 0) + 1
+        for a, b in combinations(deste, 2):
+            if posixpath.dirname(a) != posixpath.dirname(b):
+                juntos[(a, b)] = juntos.get((a, b), 0) + 1
+    pares = []
+    for (a, b), n in juntos.items():
+        menor = min(mudancas_por_arquivo[a], mudancas_por_arquivo[b])
+        if n >= minimo and n / menor >= fracao:
+            pares.append({"a": a, "b": b, "juntos": n, "mudancasA": mudancas_por_arquivo[a],
+                          "mudancasB": mudancas_por_arquivo[b], "fracao": round(n / menor, 2)})
+    pares.sort(key=lambda p: (-p["juntos"], -p["fracao"], p["a"], p["b"]))
+    return {"minimo": minimo, "fracao": fracao, "maximoPorCommit": maximo_por_commit, "commitsContados": contados,
+            "commitsGrandesIgnorados": ignorados, "total": len(pares), "pares": pares[:quantos]}
 
 
 def pontos_quentes(doc: dict, por_arquivo: dict[str, dict], quantos: int = QUANTOS) -> list[dict]:
