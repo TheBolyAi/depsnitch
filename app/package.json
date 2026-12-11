@@ -1,7 +1,7 @@
 {
   "name": "depsnitch-app",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "O app de desktop do depsnitch (docs/app.md).",
   "license": "MIT",
   "scripts": {
