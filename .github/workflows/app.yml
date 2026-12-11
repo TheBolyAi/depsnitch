@@ -1,0 +1,84 @@
+# Gera os instaladores do app (Windows, .deb e AppImage) a partir do commit escolhido. docs/app.md explica.
+#
+# So roda quando alguem pede (botao "Run workflow" ou `gh workflow run app.yml`). Os instaladores ficam como artefato
+# desta execucao, com o SHA256SUMS: subir para uma release continua sendo uma decisao, feita a mao.
+#
+# Existe porque assinatura gratuita para open source (SignPath Foundation, AB#71) so assina o que sai de um build
+# automatico do repositorio. Os dois lados geram o mesmo que o build feito a mao: tauri.distribuicao.json, que chama o
+# preparar_recursos.py (Python portatil, depsnitch e ferramentas, tudo conferido por SHA-256).
+name: app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Ferramentas da maquina
+        shell: bash
+        run: |
+          node --version
+          python --version
+          cargo --version
+          dotnet --list-sdks
+
+      - name: Instalador
+        shell: bash
+        working-directory: app
+        run: |
+          npm ci --no-audit --no-fund
+          npx tauri build --bundles nsis --config src-tauri/tauri.distribuicao.json
+          VERSAO="$(node -p "require('./package.json').version")"
+          mkdir -p ../saida
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "../saida/depsnitch-app_${VERSAO}_x64-setup.exe"
+          cd ../saida && sha256sum *.exe | tee SHA256SUMS-windows
+
+      - name: Conferir a marca da distribuicao
+        shell: bash
+        run: |
+          # o commit sem alteracao local: e o que diz que o instalador saiu deste repositorio, como esta
+          marca="$(cat app/recursos/depsnitch/depsnitch-versao.txt)"
+          echo "${marca}"
+          [ "${marca}" = "${GITHUB_SHA} · app de desktop" ]
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-windows
+          path: saida/
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Instaladores
+        run: |
+          docker build -t depsnitch-app-linux app/linux
+          mkdir -p saida
+          docker run --rm -v "${GITHUB_WORKSPACE}:/src:ro" -v "${GITHUB_WORKSPACE}/saida:/saida" \
+            depsnitch-app-linux bash /src/app/linux/gerar.sh /saida
+          mv saida/SHA256SUMS saida/SHA256SUMS-linux
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-linux
+          path: saida/
+          if-no-files-found: error
