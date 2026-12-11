@@ -128,6 +128,30 @@ Com mais de 60 blocos na tela a matriz não aparece: selecione um bloco, ou fech
 
 As métricas são as mesmas do resto da aba. **Linhas** são linhas lógicas. A **instabilidade** é usa ÷ (usa + usado por): 0 é estável, 1 é instável. **Usa** conta também os tipos do framework, como o Ce do NDepend. A **dívida** do método só existe quando ele passou de um limiar. A lista mostra até 300 linhas, na ordem escolhida, e diz o total. No `arquitetura.json`, os números de cada método estão em `medidasDosMetodos`: por tipo, cada método com `[linhas lógicas, complexidade do fonte, complexidade do IL, parâmetros, aninhamento]`. São os mesmos métodos de `chamadas`, e a complexidade do fonte e o aninhamento ficam vazios quando o método não tem fonte lida. Relatório refeito de uma corrida gravada antes de 11/12/2026 mostra as métricas dos tipos, mas não as dos métodos.
 
+**Buscar no código** (desde 11/12/2026). O botão **buscar no código**, no mapa, abre um formulário para achar tipos, métodos ou namespaces pelos números deles, como a CQLinq do NDepend, sem linguagem para aprender:
+
+| você quer | faça |
+|---|---|
+| achar os métodos com mais de 5 parâmetros num namespace | **buscar** métodos, **no namespace** `Loja.Pedidos` (vale com os de dentro), condição **parâmetros > 5**, e **buscar** (ou Enter) |
+| mais de uma condição | **+ condição**. Todas têm de valer ao mesmo tempo; o **×** tira uma |
+| restringir a um projeto ou a uma camada | **assembly** e **camada** (a camada aparece quando o `.depsnitch.yml` declara camadas; não vale para namespace) |
+| ordenar o resultado | clique no título da coluna |
+| ir até um resultado no mapa | clique no nome. O mapa abre o caminho até ele e o seleciona |
+| levar para uma planilha | **baixar CSV**: ponto e vírgula entre as colunas e vírgula decimal, como a planilha em português espera. Leva todos os resultados, e a tela mostra até 500 |
+| mandar a busca para alguém | copie o endereço da página. A busca vai nele como texto, e quem abrir o link vê o formulário preenchido e o resultado |
+
+Os campos são os das métricas da seleção:
+
+| busca | campos |
+|---|---|
+| tipos | linhas, métodos, usado por, usa, instabilidade, dívida |
+| métodos | linhas, complexidade, complexidade IL, parâmetros, aninhamento, dívida |
+| namespaces | tipos, e a soma de linhas, métodos e dívida dos tipos dele |
+
+**A busca como texto.** Embaixo do formulário aparece a busca escrita, por exemplo `métodos · parâmetros > 5 · namespace Loja.Pedidos`. A ordem é: o que se busca, as condições (`campo operador número`, com `>`, `>=`, `<`, `<=`, `=` ou `!=`, e vírgula ou ponto nos decimais) e os filtros `namespace`, `assembly` e `camada`, separados por `·`. É esse texto que vai no endereço; texto que não dá para ler aparece com o motivo (campo que não existe, operador desconhecido).
+
+Tipo gerado por ferramenta fica de fora, como nas listas da aba. Método sem fonte lida fica de fora de condição de complexidade ou aninhamento. A busca usa os números que o relatório já tem: não roda nada, e funciona com o relatório aberto de um arquivo. Busca pela linha de comando ainda não existe.
+
 **Corrida antiga.** O mapa usa o campo `usa` de cada tipo, que o `arquitetura.json` tem desde 01/12/2026. Relatório refeito (`depsnitch relatorio <pasta>`) de uma corrida gravada antes disso sai com o grafo fixo, sem o mapa. Para ter o mapa, rode a corrida de novo.
 
 ### O grafo com muitos projetos
