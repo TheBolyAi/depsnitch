@@ -397,6 +397,18 @@ function detalhe(m,de,para,limite){
   pares.sort(function(x,y){return x[0]-y[0]||x[1]-y[1]});
   return {total:pares.length,pares:pares.slice(0,limite||LIMITE_DETALHE)};
 }
+// o endereco de um bloco (AB#67): os nomes do assembly para dentro, separados por /; o namespace global vai como ~
+function endereco(m,v){var p=[],x=v,n;while(x>=0){n=m.d.nos[x].n;p.unshift(n?encodeURIComponent(n):'~');x=m.d.nos[x].p}return p.join('/')}
+// o bloco mais de dentro que o caminho alcanca (-1 se nem o primeiro nome existe): link de outra corrida para no meio
+function noDoEndereco(m,segs){
+  var atual=-1,lista=m.raizes,i,nome,achou;
+  for(i=0;i<segs.length;i++){
+    try{nome=segs[i]==='~'?'':decodeURIComponent(segs[i])}catch(e){return atual}
+    achou=-1;lista.forEach(function(v){if(achou<0&&m.d.nos[v].n===nome)achou=v});
+    if(achou<0)return atual;atual=achou;lista=m.filhos[achou];
+  }
+  return atual;
+}
 function debaixo(m,v,pai){var x=v;while(x>=0){if(x===pai)return true;x=m.d.nos[x].p}return false}
 // a matriz do modo explorar (AB#67): linhas e colunas sao os blocos fechados da tela, e a celula diz quanto a linha
 // usa a coluna. Com um bloco selecionado, so ele (ou o que esta dentro dele), o que ele usa e quem o usa. A ordem poe
@@ -594,7 +606,7 @@ function caminho(a,b){
   x1=a.x+a.w;x2=b.x+b.w+5;fora=Math.max(x1,x2)+26+Math.min(40,Math.abs(y2-y1)/6);
   return 'M'+f(x1)+','+f(y1)+' C'+f(fora)+','+f(y1)+' '+f(fora)+','+f(y2)+' '+f(x2)+','+f(y2);
 }
-return {criar:criar,desenhar:desenhar,ligacoes:ligacoes,matriz:matriz,detalhe:detalhe,marcas:marcas,textoDaMarca:textoDaMarca,visivelDe:visivelDe,rotulo:rotulo,estaAberto:estaAberto,ALT:ALT,CAB:CAB};
+return {criar:criar,desenhar:desenhar,ligacoes:ligacoes,matriz:matriz,detalhe:detalhe,endereco:endereco,noDoEndereco:noDoEndereco,marcas:marcas,textoDaMarca:textoDaMarca,visivelDe:visivelDe,rotulo:rotulo,estaAberto:estaAberto,ALT:ALT,CAB:CAB};
 })();
 if(typeof module!=='undefined')module.exports=DepsnitchMapa;
 """
@@ -620,6 +632,8 @@ function iniciar(cx,d){
   var m=DepsnitchMapa.criar(d),nos=m.d.nos;
   var svg=cx.querySelector('.arq-mapa-svg'),palco=cx.querySelector('.arq-mapa-palco'),ficha=cx.querySelector('.arq-mapa-ficha');
   var estado=cx.querySelector('.arq-mapa-estado'),busca=cx.querySelector('.arq-mapa-busca'),mxEl=cx.querySelector('.arq-mapa-matriz');
+  // o endereco da pagina guarda o modo e a selecao (AB#67): #aba-arquitetura/explorar/<assembly>/<namespace>/<tipo>/<metodo>
+  var pedido=/^#aba-arquitetura\/(explorar|mapa)(?:\/(.*))?$/.exec(location.hash||''),focoMx=null;
   var explorar=false,par=null,mtEl=cx.querySelector('.arq-mapa-metricas'),ordemMt={k:null,desc:true};
   // as colunas das metricas da selecao (AB#67): [titulo, posicao em `x` do bloco (-1 = instabilidade, calculada), dica]
   var COLS_T=[['linhas',0,'linhas lógicas'],['métodos',1,'métodos'],['usado por',2,'quantos tipos o usam (Ca)'],['usa',3,'quantos tipos ele usa (Ce)'],
@@ -691,7 +705,8 @@ function iniciar(cx,d){
       +(m.d.metodosDemais?' O produto tem '+m.d.metodosDemais+' métodos: o mapa para na classe, para a página não ficar pesada demais.':'')
       +(comp?' Nesta branch, em relação ao commit base: '+comp.tiposNovos+' tipo(s) novo(s), '+comp.tiposRemovidos+' removido(s); '
         +comp.ligacoesNovas+' ligação(ões) nova(s) entre tipos, '+comp.ligacoesRemovidas+' removida(s). O que foi removido não tem como aparecer no desenho.':'');
-    escreverFicha();escreverMatriz();escreverMetricas();
+    escreverFicha();escreverMatriz();escreverMetricas();marcarEndereco();
+    if(focoMx){var fm=mxEl.querySelector(focoMx);if(fm)fm.focus({preventScroll:true});focoMx=null}
     if(focoDepois!==null){var g=svg.querySelector("[data-no='"+focoDepois+"']");if(g)g.focus({preventScroll:true});focoDepois=null}
   }
   // a celula da matriz escolhida (AB#67): o que forma a ligacao, tipo a tipo (ou metodo a metodo)
@@ -771,12 +786,16 @@ function iniciar(cx,d){
       +(semX?"<p class='arq-nota'>A corrida foi gravada antes das métricas por método (11/12/2026): rode de novo para ver os números.</p>":"");
     mtEl.hidden=false;
   }
+  function marcarEndereco(){
+    var h=location.hash||'';if(h.indexOf('#aba-arquitetura')!==0)return;
+    var s='#aba-arquitetura'+(explorar||sel!==null?'/'+(explorar?'explorar':'mapa')+(sel!==null?'/'+DepsnitchMapa.endereco(m,sel):''):'');
+    if(s!==h)try{history.replaceState(null,'',s)}catch(e){}
+  }
+  function centrar(v){var c=des.caixas[v],r=palco.getBoundingClientRect();if(c&&vista){vista.x=c.x+c.w/2-r.width/2/vista.z;vista.y=c.y+c.h/2-r.height/2/vista.z;aplicar()}}
   // leva ate um bloco que pode estar escondido: abre o caminho, seleciona e centra o desenho nele
   function irPara(v){
     var x=nos[v].p;while(x>=0){m.aberto[x]=true;x=nos[x].p}
-    sel=v;par=null;focoDepois=null;pintar();
-    var c=des.caixas[v],r=palco.getBoundingClientRect();
-    if(c&&vista){vista.x=c.x+c.w/2-r.width/2/vista.z;vista.y=c.y+c.h/2-r.height/2/vista.z;aplicar()}
+    sel=v;par=null;focoDepois=null;pintar();centrar(v);
   }
   function escreverFicha(){
     if(par){fichaDoPar();return}
@@ -845,12 +864,12 @@ function iniciar(cx,d){
   },{passive:false});
   cx.addEventListener('click',function(ev){
     var b=ev.target.closest('[data-mapa]'),ir=ev.target.closest('[data-ir]'),pr=ev.target.closest('[data-par]');
-    if(pr){var q=pr.getAttribute('data-par').split(',');par=[+q[0],+q[1]];pintar();return}
+    if(pr){var q=pr.getAttribute('data-par').split(',');par=[+q[0],+q[1]];focoMx="[data-par='"+q[0]+","+q[1]+"']";pintar();return}
     var oa=ev.target.closest('[data-ordem]');
     if(oa){var j=+oa.getAttribute('data-ordem');ordemMt.desc=ordemMt.k===j?!ordemMt.desc:true;ordemMt.k=j;escreverMetricas();return}
     var ia=ev.target.closest('[data-ir-abre]');
     if(ia){irPara(+ia.getAttribute('data-ir-abre'));return}
-    if(ir){var v=+ir.getAttribute('data-ir');sel=v;par=null;focoDepois=v;pintar();return}
+    if(ir){var v=+ir.getAttribute('data-ir');sel=v;par=null;if(mxEl.contains(ir))focoMx="[data-ir='"+v+"']";else focoDepois=v;pintar();return}
     if(!b)return;var o=b.getAttribute('data-mapa');
     if(o==='abrir'){nos.forEach(function(n,i){if(n.e==='a')m.aberto[i]=true});vista=null;pintar()}
     else if(o==='fechar'){m.aberto={};vista=null;pintar()}
@@ -877,7 +896,27 @@ function iniciar(cx,d){
   });
   // o mapa mora numa aba que pode estar escondida: so da para medir o palco quando ele aparece
   var pronto=false;
-  function ligar(){if(pronto||!palco.getBoundingClientRect().width)return;pronto=true;pintar()}
+  // no teclado, as setas andam pela matriz: de celula em celula com numero, e na coluna dos nomes
+  mxEl.addEventListener('keydown',function(ev){
+    var b=ev.target.closest('button');if(!b||!b.closest('tbody'))return;
+    if(ev.key==='Escape'&&(par||sel!==null)){ev.preventDefault();var era=b.getAttribute('data-par');if(par)par=null;else sel=null;if(era&&sel!==null)focoMx="[data-par='"+era+"']";pintar();return}
+    var passo={ArrowRight:[0,1],ArrowLeft:[0,-1],ArrowDown:[1,0],ArrowUp:[-1,0]}[ev.key];if(!passo)return;
+    ev.preventDefault();
+    var linhas=[].slice.call(mxEl.querySelectorAll('tbody tr')),cel=b.closest('td,th'),l=linhas.indexOf(cel.parentNode),c=[].indexOf.call(cel.parentNode.children,cel);
+    for(;;){l+=passo[0];c+=passo[1];if(l<0||l>=linhas.length||c<0||c>=linhas[l].children.length)return;
+      var alvo=linhas[l].children[c].querySelector('button');if(alvo){alvo.focus();return}}
+  });
+  function ligar(){
+    if(pronto||!palco.getBoundingClientRect().width)return;pronto=true;
+    if(pedido){
+      explorar=pedido[1]==='explorar';cx.classList.toggle('explorar',explorar);
+      cx.querySelector("[data-mapa='explorar']").setAttribute('aria-pressed',String(explorar));
+      var v=pedido[2]?DepsnitchMapa.noDoEndereco(m,pedido[2].split('/')):-1;
+      if(v>=0){var x=nos[v].p;while(x>=0){m.aberto[x]=true;x=nos[x].p}sel=v}
+    }
+    pintar();
+    if(pedido){if(sel!==null)centrar(sel);cx.scrollIntoView({block:'start'});pedido=null}
+  }
   ligar();
   if(!pronto&&window.IntersectionObserver)new IntersectionObserver(function(){ligar()}).observe(palco);
   window.addEventListener('resize',function(){if(pronto)aplicar()});

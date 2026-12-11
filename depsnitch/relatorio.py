@@ -786,13 +786,14 @@ JS = r"""
 (function(){
 var d=document,raiz=d.documentElement;raiz.classList.add('js');
 var abas=[].slice.call(d.querySelectorAll('.aba')),paineis=[].slice.call(d.querySelectorAll('.painel'));
-function ir(id,rolar){
-  if(!d.getElementById('aba-'+id))id='geral';
+// `resto`: o que vem depois da aba no endereco (#aba-arquitetura/explorar/...), lido pelo mapa (AB#67)
+function ir(id,rolar,resto){
+  if(!d.getElementById('aba-'+id)){id='geral';resto=''}
   abas.forEach(function(a){a.classList.toggle('ativa',a.dataset.aba===id)});
   d.querySelector('main').classList.toggle('sub',id!=='geral');
   paineis.forEach(function(p){p.classList.toggle('ativa',p.dataset.painel===id)});
   if(rolar)window.scrollTo({top:0});
-  try{history.replaceState(null,'','#aba-'+id)}catch(e){}
+  try{history.replaceState(null,'','#aba-'+id+(resto||''))}catch(e){}
 }
 d.addEventListener('click',function(ev){
   var a=ev.target.closest('[data-aba]');
@@ -857,7 +858,8 @@ d.addEventListener('mousemove',function(ev){var e=ev.target.closest('[data-dica]
   if(y+dica.offsetHeight>innerHeight)y=ev.clientY-dica.offsetHeight-8;
   dica.style.left=x+'px';dica.style.top=y+'px'});
 var tq=/[?&]tema=(claro|escuro)/.exec(location.search);if(tq)raiz.dataset.tema=tq[1];
-ir((location.hash||'').replace('#aba-','')||'geral',false);
+var h0=(location.hash||'').replace('#aba-',''),b0=h0.indexOf('/');
+ir(b0>=0?h0.slice(0,b0):(h0||'geral'),false,b0>=0?h0.slice(b0):'');
 setTimeout(function(){window.scrollTo(0,0)},0);
 })();
 """
