@@ -202,6 +202,7 @@ def html_do_mapa(doc: dict) -> str:
         "<button type='button' class='acao' data-mapa='ajustar'>ajustar à tela</button></span>"
         "<label><input type='checkbox' class='arq-mapa-atalhos'> mostrar atalhos</label>"
         "<label class='arq-mapa-so-comp' hidden><input type='checkbox' class='arq-mapa-mudou'> destacar o que a branch mudou</label>"
+        "<button type='button' class='acao' data-mapa='explorar' aria-pressed='false'>explorar</button>"
         "<button type='button' class='acao' data-mapa='cheia'>tela cheia</button>"
         "</div>"
         "<p class='arq-legenda arq-mapa-legenda'><span class='arq-chave arq-mapa-c-sel'></span>selecionado"
@@ -212,14 +213,15 @@ def html_do_mapa(doc: dict) -> str:
         "<p class='arq-legenda arq-mapa-legenda arq-mapa-so-comp' hidden><b>Nesta branch:</b> "
         "<span class='arq-chave arq-mapa-c-novo'></span>bloco ou ligação com novidade · "
         "<b>＋</b> tipo novo · <b>▲</b> passou de um limiar ou piorou · <b>↺!</b> entrou em ciclo</p>"
-        "<div class='arq-mapa-palco'><svg class='arq-mapa-svg' role='group' "
+        "<div class='arq-mapa-corpo'><div class='arq-mapa-palco'><svg class='arq-mapa-svg' role='group' "
         "aria-label='Mapa de dependência. As mesmas ligações estão na matriz.'></svg></div>"
+        "<div class='arq-mapa-lado'><div class='arq-mapa-matriz' hidden></div><div class='arq-mapa-ficha' hidden></div></div></div>"
         "<p class='arq-nota arq-mapa-estado' aria-live='polite'></p>"
-        "<div class='arq-mapa-ficha' hidden></div>"
         "<p class='arq-nota'>Clique num bloco para selecionar. Dois cliques (ou o sinal <b>▸</b>) abrem o bloco: o assembly "
         "mostra os namespaces, o namespace mostra as classes, e a classe mostra os métodos. Com a classe aberta, as ligações dela "
         "são as chamadas entre métodos; uso por campo, herança ou assinatura aparece com a classe fechada. Arraste para mover; <b>Ctrl + rolagem</b> para o zoom. No teclado: Enter seleciona, "
-        "espaço abre e fecha, Esc solta.</p>"
+        "espaço abre e fecha, Esc solta. <b>Explorar</b> põe ao lado do mapa a matriz do que está na tela: clicar numa linha "
+        "seleciona o bloco, e clicar numa célula mostra os tipos (ou métodos) que formam aquela ligação.</p>"
         "</div>")
 
 
@@ -280,6 +282,26 @@ overflow-wrap:anywhere}
 .arq-mapa-ficha ul{margin:0;padding:0;list-style:none;max-height:260px;overflow:auto}
 .arq-mapa-ficha li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--borda);font-size:.85rem}
 .arq-mapa-ficha li:last-child{border-bottom:none}.arq-mapa-ficha li .num{color:var(--texto-sutil);white-space:nowrap}
+.arq-mapa.explorar .arq-mapa-corpo{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:12px;align-items:start}
+.arq-mapa.explorar .arq-mapa-palco{height:680px}
+.arq-mapa.explorar:fullscreen .arq-mapa-palco{height:calc(100vh - 190px)}
+.arq-mapa.explorar .arq-mapa-ficha{margin-top:12px}
+.arq-mapa-lado>:first-child{margin-top:0}
+.arq-mapa-matriz{border:1px solid var(--borda);border-radius:var(--r2);background:var(--fundo);padding:12px 14px}
+.arq-mapa-matriz .arq-dsm-caixa{max-height:380px}
+.arq-mapa-matriz .arq-nota{margin:4px 0 8px}
+.arq-mapa-matriz td button{font:inherit;color:inherit;background:none;border:none;padding:0;width:100%;height:100%;cursor:pointer}
+.arq-mapa-matriz th button{font:inherit;color:var(--texto);background:none;border:none;padding:0;cursor:pointer;text-align:left}
+.arq-mapa-matriz th button:hover,.arq-mapa-matriz th button:focus-visible{text-decoration:underline}
+.arq-mapa-matriz th.mx-sel,.arq-mapa-matriz th.mx-sel button{color:var(--primaria);font-weight:700}
+.arq-mapa-matriz th.arq-lin.mx-sel{box-shadow:inset 3px 0 0 var(--primaria)}
+.arq-mapa-matriz th.arq-col.mx-sel{box-shadow:inset 0 -3px 0 var(--primaria)}
+.arq-mapa-matriz td.mx-nova{box-shadow:inset 0 0 0 2px var(--aviso)}
+.arq-mapa-matriz td.mx-par{outline:3px solid var(--texto);outline-offset:-1px}
+.mp-no.mp-par>rect{stroke:var(--texto);stroke-width:3}
+.arq-mapa-svg.foco .mp-no.mp-par{opacity:1}
+.arq-mapa-svg.foco .mp-ar.mp-par{opacity:1;stroke:var(--texto)}
+@media (max-width:900px){.arq-mapa.explorar .arq-mapa-corpo{grid-template-columns:1fr}}
 @media print{.arq-mapa-ctl{display:none}}
 """
 
@@ -287,7 +309,7 @@ overflow-wrap:anywhere}
 # ligacoes com posicao. Roda igual no navegador e no Node (os testes a chamam pelo Node).
 NUCLEO_JS = r"""
 var DepsnitchMapa=(function(){
-var ALT=28,VAO_V=10,VAO_H=70,VAO_H_DENTRO=38,VAO_SUB=16,MARGEM=14,CAB=26,POR_COLUNA=12,POR_LINHA_SOLTOS=4,LETRAS_A=44,LETRAS_N=28,LETRAS_T=30,LETRAS_M=40,ALT_T=24,MAX_ATALHO=2500,LARGURA_SEM_DOBRA=1600,PROPORCAO=2;
+var ALT=28,VAO_V=10,VAO_H=70,VAO_H_DENTRO=38,VAO_SUB=16,MARGEM=14,CAB=26,POR_COLUNA=12,POR_LINHA_SOLTOS=4,LETRAS_A=44,LETRAS_N=28,LETRAS_T=30,LETRAS_M=40,ALT_T=24,MAX_ATALHO=2500,LARGURA_SEM_DOBRA=1600,PROPORCAO=2,LIMITE_MATRIZ=60,LIMITE_DETALHE=200;
 function criar(d){
   var filhos=[],raizes=[],i;
   for(i=0;i<d.nos.length;i++)filhos.push([]);
@@ -302,35 +324,68 @@ function visivelDe(m,i){
   for(k=caminho.length-1;k>0;k--)if(!estaAberto(m,caminho[k]))return caminho[k];
   return caminho[0];
 }
-// ligacoes entre os blocos visiveis; o peso e o numero de ligacoes entre tipos (o mesmo do arquitetura.json).
-// Tipo aberto (os metodos dele na tela, AB#75): as ligacoes dele passam a ser as chamadas entre metodos.
-function ligacoes(m){
-  var vis=[],i,j,t=m.d.tipos,peso={},novas={},escritas={},chamadas={},u,v,ch,saida=[],nv,nos=m.d.nos,mt=m.d.metodos||[];
-  for(i=0;i<m.d.nos.length;i++)vis.push(visivelDe(m,i));
+// cada ligacao miuda (tipo usa tipo, ou metodo chama metodo) entre blocos visiveis diferentes: fn(bloco de, bloco
+// para, origem, alvo, como). Tipo aberto (os metodos dele na tela, AB#75): as ligacoes dele passam a ser as chamadas.
+function percorrer(m,fn){
+  var vis=[],i,j,t=m.d.tipos,u,v,nv,alvo,nos=m.d.nos,mt=m.d.metodos||[];
+  for(i=0;i<nos.length;i++)vis.push(visivelDe(m,i));
   function tipoAberto(no){return vis[no]===no&&estaAberto(m,no)}
   for(i=0;i<t.length;i++){
     u=vis[t[i][0]];nv=t[i][2];
     for(j=0;j<t[i][1].length;j++){
-      v=vis[t[t[i][1][j]][0]];
+      alvo=t[t[i][1][j]][0];v=vis[alvo];
       if(u===v)continue;
-      if(mt.length&&(tipoAberto(t[i][0])||tipoAberto(t[t[i][1][j]][0])))continue;
-      ch=u+','+v;peso[ch]=(peso[ch]||0)+1;
+      if(mt.length&&(tipoAberto(t[i][0])||tipoAberto(alvo)))continue;
       // ligacao em que nenhum dos dois tipos e gerado: so ela conta para ciclo (a mesma regra do arquitetura.json)
-      if(!nos[t[i][0]].g&&!nos[t[t[i][1][j]][0]].g)escritas[ch]=(escritas[ch]||0)+1;
-      if(nv&&nv.indexOf(t[i][1][j])>=0)novas[ch]=(novas[ch]||0)+1;
+      fn(u,v,t[i][0],alvo,{escrita:!nos[t[i][0]].g&&!nos[alvo].g,nova:!!(nv&&nv.indexOf(t[i][1][j])>=0),chamada:false});
     }
   }
   for(i=0;i<mt.length;i++){
     var ta=nos[mt[i][0]].p;u=vis[mt[i][0]];
     for(j=0;j<mt[i][1].length;j++){
-      var alvo=mt[mt[i][1][j]][0],tb=nos[alvo].p;v=vis[alvo];
-      if(u===v||!(tipoAberto(ta)||tipoAberto(tb)))continue;
-      ch=u+','+v;peso[ch]=(peso[ch]||0)+1;chamadas[ch]=(chamadas[ch]||0)+1;escritas[ch]=(escritas[ch]||0)+1;
+      alvo=mt[mt[i][1][j]][0];v=vis[alvo];
+      if(u===v||!(tipoAberto(ta)||tipoAberto(nos[alvo].p)))continue;
+      fn(u,v,mt[i][0],alvo,{escrita:true,nova:false,chamada:true});
     }
   }
+}
+// ligacoes entre os blocos visiveis; o peso e o numero de ligacoes entre tipos (o mesmo do arquitetura.json)
+function ligacoes(m){
+  var peso={},novas={},escritas={},chamadas={},saida=[];
+  percorrer(m,function(u,v,a,b,k){var ch=u+','+v;peso[ch]=(peso[ch]||0)+1;
+    if(k.escrita)escritas[ch]=(escritas[ch]||0)+1;if(k.nova)novas[ch]=(novas[ch]||0)+1;if(k.chamada)chamadas[ch]=(chamadas[ch]||0)+1});
   Object.keys(peso).forEach(function(ch){var p=ch.split(',');saida.push({de:+p[0],para:+p[1],peso:peso[ch],novas:novas[ch]||0,escritas:escritas[ch]||0,chamadas:chamadas[ch]||0})});
   saida.sort(function(a,b){return a.de-b.de||a.para-b.para});
   return saida;
+}
+// o que forma a ligacao entre dois blocos da tela (AB#67): os pares de tipos (ou de metodos), por ordem de nome
+function detalhe(m,de,para,limite){
+  var pares=[];
+  percorrer(m,function(u,v,a,b,k){if(u===de&&v===para)pares.push([a,b,k.nova?1:0])});
+  pares.sort(function(x,y){return x[0]-y[0]||x[1]-y[1]});
+  return {total:pares.length,pares:pares.slice(0,limite||LIMITE_DETALHE)};
+}
+function debaixo(m,v,pai){var x=v;while(x>=0){if(x===pai)return true;x=m.d.nos[x].p}return false}
+// a matriz do modo explorar (AB#67): linhas e colunas sao os blocos fechados da tela, e a celula diz quanto a linha
+// usa a coluna. Com um bloco selecionado, so ele (ou o que esta dentro dele), o que ele usa e quem o usa. A ordem poe
+// quem e usado antes de quem usa, como a matriz entre namespaces: em camadas, tudo fica abaixo da diagonal.
+function matriz(m,des,sel,limite){
+  var fechados=Object.keys(des.caixas).map(Number).filter(function(v){return !des.caixas[v].aberto}),esc=fechados;
+  if(sel!==null&&sel!==undefined){
+    var dentro={},viz={};
+    fechados.forEach(function(v){if(debaixo(m,v,sel))dentro[v]=1});
+    des.arestas.forEach(function(a){if(dentro[a.de]&&!dentro[a.para])viz[a.para]=1;if(dentro[a.para]&&!dentro[a.de])viz[a.de]=1});
+    esc=fechados.filter(function(v){return dentro[v]||viz[v]});
+  }
+  if(esc.length>(limite||LIMITE_MATRIZ))return {nos:[],celulas:[],demais:esc.length};
+  var em={},adj={},usadas=[];
+  esc.forEach(function(v){em[v]=1;adj[v]=[]});
+  des.arestas.forEach(function(a){if(em[a.de]&&em[a.para]){usadas.push(a);if(a.escritas)adj[a.de].push(a.para)}});
+  var c=camadas(esc,adj).camada,pos={};
+  esc=esc.slice().sort(function(a,b){return c[a]-c[b]||(nome(m,a)<nome(m,b)?-1:1)});
+  esc.forEach(function(v,i){pos[v]=i});
+  return {nos:esc,demais:0,celulas:usadas.map(function(a){
+    return {l:pos[a.de],c:pos[a.para],de:a.de,para:a.para,peso:a.peso,novas:a.novas,chamadas:a.chamadas,tras:!!a.ciclo&&pos[a.para]>pos[a.de]}})};
 }
 // componentes fortemente ligados (Tarjan, sem recursao): devolve o numero do componente de cada no
 function componentes(nos,adj){
@@ -507,7 +562,7 @@ function caminho(a,b){
   x1=a.x+a.w;x2=b.x+b.w+5;fora=Math.max(x1,x2)+26+Math.min(40,Math.abs(y2-y1)/6);
   return 'M'+f(x1)+','+f(y1)+' C'+f(fora)+','+f(y1)+' '+f(fora)+','+f(y2)+' '+f(x2)+','+f(y2);
 }
-return {criar:criar,desenhar:desenhar,ligacoes:ligacoes,marcas:marcas,textoDaMarca:textoDaMarca,visivelDe:visivelDe,rotulo:rotulo,estaAberto:estaAberto,ALT:ALT,CAB:CAB};
+return {criar:criar,desenhar:desenhar,ligacoes:ligacoes,matriz:matriz,detalhe:detalhe,marcas:marcas,textoDaMarca:textoDaMarca,visivelDe:visivelDe,rotulo:rotulo,estaAberto:estaAberto,ALT:ALT,CAB:CAB};
 })();
 if(typeof module!=='undefined')module.exports=DepsnitchMapa;
 """
@@ -532,7 +587,8 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
 function iniciar(cx,d){
   var m=DepsnitchMapa.criar(d),nos=m.d.nos;
   var svg=cx.querySelector('.arq-mapa-svg'),palco=cx.querySelector('.arq-mapa-palco'),ficha=cx.querySelector('.arq-mapa-ficha');
-  var estado=cx.querySelector('.arq-mapa-estado'),busca=cx.querySelector('.arq-mapa-busca');
+  var estado=cx.querySelector('.arq-mapa-estado'),busca=cx.querySelector('.arq-mapa-busca'),mxEl=cx.querySelector('.arq-mapa-matriz');
+  var explorar=false,par=null;
   var des=null,sel=null,vista=null,termo='',focoDepois=null,ancora=null,comp=m.d.comp||null;
   var caixaMudou=cx.querySelector('.arq-mapa-mudou');
   if(comp){cx.classList.add('comp');
@@ -554,6 +610,8 @@ function iniciar(cx,d){
     if(ancora&&vista&&des.caixas[ancora.v]){vista.x+=des.caixas[ancora.v].x-ancora.x;vista.y+=des.caixas[ancora.v].y-ancora.y}
     ancora=null;
     if(sel!==null&&!des.caixas[sel])sel=DepsnitchMapa.visivelDe(m,sel);
+    // o par da matriz so vale enquanto os dois blocos estao fechados na tela
+    if(par&&!(des.caixas[par[0]]&&!des.caixas[par[0]].aberto&&des.caixas[par[1]]&&!des.caixas[par[1]].aberto))par=null;
     var usa={},usado={},q=termo.toLowerCase(),partes=[],maior=1;
     des.arestas.forEach(function(a){maior=Math.max(maior,a.peso)});
     if(sel!==null)des.arestas.forEach(function(a){
@@ -566,7 +624,7 @@ function iniciar(cx,d){
     function no(v){
       var marca=comp?DepsnitchMapa.textoDaMarca(m,v):'',k=comp?DepsnitchMapa.marcas(m)[v]:null;
       var c=des.caixas[v],n=nos[v],cl='mp-no mp-'+n.e+(n.k?' mp-k-'+n.k:'')+(n.g?' mp-gerado':'')+(c.aberto?' mp-aberto':'')+(marca?' mp-mudou':'')+(v===sel?' mp-sel':'')+(usa[v]?' mp-usa':'')+(usado[v]?' mp-usado':'')
-        +(sel!==null&&v!==sel&&debaixo(v,sel)?' mp-dentro':'')+(q&&n.n.toLowerCase().indexOf(q)>=0?' mp-achou':'');
+        +(sel!==null&&v!==sel&&debaixo(v,sel)?' mp-dentro':'')+(q&&n.n.toLowerCase().indexOf(q)>=0?' mp-achou':'')+(par&&(v===par[0]||v===par[1])?' mp-par':'');
       var tem=m.filhos[v].length>0,rot=DepsnitchMapa.rotulo(m,v),x=c.x+8;
       var dica=inteiro(v)+' ('+oQueE(n)+(n.e==='t'||n.e==='m'?'':', '+n.t+' tipo'+(n.t===1?'':'s'))+(n.g?', gerado por ferramenta':'')+')'+(emCiclo[v]?' · está num ciclo':'')+(marca?' · nesta branch: '+oQueMudou(n,k):'');
       var meio=c.y+(c.aberto?17:c.h/2+4);
@@ -578,7 +636,7 @@ function iniciar(cx,d){
     }
     ordem.filter(function(v){return des.caixas[v].aberto}).forEach(function(v){partes.push(no(v))});
     des.arestas.forEach(function(a){
-      var liga=a.sai||a.vem,cl='mp-ar'+(a.novas?' mp-nova':'')+(a.ciclo?' mp-ciclo':'')+(a.atalho?' mp-atalho':'')+(liga?' mp-liga':'')+(a.vem?' mp-vem':'');
+      var dopar=!!(par&&a.de===par[0]&&a.para===par[1]),liga=a.sai||a.vem||dopar,cl='mp-ar'+(a.novas?' mp-nova':'')+(a.ciclo?' mp-ciclo':'')+(a.atalho?' mp-atalho':'')+(liga?' mp-liga':'')+(a.vem?' mp-vem':'')+(dopar?' mp-par':'');
       var marca=a.ciclo?'mp-s-c':(a.sai?'mp-s-u':(a.vem?'mp-s-v':(a.novas?'mp-s-n':'mp-s')));
       var g=1+2.2*Math.log(1+a.peso)/Math.log(1+maior);
       partes.push("<path class='"+cl+"' d='"+a.d+"' stroke-width='"+g.toFixed(1)+"' marker-end='url(#"+marca+")'><title>"
@@ -586,7 +644,7 @@ function iniciar(cx,d){
     });
     ordem.filter(function(v){return !des.caixas[v].aberto}).forEach(function(v){partes.push(no(v))});
     svg.innerHTML="<defs>"+seta('mp-s','')+seta('mp-s-c','mp-ciclo')+seta('mp-s-u','mp-usa')+seta('mp-s-v','mp-usado')+seta('mp-s-n','mp-nova')+"</defs>"+partes.join('');
-    svg.classList.toggle('foco',sel!==null);svg.classList.toggle('mudou',!!(comp&&caixaMudou.checked));svg.classList.toggle('busca',!!q);
+    svg.classList.toggle('foco',sel!==null||!!par);svg.classList.toggle('mudou',!!(comp&&caixaMudou.checked));svg.classList.toggle('busca',!!q);
     if(!vista)ajustar();else aplicar();
     var atalhos=des.arestas.filter(function(a){return a.atalho}).length,abertos=ordem.filter(function(v){return des.caixas[v].aberto}).length;
     estado.textContent=ordem.length+' bloco(s) na tela, '+des.arestas.length+' ligação(ões)'
@@ -596,10 +654,52 @@ function iniciar(cx,d){
       +(m.d.metodosDemais?' O produto tem '+m.d.metodosDemais+' métodos: o mapa para na classe, para a página não ficar pesada demais.':'')
       +(comp?' Nesta branch, em relação ao commit base: '+comp.tiposNovos+' tipo(s) novo(s), '+comp.tiposRemovidos+' removido(s); '
         +comp.ligacoesNovas+' ligação(ões) nova(s) entre tipos, '+comp.ligacoesRemovidas+' removida(s). O que foi removido não tem como aparecer no desenho.':'');
-    escreverFicha();
+    escreverFicha();escreverMatriz();
     if(focoDepois!==null){var g=svg.querySelector("[data-no='"+focoDepois+"']");if(g)g.focus({preventScroll:true});focoDepois=null}
   }
+  // a celula da matriz escolhida (AB#67): o que forma a ligacao, tipo a tipo (ou metodo a metodo)
+  function fichaDoPar(){
+    var dt=DepsnitchMapa.detalhe(m,par[0],par[1]),chama=dt.pares.length>0&&nos[dt.pares[0][0]].e==='m';
+    var li=dt.pares.map(function(p){return "<li><span>"+esc(inteiro(p[0]))+" → "+esc(inteiro(p[1]))+"</span>"+(p[2]?"<span class='num'>nova nesta branch</span>":"")+"</li>"}).join('');
+    ficha.innerHTML="<p class='arq-ficha-tit'><b>"+esc(inteiro(par[0]))+"</b> "+(chama?'chama':'usa')+" <b>"+esc(inteiro(par[1]))+"</b>"
+      +" <button type='button' class='acao' data-mapa='soltar-par'>voltar</button></p>"
+      +"<p class='arq-ficha-nums'><b>"+dt.total+"</b> "+(chama?'chamada(s) entre métodos':'ligação(ões) entre tipos')
+      +(dt.total>dt.pares.length?' · as '+dt.pares.length+' primeiras abaixo':'')+"</p><ul>"+li+"</ul>";
+    ficha.hidden=false;
+  }
+  function escreverMatriz(){
+    if(!explorar){mxEl.hidden=true;mxEl.innerHTML='';return}
+    var mx=DepsnitchMapa.matriz(m,des,sel),s='';
+    if(mx.demais)s="<p class='arq-nota'>São "+mx.demais+" blocos: demais para uma matriz legível. Selecione um bloco no mapa, ou feche alguns, e a matriz mostra só o que importa.</p>";
+    else if(mx.nos.length<2)s="<p class='arq-nota'>"+(sel!==null?'Este bloco não usa nem é usado por outro bloco da tela.':'Abra um bloco no mapa para a matriz ter o que comparar.')+"</p>";
+    else{
+      var cel={},maior=1;mx.celulas.forEach(function(c){cel[c.l+','+c.c]=c;maior=Math.max(maior,c.peso)});
+      function marcado(v){return sel!==null&&debaixo(v,sel)?' mx-sel':''}
+      s="<div class='arq-rolagem arq-dsm-caixa'><table class='arq-dsm'><thead><tr><th class='arq-canto'></th>";
+      mx.nos.forEach(function(v,i){s+="<th class='arq-col"+marcado(v)+"' scope='col' title='"+esc(inteiro(v))+"'>"+(i+1)+"</th>"});
+      s+="</tr></thead><tbody>";
+      mx.nos.forEach(function(v,l){
+        s+="<tr><th scope='row' class='arq-lin"+marcado(v)+"' title='"+esc(inteiro(v))+"'><span class='arq-idx'>"+(l+1)+"</span> <button type='button' data-ir='"+v+"'>"+esc(DepsnitchMapa.rotulo(m,v))+"</button></th>";
+        mx.nos.forEach(function(w,c){
+          if(l===c){s+="<td class='arq-diag'></td>";return}
+          var x=cel[l+','+c];if(!x){s+="<td></td>";return}
+          var forca=maior>1?1+Math.min(3,Math.floor(3*Math.log(1+x.peso)/Math.log(1+maior))):2;
+          var cl=(x.tras?'arq-tras':'arq-f'+forca)+(x.novas?' mx-nova':'')+(par&&par[0]===x.de&&par[1]===x.para?' mx-par':'');
+          var dica=inteiro(x.de)+(x.chamadas?' chama ':' usa ')+inteiro(x.para)+': '+x.peso+(x.chamadas?' chamada(s)':' ligação(ões)')
+            +(x.novas?', '+x.novas+' nova(s) nesta branch':'')+(x.tras?' · para trás, parte de um ciclo':'');
+          s+="<td class='"+cl+"'><button type='button' data-par='"+x.de+","+x.para+"' title='"+esc(dica)+"' aria-label='"+esc(dica)+"'>"+(x.tras?'↺':'')+x.peso+"</button></td>";
+        });
+        s+="</tr>";
+      });
+      s+="</tbody></table></div>";
+    }
+    mxEl.innerHTML="<p class='arq-ficha-tit'><b>Matriz</b> <span class='arq-selo'>"+(sel!==null?'o selecionado e os vizinhos':'o que está na tela')+"</span></p>"
+      +"<p class='arq-nota'>Cada linha <b>usa</b> as colunas marcadas; o número é quantas ligações entre tipos (ou chamadas entre métodos). "
+      +"Quem é usado vem antes de quem usa: em camadas, tudo fica abaixo da diagonal.</p>"+s;
+    mxEl.hidden=false;
+  }
   function escreverFicha(){
+    if(par){fichaDoPar();return}
     if(sel===null){ficha.hidden=true;ficha.innerHTML='';return}
     var n=nos[sel],usa=[],usado=[];
     des.arestas.forEach(function(a){if(a.sai)usa.push(a);if(a.vem)usado.push(a)});
@@ -634,7 +734,7 @@ function iniciar(cx,d){
     vista={z:z,x:mx-px/z,y:my-py/z};aplicar();
   }
   function alternar(v){if(!m.filhos[v].length)return;var c=des&&des.caixas[v];ancora=c?{v:v,x:c.x,y:c.y}:null;m.aberto[v]=!m.aberto[v];focoDepois=v;pintar()}
-  function selecionar(v){sel=sel===v?null:v;focoDepois=v;pintar()}
+  function selecionar(v){sel=sel===v?null:v;par=null;focoDepois=v;pintar()}
   // clique e arrasto: so e clique se o ponteiro quase nao andou
   var ap=null;
   svg.addEventListener('pointerdown',function(ev){if(ev.button!==0)return;ap={x:ev.clientX,y:ev.clientY,vx:vista.x,vy:vista.y,andou:false,alvo:ev.target}});
@@ -647,7 +747,7 @@ function iniciar(cx,d){
     if(!ap)return;var a=ap;ap=null;svg.classList.remove('arrastando');
     if(a.andou)return;
     var g=a.alvo.closest?a.alvo.closest('.mp-no'):null;
-    if(!g){if(sel!==null){sel=null;pintar()}return}
+    if(!g){if(sel!==null||par){sel=null;par=null;pintar()}return}
     var v=+g.getAttribute('data-no');
     if(a.alvo.getAttribute('data-abre'))alternar(v);else selecionar(v);
   });
@@ -656,7 +756,7 @@ function iniciar(cx,d){
     var g=ev.target.closest('.mp-no');if(!g)return;var v=+g.getAttribute('data-no');
     if(ev.key==='Enter'){ev.preventDefault();selecionar(v)}
     else if(ev.key===' '){ev.preventDefault();alternar(v)}
-    else if(ev.key==='Escape'&&sel!==null){sel=null;focoDepois=v;pintar()}
+    else if(ev.key==='Escape'&&(sel!==null||par)){if(par)par=null;else sel=null;focoDepois=v;pintar()}
   });
   palco.addEventListener('wheel',function(ev){
     if(!ev.ctrlKey&&document.fullscreenElement!==cx)return;
@@ -664,14 +764,17 @@ function iniciar(cx,d){
     zoom(ev.deltaY<0?1.15:1/1.15,ev.clientX-r.left,ev.clientY-r.top);
   },{passive:false});
   cx.addEventListener('click',function(ev){
-    var b=ev.target.closest('[data-mapa]'),ir=ev.target.closest('[data-ir]');
-    if(ir){var v=+ir.getAttribute('data-ir');sel=v;focoDepois=v;pintar();return}
+    var b=ev.target.closest('[data-mapa]'),ir=ev.target.closest('[data-ir]'),pr=ev.target.closest('[data-par]');
+    if(pr){var q=pr.getAttribute('data-par').split(',');par=[+q[0],+q[1]];pintar();return}
+    if(ir){var v=+ir.getAttribute('data-ir');sel=v;par=null;focoDepois=v;pintar();return}
     if(!b)return;var o=b.getAttribute('data-mapa');
     if(o==='abrir'){nos.forEach(function(n,i){if(n.e==='a')m.aberto[i]=true});vista=null;pintar()}
     else if(o==='fechar'){m.aberto={};vista=null;pintar()}
     else if(o==='mais')zoom(1.25);else if(o==='menos')zoom(.8);
     else if(o==='ajustar')ajustar();
-    else if(o==='soltar'){sel=null;pintar()}
+    else if(o==='soltar'){sel=null;par=null;pintar()}
+    else if(o==='soltar-par'){par=null;pintar()}
+    else if(o==='explorar'){explorar=!explorar;cx.classList.toggle('explorar',explorar);b.setAttribute('aria-pressed',String(explorar));vista=null;pintar()}
     else if(o==='cheia'){if(document.fullscreenElement)document.exitFullscreen();else if(cx.requestFullscreen)cx.requestFullscreen()}
   });
   document.addEventListener('fullscreenchange',function(){if(des)ajustar()});
