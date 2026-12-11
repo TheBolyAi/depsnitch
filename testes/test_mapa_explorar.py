@@ -114,3 +114,54 @@ def test_a_moldura_tem_o_botao_e_o_lugar_da_matriz():
 
 def test_o_documento_tem_o_que_a_sonda_espera():
     assert DADOS["tipos"] and DADOS.get("metodos") and DOC["tipos"]
+
+
+# ------------------------------------------------------------------ fatia 2: as metricas da selecao
+def test_a_analise_grava_as_medidas_dos_mesmos_metodos_do_mapa():
+    medidas = DOC["medidasDosMetodos"]
+    assert {t: set(ms) for t, ms in medidas.items()} == {t: set(ms) for t, ms in DOC["chamadas"].items()}
+    linhas, fonte, il, parametros, aninhamento = medidas["Fx.Nucleo.Servicos.ServicoDePedidos"]["CriarAsync(System.Collections.Generic.IEnumerable`1<Fx.Nucleo.Dominio.Item>,System.Decimal)"]
+    assert linhas > 0 and parametros == 2 and il >= 1
+
+
+def test_o_tipo_leva_as_metricas_que_o_arquitetura_json_tem():
+    por_nome = {t["nome"]: t for t in DOC["tipos"]}
+    pedido = por_nome["Fx.Nucleo.Dominio.Pedido"]
+    assert NOS[_bloco("Fx.Nucleo.Dominio.Pedido")]["x"] == [pedido["pontosDeSequencia"], pedido["metodos"], pedido["ca"], pedido["ce"],
+                                                           round(pedido["dividaMinutos"], 1)]
+
+
+def test_o_metodo_leva_as_medidas_e_a_divida_de_quem_passou_do_limiar():
+    import copy
+    doc = copy.deepcopy(DOC)
+    assinatura = "Total()"
+    doc["metodos"] = [{"tipo": "Fx.Nucleo.Dominio.Pedido", "nome": assinatura, "dividaMinutos": 12.345}]
+    d = M.dados(doc)
+    pai = _bloco("Fx.Nucleo.Dominio.Pedido")
+    no = next(n for n in d["nos"] if n["e"] == "m" and n["p"] == pai and n["n"] == assinatura)
+    assert no["x"] == DOC["medidasDosMetodos"]["Fx.Nucleo.Dominio.Pedido"][assinatura] + [12.3]
+    outro = next(n for n in d["nos"] if n["e"] == "m" and n["p"] == pai and n["n"] != assinatura)
+    assert outro["x"][-1] == 0
+
+
+def test_documento_sem_as_medidas_dos_metodos_sai_sem_elas():
+    antigo = {k: v for k, v in DOC.items() if k != "medidasDosMetodos"}
+    d = M.dados(antigo)
+    assert all("x" not in n for n in d["nos"] if n["e"] == "m")
+    assert all("x" in n for n in d["nos"] if n["e"] == "t")
+
+
+def test_a_camada_do_tipo_vai_pelo_indice():
+    import copy
+    doc = copy.deepcopy(DOC)
+    for t in doc["tipos"]:
+        t["camada"] = "dominio" if t["namespace"].startswith("Fx.Nucleo.Dominio") else ("app" if t["assembly"] == "Fx.App" else None)
+    d = M.dados(doc)
+    assert d["camadas"] == ["app", "dominio"]
+    tipos = [n for n in d["nos"] if n["e"] == "t"]
+    assert {d["camadas"][n["y"]] for n in tipos if "y" in n} == {"app", "dominio"}
+    assert "camadas" not in DADOS                      # sem camada declarada, nada
+
+
+def test_a_moldura_tem_o_lugar_das_metricas():
+    assert "class='arq-mapa-metricas' hidden" in M.html_do_mapa(DOC)

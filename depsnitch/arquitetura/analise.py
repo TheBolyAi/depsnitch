@@ -137,6 +137,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
     sem_chamada = metodos_sem_chamada(tipo_info)
     duplicados = codigo_duplicado(tipo_info)
     chamadas = chamadas_entre_metodos(tipo_info)
+    medidas = medidas_dos_metodos(tipo_info)
 
     return divida.calcular({
         "esquema": ESQUEMA,
@@ -182,6 +183,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
         "metodosSemChamada": sem_chamada,
         "codigoDuplicado": duplicados,
         "chamadas": chamadas,
+        "medidasDosMetodos": medidas,
         "naoCobre": list(estrutura.get("naoCobre", [])),
         "avisos": list(estrutura.get("avisos", [])),
     }, dict(constantes_da_divida or {}))
@@ -367,6 +369,25 @@ def chamadas_entre_metodos(tipo_info: dict[str, dict]) -> dict[str, dict[str, li
             metodos[m["nome"]] = [list(a) for a in sorted(alvos)]
         if metodos:
             saida[ident] = metodos
+    return saida
+
+
+MEDIDAS_DO_METODO = ["linhasLogicas", "complexidadeDeFonte", "complexidadeIl", "parametros", "aninhamentoDeFonte"]
+
+
+def medidas_dos_metodos(tipo_info: dict[str, dict]) -> dict[str, dict[str, list]]:
+    """Para as metricas da selecao no mapa (AB#67): por tipo escrito, cada metodo e os numeros dele, na ordem de
+    MEDIDAS_DO_METODO. Os mesmos metodos de `chamadas` (sem tipo gerado, sem o que o compilador escreveu). A complexidade
+    de fonte e o aninhamento ficam `None` quando o metodo nao tem fonte lida (sem PDB, por exemplo)."""
+    saida: dict[str, dict[str, list]] = {}
+    for ident, t in sorted(tipo_info.items()):
+        if t.get("gerado"):
+            continue
+        medidas = {m["nome"]: [m["pontosDeSequencia"], m.get("complexidadeDeFonte"), metricas.complexidade_il(m["desviosIl"]),
+                               m["parametros"], m.get("aninhamentoDeFonte")]
+                   for m in t["metodos"] if not (m.get("sintetizado") or m["nome"].startswith("<"))}
+        if medidas:
+            saida[ident] = medidas
     return saida
 
 

@@ -74,9 +74,12 @@ def dados(doc: dict) -> dict:
                 no["c"] = 1
     acima = _metodos_que_mudaram(doc, tipos) if comparado else {}
     primeiro_tipo = len(nos)
+    camadas = sorted({t["camada"] for t in tipos if t.get("camada")})
     for t in tipos:
         no = {"n": nome_curto(t), "p": indice_grupo[(t["assembly"], t["namespace"])], "e": "t", "t": 1,
-              "k": ESPECIE.get(t.get("especie"), "c")}
+              "k": ESPECIE.get(t.get("especie"), "c"), "x": medidas_do_tipo(t)}
+        if t.get("camada"):
+            no["y"] = camadas.index(t["camada"])
         if t.get("gerado"):
             no["g"] = 1
         if comparado:
@@ -94,12 +97,20 @@ def dados(doc: dict) -> dict:
             par.append(sorted(indice_tipo[u] for u in t["usaNovo"] if u in indice_tipo))
         pares.append(par)
     saida = {"nos": nos, "tipos": pares}
+    if camadas:
+        saida["camadas"] = camadas
     _metodos_no_mapa(doc, tipos, primeiro_tipo, saida)
     if comparado:
         saida["comp"] = {"tiposNovos": comp["tiposNovos"], "tiposRemovidos": comp["tiposRemovidos"],
                          "ligacoesNovas": comp["ligacoesEntreTiposNovas"], "ligacoesRemovidas": comp["ligacoesEntreTiposRemovidas"],
                          "entraramEmCiclo": len(comp.get("namespacesQueEntraramEmCiclo") or [])}
     return saida
+
+
+def medidas_do_tipo(t: dict) -> list:
+    """As metricas do tipo na selecao do modo explorar (AB#67): linhas logicas, metodos, quem o usa (Ca), quantos
+    ele usa (Ce) e a divida em minutos. A instabilidade sai das duas do meio, no navegador."""
+    return [t.get("pontosDeSequencia", 0), t.get("metodos", 0), t.get("ca", 0), t.get("ce", 0), round(t.get("dividaMinutos") or 0, 1)]
 
 
 def _metodos_que_mudaram(doc: dict, tipos: list[dict]) -> dict[str, int]:
@@ -161,11 +172,19 @@ def _metodos_no_mapa(doc: dict, tipos: list[dict], primeiro_tipo: int, saida: di
         saida["metodosDemais"] = total
         return
     nos, onde, lista = saida["nos"], {}, []
+    # as metricas de cada metodo (AB#67): linhas, complexidade de fonte e de IL, parametros, aninhamento e divida.
+    # Documento sem `medidasDosMetodos` (gravado antes de 11/12/2026) sai sem elas; a divida so existe para quem passou de um limiar
+    medidas = doc.get("medidasDosMetodos") or {}
+    divida = {(m.get("tipo"), m.get("nome")): round(m.get("dividaMinutos") or 0, 1) for m in doc.get("metodos") or []}
     for i, t in enumerate(tipos):
         for assinatura in sorted(chamadas.get(t["nome"]) or {}):
             onde[(t["nome"], assinatura)] = len(lista)
             lista.append((t["nome"], assinatura, len(nos)))
-            nos.append({"n": nome_curto_do_metodo(assinatura), "p": primeiro_tipo + i, "e": "m", "t": 0})
+            no = {"n": nome_curto_do_metodo(assinatura), "p": primeiro_tipo + i, "e": "m", "t": 0}
+            x = (medidas.get(t["nome"]) or {}).get(assinatura)
+            if x:
+                no["x"] = list(x) + [divida.get((t["nome"], assinatura), 0)]
+            nos.append(no)
     if lista:
         saida["metodos"] = [[no, sorted({onde[tuple(a)] for a in chamadas[tipo][assinatura] if tuple(a) in onde})]
                             for tipo, assinatura, no in lista]
@@ -215,13 +234,15 @@ def html_do_mapa(doc: dict) -> str:
         "<b>＋</b> tipo novo · <b>▲</b> passou de um limiar ou piorou · <b>↺!</b> entrou em ciclo</p>"
         "<div class='arq-mapa-corpo'><div class='arq-mapa-palco'><svg class='arq-mapa-svg' role='group' "
         "aria-label='Mapa de dependência. As mesmas ligações estão na matriz.'></svg></div>"
-        "<div class='arq-mapa-lado'><div class='arq-mapa-matriz' hidden></div><div class='arq-mapa-ficha' hidden></div></div></div>"
+        "<div class='arq-mapa-lado'><div class='arq-mapa-matriz' hidden></div><div class='arq-mapa-metricas' hidden></div>"
+        "<div class='arq-mapa-ficha' hidden></div></div></div>"
         "<p class='arq-nota arq-mapa-estado' aria-live='polite'></p>"
         "<p class='arq-nota'>Clique num bloco para selecionar. Dois cliques (ou o sinal <b>▸</b>) abrem o bloco: o assembly "
         "mostra os namespaces, o namespace mostra as classes, e a classe mostra os métodos. Com a classe aberta, as ligações dela "
         "são as chamadas entre métodos; uso por campo, herança ou assinatura aparece com a classe fechada. Arraste para mover; <b>Ctrl + rolagem</b> para o zoom. No teclado: Enter seleciona, "
         "espaço abre e fecha, Esc solta. <b>Explorar</b> põe ao lado do mapa a matriz do que está na tela: clicar numa linha "
-        "seleciona o bloco, e clicar numa célula mostra os tipos (ou métodos) que formam aquela ligação.</p>"
+        "seleciona o bloco, e clicar numa célula mostra os tipos (ou métodos) que formam aquela ligação. Com um bloco selecionado, "
+        "as <b>métricas</b> listam os tipos dele (ou os métodos, numa classe); clicar no nome leva até ele no mapa.</p>"
         "</div>")
 
 
@@ -297,6 +318,17 @@ overflow-wrap:anywhere}
 .arq-mapa-matriz th.arq-lin.mx-sel{box-shadow:inset 3px 0 0 var(--primaria)}
 .arq-mapa-matriz th.arq-col.mx-sel{box-shadow:inset 0 -3px 0 var(--primaria)}
 .arq-mapa-matriz td.mx-nova{box-shadow:inset 0 0 0 2px var(--aviso)}
+.arq-mapa-metricas{border:1px solid var(--borda);border-radius:var(--r2);background:var(--fundo);padding:12px 14px;margin-top:12px}
+.arq-mapa-metricas .arq-nota{margin:4px 0 8px}
+.arq-mt-caixa{max-height:340px}
+.arq-mt{width:100%;border-collapse:collapse;font-size:.8rem;font-variant-numeric:tabular-nums}
+.arq-mt th,.arq-mt td{padding:4px 6px;border-bottom:1px solid var(--borda);text-transform:none;letter-spacing:0;font-weight:400}
+.arq-mt thead th{position:sticky;top:0;background:var(--fundo);z-index:1;white-space:nowrap;color:var(--texto-sutil)}
+.arq-mt .num{text-align:right;white-space:nowrap}
+.arq-mt button{font:inherit;color:var(--texto);background:none;border:none;padding:0;cursor:pointer;text-align:left;overflow-wrap:anywhere}
+.arq-mt thead button{color:var(--texto-sutil)}.arq-mt thead [aria-sort]{color:var(--texto);font-weight:700}
+.arq-mt button:hover,.arq-mt button:focus-visible{text-decoration:underline}
+.arq-mt tr.mt-sel th button,.arq-mt tr.mt-sel td{font-weight:700;color:var(--primaria)}
 .arq-mapa-matriz td.mx-par{outline:3px solid var(--texto);outline-offset:-1px}
 .mp-no.mp-par>rect{stroke:var(--texto);stroke-width:3}
 .arq-mapa-svg.foco .mp-no.mp-par{opacity:1}
@@ -588,7 +620,12 @@ function iniciar(cx,d){
   var m=DepsnitchMapa.criar(d),nos=m.d.nos;
   var svg=cx.querySelector('.arq-mapa-svg'),palco=cx.querySelector('.arq-mapa-palco'),ficha=cx.querySelector('.arq-mapa-ficha');
   var estado=cx.querySelector('.arq-mapa-estado'),busca=cx.querySelector('.arq-mapa-busca'),mxEl=cx.querySelector('.arq-mapa-matriz');
-  var explorar=false,par=null;
+  var explorar=false,par=null,mtEl=cx.querySelector('.arq-mapa-metricas'),ordemMt={k:null,desc:true};
+  // as colunas das metricas da selecao (AB#67): [titulo, posicao em `x` do bloco (-1 = instabilidade, calculada), dica]
+  var COLS_T=[['linhas',0,'linhas lógicas'],['métodos',1,'métodos'],['usado por',2,'quantos tipos o usam (Ca)'],['usa',3,'quantos tipos ele usa (Ce)'],
+    ['instab.',-1,'instabilidade: usa / (usa + usado por); 0 é estável, 1 é instável'],['dívida',4,'dívida técnica, em minutos']];
+  var COLS_M=[['linhas',0,'linhas lógicas'],['complex.',1,'complexidade ciclomática do fonte'],['IL',2,'complexidade ciclomática do IL'],
+    ['parâm.',3,'parâmetros'],['aninh.',4,'aninhamento'],['dívida',5,'dívida técnica, em minutos (só de quem passou de um limiar)']];
   var des=null,sel=null,vista=null,termo='',focoDepois=null,ancora=null,comp=m.d.comp||null;
   var caixaMudou=cx.querySelector('.arq-mapa-mudou');
   if(comp){cx.classList.add('comp');
@@ -654,7 +691,7 @@ function iniciar(cx,d){
       +(m.d.metodosDemais?' O produto tem '+m.d.metodosDemais+' métodos: o mapa para na classe, para a página não ficar pesada demais.':'')
       +(comp?' Nesta branch, em relação ao commit base: '+comp.tiposNovos+' tipo(s) novo(s), '+comp.tiposRemovidos+' removido(s); '
         +comp.ligacoesNovas+' ligação(ões) nova(s) entre tipos, '+comp.ligacoesRemovidas+' removida(s). O que foi removido não tem como aparecer no desenho.':'');
-    escreverFicha();escreverMatriz();
+    escreverFicha();escreverMatriz();escreverMetricas();
     if(focoDepois!==null){var g=svg.querySelector("[data-no='"+focoDepois+"']");if(g)g.focus({preventScroll:true});focoDepois=null}
   }
   // a celula da matriz escolhida (AB#67): o que forma a ligacao, tipo a tipo (ou metodo a metodo)
@@ -697,6 +734,49 @@ function iniciar(cx,d){
       +"<p class='arq-nota'>Cada linha <b>usa</b> as colunas marcadas; o número é quantas ligações entre tipos (ou chamadas entre métodos). "
       +"Quem é usado vem antes de quem usa: em camadas, tudo fica abaixo da diagonal.</p>"+s;
     mxEl.hidden=false;
+  }
+  function medida(v,k){var x=nos[v].x;if(!x)return null;if(k===-1){var ca=x[2],ce=x[3];return ca+ce?ce/(ca+ce):null}return x[k]===undefined?null:x[k]}
+  function numero(v,k){var n=medida(v,k);if(n===null)return '—';return k===-1?n.toFixed(2):(Math.round(n*10)/10).toLocaleString('pt-BR')}
+  function escreverMetricas(){
+    if(!explorar||sel===null){mtEl.hidden=true;mtEl.innerHTML='';return}
+    var n=nos[sel],linhas=[],metodos=false,dono=sel,i;
+    if(n.e==='t'||n.e==='m'){
+      dono=n.e==='m'?n.p:sel;
+      m.filhos[dono].forEach(function(v){if(nos[v].e==='m')linhas.push(v)});
+      metodos=linhas.length>0;if(!metodos)linhas=[dono];
+    }else for(i=0;i<nos.length;i++)if(nos[i].e==='t'&&debaixo(i,sel))linhas.push(i);
+    var cols=metodos?COLS_M:COLS_T,k=ordemMt.k===null||ordemMt.k>=cols.length?cols.length-1:ordemMt.k,pos=cols[k][1];
+    linhas.sort(function(a,b){var x=medida(a,pos),y=medida(b,pos);x=x===null?-1:x;y=y===null?-1:y;
+      return (ordemMt.desc?y-x:x-y)||(medida(b,0)||0)-(medida(a,0)||0)||(nos[a].n<nos[b].n?-1:1)});
+    var total=linhas.length,mostra=linhas.slice(0,300),semX=mostra.some(function(v){return !nos[v].x}),comCamada=!metodos&&!!m.d.camadas;
+    var s="<div class='arq-rolagem arq-mt-caixa'><table class='arq-mt'><thead><tr><th>"+(metodos?'método':'tipo')+"</th>";
+    cols.forEach(function(c,j){s+="<th class='num'><button type='button' data-ordem='"+j+"' title='"+esc(c[2])+" · clique para ordenar'"
+      +(j===k?" aria-sort='"+(ordemMt.desc?'descending':'ascending')+"'":"")+">"+c[0]+(j===k?(ordemMt.desc?' ▾':' ▴'):'')+"</button></th>"});
+    if(comCamada)s+="<th>camada</th>";
+    s+="</tr></thead><tbody>";
+    mostra.forEach(function(v){
+      // dentro do namespace selecionado o nome vai curto; selecionado o assembly, com o fim do namespace na frente
+      var nn=nos[v],ns=nn.e==='t'&&nn.p>=0&&nn.p!==sel&&nn.p!==dono?nos[nn.p].n:'',nome=(ns?ns.split('.').pop()+'.':'')+nn.n;
+      s+="<tr"+(v===sel?" class='mt-sel'":"")+"><th scope='row'><button type='button' data-ir-abre='"+v+"' title='"+esc(inteiro(v))+"'>"+esc(nome)+"</button>"
+        +"</th>";
+      cols.forEach(function(c){s+="<td class='num'>"+numero(v,c[1])+"</td>"});
+      if(comCamada)s+="<td>"+(nn.y!==undefined?esc(m.d.camadas[nn.y]):'—')+"</td>";
+      s+="</tr>";
+    });
+    s+="</tbody></table></div>";
+    mtEl.innerHTML="<p class='arq-ficha-tit'><b>Métricas</b> <span class='arq-selo'>"+(metodos?'os métodos de '+esc(inteiro(dono)):(n.e==='t'?esc(inteiro(dono)):'os tipos de '+esc(inteiro(sel))))+"</span>"
+      +(n.p>=0?" <button type='button' class='acao' data-mapa='subir'>subir</button>":"")+"</p>"
+      +"<p class='arq-nota'>"+total+" "+(metodos?'método(s)':'tipo(s)')+(total>mostra.length?', os '+mostra.length+' primeiros na ordem escolhida':'')
+      +". Clique no nome para ir até ele no mapa; no título da coluna, para ordenar.</p>"+s
+      +(semX?"<p class='arq-nota'>A corrida foi gravada antes das métricas por método (11/12/2026): rode de novo para ver os números.</p>":"");
+    mtEl.hidden=false;
+  }
+  // leva ate um bloco que pode estar escondido: abre o caminho, seleciona e centra o desenho nele
+  function irPara(v){
+    var x=nos[v].p;while(x>=0){m.aberto[x]=true;x=nos[x].p}
+    sel=v;par=null;focoDepois=null;pintar();
+    var c=des.caixas[v],r=palco.getBoundingClientRect();
+    if(c&&vista){vista.x=c.x+c.w/2-r.width/2/vista.z;vista.y=c.y+c.h/2-r.height/2/vista.z;aplicar()}
   }
   function escreverFicha(){
     if(par){fichaDoPar();return}
@@ -766,6 +846,10 @@ function iniciar(cx,d){
   cx.addEventListener('click',function(ev){
     var b=ev.target.closest('[data-mapa]'),ir=ev.target.closest('[data-ir]'),pr=ev.target.closest('[data-par]');
     if(pr){var q=pr.getAttribute('data-par').split(',');par=[+q[0],+q[1]];pintar();return}
+    var oa=ev.target.closest('[data-ordem]');
+    if(oa){var j=+oa.getAttribute('data-ordem');ordemMt.desc=ordemMt.k===j?!ordemMt.desc:true;ordemMt.k=j;escreverMetricas();return}
+    var ia=ev.target.closest('[data-ir-abre]');
+    if(ia){irPara(+ia.getAttribute('data-ir-abre'));return}
     if(ir){var v=+ir.getAttribute('data-ir');sel=v;par=null;focoDepois=v;pintar();return}
     if(!b)return;var o=b.getAttribute('data-mapa');
     if(o==='abrir'){nos.forEach(function(n,i){if(n.e==='a')m.aberto[i]=true});vista=null;pintar()}
@@ -774,6 +858,7 @@ function iniciar(cx,d){
     else if(o==='ajustar')ajustar();
     else if(o==='soltar'){sel=null;par=null;pintar()}
     else if(o==='soltar-par'){par=null;pintar()}
+    else if(o==='subir'&&sel!==null&&nos[sel].p>=0){sel=nos[sel].p;par=null;pintar()}
     else if(o==='explorar'){explorar=!explorar;cx.classList.toggle('explorar',explorar);b.setAttribute('aria-pressed',String(explorar));vista=null;pintar()}
     else if(o==='cheia'){if(document.fullscreenElement)document.exitFullscreen();else if(cx.requestFullscreen)cx.requestFullscreen()}
   });
