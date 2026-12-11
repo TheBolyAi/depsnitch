@@ -50,7 +50,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "Arredondar(System.Decimal)",
@@ -72,7 +73,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "d7631c21c5187d86"
+              "formaDoCorpo": "d7631c21c5187d86",
+              "chamadasDeFora": []
             },
             {
               "nome": "Parecido(System.Decimal,System.Int32,System.Boolean)",
@@ -94,7 +96,8 @@
               "variaveis": 7,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "ba78262a7487b7db"
+              "formaDoCorpo": "ba78262a7487b7db",
+              "chamadasDeFora": []
             },
             {
               "nome": "Prazo(System.Decimal,System.Int32,System.Boolean)",
@@ -116,7 +119,8 @@
               "variaveis": 7,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "10cda8a4d53bde6c"
+              "formaDoCorpo": "10cda8a4d53bde6c",
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -212,7 +216,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "Enviar(System.String,System.Threading.CancellationToken)",
@@ -236,7 +241,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "9d477ba81f9444ce"
+              "formaDoCorpo": "9d477ba81f9444ce",
+              "chamadasDeFora": []
             },
             {
               "nome": "Enviar(System.Threading.CancellationToken)",
@@ -260,7 +266,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 2,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "75fbe0334c7fc57d"
+              "formaDoCorpo": "75fbe0334c7fc57d",
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -441,7 +448,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "d7631c21c5187d86"
+              "formaDoCorpo": "d7631c21c5187d86",
+              "chamadasDeFora": []
             },
             {
               "nome": "Calcular(System.Decimal,System.Int32,System.Boolean)",
@@ -463,7 +471,8 @@
               "variaveis": 7,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "10cda8a4d53bde6c"
+              "formaDoCorpo": "10cda8a4d53bde6c",
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -513,7 +522,8 @@
   "naoCobre": [
     "uso de nameof(X) e de constante de outro tipo: o compilador troca pelo valor e nao sobra referencia no IL",
     "tipo declarado com 'file' (C# 11): o nome gerado pelo compilador faz ele ser tratado como codigo gerado",
-    "lambda, async, iterador ou funcao local em metodo com sobrecarga: o codigo gerado e somado a todas as sobrecargas de mesmo nome",
+    "lambda ou funcao local em metodo com sobrecarga: o codigo gerado e somado a todas as sobrecargas de mesmo nome",
+    "chamada por interface ou metodo virtual: a ligacao entre metodos vai para o metodo declarado (a interface ou a base), nao para a implementacao que roda",
     "chamada por reflexao, dynamic ou injecao de dependencia configurada por texto",
     "complexidade de fonte de codigo que nao e C#, de construtor sem declaracao (implicito ou primario) e de membro que o compilador escreveu"
   ],

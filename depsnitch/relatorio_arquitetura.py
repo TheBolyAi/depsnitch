@@ -1280,7 +1280,7 @@ def secao(doc: dict | None) -> str:
             f"tipos envolvidos. Em vermelho e com <b>↺</b>, o que está num ciclo. Passe o mouse num bloco para destacar as ligações dele.</p>"
             f"<h4>Entre assemblies</h4>{grafo_asm}{grafo_ns}")
     if mapa:
-        grafo_html = ("<p class='cartao-sub'>O produto num desenho só. Cada caixa é um assembly; aberta, mostra os namespaces dele, e cada namespace aberto mostra as classes. "
+        grafo_html = ("<p class='cartao-sub'>O produto num desenho só. Cada caixa é um assembly; aberta, mostra os namespaces dele, cada namespace aberto mostra as classes, e cada classe aberta mostra os métodos e as chamadas entre eles. "
                       "Quem <b>usa</b> fica à esquerda de quem <b>é usado</b>; num desenho grande as colunas dobram em faixas, e vale a seta, "
                       "que sempre aponta para quem é usado. A linha engrossa com o número de ligações entre tipos.</p>"
                       f"{mapa}<div class='arq-sem-mapa-js'>{fixo}</div>")

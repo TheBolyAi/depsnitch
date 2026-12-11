@@ -42,7 +42,8 @@ def test_as_ligacoes_entre_tipos_agrupadas_dao_as_ligacoes_entre_assemblies_do_d
 def test_o_dado_tem_um_bloco_por_assembly_e_um_por_namespace_dentro_do_assembly():
     assemblies = [n for n in DADOS["nos"] if n["e"] == "a"]
     namespaces = [n for n in DADOS["nos"] if n["e"] == "n"]
-    assert [n["e"] for n in DADOS["nos"]] == ["a"] * len(assemblies) + ["n"] * len(namespaces) + ["t"] * len(DOC["tipos"])
+    metodos = sum(1 for n in DADOS["nos"] if n["e"] == "m")
+    assert [n["e"] for n in DADOS["nos"]] == ["a"] * len(assemblies) + ["n"] * len(namespaces) + ["t"] * len(DOC["tipos"]) + ["m"] * metodos
     assert [a["n"] for a in assemblies] == sorted({t["assembly"] for t in DOC["tipos"]})
     assert all(a["p"] == -1 for a in assemblies) and all(DADOS["nos"][n["p"]]["e"] == "a" for n in namespaces)
     assert len(namespaces) == len({(t["assembly"], t["namespace"]) for t in DOC["tipos"]})
@@ -59,8 +60,8 @@ def test_o_dado_nao_depende_da_ordem_da_entrada():
 def test_cada_tipo_e_um_bloco_dentro_do_seu_namespace_com_o_nome_sem_o_namespace():
     tipos = sorted(DOC["tipos"], key=lambda t: t["nome"])
     blocos = [n for n in DADOS["nos"] if n["e"] == "t"]
-    primeiro = len(DADOS["nos"]) - len(blocos)
-    assert [par[0] for par in DADOS["tipos"]] == list(range(primeiro, len(DADOS["nos"])))
+    primeiro = _primeiro_tipo(DADOS)
+    assert [par[0] for par in DADOS["tipos"]] == list(range(primeiro, primeiro + len(blocos)))
     for t, b in zip(tipos, blocos):
         pai = DADOS["nos"][b["p"]]
         assert pai["e"] == "n" and pai["n"] == t["namespace"] and DADOS["nos"][pai["p"]]["n"] == t["assembly"]
@@ -99,7 +100,8 @@ def test_nome_com_aspa_e_tag_nao_escapa_do_atributo_de_dados():
     pagina = M.html_do_mapa(doc)
     assert "<img" not in pagina and "onerror=alert(1)>" not in pagina
     dentro = pagina.split("data-mapa-dados='")[1].split("'")[0]
-    assert any(n["n"] == feio for n in json.loads(H.unescape(dentro))["nos"])
+    assert set(dentro) <= set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")   # compactado: nada a escapar
+    assert any(n["n"] == feio for n in M.descompactar(dentro)["nos"])
 
 
 # ------------------------------------------------------------------ a conta do desenho (Node)
@@ -127,6 +129,11 @@ def desenho(tmp_path_factory):
                        capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
+
+
+def _primeiro_tipo(d: dict) -> int:
+    """O indice do primeiro bloco de tipo: depois deles vem os metodos (AB#75)."""
+    return next(i for i, n in enumerate(d["nos"]) if n["e"] == "t")
 
 
 def _nome(i: int) -> str:
@@ -164,7 +171,7 @@ def test_aberto_o_ciclo_entre_namespaces_aparece_marcado_e_so_ele(desenho):
 def test_com_tudo_aberto_cada_tipo_e_um_bloco_e_as_ligacoes_sao_as_do_campo_usa(desenho):
     t = desenho["tudo"]
     tipos = sorted(DOC["tipos"], key=lambda x: x["nome"])
-    primeiro = len(DADOS["nos"]) - len(tipos)
+    primeiro = _primeiro_tipo(DADOS)
     nome_de = {primeiro + i: x["nome"] for i, x in enumerate(tipos)}
     assert sum(1 for i in t["caixas"] if DADOS["nos"][int(i)]["e"] == "t") == len(tipos)
     assert all(a["peso"] == 1 for a in t["arestas"])
@@ -276,7 +283,7 @@ def test_o_dado_do_mapa_leva_o_que_a_branch_mudou():
     doc = _comparado(_base_sem({outro["nome"]}, {(t["nome"], t["usa"][0])}))
     d = M.dados(doc)
     tipos = sorted(doc["tipos"], key=lambda x: x["nome"])
-    primeiro = len(d["nos"]) - len(tipos)
+    primeiro = _primeiro_tipo(d)
     indice = {x["nome"]: i for i, x in enumerate(tipos)}
     assert d["comp"]["tiposNovos"] == 1 and d["comp"]["ligacoesNovas"] == doc["comparacao"]["ligacoesEntreTiposNovas"]
     assert [d["nos"][primeiro + i].get("v", 0) for i in range(len(tipos))] == [int(x["nome"] == outro["nome"]) for x in tipos]
@@ -375,3 +382,11 @@ def test_o_mapa_nao_marca_ciclo_que_so_existe_por_tipo_gerado(tmp_path):
     assert com_gerado["emCiclo"] == [] and not any(a["ciclo"] for a in com_gerado["arestas"])
     assert com_gerado["arestas"]                                              # a ligacao continua desenhada
     assert desenhar(_doc_com_gerado(False))["emCiclo"]
+
+
+def test_o_dado_do_mapa_vai_compactado_e_volta_igual():
+    """AB#75: com os metodos, o dado passa de 100 KB num produto medio; compactado, cai para cerca de um quinto."""
+    pagina = M.html_do_mapa(DOC)
+    dentro = pagina.split("data-mapa-dados='")[1].split("'")[0]
+    assert M.descompactar(dentro) == json.loads(json.dumps(DADOS))
+    assert "DecompressionStream" in M.PAGINA_JS and "arq-sem-mapa-js" in M.PAGINA_JS     # sem o recurso, fica o grafo fixo

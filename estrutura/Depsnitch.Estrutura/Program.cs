@@ -48,7 +48,7 @@ if (ausentes.Count > 0)
 
 // Ordem e duplicatas da linha de comando nao podem mudar o resultado.
 arquivos = arquivos.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(a => a, StringComparer.OrdinalIgnoreCase).ToList();
-var extrator = new Extrator(raiz, arquivos.Select(a => Path.GetDirectoryName(a)!));
+var extrator = new Extrator(raiz, arquivos.Select(a => Path.GetDirectoryName(a)!), arquivos.Select(NomeDoAssembly));
 var lidos = arquivos.Select(extrator.Ler).OfType<Montagem>().OrderBy(m => m.Nome, StringComparer.Ordinal).ThenBy(m => m.Arquivo, StringComparer.Ordinal).ToList();
 
 if (lidos.Count == 0)
@@ -66,7 +66,8 @@ var documento = new Documento(
     [
         "uso de nameof(X) e de constante de outro tipo: o compilador troca pelo valor e nao sobra referencia no IL",
         "tipo declarado com 'file' (C# 11): o nome gerado pelo compilador faz ele ser tratado como codigo gerado",
-        "lambda, async, iterador ou funcao local em metodo com sobrecarga: o codigo gerado e somado a todas as sobrecargas de mesmo nome",
+        "lambda ou funcao local em metodo com sobrecarga: o codigo gerado e somado a todas as sobrecargas de mesmo nome",
+        "chamada por interface ou metodo virtual: a ligacao entre metodos vai para o metodo declarado (a interface ou a base), nao para a implementacao que roda",
         "chamada por reflexao, dynamic ou injecao de dependencia configurada por texto",
         "complexidade de fonte de codigo que nao e C#, de construtor sem declaracao (implicito ou primario) e de membro que o compilador escreveu",
     ],
@@ -97,3 +98,16 @@ static int Uso(string motivo)
 
 static string VersaoDoExtrator() =>
     Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0";
+
+// O nome do assembly de um arquivo, para saber o que e do produto (AB#75). Arquivo que nao e assembly: o nome do arquivo.
+static string NomeDoAssembly(string caminho)
+{
+    try
+    {
+        return AssemblyName.GetAssemblyName(caminho).Name ?? Path.GetFileNameWithoutExtension(caminho);
+    }
+    catch (Exception e) when (e is BadImageFormatException or FileLoadException or IOException)
+    {
+        return Path.GetFileNameWithoutExtension(caminho);
+    }
+}

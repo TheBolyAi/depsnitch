@@ -67,6 +67,7 @@ public sealed record Campo(string Nome, string Tipo, bool Estatico, bool AutoPro
 /// <param name="Variaveis">Variaveis locais no IL, do corpo proprio (o compilador acrescenta as temporarias dele).</param>
 /// <param name="AninhamentoDeFonte">Maior numero de comandos de controle um dentro do outro, no fonte. Null como a complexidade de fonte.</param>
 /// <param name="LinhasDeComentario">Linhas com comentario no fonte do metodo. Null como a complexidade de fonte.</param>
+/// <param name="ChamadasDeFora">Metodos de outros tipos do produto que o metodo chama, como "Tipo::Assinatura" (AB#75). Os do framework ficam de fora.</param>
 /// <param name="FormaDoCorpo">Hash dos simbolos do corpo no fonte, com nomes e valores trocados por marcadores: mesma forma, codigo copiado (AB#76). Null como a complexidade de fonte.</param>
 public sealed record Metodo(
     string Nome,
@@ -88,7 +89,8 @@ public sealed record Metodo(
     int Variaveis,
     int? AninhamentoDeFonte,
     int? LinhasDeComentario,
-    string? FormaDoCorpo);
+    string? FormaDoCorpo,
+    IReadOnlyList<string> ChamadasDeFora);
 
 /// <param name="Tipo">Nome completo do tipo usado.</param>
 /// <param name="Assembly">Assembly onde o tipo usado mora.</param>

@@ -50,7 +50,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "CepValido(System.String)",
@@ -74,7 +75,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "ced5ee7d3d7fa8df"
+              "formaDoCorpo": "ced5ee7d3d7fa8df",
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -138,7 +140,7 @@
           ]
         },
         {
-          "nome": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>F4F5FF4E3052FEE7F3B7794C7E657FF6CB340BC4F48343755CDEFAD9198DBBF9C__Cep_0+RunnerFactory",
+          "nome": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>FCE4E85507A7DB1A548FEFD3121C76A95FF436009E8619D3B14387EDBCA66E235__Cep_0+RunnerFactory",
           "namespace": "System.Text.RegularExpressions.Generated",
           "especie": "classe",
           "abstrato": false,
@@ -172,7 +174,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "CreateInstance()",
@@ -194,7 +197,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -206,7 +210,7 @@
               }
             },
             {
-              "tipo": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>F4F5FF4E3052FEE7F3B7794C7E657FF6CB340BC4F48343755CDEFAD9198DBBF9C__Cep_0+RunnerFactory+Runner",
+              "tipo": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>FCE4E85507A7DB1A548FEFD3121C76A95FF436009E8619D3B14387EDBCA66E235__Cep_0+RunnerFactory+Runner",
               "assembly": "Fx.Gerador",
               "origens": {
                 "corpo": 1
@@ -237,7 +241,7 @@
           ]
         },
         {
-          "nome": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>F4F5FF4E3052FEE7F3B7794C7E657FF6CB340BC4F48343755CDEFAD9198DBBF9C__Cep_0+RunnerFactory+Runner",
+          "nome": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>FCE4E85507A7DB1A548FEFD3121C76A95FF436009E8619D3B14387EDBCA66E235__Cep_0+RunnerFactory+Runner",
           "namespace": "System.Text.RegularExpressions.Generated",
           "especie": "classe",
           "abstrato": false,
@@ -271,7 +275,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "Scan(System.ReadOnlySpan`1<System.Char>)",
@@ -296,7 +301,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "TryFindNextPossibleStartingPosition(System.ReadOnlySpan`1<System.Char>)",
@@ -318,7 +324,8 @@
               "variaveis": 4,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "TryMatchAtCurrentPosition(System.ReadOnlySpan`1<System.Char>)",
@@ -340,7 +347,8 @@
               "variaveis": 7,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -398,7 +406,8 @@
   "naoCobre": [
     "uso de nameof(X) e de constante de outro tipo: o compilador troca pelo valor e nao sobra referencia no IL",
     "tipo declarado com 'file' (C# 11): o nome gerado pelo compilador faz ele ser tratado como codigo gerado",
-    "lambda, async, iterador ou funcao local em metodo com sobrecarga: o codigo gerado e somado a todas as sobrecargas de mesmo nome",
+    "lambda ou funcao local em metodo com sobrecarga: o codigo gerado e somado a todas as sobrecargas de mesmo nome",
+    "chamada por interface ou metodo virtual: a ligacao entre metodos vai para o metodo declarado (a interface ou a base), nao para a implementacao que roda",
     "chamada por reflexao, dynamic ou injecao de dependencia configurada por texto",
     "complexidade de fonte de codigo que nao e C#, de construtor sem declaracao (implicito ou primario) e de membro que o compilador escreveu"
   ],

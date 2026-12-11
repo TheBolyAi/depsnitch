@@ -20,11 +20,14 @@ public sealed class Extrator
     private readonly string _raiz;
     private readonly IReadOnlyList<string> _pastasDeBusca;
     private readonly SortedSet<string> _avisos = new(StringComparer.Ordinal);
+    // Os assemblies do produto (os que estao sendo lidos): chamada a metodo de tipo deles entra em ChamadasDeFora (AB#75).
+    private readonly IReadOnlySet<string> _doProduto;
 
-    public Extrator(string raiz, IEnumerable<string> pastasDeBusca)
+    public Extrator(string raiz, IEnumerable<string> pastasDeBusca, IEnumerable<string>? doProduto = null)
     {
         _raiz = Path.GetFullPath(raiz);
         _pastasDeBusca = pastasDeBusca.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        _doProduto = new HashSet<string>(doProduto ?? [], StringComparer.Ordinal);
     }
 
     private readonly Fonte _fonte = new();
@@ -489,6 +492,7 @@ public sealed class Extrator
         var corpos = new[] { metodo }.Concat(gerados).Where(c => c.HasBody).ToList();
         var campos = new SortedSet<string>(StringComparer.Ordinal);
         var chamados = new SortedSet<string>(StringComparer.Ordinal);
+        var deFora = new SortedSet<string>(StringComparer.Ordinal);
         var propria = Nomes.Assinatura(metodo);
 
         foreach (var instrucao in corpos.SelectMany(c => c.Body.Instructions))
@@ -502,6 +506,12 @@ public sealed class Extrator
                     var assinatura = Nomes.Assinatura(m is GenericInstanceMethod g ? g.ElementMethod : m);
                     if (assinatura != propria)
                         chamados.Add(assinatura);
+                    break;
+                // Metodo de outro tipo do produto (AB#75): "Tipo::Assinatura". O do framework fica de fora.
+                case MethodReference outro when !outro.Name.StartsWith('<') && _doProduto.Contains(Nomes.AssemblyDe(outro.DeclaringType)):
+                    var dono = Nomes.Completo(SemArgumentos(outro.DeclaringType));
+                    if (!dono.Contains('<'))
+                        deFora.Add(dono + "::" + Nomes.Assinatura(outro is GenericInstanceMethod go ? go.ElementMethod : outro));
                     break;
             }
         }
@@ -534,7 +544,8 @@ public sealed class Extrator
             metodo.HasBody ? metodo.Body.Variables.Count : 0,
             fonte?.Aninhamento,
             fonte?.LinhasDeComentario,
-            fonte?.Forma);
+            fonte?.Forma,
+            deFora.ToList());
     }
 
     // O compilador numera o que gera (`<Fechar>b__3_0`, `<>c__DisplayClass3_0`, `<Abrir>d__5`, `<Fechar>g__Local|3_1`) pela posicao do metodo
