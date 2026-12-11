@@ -51,7 +51,14 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "330909bcce197a4f"
+              "formaDoCorpo": "330909bcce197a4f",
+              "chamadasDeFora": [
+                "Fx.App.RepositorioEmMemoria::.ctor()",
+                "Fx.Nucleo.Dominio.Item::.ctor(System.String,System.Decimal)",
+                "Fx.Nucleo.Dominio.Pedido::Total()",
+                "Fx.Nucleo.Servicos.ServicoDePedidos::.ctor(Fx.Nucleo.Dominio.IRepositorio`1<Fx.Nucleo.Dominio.Pedido>)",
+                "Fx.Nucleo.Servicos.ServicoDePedidos::CriarAsync(System.Collections.Generic.IEnumerable`1<Fx.Nucleo.Dominio.Item>,System.Decimal)"
+              ]
             }
           ],
           "dependencias": [
@@ -218,7 +225,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "Salvar(Fx.Nucleo.Dominio.Pedido)",
@@ -242,7 +250,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "0cd8e5781320b984"
+              "formaDoCorpo": "0cd8e5781320b984",
+              "chamadasDeFora": []
             },
             {
               "nome": "Todos()",
@@ -266,7 +275,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "acc95afe2a29d7db"
+              "formaDoCorpo": "acc95afe2a29d7db",
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -382,7 +392,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "Chamar()",
@@ -404,7 +415,10 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "beac37c6eca72fb2"
+              "formaDoCorpo": "beac37c6eca72fb2",
+              "chamadasDeFora": [
+                "Fx.Exe.ClienteGerado+Resposta::.ctor()"
+              ]
             }
           ],
           "dependencias": [
@@ -482,7 +496,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "Codigo()",
@@ -504,7 +519,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "848d5de22a82b106"
+              "formaDoCorpo": "848d5de22a82b106",
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -588,7 +604,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 1,
-              "formaDoCorpo": "80ae4785df799a31"
+              "formaDoCorpo": "80ae4785df799a31",
+              "chamadasDeFora": []
             },
             {
               "nome": "Assincrono3(System.Int32,System.Int32)",
@@ -610,7 +627,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 1,
-              "formaDoCorpo": "c4085fbac46d4bdc"
+              "formaDoCorpo": "c4085fbac46d4bdc",
+              "chamadasDeFora": []
             },
             {
               "nome": "Catch3(System.String)",
@@ -634,7 +652,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "57fb13f8e90c1b63"
+              "formaDoCorpo": "57fb13f8e90c1b63",
+              "chamadasDeFora": []
             },
             {
               "nome": "Coalesce2(System.String)",
@@ -656,7 +675,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "450487766aceb8e7"
+              "formaDoCorpo": "450487766aceb8e7",
+              "chamadasDeFora": []
             },
             {
               "nome": "Continue4(System.Int32[])",
@@ -678,7 +698,8 @@
               "variaveis": 6,
               "aninhamentoDeFonte": 2,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "00ea32c2393e00de"
+              "formaDoCorpo": "00ea32c2393e00de",
+              "chamadasDeFora": []
             },
             {
               "nome": "DoNaoConta1(System.Int32)",
@@ -700,7 +721,8 @@
               "variaveis": 2,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "4a5362c49d087228"
+              "formaDoCorpo": "4a5362c49d087228",
+              "chamadasDeFora": []
             },
             {
               "nome": "E2(System.Int32,System.Int32)",
@@ -722,7 +744,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "91295698c5b0bb6f"
+              "formaDoCorpo": "91295698c5b0bb6f",
+              "chamadasDeFora": []
             },
             {
               "nome": "ExpressaoSwitchNaoConta1(System.Int32)",
@@ -744,7 +767,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "79096360b4f11fe8"
+              "formaDoCorpo": "79096360b4f11fe8",
+              "chamadasDeFora": []
             },
             {
               "nome": "For2(System.Int32)",
@@ -766,7 +790,8 @@
               "variaveis": 4,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "702d8eb52a3a4ddf"
+              "formaDoCorpo": "702d8eb52a3a4ddf",
+              "chamadasDeFora": []
             },
             {
               "nome": "ForEach2(System.Int32[])",
@@ -788,7 +813,8 @@
               "variaveis": 5,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "f9a566dd085df523"
+              "formaDoCorpo": "f9a566dd085df523",
+              "chamadasDeFora": []
             },
             {
               "nome": "Goto3(System.Int32)",
@@ -810,7 +836,8 @@
               "variaveis": 2,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "b8c1afc9881fb896"
+              "formaDoCorpo": "b8c1afc9881fb896",
+              "chamadasDeFora": []
             },
             {
               "nome": "If2(System.Int32)",
@@ -832,7 +859,8 @@
               "variaveis": 2,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "3fa80c486e6fe455"
+              "formaDoCorpo": "3fa80c486e6fe455",
+              "chamadasDeFora": []
             },
             {
               "nome": "IfElseIf3(System.Int32)",
@@ -854,7 +882,8 @@
               "variaveis": 3,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "c51da98c9c776b9c"
+              "formaDoCorpo": "c51da98c9c776b9c",
+              "chamadasDeFora": []
             },
             {
               "nome": "LambdaEFuncaoLocal3(System.Int32[])",
@@ -876,7 +905,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 1,
-              "formaDoCorpo": "998cfb909182fc92"
+              "formaDoCorpo": "998cfb909182fc92",
+              "chamadasDeFora": []
             },
             {
               "nome": "NuloCondicionalNaoConta1(System.String)",
@@ -898,7 +928,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "edbbdf6fc5aa1a8f"
+              "formaDoCorpo": "edbbdf6fc5aa1a8f",
+              "chamadasDeFora": []
             },
             {
               "nome": "Ou3(System.Int32,System.Int32,System.Int32)",
@@ -920,7 +951,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "3a06e750fe6580c8"
+              "formaDoCorpo": "3a06e750fe6580c8",
+              "chamadasDeFora": []
             },
             {
               "nome": "Padroes3(System.Int32)",
@@ -942,7 +974,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "68a703a045342873"
+              "formaDoCorpo": "68a703a045342873",
+              "chamadasDeFora": []
             },
             {
               "nome": "Reto1()",
@@ -964,7 +997,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "848d5de22a82b106"
+              "formaDoCorpo": "848d5de22a82b106",
+              "chamadasDeFora": []
             },
             {
               "nome": "Sobrecarga1(System.Int32)",
@@ -986,7 +1020,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 1,
-              "formaDoCorpo": "acc95afe2a29d7db"
+              "formaDoCorpo": "acc95afe2a29d7db",
+              "chamadasDeFora": []
             },
             {
               "nome": "Sobrecarga2(System.String)",
@@ -1008,7 +1043,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "b5f63f0d85bd8a97"
+              "formaDoCorpo": "b5f63f0d85bd8a97",
+              "chamadasDeFora": []
             },
             {
               "nome": "Switch4(System.Int32)",
@@ -1030,7 +1066,8 @@
               "variaveis": 3,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "e9438f1d0ebf2d22"
+              "formaDoCorpo": "e9438f1d0ebf2d22",
+              "chamadasDeFora": []
             },
             {
               "nome": "Ternario2(System.Int32)",
@@ -1052,7 +1089,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "547dbea713fb3901"
+              "formaDoCorpo": "547dbea713fb3901",
+              "chamadasDeFora": []
             },
             {
               "nome": "While2(System.Int32)",
@@ -1074,7 +1112,8 @@
               "variaveis": 2,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "40dd5f421e2a97fc"
+              "formaDoCorpo": "40dd5f421e2a97fc",
+              "chamadasDeFora": []
             },
             {
               "nome": "get_Automatica()",
@@ -1098,7 +1137,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "e3b0c44298fc1c14"
+              "formaDoCorpo": "e3b0c44298fc1c14",
+              "chamadasDeFora": []
             },
             {
               "nome": "get_Nome()",
@@ -1122,7 +1162,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "450487766aceb8e7"
+              "formaDoCorpo": "450487766aceb8e7",
+              "chamadasDeFora": []
             },
             {
               "nome": "get_Total()",
@@ -1146,7 +1187,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 1,
-              "formaDoCorpo": "8e20b11ae15c247c"
+              "formaDoCorpo": "8e20b11ae15c247c",
+              "chamadasDeFora": []
             },
             {
               "nome": "set_Automatica(System.Int32)",
@@ -1170,7 +1212,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "e3b0c44298fc1c14"
+              "formaDoCorpo": "e3b0c44298fc1c14",
+              "chamadasDeFora": []
             },
             {
               "nome": "set_Nome(System.String)",
@@ -1194,7 +1237,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "b57ed1038fbba283"
+              "formaDoCorpo": "b57ed1038fbba283",
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -1412,7 +1456,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -1468,7 +1513,10 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": [
+                "Fx.Exe.Raiz1::.ctor()"
+              ]
             }
           ],
           "dependencias": [
@@ -1524,7 +1572,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -1579,7 +1628,10 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": [
+                "Fx.Exe.Filha2::.ctor()"
+              ]
             }
           ],
           "dependencias": [
@@ -1674,7 +1726,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -1732,7 +1785,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "Dizer(System.String)",
@@ -1754,7 +1808,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "a8185ed6f0a22144"
+              "formaDoCorpo": "a8185ed6f0a22144",
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -1832,7 +1887,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "<Main>$(System.String[])",
@@ -1854,7 +1910,11 @@
               "variaveis": 5,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 1,
-              "formaDoCorpo": "b9b772362638c92f"
+              "formaDoCorpo": "b9b772362638c92f",
+              "chamadasDeFora": [
+                "Fx.Exe.Saudacao::.ctor()",
+                "Fx.Exe.Saudacao::Dizer(System.String)"
+              ]
             }
           ],
           "dependencias": [
@@ -1988,7 +2048,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "Responder()",
@@ -2010,7 +2071,10 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "beac37c6eca72fb2"
+              "formaDoCorpo": "beac37c6eca72fb2",
+              "chamadasDeFora": [
+                "Fx.Nucleo.Ciclo.Volta.Pong::.ctor()"
+              ]
             }
           ],
           "dependencias": [
@@ -2081,7 +2145,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "Devolver()",
@@ -2103,7 +2168,10 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "beac37c6eca72fb2"
+              "formaDoCorpo": "beac37c6eca72fb2",
+              "chamadasDeFora": [
+                "Fx.Nucleo.Ciclo.Ida.Ping::.ctor()"
+              ]
             }
           ],
           "dependencias": [
@@ -2187,7 +2255,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "Soma()",
@@ -2212,7 +2281,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "0a9ae65a0d50743c"
+              "formaDoCorpo": "0a9ae65a0d50743c",
+              "chamadasDeFora": []
             },
             {
               "nome": "Trocar()",
@@ -2237,7 +2307,8 @@
               "variaveis": 2,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "dbb5175cae9fad50"
+              "formaDoCorpo": "dbb5175cae9fad50",
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -2315,7 +2386,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "UsaA()",
@@ -2339,7 +2411,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "9b22904690313e12"
+              "formaDoCorpo": "9b22904690313e12",
+              "chamadasDeFora": []
             },
             {
               "nome": "UsaB()",
@@ -2363,7 +2436,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "9b22904690313e12"
+              "formaDoCorpo": "9b22904690313e12",
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -2437,7 +2511,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "get_Id()",
@@ -2461,7 +2536,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "e3b0c44298fc1c14"
+              "formaDoCorpo": "e3b0c44298fc1c14",
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -2585,7 +2661,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "Todos()",
@@ -2607,7 +2684,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -2694,7 +2772,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": ".ctor(System.String,System.Decimal)",
@@ -2719,7 +2798,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "<Clone>$()",
@@ -2743,7 +2823,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "Deconstruct(System.String&,System.Decimal&)",
@@ -2768,7 +2849,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "Equals(Fx.Nucleo.Dominio.Item)",
@@ -2795,7 +2877,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "Equals(System.Object)",
@@ -2819,7 +2902,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "GetHashCode()",
@@ -2846,7 +2930,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "PrintMembers(System.Text.StringBuilder)",
@@ -2871,7 +2956,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "ToString()",
@@ -2895,7 +2981,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "get_EqualityContract()",
@@ -2917,7 +3004,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "get_Nome()",
@@ -2941,7 +3029,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "get_Preco()",
@@ -2965,7 +3054,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "op_Equality(Fx.Nucleo.Dominio.Item,Fx.Nucleo.Dominio.Item)",
@@ -2989,7 +3079,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "op_Inequality(Fx.Nucleo.Dominio.Item,Fx.Nucleo.Dominio.Item)",
@@ -3013,7 +3104,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "set_Nome(System.String)",
@@ -3037,7 +3129,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             },
             {
               "nome": "set_Preco(System.Decimal)",
@@ -3061,7 +3154,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": []
             }
           ],
           "dependencias": [
@@ -3231,7 +3325,10 @@
               "variaveis": 0,
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
-              "formaDoCorpo": null
+              "formaDoCorpo": null,
+              "chamadasDeFora": [
+                "Fx.Nucleo.Dominio.Entidade::.ctor()"
+              ]
             },
             {
               "nome": "Adicionar(Fx.Nucleo.Dominio.Item)",
@@ -3256,7 +3353,8 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "af49058154c6aa06"
+              "formaDoCorpo": "af49058154c6aa06",
+              "chamadasDeFora": []
             },
             {
               "nome": "Fechar()",
@@ -3280,7 +3378,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "34e590f7f1a05e17"
+              "formaDoCorpo": "34e590f7f1a05e17",
+              "chamadasDeFora": []
             },
             {
               "nome": "Total()",
@@ -3304,7 +3403,10 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "c66bbe7afc712b49"
+              "formaDoCorpo": "c66bbe7afc712b49",
+              "chamadasDeFora": [
+                "Fx.Nucleo.Dominio.Item::get_Preco()"
+              ]
             }
           ],
           "dependencias": [
@@ -3458,7 +3560,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "7d74eed6a985502b"
+              "formaDoCorpo": "7d74eed6a985502b",
+              "chamadasDeFora": []
             },
             {
               "nome": "Caros(System.Decimal)",
@@ -3482,7 +3585,11 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 2,
               "linhasDeComentario": 1,
-              "formaDoCorpo": "5f99c908f2774655"
+              "formaDoCorpo": "5f99c908f2774655",
+              "chamadasDeFora": [
+                "Fx.Nucleo.Dominio.IRepositorio`1::Todos()",
+                "Fx.Nucleo.Dominio.Pedido::Total()"
+              ]
             },
             {
               "nome": "Criados()",
@@ -3506,7 +3613,8 @@
               "variaveis": 0,
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
-              "formaDoCorpo": "acc95afe2a29d7db"
+              "formaDoCorpo": "acc95afe2a29d7db",
+              "chamadasDeFora": []
             },
             {
               "nome": "CriarAsync(System.Collections.Generic.IEnumerable`1<Fx.Nucleo.Dominio.Item>,System.Decimal)",
@@ -3531,7 +3639,13 @@
               "variaveis": 1,
               "aninhamentoDeFonte": 1,
               "linhasDeComentario": 2,
-              "formaDoCorpo": "b11273410b8a0c78"
+              "formaDoCorpo": "b11273410b8a0c78",
+              "chamadasDeFora": [
+                "Fx.Nucleo.Dominio.IRepositorio`1::Salvar(T)",
+                "Fx.Nucleo.Dominio.Item::get_Preco()",
+                "Fx.Nucleo.Dominio.Pedido::.ctor()",
+                "Fx.Nucleo.Dominio.Pedido::Adicionar(Fx.Nucleo.Dominio.Item)"
+              ]
             }
           ],
           "dependencias": [
@@ -3750,7 +3864,8 @@
   "naoCobre": [
     "uso de nameof(X) e de constante de outro tipo: o compilador troca pelo valor e nao sobra referencia no IL",
     "tipo declarado com 'file' (C# 11): o nome gerado pelo compilador faz ele ser tratado como codigo gerado",
-    "lambda, async, iterador ou funcao local em metodo com sobrecarga: o codigo gerado e somado a todas as sobrecargas de mesmo nome",
+    "lambda ou funcao local em metodo com sobrecarga: o codigo gerado e somado a todas as sobrecargas de mesmo nome",
+    "chamada por interface ou metodo virtual: a ligacao entre metodos vai para o metodo declarado (a interface ou a base), nao para a implementacao que roda",
     "chamada por reflexao, dynamic ou injecao de dependencia configurada por texto",
     "complexidade de fonte de codigo que nao e C#, de construtor sem declaracao (implicito ou primario) e de membro que o compilador escreveu"
   ],

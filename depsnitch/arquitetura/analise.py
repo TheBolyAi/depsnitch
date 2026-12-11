@@ -136,6 +136,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
     metodos, records = _metodos_acima_do_limiar(tipo_info, limiares)
     sem_chamada = metodos_sem_chamada(tipo_info)
     duplicados = codigo_duplicado(tipo_info)
+    chamadas = chamadas_entre_metodos(tipo_info)
 
     return divida.calcular({
         "esquema": ESQUEMA,
@@ -180,6 +181,7 @@ def analisar(estrutura: dict, assemblies_de_teste: frozenset[str] | set[str] = f
         "recordsComMuitosCampos": records,
         "metodosSemChamada": sem_chamada,
         "codigoDuplicado": duplicados,
+        "chamadas": chamadas,
         "naoCobre": list(estrutura.get("naoCobre", [])),
         "avisos": list(estrutura.get("avisos", [])),
     }, dict(constantes_da_divida or {}))
@@ -334,6 +336,38 @@ def metodos_sem_chamada(tipo_info: dict[str, dict]) -> list[dict]:
             saida.append({"tipo": nome_do_tipo, "metodo": m["nome"], "assembly": t["assembly"], "arquivo": m.get("arquivo"),
                           "linha": m.get("linha"), "linhasLogicas": m.get("pontosDeSequencia", 0)})
     return sorted(saida, key=lambda x: (-x["linhasLogicas"], x["tipo"], x["metodo"]))
+
+
+def chamadas_entre_metodos(tipo_info: dict[str, dict]) -> dict[str, dict[str, list[list[str]]]]:
+    """Para o mapa descer ate o metodo (AB#75): por tipo escrito, cada metodo e os metodos que ele chama, como
+    `[tipo, metodo]`. Junta as chamadas ao proprio tipo (`metodosChamados`) e as de outros tipos do produto
+    (`chamadasDeFora`, que o extrator so grava para tipos dos assemblies lidos). O tipo de fora vem pelo nome
+    completo: quando o nome se repete em dois assemblies, a chamada fica sem destino e nao entra.
+
+    Fica de fora o que o compilador escreveu (metodo sintetizado, nome com `<`) e o tipo gerado por ferramenta.
+    Estrutura antiga, sem `chamadasDeFora`, sai so com as chamadas dentro do tipo.
+    """
+    por_nome: dict[str, list[str]] = defaultdict(list)
+    for ident, t in tipo_info.items():
+        por_nome[ident.split(" (")[0]].append(ident)
+    saida: dict[str, dict[str, list[list[str]]]] = {}
+    for ident, t in sorted(tipo_info.items()):
+        if t.get("gerado"):
+            continue
+        metodos = {}
+        for m in t["metodos"]:
+            if m.get("sintetizado") or m["nome"].startswith("<"):
+                continue
+            alvos = {(ident, c) for c in m.get("metodosChamados") or []}
+            for x in m.get("chamadasDeFora") or []:
+                tipo, _, metodo = x.partition("::")
+                donos = por_nome.get(tipo) or []
+                if len(donos) == 1 and not tipo_info[donos[0]].get("gerado"):
+                    alvos.add((donos[0], metodo))
+            metodos[m["nome"]] = [list(a) for a in sorted(alvos)]
+        if metodos:
+            saida[ident] = metodos
+    return saida
 
 
 DUPLICADO_MINIMO = 10      # linhas logicas do metodo, para contar como codigo duplicado (AB#76)

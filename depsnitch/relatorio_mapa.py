@@ -10,6 +10,8 @@ Sem JavaScript o mapa nao aparece, e o relatorio mostra o grafo fixo e a matriz.
 """
 from __future__ import annotations
 
+import base64
+import gzip
 import html
 import json
 
@@ -92,6 +94,7 @@ def dados(doc: dict) -> dict:
             par.append(sorted(indice_tipo[u] for u in t["usaNovo"] if u in indice_tipo))
         pares.append(par)
     saida = {"nos": nos, "tipos": pares}
+    _metodos_no_mapa(doc, tipos, primeiro_tipo, saida)
     if comparado:
         saida["comp"] = {"tiposNovos": comp["tiposNovos"], "tiposRemovidos": comp["tiposRemovidos"],
                          "ligacoesNovas": comp["ligacoesEntreTiposNovas"], "ligacoesRemovidas": comp["ligacoesEntreTiposRemovidas"],
@@ -120,6 +123,64 @@ def _metodos_que_mudaram(doc: dict, tipos: list[dict]) -> dict[str, int]:
     return conta
 
 
+LIMITE_DE_METODOS = 15000      # acima disto o mapa para na classe: o desenho e a pagina ficariam pesados demais
+
+
+def nome_curto_do_metodo(assinatura: str) -> str:
+    """`CriarAsync(System.Collections.Generic.IEnumerable`1<Loja.Item>,System.Decimal)` vira `CriarAsync(IEnumerable, Decimal)`;
+    o construtor vira `construtor(...)`."""
+    nome, _, resto = assinatura.partition("(")
+    parametros = []
+    nivel, atual = 0, ""
+    for ch in resto.rstrip(")"):
+        if ch == "<":
+            nivel += 1
+        elif ch == ">":
+            nivel -= 1
+        elif ch == "," and nivel == 0:
+            parametros.append(atual)
+            atual = ""
+            continue
+        if nivel == 0 and ch not in "<>":
+            atual += ch
+    if atual:
+        parametros.append(atual)
+    curtos = [x.split(".")[-1].split("`")[0] for x in parametros]
+    return ("construtor" if nome in (".ctor", ".cctor") else nome) + "(" + ", ".join(curtos) + ")"
+
+
+def _metodos_no_mapa(doc: dict, tipos: list[dict], primeiro_tipo: int, saida: dict) -> None:
+    """O quarto nivel do mapa (AB#75): os metodos de cada tipo, como blocos dentro dele (`e` = `m`), e `metodos`, um item
+    por metodo, `[bloco do metodo, [indices dos metodos que ele chama]]`. Vem de `chamadas` do arquitetura.json;
+    documento antigo, sem o campo, fica sem o nivel. Produto com metodos demais tambem: `metodosDemais` diz quantos."""
+    chamadas = doc.get("chamadas")
+    if not chamadas:
+        return
+    total = sum(len(chamadas.get(t["nome"]) or {}) for t in tipos)
+    if total > LIMITE_DE_METODOS:
+        saida["metodosDemais"] = total
+        return
+    nos, onde, lista = saida["nos"], {}, []
+    for i, t in enumerate(tipos):
+        for assinatura in sorted(chamadas.get(t["nome"]) or {}):
+            onde[(t["nome"], assinatura)] = len(lista)
+            lista.append((t["nome"], assinatura, len(nos)))
+            nos.append({"n": nome_curto_do_metodo(assinatura), "p": primeiro_tipo + i, "e": "m", "t": 0})
+    if lista:
+        saida["metodos"] = [[no, sorted({onde[tuple(a)] for a in chamadas[tipo][assinatura] if tuple(a) in onde})]
+                            for tipo, assinatura, no in lista]
+
+
+def compactar(d: dict) -> str:
+    """gzip + base64, sem o `=` do fim: o atributo fica so com letras, numeros, `+` e `/`, sem nada a escapar."""
+    bruto = json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return base64.b64encode(gzip.compress(bruto, compresslevel=9, mtime=0)).decode("ascii").rstrip("=")
+
+
+def descompactar(texto: str) -> dict:
+    return json.loads(gzip.decompress(base64.b64decode(texto + "=" * (-len(texto) % 4))).decode("utf-8"))
+
+
 def html_do_mapa(doc: dict) -> str:
     """A moldura do mapa. Escondida ate o script ligar; sem dado (corrida antiga), nada."""
     if not tem_dado(doc):
@@ -127,8 +188,9 @@ def html_do_mapa(doc: dict) -> str:
     d = dados(doc)
     if len(d["nos"]) < 2:
         return ""
-    # O dado vai num atributo, escapado como qualquer texto da pagina: a aba nao tem bloco <script> proprio.
-    bruto = _e(json.dumps(d, ensure_ascii=False, separators=(",", ":")))
+    # O dado vai num atributo, compactado (gzip + base64, como o mapa de calor): com os metodos (AB#75) ele passa de
+    # 100 KB num produto medio, e compactado cai para cerca de um quinto. A aba nao tem bloco <script> proprio.
+    bruto = compactar(d)
     return (
         f"<div class='arq-mapa' hidden data-mapa-dados='{bruto}'>"
         "<div class='arq-mapa-ctl'>"
@@ -155,7 +217,8 @@ def html_do_mapa(doc: dict) -> str:
         "<p class='arq-nota arq-mapa-estado' aria-live='polite'></p>"
         "<div class='arq-mapa-ficha' hidden></div>"
         "<p class='arq-nota'>Clique num bloco para selecionar. Dois cliques (ou o sinal <b>▸</b>) abrem o bloco: o assembly "
-        "mostra os namespaces, o namespace mostra as classes. Arraste para mover; <b>Ctrl + rolagem</b> para o zoom. No teclado: Enter seleciona, "
+        "mostra os namespaces, o namespace mostra as classes, e a classe mostra os métodos. Com a classe aberta, as ligações dela "
+        "são as chamadas entre métodos; uso por campo, herança ou assinatura aparece com a classe fechada. Arraste para mover; <b>Ctrl + rolagem</b> para o zoom. No teclado: Enter seleciona, "
         "espaço abre e fecha, Esc solta.</p>"
         "</div>")
 
@@ -224,7 +287,7 @@ overflow-wrap:anywhere}
 # ligacoes com posicao. Roda igual no navegador e no Node (os testes a chamam pelo Node).
 NUCLEO_JS = r"""
 var DepsnitchMapa=(function(){
-var ALT=28,VAO_V=10,VAO_H=70,VAO_H_DENTRO=38,VAO_SUB=16,MARGEM=14,CAB=26,POR_COLUNA=12,POR_LINHA_SOLTOS=4,LETRAS_A=44,LETRAS_N=28,LETRAS_T=30,ALT_T=24,MAX_ATALHO=2500,LARGURA_SEM_DOBRA=1600,PROPORCAO=2;
+var ALT=28,VAO_V=10,VAO_H=70,VAO_H_DENTRO=38,VAO_SUB=16,MARGEM=14,CAB=26,POR_COLUNA=12,POR_LINHA_SOLTOS=4,LETRAS_A=44,LETRAS_N=28,LETRAS_T=30,LETRAS_M=40,ALT_T=24,MAX_ATALHO=2500,LARGURA_SEM_DOBRA=1600,PROPORCAO=2;
 function criar(d){
   var filhos=[],raizes=[],i;
   for(i=0;i<d.nos.length;i++)filhos.push([]);
@@ -239,22 +302,33 @@ function visivelDe(m,i){
   for(k=caminho.length-1;k>0;k--)if(!estaAberto(m,caminho[k]))return caminho[k];
   return caminho[0];
 }
-// ligacoes entre os blocos visiveis; o peso e o numero de ligacoes entre tipos (o mesmo do arquitetura.json)
+// ligacoes entre os blocos visiveis; o peso e o numero de ligacoes entre tipos (o mesmo do arquitetura.json).
+// Tipo aberto (os metodos dele na tela, AB#75): as ligacoes dele passam a ser as chamadas entre metodos.
 function ligacoes(m){
-  var vis=[],i,j,t=m.d.tipos,peso={},novas={},escritas={},u,v,ch,saida=[],nv,nos=m.d.nos;
+  var vis=[],i,j,t=m.d.tipos,peso={},novas={},escritas={},chamadas={},u,v,ch,saida=[],nv,nos=m.d.nos,mt=m.d.metodos||[];
   for(i=0;i<m.d.nos.length;i++)vis.push(visivelDe(m,i));
+  function tipoAberto(no){return vis[no]===no&&estaAberto(m,no)}
   for(i=0;i<t.length;i++){
     u=vis[t[i][0]];nv=t[i][2];
     for(j=0;j<t[i][1].length;j++){
       v=vis[t[t[i][1][j]][0]];
       if(u===v)continue;
+      if(mt.length&&(tipoAberto(t[i][0])||tipoAberto(t[t[i][1][j]][0])))continue;
       ch=u+','+v;peso[ch]=(peso[ch]||0)+1;
       // ligacao em que nenhum dos dois tipos e gerado: so ela conta para ciclo (a mesma regra do arquitetura.json)
       if(!nos[t[i][0]].g&&!nos[t[t[i][1][j]][0]].g)escritas[ch]=(escritas[ch]||0)+1;
       if(nv&&nv.indexOf(t[i][1][j])>=0)novas[ch]=(novas[ch]||0)+1;
     }
   }
-  Object.keys(peso).forEach(function(ch){var p=ch.split(',');saida.push({de:+p[0],para:+p[1],peso:peso[ch],novas:novas[ch]||0,escritas:escritas[ch]||0})});
+  for(i=0;i<mt.length;i++){
+    var ta=nos[mt[i][0]].p;u=vis[mt[i][0]];
+    for(j=0;j<mt[i][1].length;j++){
+      var alvo=mt[mt[i][1][j]][0],tb=nos[alvo].p;v=vis[alvo];
+      if(u===v||!(tipoAberto(ta)||tipoAberto(tb)))continue;
+      ch=u+','+v;peso[ch]=(peso[ch]||0)+1;chamadas[ch]=(chamadas[ch]||0)+1;escritas[ch]=(escritas[ch]||0)+1;
+    }
+  }
+  Object.keys(peso).forEach(function(ch){var p=ch.split(',');saida.push({de:+p[0],para:+p[1],peso:peso[ch],novas:novas[ch]||0,escritas:escritas[ch]||0,chamadas:chamadas[ch]||0})});
   saida.sort(function(a,b){return a.de-b.de||a.para-b.para});
   return saida;
 }
@@ -298,6 +372,7 @@ function rotulo(m,i){
   // namespace: o fim do nome e o que distingue um do outro; assembly: o comeco
   if(n.e==='n')return s.length<=LETRAS_N?s:'…'+s.slice(s.length-LETRAS_N+1);
   if(n.e==='t')return s.length<=LETRAS_T?s:s.slice(0,LETRAS_T-1)+'…';
+  if(n.e==='m')return s.length<=LETRAS_M?s:s.slice(0,LETRAS_M-1)+'…';
   return s.length<=LETRAS_A?s:s.slice(0,LETRAS_A-1)+'…';
 }
 // arruma os filhos visiveis de um bloco (ou a raiz): devolve o tamanho e a posicao de cada um, relativa ao bloco
@@ -390,7 +465,7 @@ function desenhar(m){
     var ids=pai<0?m.raizes:m.filhos[pai],tam={};
     ids.forEach(function(v){
       if(estaAberto(m,v)){var r=medir(v);tam[v]={w:Math.max(r.w+2*MARGEM,largura(m,v)),h:r.h+CAB+MARGEM}}
-      else tam[v]={w:largura(m,v),h:m.d.nos[v].e==='t'?ALT_T:ALT};
+      else tam[v]={w:largura(m,v),h:m.d.nos[v].e==='t'||m.d.nos[v].e==='m'?ALT_T:ALT};
     });
     var sub=[];
     ar.forEach(function(a){var x=filhoDe(m,a.de,pai),y=filhoDe(m,a.para,pai);if(x!==null&&y!==null&&x!==y)sub.push({de:x,para:y})});
@@ -443,7 +518,19 @@ PAGINA_JS = r"""
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 [].forEach.call(document.querySelectorAll('.arq-mapa'),function(cx){
   var bruto=cx.getAttribute('data-mapa-dados');if(!bruto)return;
-  var m=DepsnitchMapa.criar(JSON.parse(bruto)),nos=m.d.nos;cx.removeAttribute('data-mapa-dados');
+  cx.removeAttribute('data-mapa-dados');
+  // sem DecompressionStream (navegador antigo) o mapa nao abre: fica o grafo fixo, o mesmo de quem esta sem JavaScript
+  function semMapa(){cx.style.display='none';var fixo=cx.parentNode&&cx.parentNode.querySelector('.arq-sem-mapa-js');if(fixo)fixo.style.display='block'}
+  if(typeof DecompressionStream==='undefined'){semMapa();return}
+  try{
+    var z=bruto+'==='.slice(0,(4-bruto.length%4)%4),bin=atob(z),u=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+      .then(function(t){iniciar(cx,JSON.parse(t))},semMapa);
+  }catch(e){semMapa()}
+});
+function iniciar(cx,d){
+  var m=DepsnitchMapa.criar(d),nos=m.d.nos;
   var svg=cx.querySelector('.arq-mapa-svg'),palco=cx.querySelector('.arq-mapa-palco'),ficha=cx.querySelector('.arq-mapa-ficha');
   var estado=cx.querySelector('.arq-mapa-estado'),busca=cx.querySelector('.arq-mapa-busca');
   var des=null,sel=null,vista=null,termo='',focoDepois=null,ancora=null,comp=m.d.comp||null;
@@ -451,9 +538,9 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
   if(comp){cx.classList.add('comp');
     caixaMudou.checked=!!(comp.tiposNovos||comp.ligacoesNovas||comp.entraramEmCiclo||DepsnitchMapa.marcas(m).some(function(k){return k.l}));
     caixaMudou.addEventListener('change',function(){svg.classList.toggle('mudou',caixaMudou.checked)})}
-  var especie={a:'assembly',n:'namespace',t:'tipo'},qual={c:'classe',i:'interface',e:'enum',s:'struct',d:'delegate'};
+  var especie={a:'assembly',n:'namespace',t:'tipo',m:'método'},qual={c:'classe',i:'interface',e:'enum',s:'struct',d:'delegate'};
   function oQueE(n){return n.e==='t'?qual[n.k]||'tipo':especie[n.e]}
-  function inteiro(v){var n=nos[v];return n.e==='t'&&n.p>=0?nos[n.p].n+'.'+n.n:n.n}
+  function inteiro(v){var n=nos[v];return n.e==='m'?inteiro(n.p)+'.'+n.n:(n.e==='t'&&n.p>=0?nos[n.p].n+'.'+n.n:n.n)}
   function seta(id,cl){return "<marker id='"+id+"' class='mp-seta "+cl+"' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='8' markerHeight='8' markerUnits='userSpaceOnUse' orient='auto'><path d='M0,0 L10,5 L0,10 z'/></marker>"}
   function oQueMudou(n,k){var p=[];
     if(k.v)p.push(n.e==='t'?'tipo novo':k.v+' tipo(s) novo(s)');
@@ -481,7 +568,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
       var c=des.caixas[v],n=nos[v],cl='mp-no mp-'+n.e+(n.k?' mp-k-'+n.k:'')+(n.g?' mp-gerado':'')+(c.aberto?' mp-aberto':'')+(marca?' mp-mudou':'')+(v===sel?' mp-sel':'')+(usa[v]?' mp-usa':'')+(usado[v]?' mp-usado':'')
         +(sel!==null&&v!==sel&&debaixo(v,sel)?' mp-dentro':'')+(q&&n.n.toLowerCase().indexOf(q)>=0?' mp-achou':'');
       var tem=m.filhos[v].length>0,rot=DepsnitchMapa.rotulo(m,v),x=c.x+8;
-      var dica=inteiro(v)+' ('+oQueE(n)+(n.e==='t'?'':', '+n.t+' tipo'+(n.t===1?'':'s'))+(n.g?', gerado por ferramenta':'')+')'+(emCiclo[v]?' · está num ciclo':'')+(marca?' · nesta branch: '+oQueMudou(n,k):'');
+      var dica=inteiro(v)+' ('+oQueE(n)+(n.e==='t'||n.e==='m'?'':', '+n.t+' tipo'+(n.t===1?'':'s'))+(n.g?', gerado por ferramenta':'')+')'+(emCiclo[v]?' · está num ciclo':'')+(marca?' · nesta branch: '+oQueMudou(n,k):'');
       var meio=c.y+(c.aberto?17:c.h/2+4);
       var s="<g class='"+cl+"' data-no='"+v+"' tabindex='0' role='button' aria-label='"+esc(dica)+(tem?(c.aberto?'. Aberto.':'. Fechado.'):'')+"'>"
         +"<rect x='"+c.x+"' y='"+c.y+"' width='"+c.w+"' height='"+c.h+"' rx='6'/>";
@@ -495,7 +582,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
       var marca=a.ciclo?'mp-s-c':(a.sai?'mp-s-u':(a.vem?'mp-s-v':(a.novas?'mp-s-n':'mp-s')));
       var g=1+2.2*Math.log(1+a.peso)/Math.log(1+maior);
       partes.push("<path class='"+cl+"' d='"+a.d+"' stroke-width='"+g.toFixed(1)+"' marker-end='url(#"+marca+")'><title>"
-        +esc(inteiro(a.de)+' usa '+inteiro(a.para)+': '+a.peso+' ligação(ões) entre tipos'+(a.novas?(a.novas===a.peso?' · todas novas nesta branch: estes blocos não se ligavam':' · '+a.novas+' nova(s) nesta branch'):'')+(a.ciclo?' · parte de um ciclo':'')+(a.atalho?' · atalho: também chega lá por outro caminho':''))+"</title></path>");
+        +esc(inteiro(a.de)+(a.chamadas?' chama ':' usa ')+inteiro(a.para)+': '+(a.chamadas?a.chamadas+' chamada(s) entre métodos':a.peso+' ligação(ões) entre tipos')+(a.novas?(a.novas===a.peso?' · todas novas nesta branch: estes blocos não se ligavam':' · '+a.novas+' nova(s) nesta branch'):'')+(a.ciclo?' · parte de um ciclo':'')+(a.atalho?' · atalho: também chega lá por outro caminho':''))+"</title></path>");
     });
     ordem.filter(function(v){return !des.caixas[v].aberto}).forEach(function(v){partes.push(no(v))});
     svg.innerHTML="<defs>"+seta('mp-s','')+seta('mp-s-c','mp-ciclo')+seta('mp-s-u','mp-usa')+seta('mp-s-v','mp-usado')+seta('mp-s-n','mp-nova')+"</defs>"+partes.join('');
@@ -506,6 +593,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
       +(des.semAtalho?' (ligações demais na tela para separar os atalhos: aparecem todas)':'')
       +(atalhos?' ('+atalhos+' são só atalho e ficam escondidas até selecionar um bloco ou marcar "mostrar atalhos")':'')
       +(abertos?'. '+abertos+' aberto(s).':'.')
+      +(m.d.metodosDemais?' O produto tem '+m.d.metodosDemais+' métodos: o mapa para na classe, para a página não ficar pesada demais.':'')
       +(comp?' Nesta branch, em relação ao commit base: '+comp.tiposNovos+' tipo(s) novo(s), '+comp.tiposRemovidos+' removido(s); '
         +comp.ligacoesNovas+' ligação(ões) nova(s) entre tipos, '+comp.ligacoesRemovidas+' removida(s). O que foi removido não tem como aparecer no desenho.':'');
     escreverFicha();
@@ -520,10 +608,10 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
         return "<li><button type='button' data-ir='"+v+"'>"+esc(inteiro(v))+"</button><span class='num'>"+por[v]+" ligação(ões)"+(nov[v]?", "+nov[v]+" nova(s)":"")+"</span></li>"}).join('')||"<li class='vazio'>ninguém</li>"}
     var u=soma(usa,'para'),p=soma(usado,'de');
     ficha.innerHTML="<p class='arq-ficha-tit'><b>"+esc(inteiro(sel))+"</b> <span class='arq-selo'>"+oQueE(n)+"</span>"
-      +(n.e==='n'?" <span class='arq-selo'>em "+esc(nos[n.p].n)+"</span>":"")+(n.e==='t'?" <span class='arq-selo'>em "+esc(nos[nos[n.p].p].n)+"</span>":"")+(n.g?" <span class='arq-selo'>gerado por ferramenta</span>":"")
+      +(n.e==='n'?" <span class='arq-selo'>em "+esc(nos[n.p].n)+"</span>":"")+(n.e==='t'?" <span class='arq-selo'>em "+esc(nos[nos[n.p].p].n)+"</span>":"")+(n.e==='m'?" <span class='arq-selo'>em "+esc(inteiro(n.p))+"</span>":"")+(n.g?" <span class='arq-selo'>gerado por ferramenta</span>":"")
       +(n.e==='a'?" <button type='button' class='acao' data-arq-projeto='"+esc(n.n)+"'>ver só este projeto</button>":"")
       +" <button type='button' class='acao' data-mapa='soltar'>soltar</button></p>"
-      +(n.e==='t'?"":"<p class='arq-ficha-nums'><b>"+n.t+"</b> tipo"+(n.t===1?'':'s')+(n.e==='a'?" · <b>"+m.filhos[sel].length+"</b> namespace(s)":"")+"</p>")
+      +(n.e==='t'||n.e==='m'?"":"<p class='arq-ficha-nums'><b>"+n.t+"</b> tipo"+(n.t===1?'':'s')+(n.e==='a'?" · <b>"+m.filhos[sel].length+"</b> namespace(s)":"")+"</p>")
       +(comp&&DepsnitchMapa.textoDaMarca(m,sel)?"<p class='arq-ficha-nums'><b>Nesta branch:</b> "+esc(oQueMudou(n,DepsnitchMapa.marcas(m)[sel]))+".</p>":"")
       +"<div class='arq-ficha-cols'><div><h4>Usa ("+(u.split('<li>').length-1)+")</h4><ul>"+u+"</ul></div>"
       +"<div><h4>É usado por ("+(p.split('<li>').length-1)+")</h4><ul>"+p+"</ul></div></div>";
@@ -605,7 +693,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
   ligar();
   if(!pronto&&window.IntersectionObserver)new IntersectionObserver(function(){ligar()}).observe(palco);
   window.addEventListener('resize',function(){if(pronto)aplicar()});
-});
+}
 })();
 """
 
