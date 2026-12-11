@@ -69,6 +69,8 @@ public sealed record Campo(string Nome, string Tipo, bool Estatico, bool AutoPro
 /// <param name="LinhasDeComentario">Linhas com comentario no fonte do metodo. Null como a complexidade de fonte.</param>
 /// <param name="ChamadasDeFora">Metodos de outros tipos do produto que o metodo chama, como "Tipo::Assinatura" (AB#75). Os do framework ficam de fora.</param>
 /// <param name="FormaDoCorpo">Hash dos simbolos do corpo no fonte, com nomes e valores trocados por marcadores: mesma forma, codigo copiado (AB#76). Null como a complexidade de fonte.</param>
+/// <param name="MaquinaDeEstados">O metodo e async ou iterador: o corpo proprio so dispara a maquina de estados que o compilador gerou,
+/// e DesviosIl e Variaveis nao medem o codigo escrito (AB#128).</param>
 public sealed record Metodo(
     string Nome,
     string Especie,
@@ -90,7 +92,8 @@ public sealed record Metodo(
     int? AninhamentoDeFonte,
     int? LinhasDeComentario,
     string? FormaDoCorpo,
-    IReadOnlyList<string> ChamadasDeFora);
+    IReadOnlyList<string> ChamadasDeFora,
+    bool MaquinaDeEstados);
 
 /// <param name="Tipo">Nome completo do tipo usado.</param>
 /// <param name="Assembly">Assembly onde o tipo usado mora.</param>

@@ -121,7 +121,7 @@ def test_a_analise_grava_as_medidas_dos_mesmos_metodos_do_mapa():
     medidas = DOC["medidasDosMetodos"]
     assert {t: set(ms) for t, ms in medidas.items()} == {t: set(ms) for t, ms in DOC["chamadas"].items()}
     linhas, fonte, il, parametros, aninhamento = medidas["Fx.Nucleo.Servicos.ServicoDePedidos"]["CriarAsync(System.Collections.Generic.IEnumerable`1<Fx.Nucleo.Dominio.Item>,System.Decimal)"]
-    assert linhas > 0 and parametros == 2 and il >= 1
+    assert linhas > 0 and parametros == 2 and il is None          # async: sem IL (AB#128)
 
 
 def test_o_tipo_leva_as_metricas_que_o_arquitetura_json_tem():

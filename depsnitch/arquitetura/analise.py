@@ -270,7 +270,7 @@ def _metricas_do_tipo(t: dict, usado_por: set[str], usa_dentro: set[str], usa_fo
         "campos": len(campos),
         "pontosDeSequencia": sum(m["pontosDeSequencia"] for m in metodos),
         "instrucoes": sum(m["instrucoes"] for m in metodos),
-        "maiorComplexidadeIl": max((metricas.complexidade_il(m["desviosIl"]) for m in metodos), default=None),
+        "maiorComplexidadeIl": max((il for m in metodos if (il := complexidade_il_do_metodo(m)) is not None), default=None),
         "maiorComplexidadeDeFonte": max((m["complexidadeDeFonte"] for m in metodos
                                          if m.get("complexidadeDeFonte") is not None), default=None),
         "metodosNaCoesao": len(metodos_lcom),
@@ -372,6 +372,19 @@ def chamadas_entre_metodos(tipo_info: dict[str, dict]) -> dict[str, dict[str, li
     return saida
 
 
+def complexidade_il_do_metodo(m: dict) -> int | None:
+    """A complexidade de IL do metodo, ou `None` no async e no iterador (AB#128): o corpo proprio deles so dispara a
+    maquina de estados, e o numero (sempre 1) nao mede o codigo escrito. Para eles vale a regua do fonte, como na
+    regra de metodo complexo do NDepend, que deixa async de fora. Estrutura gravada antes da marca segue como era."""
+    return None if m.get("maquinaDeEstados") else metricas.complexidade_il(m["desviosIl"])
+
+
+def variaveis_do_metodo(m: dict) -> int | None:
+    """As variaveis locais no IL, ou `None` no async e no iterador, pelo mesmo motivo: as variaveis deles viram campos
+    da maquina de estados, e o corpo proprio quase nao tem nenhuma (AB#128)."""
+    return None if m.get("maquinaDeEstados") else m.get("variaveis")
+
+
 MEDIDAS_DO_METODO = ["linhasLogicas", "complexidadeDeFonte", "complexidadeIl", "parametros", "aninhamentoDeFonte"]
 
 
@@ -383,7 +396,7 @@ def medidas_dos_metodos(tipo_info: dict[str, dict]) -> dict[str, dict[str, list]
     for ident, t in sorted(tipo_info.items()):
         if t.get("gerado"):
             continue
-        medidas = {m["nome"]: [m["pontosDeSequencia"], m.get("complexidadeDeFonte"), metricas.complexidade_il(m["desviosIl"]),
+        medidas = {m["nome"]: [m["pontosDeSequencia"], m.get("complexidadeDeFonte"), complexidade_il_do_metodo(m),
                                m["parametros"], m.get("aninhamentoDeFonte")]
                    for m in t["metodos"] if not (m.get("sintetizado") or m["nome"].startswith("<"))}
         if medidas:
@@ -452,9 +465,9 @@ def _metodos_acima_do_limiar(tipo_info: dict[str, dict], limiares: Mapping[str, 
             if m["sintetizado"]:
                 continue
             fonte = m.get("complexidadeDeFonte")
-            il = metricas.complexidade_il(m["desviosIl"])
+            il = complexidade_il_do_metodo(m)
             acima = metricas.acima_do_limiar(fonte, il, m["pontosDeSequencia"], m["parametros"], limiares,
-                                             m.get("aninhamentoDeFonte"), m.get("variaveis"))
+                                             m.get("aninhamentoDeFonte"), variaveis_do_metodo(m))
             if "parametros" in acima and m["especie"] == "construtor" and m["parametros"] == campos:
                 acima = [a for a in acima if a != "parametros"]
                 records.append({"tipo": nome_do_tipo, "assembly": t["assembly"], "arquivo": m["arquivo"] or t.get("arquivo"),
@@ -473,7 +486,7 @@ def _metodos_acima_do_limiar(tipo_info: dict[str, dict], limiares: Mapping[str, 
                     "parametros": m["parametros"],
                     # ADR-0061: aninhamento (fonte) e variaveis (IL) tem limiar desde 08/12; comentario so informa
                     "aninhamentoDeFonte": m.get("aninhamentoDeFonte"),
-                    "variaveis": m.get("variaveis"),
+                    "variaveis": variaveis_do_metodo(m),
                     "linhasDeComentario": m.get("linhasDeComentario"),
                     "acima": acima,
                 })

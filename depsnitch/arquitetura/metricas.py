@@ -148,19 +148,21 @@ def complexidade_il(desvios: int) -> int:
     """Complexidade ciclomatica de IL = 1 + destinos distintos de desvio (definicao do NDepend).
 
     Sai um pouco acima da de fonte (um `foreach` gera tres destinos). Em metodo async ou iterador o desvio
-    esta na maquina de estados, e o numero do corpo proprio fica baixo: para esses, vale a de fonte.
+    esta na maquina de estados, e o numero do corpo proprio fica baixo: para esses, a analise grava `None` e vale a de
+    fonte (`analise.complexidade_il_do_metodo`, AB#128).
     """
     return 1 + desvios
 
 
-def acima_do_limiar(complexidade_de_fonte: int | None, complexidade_il: int, linhas_logicas: int, parametros: int,
+def acima_do_limiar(complexidade_de_fonte: int | None, complexidade_il: int | None, linhas_logicas: int, parametros: int,
                     limiares: Mapping[str, float] = LIMIARES_PADRAO, aninhamento: int | None = None,
                     variaveis: int | None = None) -> list[str]:
     """Em quais dos seis limiares por metodo o metodo passa. Lista vazia: nada a olhar.
 
     `aninhamento` e `variaveis` chegaram depois (ADR-0061): `None` (estrutura antiga) nao passa de nada.
 
-    `None` na complexidade de fonte quer dizer "nao registrada", e nao passa de limiar nenhum.
+    `None` na complexidade de fonte quer dizer "nao registrada", e nao passa de limiar nenhum. `None` na de IL e nas
+    variaveis e o metodo async ou iterador (AB#128): esses dois limiares nao valem para ele.
     Passar e ser MAIOR que o limiar: o metodo que esta exatamente nele nao entra.
     """
     return [nome for nome, valor in (
