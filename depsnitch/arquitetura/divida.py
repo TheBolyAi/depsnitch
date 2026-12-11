@@ -56,14 +56,14 @@ def linear(x: float, x0: float, y0: float, x1: float, y1: float) -> float:
     return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
 
 
-def do_metodo_grande(linhas_logicas: int, complexidade_de_fonte: int | None, complexidade_il: int) -> float:
+def do_metodo_grande(linhas_logicas: int, complexidade_de_fonte: int | None, complexidade_il: int | None) -> float:
     """ND1003: de 20 minutos a 3 horas, pela nota de complexidade.
 
     A nota do NDepend e `linhas/2 + complexidade de fonte + complexidade de IL/3 + 3 x aninhamento de IL`. O depsnitch
     nao mede o aninhamento, e a parcela fica de fora: a estimativa sai, no maximo, mais baixa que a dele.
-    Complexidade de fonte nao registrada conta zero.
+    Complexidade de fonte nao registrada conta zero; a de IL do metodo async ou iterador (AB#128) tambem.
     """
-    nota = linhas_logicas / 2 + (complexidade_de_fonte or 0) + complexidade_il / 3
+    nota = linhas_logicas / 2 + (complexidade_de_fonte or 0) + (complexidade_il or 0) / 3
     return linear(nota, 30, 20, 400, 180)
 
 

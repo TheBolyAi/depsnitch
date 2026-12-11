@@ -470,6 +470,11 @@ public sealed class Extrator
     }
 
     /// <summary>O metodo dono da maquina de estados que e `gerado` ou que contem `gerado`, ou null.</summary>
+    /// <summary>Async ou iterador: o compilador marca o metodo com o atributo que aponta a maquina de estados (AB#128).</summary>
+    private static bool TemMaquinaDeEstados(MethodDefinition metodo) =>
+        metodo.CustomAttributes.Any(a => a.AttributeType.Name is "AsyncStateMachineAttribute"
+            or "IteratorStateMachineAttribute" or "AsyncIteratorStateMachineAttribute");
+
     private static MethodDefinition? MaquinaNaCadeia(TypeDefinition gerado, TypeDefinition tipo, Dictionary<TypeDefinition, MethodDefinition> maquinaDe)
     {
         for (var atual = gerado; atual is not null && !ReferenceEquals(atual, tipo); atual = atual.DeclaringType)
@@ -545,7 +550,8 @@ public sealed class Extrator
             fonte?.Aninhamento,
             fonte?.LinhasDeComentario,
             fonte?.Forma,
-            deFora.ToList());
+            deFora.ToList(),
+            TemMaquinaDeEstados(metodo));
     }
 
     // O compilador numera o que gera (`<Fechar>b__3_0`, `<>c__DisplayClass3_0`, `<Abrir>d__5`, `<Fechar>g__Local|3_1`) pela posicao do metodo

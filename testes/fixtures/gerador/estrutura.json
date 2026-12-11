@@ -51,7 +51,8 @@
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
               "formaDoCorpo": null,
-              "chamadasDeFora": []
+              "chamadasDeFora": [],
+              "maquinaDeEstados": false
             },
             {
               "nome": "CepValido(System.String)",
@@ -76,7 +77,8 @@
               "aninhamentoDeFonte": 0,
               "linhasDeComentario": 0,
               "formaDoCorpo": "ced5ee7d3d7fa8df",
-              "chamadasDeFora": []
+              "chamadasDeFora": [],
+              "maquinaDeEstados": false
             }
           ],
           "dependencias": [
@@ -140,7 +142,7 @@
           ]
         },
         {
-          "nome": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>FCE4E85507A7DB1A548FEFD3121C76A95FF436009E8619D3B14387EDBCA66E235__Cep_0+RunnerFactory",
+          "nome": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>FCB674E2F842FC173528816E210B35BC666D8D38A179174F5AB67F008D5B35FD4__Cep_0+RunnerFactory",
           "namespace": "System.Text.RegularExpressions.Generated",
           "especie": "classe",
           "abstrato": false,
@@ -175,7 +177,8 @@
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
               "formaDoCorpo": null,
-              "chamadasDeFora": []
+              "chamadasDeFora": [],
+              "maquinaDeEstados": false
             },
             {
               "nome": "CreateInstance()",
@@ -198,7 +201,8 @@
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
               "formaDoCorpo": null,
-              "chamadasDeFora": []
+              "chamadasDeFora": [],
+              "maquinaDeEstados": false
             }
           ],
           "dependencias": [
@@ -210,7 +214,7 @@
               }
             },
             {
-              "tipo": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>FCE4E85507A7DB1A548FEFD3121C76A95FF436009E8619D3B14387EDBCA66E235__Cep_0+RunnerFactory+Runner",
+              "tipo": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>FCB674E2F842FC173528816E210B35BC666D8D38A179174F5AB67F008D5B35FD4__Cep_0+RunnerFactory+Runner",
               "assembly": "Fx.Gerador",
               "origens": {
                 "corpo": 1
@@ -241,7 +245,7 @@
           ]
         },
         {
-          "nome": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>FCE4E85507A7DB1A548FEFD3121C76A95FF436009E8619D3B14387EDBCA66E235__Cep_0+RunnerFactory+Runner",
+          "nome": "System.Text.RegularExpressions.Generated.<RegexGenerator_g>FCB674E2F842FC173528816E210B35BC666D8D38A179174F5AB67F008D5B35FD4__Cep_0+RunnerFactory+Runner",
           "namespace": "System.Text.RegularExpressions.Generated",
           "especie": "classe",
           "abstrato": false,
@@ -276,7 +280,8 @@
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
               "formaDoCorpo": null,
-              "chamadasDeFora": []
+              "chamadasDeFora": [],
+              "maquinaDeEstados": false
             },
             {
               "nome": "Scan(System.ReadOnlySpan`1<System.Char>)",
@@ -302,7 +307,8 @@
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
               "formaDoCorpo": null,
-              "chamadasDeFora": []
+              "chamadasDeFora": [],
+              "maquinaDeEstados": false
             },
             {
               "nome": "TryFindNextPossibleStartingPosition(System.ReadOnlySpan`1<System.Char>)",
@@ -325,7 +331,8 @@
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
               "formaDoCorpo": null,
-              "chamadasDeFora": []
+              "chamadasDeFora": [],
+              "maquinaDeEstados": false
             },
             {
               "nome": "TryMatchAtCurrentPosition(System.ReadOnlySpan`1<System.Char>)",
@@ -348,7 +355,8 @@
               "aninhamentoDeFonte": null,
               "linhasDeComentario": null,
               "formaDoCorpo": null,
-              "chamadasDeFora": []
+              "chamadasDeFora": [],
+              "maquinaDeEstados": false
             }
           ],
           "dependencias": [
