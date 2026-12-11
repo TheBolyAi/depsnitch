@@ -116,11 +116,15 @@ O que o mapa ainda não faz: mostrar campo.
 | ver a matriz | **explorar**. Sem nada selecionado, as linhas e colunas são os blocos fechados que estão na tela. Com um bloco selecionado, são ele (ou o que está dentro dele, se estiver aberto), o que ele usa e quem o usa |
 | selecionar um bloco pela matriz | clique no nome da linha. É o mesmo que clicar no bloco no mapa: o mapa pinta os vizinhos, e a matriz passa a mostrar o bloco e os vizinhos dele |
 | saber o que forma uma ligação | clique no número da célula. A célula ganha contorno, o mapa destaca os dois blocos e a ligação, e a ficha embaixo da matriz lista as ligações entre tipos uma a uma (`Pedidos.Servico → Dominio.Pedido`). Com uma classe aberta, lista as chamadas entre métodos. **voltar** ou Esc sai do par |
+| ver as métricas do que está selecionado | selecione um bloco. Embaixo da matriz, **Métricas** lista os tipos que estão dentro dele: linhas, métodos, quem o usa, quantos ele usa, instabilidade, dívida e camada. Numa classe, lista os métodos: linhas, complexidade do fonte e do IL, parâmetros, aninhamento e dívida. Clique no título da coluna para ordenar (começa pela dívida, a maior em cima) |
+| ir até um tipo ou método da lista | clique no nome. O mapa abre o caminho até ele, seleciona e centra o desenho nele; numa classe, as métricas passam a ser os métodos dela. **subir** volta para o bloco de fora |
 | sair | **explorar** de novo |
 
 Como ler a matriz: cada linha **usa** as colunas marcadas, e o número é o mesmo da linha do mapa (ligações entre tipos, ou chamadas entre métodos). A ordem põe quem é usado antes de quem usa, como na matriz entre namespaces: em código em camadas, tudo fica abaixo da diagonal. Célula vermelha com `↺`, acima da diagonal, é dependência para trás, parte de um ciclo. Célula com contorno laranja tem ligação nova nesta branch.
 
 Com mais de 60 blocos na tela a matriz não aparece: selecione um bloco, ou feche alguns. A ficha de um par mostra até 200 ligações, e diz o total.
+
+As métricas são as mesmas do resto da aba. **Linhas** são linhas lógicas. A **instabilidade** é usa ÷ (usa + usado por): 0 é estável, 1 é instável. **Usa** conta também os tipos do framework, como o Ce do NDepend. A **dívida** do método só existe quando ele passou de um limiar. A lista mostra até 300 linhas, na ordem escolhida, e diz o total. No `arquitetura.json`, os números de cada método estão em `medidasDosMetodos`: por tipo, cada método com `[linhas lógicas, complexidade do fonte, complexidade do IL, parâmetros, aninhamento]`. São os mesmos métodos de `chamadas`, e a complexidade do fonte e o aninhamento ficam vazios quando o método não tem fonte lida. Relatório refeito de uma corrida gravada antes de 11/12/2026 mostra as métricas dos tipos, mas não as dos métodos.
 
 **Corrida antiga.** O mapa usa o campo `usa` de cada tipo, que o `arquitetura.json` tem desde 01/12/2026. Relatório refeito (`depsnitch relatorio <pasta>`) de uma corrida gravada antes disso sai com o grafo fixo, sem o mapa. Para ter o mapa, rode a corrida de novo.
 
