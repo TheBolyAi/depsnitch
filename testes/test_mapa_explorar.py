@@ -165,3 +165,41 @@ def test_a_camada_do_tipo_vai_pelo_indice():
 
 def test_a_moldura_tem_o_lugar_das_metricas():
     assert "class='arq-mapa-metricas' hidden" in M.html_do_mapa(DOC)
+
+
+# ------------------------------------------------------------------ fatia 3: a selecao no endereco da pagina
+SONDA_CAMINHO = r"""
+const M=require(process.argv[2]);const d=JSON.parse(require('fs').readFileSync(process.argv[3],'utf8'));
+const m=M.criar(d);const out=[];
+for(let i=0;i<d.nos.length;i++){const c=M.endereco(m,i);out.push([c,M.noDoEndereco(m,c.split('/'))])}
+const extra=JSON.parse(process.argv[4]).map(c=>M.noDoEndereco(m,c.split('/')));
+console.log(JSON.stringify({ida:out,extra:extra}));
+"""
+
+
+@com_node
+def test_todo_bloco_tem_um_endereco_que_volta_para_ele(tmp_path):
+    (tmp_path / "nucleo.js").write_text(M.NUCLEO_JS, encoding="utf-8")
+    (tmp_path / "sonda.js").write_text(SONDA_CAMINHO, encoding="utf-8")
+    (tmp_path / "dados.json").write_text(json.dumps(DADOS), encoding="utf-8")
+    pedido = _bloco("Fx.Nucleo.Dominio.Pedido")
+    extra = ["Fx.Nucleo/Fx.Nucleo.Dominio/NaoExiste", "Outro", "Fx.Nucleo/%E0%A4%A"]
+    r = subprocess.run([NODE, str(tmp_path / "sonda.js"), str(tmp_path / "nucleo.js"), str(tmp_path / "dados.json"), json.dumps(extra)],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    saida = json.loads(r.stdout)
+    assert [volta for _, volta in saida["ida"]] == list(range(len(NOS)))       # ida e volta, bloco a bloco
+    caminhos = [c for c, _ in saida["ida"]]
+    assert caminhos[pedido] == "Fx.Nucleo/Fx.Nucleo.Dominio/Pedido"
+    assert NOS[4]["n"] == "" and caminhos[4] == NOS[NOS[4]["p"]]["n"] + "/~"     # o namespace global
+    criar = _bloco("Fx.Nucleo.Servicos.ServicoDePedidos.CriarAsync(IEnumerable, Decimal)", "m")
+    assert caminhos[criar].endswith("/ServicoDePedidos/CriarAsync(IEnumerable%2C%20Decimal)")   # a assinatura vai codificada
+    # caminho que para no meio leva ao bloco mais de dentro que existe; nome que nao existe, a nada
+    assert saida["extra"] == [NS_DOMINIO, -1, NUCLEO]
+
+
+def test_a_aba_guarda_o_resto_do_endereco_para_o_mapa():
+    from depsnitch import relatorio
+    assert "ir(b0>=0?h0.slice(0,b0):(h0||'geral'),false,b0>=0?h0.slice(b0):'')" in relatorio.JS
+    assert "'#aba-'+id+(resto||'')" in relatorio.JS
+    assert r"#aba-arquitetura\/(explorar|mapa)" in M.JS
