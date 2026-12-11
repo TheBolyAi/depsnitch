@@ -395,6 +395,8 @@ Os limiares abaixo são os de partida. Para usar outros, veja "Trocar os limiare
 
 **Aninhamento e variáveis têm limiar desde 08/12/2026**, o mesmo do NDepend: aninhamento acima de 4 e mais de 8 variáveis. Passar de um deles põe o método na lista, na dívida (como "método grande ou complexo") e no G3, como os outros. O aninhamento é contado no fonte, que é o que quem lê enxerga; o NDepend conta no binário, onde o compilador às vezes desfaz ou cria níveis. O comentário só informa. Corrida antiga mostra um traço nessas colunas, e o histórico marca os pontos de antes como "medido com outra régua".
 
+**Método `async` e iterador (`yield`) não têm complexidade no binário nem variáveis** (desde 11/12/2026). O compilador transforma o corpo deles numa máquina de estados, num tipo à parte. O método que se escreveu fica só com o disparo, que dá sempre complexidade 1 e quase nenhuma variável. Por isso as duas colunas saem com um traço, e esses dois limiares não valem para eles. A régua deles é a do fonte: complexidade de fonte, aninhamento e linhas lógicas, que já medem o código escrito. A regra de método grande ou complexo do NDepend faz o mesmo: deixa o `async` de fora. No `estrutura.json`, o método traz `maquinaDeEstados: true`; corrida gravada antes disso continua como era.
+
 **Exceção:** o construtor de um record posicional não conta em `parametros`, e por isso não entra em `metodos` só por ter muitos campos. Veja "Record posicional não deve por parâmetros", mais abaixo.
 
 **O que conta na complexidade de fonte.** É a lista do NDepend: `if`, `while`, `for`, `foreach`, `case`, `default`, `continue`, `goto`, `&&`, `||`, `catch`, `?:`, `??` e os padrões `and` e `or`. Cada um soma 1.
