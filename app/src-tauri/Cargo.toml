@@ -1,6 +1,6 @@
 [package]
 name = "depsnitch-app"
-version = "0.3.0"
+version = "0.4.0"
 description = "O app de desktop do depsnitch: escolhe a pasta, roda a analise e mostra o relatorio"
 license = "MIT"
 edition = "2021"
