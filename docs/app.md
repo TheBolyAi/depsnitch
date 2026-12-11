@@ -70,6 +70,14 @@ Na `<saída>` ficam `depsnitch-app_<versão>_amd64.deb`, `depsnitch-app_<versão
 
 O build de distribuição roda antes o `preparar_recursos.py`, que monta `app/recursos/`: baixa o Python portátil (versão e SHA-256 fixos no script), instala nele o `requirements.txt`, compila o extrator e copia o depsnitch com a marca `depsnitch-versao.txt` (o commit de onde saiu). Com a marca, o depsnitch não compila o extrator nem lê o `git` na máquina de quem usa. Precisa de rede e do SDK do .NET. Gere a partir de um commit limpo: a marca diz quando havia alteração local.
 
+**No GitHub Actions** (AB#126): o workflow `app` gera os três instaladores a partir de um commit, sem a máquina de ninguém. Só roda quando alguém pede, pelo botão "Run workflow" na aba Actions ou com:
+
+```text
+gh workflow run app.yml --ref main
+```
+
+Os instaladores ficam como artefato da execução (`app-windows` e `app-linux`), com o `SHA256SUMS` de cada lado. O lado do Windows confere a marca: o instalador só sai se ela disser o commit da execução, sem alteração local. Subir os arquivos para uma release continua sendo feito à mão. O build automático é a condição da assinatura gratuita para open source (AB#71), que ainda não está ligada: até lá, o Windows avisa ao abrir o instalador.
+
 Os testes do app ficam no lado em Rust (`cd app/src-tauri && cargo test`) e, para o contrato com o depsnitch, em `testes/test_app.py`, que roda com a suíte do Python.
 
 ## Como é feito
