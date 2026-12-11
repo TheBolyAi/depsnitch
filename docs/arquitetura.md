@@ -109,6 +109,19 @@ O nome do método sai curto, com o tipo dos parâmetros sem o namespace (`CriarA
 
 O que o mapa ainda não faz: mostrar campo.
 
+**Explorar: o mapa e a matriz lado a lado** (desde 11/12/2026). O botão **explorar** põe ao lado do mapa a matriz de dependência do que está na tela, com a mesma seleção dos dois lados:
+
+| você quer | faça |
+|---|---|
+| ver a matriz | **explorar**. Sem nada selecionado, as linhas e colunas são os blocos fechados que estão na tela. Com um bloco selecionado, são ele (ou o que está dentro dele, se estiver aberto), o que ele usa e quem o usa |
+| selecionar um bloco pela matriz | clique no nome da linha. É o mesmo que clicar no bloco no mapa: o mapa pinta os vizinhos, e a matriz passa a mostrar o bloco e os vizinhos dele |
+| saber o que forma uma ligação | clique no número da célula. A célula ganha contorno, o mapa destaca os dois blocos e a ligação, e a ficha embaixo da matriz lista as ligações entre tipos uma a uma (`Pedidos.Servico → Dominio.Pedido`). Com uma classe aberta, lista as chamadas entre métodos. **voltar** ou Esc sai do par |
+| sair | **explorar** de novo |
+
+Como ler a matriz: cada linha **usa** as colunas marcadas, e o número é o mesmo da linha do mapa (ligações entre tipos, ou chamadas entre métodos). A ordem põe quem é usado antes de quem usa, como na matriz entre namespaces: em código em camadas, tudo fica abaixo da diagonal. Célula vermelha com `↺`, acima da diagonal, é dependência para trás, parte de um ciclo. Célula com contorno laranja tem ligação nova nesta branch.
+
+Com mais de 60 blocos na tela a matriz não aparece: selecione um bloco, ou feche alguns. A ficha de um par mostra até 200 ligações, e diz o total.
+
 **Corrida antiga.** O mapa usa o campo `usa` de cada tipo, que o `arquitetura.json` tem desde 01/12/2026. Relatório refeito (`depsnitch relatorio <pasta>`) de uma corrida gravada antes disso sai com o grafo fixo, sem o mapa. Para ter o mapa, rode a corrida de novo.
 
 ### O grafo com muitos projetos
