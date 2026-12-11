@@ -54,7 +54,7 @@ Nenhum estado depende só da cor: todo vermelho, laranja ou verde vem com um ró
 
 ### O mapa de dependência
 
-**Para que serve.** Ver o produto inteiro num desenho só e ir descendo: primeiro os projetos, depois os namespaces de cada um, depois as classes de cada namespace. É a vista para responder "quem depende de quem?" sem abrir tabela.
+**Para que serve.** Ver o produto inteiro num desenho só e ir descendo: primeiro os projetos, depois os namespaces de cada um, depois as classes de cada namespace, e por fim os métodos de cada classe. É a vista para responder "quem depende de quem?" sem abrir tabela.
 
 **O que aparece.** Cada caixa é um assembly. A linha entre duas caixas diz que uma usa a outra, e a seta aponta para quem é usado. A linha engrossa com o número de ligações entre tipos.
 
@@ -64,6 +64,7 @@ Como usar:
 |---|---|
 | ver os namespaces de um projeto | dois cliques na caixa, ou um clique no sinal `▸` ao lado do nome. A caixa abre e mostra os namespaces dele, com as ligações entre eles e com o resto do produto |
 | ver as classes de um namespace | o mesmo gesto, no namespace: dois cliques ou o sinal `▸`. As classes aparecem dentro dele, com as ligações entre elas e com o resto |
+| ver os métodos de uma classe | o mesmo gesto, na classe. Os métodos aparecem dentro dela, e as ligações dela passam a ser as **chamadas**: de qual método para qual método (ou para o bloco fechado onde ele está) |
 | fechar de novo | dois cliques, ou o sinal `▾` |
 | abrir todos os projetos de uma vez, ou fechar tudo | botões **abrir os assemblies** e **fechar tudo**. Não há botão para abrir todas as classes: num produto grande seriam milhares de blocos |
 | saber o que um bloco usa e quem o usa | um clique no bloco. O resto apaga. Ficam pintados: o que ele usa, quem o usa, e em vermelho quem faz as duas coisas (ciclo). A ficha embaixo traz as duas listas, da ligação maior para a menor; clicar num nome da lista seleciona aquele bloco |
@@ -98,7 +99,15 @@ Sobre o destaque da branch, três coisas para não ler errado:
 
 No `arquitetura.json`, os campos são `novo` e `usaNovo` em cada tipo, e `tiposNovos`, `tiposRemovidos`, `ligacoesEntreTiposNovas` e `ligacoesEntreTiposRemovidas` em `comparacao`. Se o commit base foi calculado por uma versão do depsnitch anterior ao campo `usa`, a comparação de estrutura não é feita e o mapa sai sem o destaque; apagar o cache da linha de base resolve.
 
-O que o mapa ainda não faz: descer até método e campo.
+**Até o método** (desde 10/12/2026). Com uma classe aberta, as ligações dela são as chamadas entre métodos, contadas uma a uma; a dica da linha diz quantas. Três coisas para não ler errado:
+
+1. **Com a classe aberta, só aparecem chamadas.** Uso por campo, herança, assinatura ou atributo continua na ligação entre classes, que volta ao fechar a classe.
+2. **Chamada por interface ou método virtual** vai para o método declarado (a interface ou a classe base), e não para a implementação que roda: é o que está escrito no código compilado.
+3. **Chamada ao framework** (LINQ, `Console`, ASP.NET) não aparece: só método de tipo do próprio produto.
+
+O nome do método sai curto, com o tipo dos parâmetros sem o namespace (`CriarAsync(IEnumerable, Decimal)`); o construtor sai como `construtor(...)`. Produto com mais de 15.000 métodos para na classe, para a página não ficar pesada; a linha embaixo do mapa avisa. No `arquitetura.json`, o campo é `chamadas`: por tipo, cada método e os `[tipo, método]` que ele chama. No `estrutura.json` do extrator, cada método traz `chamadasDeFora`, as chamadas a métodos de outros tipos do produto.
+
+O que o mapa ainda não faz: mostrar campo.
 
 **Corrida antiga.** O mapa usa o campo `usa` de cada tipo, que o `arquitetura.json` tem desde 01/12/2026. Relatório refeito (`depsnitch relatorio <pasta>`) de uma corrida gravada antes disso sai com o grafo fixo, sem o mapa. Para ter o mapa, rode a corrida de novo.
 
