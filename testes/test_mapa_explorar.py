@@ -202,4 +202,4 @@ def test_a_aba_guarda_o_resto_do_endereco_para_o_mapa():
     from depsnitch import relatorio
     assert "ir(b0>=0?h0.slice(0,b0):(h0||'geral'),false,b0>=0?h0.slice(b0):'')" in relatorio.JS
     assert "'#aba-'+id+(resto||'')" in relatorio.JS
-    assert r"#aba-arquitetura\/(explorar|mapa)" in M.JS
+    assert r"#aba-arquitetura\/(explorar|mapa|buscar)" in M.JS

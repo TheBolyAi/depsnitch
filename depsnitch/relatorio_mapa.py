@@ -222,6 +222,7 @@ def html_do_mapa(doc: dict) -> str:
         "<label><input type='checkbox' class='arq-mapa-atalhos'> mostrar atalhos</label>"
         "<label class='arq-mapa-so-comp' hidden><input type='checkbox' class='arq-mapa-mudou'> destacar o que a branch mudou</label>"
         "<button type='button' class='acao' data-mapa='explorar' aria-pressed='false'>explorar</button>"
+        "<button type='button' class='acao' data-mapa='buscar' aria-pressed='false'>buscar no código</button>"
         "<button type='button' class='acao' data-mapa='cheia'>tela cheia</button>"
         "</div>"
         "<p class='arq-legenda arq-mapa-legenda'><span class='arq-chave arq-mapa-c-sel'></span>selecionado"
@@ -232,6 +233,7 @@ def html_do_mapa(doc: dict) -> str:
         "<p class='arq-legenda arq-mapa-legenda arq-mapa-so-comp' hidden><b>Nesta branch:</b> "
         "<span class='arq-chave arq-mapa-c-novo'></span>bloco ou ligação com novidade · "
         "<b>＋</b> tipo novo · <b>▲</b> passou de um limiar ou piorou · <b>↺!</b> entrou em ciclo</p>"
+        "<div class='arq-consulta' hidden></div>"
         "<div class='arq-mapa-corpo'><div class='arq-mapa-palco'><svg class='arq-mapa-svg' role='group' "
         "aria-label='Mapa de dependência. As mesmas ligações estão na matriz.'></svg></div>"
         "<div class='arq-mapa-lado'><div class='arq-mapa-matriz' hidden></div><div class='arq-mapa-metricas' hidden></div>"
@@ -318,6 +320,15 @@ overflow-wrap:anywhere}
 .arq-mapa-matriz th.arq-lin.mx-sel{box-shadow:inset 3px 0 0 var(--primaria)}
 .arq-mapa-matriz th.arq-col.mx-sel{box-shadow:inset 0 -3px 0 var(--primaria)}
 .arq-mapa-matriz td.mx-nova{box-shadow:inset 0 0 0 2px var(--aviso)}
+.arq-consulta{border:1px solid var(--borda);border-radius:var(--r2);background:var(--fundo);padding:12px 14px;margin:0 0 12px}
+.arq-consulta .cn-linha{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:4px 0;font-size:.84rem;color:var(--texto-sutil)}
+.arq-consulta label{display:flex;align-items:center;gap:6px}
+.arq-consulta select,.arq-consulta input{font:inherit;padding:5px 8px;border:1px solid var(--borda);border-radius:var(--r1);background:var(--superficie);color:var(--texto)}
+.arq-consulta .cn-ns{min-width:280px}.arq-consulta .cn-valor{width:90px}
+.arq-consulta .cn-conds{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.arq-consulta .cn-cond{display:flex;gap:6px;align-items:center}
+.arq-consulta .cn-texto{margin:12px 0 6px;font-size:.86rem}
+.arq-consulta .cn-caixa{max-height:440px}
 .arq-mapa-metricas{border:1px solid var(--borda);border-radius:var(--r2);background:var(--fundo);padding:12px 14px;margin-top:12px}
 .arq-mapa-metricas .arq-nota{margin:4px 0 8px}
 .arq-mt-caixa{max-height:340px}
@@ -408,6 +419,67 @@ function noDoEndereco(m,segs){
     if(achou<0)return atual;atual=achou;lista=m.filhos[achou];
   }
   return atual;
+}
+// a busca no codigo (AB#68): o que se busca, onde e as condicoes. Os campos sao os das metricas da selecao, e a busca
+// tambem se escreve como texto ("métodos · parâmetros > 5 · namespace Loja.Pedidos"), que vai no endereco da pagina
+var CAMPOS={
+  t:[['linhas',0],['métodos',1],['usado por',2],['usa',3],['instabilidade',-1],['dívida',4]],
+  m:[['linhas',0],['complexidade',1],['complexidade IL',2],['parâmetros',3],['aninhamento',4],['dívida',5]],
+  n:[['tipos',-2],['linhas',0],['métodos',1],['dívida',4]]
+};
+var OQUE={t:'tipos',m:'métodos',n:'namespaces'},OPS=['>','>=','<','<=','=','!='];
+function acimaDe(m,v,e){var x=v;while(x>=0&&m.d.nos[x].e!==e)x=m.d.nos[x].p;return x}
+// o numero de um campo; no namespace, a soma dos tipos dele (o numero de tipos e o proprio bloco)
+function valor(m,v,k){
+  var n=m.d.nos[v],x,s=0,tem=false;
+  if(n.e==='n'){
+    if(k===-2)return n.t;
+    m.filhos[v].forEach(function(f){var y=m.d.nos[f].x;if(y&&y[k]!==null&&y[k]!==undefined){s+=y[k];tem=true}});
+    return tem?Math.round(s*10)/10:null;
+  }
+  x=n.x;if(!x)return null;
+  if(k===-1){var ca=x[2],ce=x[3];return ca+ce?Math.round(ce/(ca+ce)*100)/100:null}
+  return x[k]===undefined?null:x[k];
+}
+function campoDe(o,nome){var k=null;(CAMPOS[o]||[]).forEach(function(f){if(f[0]===nome)k=f[1]});return k}
+function compara(a,op,b){return op==='>'?a>b:op==='>='?a>=b:op==='<'?a<b:op==='<='?a<=b:op==='='?a===b:a!==b}
+// os blocos que atendem a busca, na ordem do mapa. Tipo gerado por ferramenta fica de fora, como nas listas da aba
+function buscar(m,c){
+  var nos=m.d.nos,conds=[],saida=[],v,i;
+  (c.cond||[]).forEach(function(q){var k=campoDe(c.o,q[0]);if(k===null)throw new Error('"'+q[0]+'" não é campo de '+OQUE[c.o]);conds.push([k,q[1],q[2]])});
+  for(v=0;v<nos.length;v++){
+    var n=nos[v];if(n.e!==c.o||n.g)continue;
+    var ns=c.o==='n'?n.n:nos[acimaDe(m,v,'n')].n;
+    if(c.ns&&!(ns===c.ns||ns.indexOf(c.ns+'.')===0))continue;
+    if(c.asm&&nos[acimaDe(m,v,'a')].n!==c.asm)continue;
+    if(c.camada){var t=c.o==='m'?n.p:v;if(c.o==='n'||nos[t].y===undefined||(m.d.camadas||[])[nos[t].y]!==c.camada)continue}
+    var ok=true;
+    for(i=0;i<conds.length&&ok;i++){var a=valor(m,v,conds[i][0]);ok=a!==null&&compara(a,conds[i][1],conds[i][2])}
+    if(ok)saida.push(v);
+  }
+  return saida;
+}
+function numeroDoTexto(n){return String(n).replace('.',',')}
+function textoDaBusca(c){
+  var p=[OQUE[c.o]];
+  (c.cond||[]).forEach(function(q){p.push(q[0]+' '+q[1]+' '+numeroDoTexto(q[2]))});
+  if(c.ns)p.push('namespace '+c.ns);if(c.asm)p.push('assembly '+c.asm);if(c.camada)p.push('camada '+c.camada);
+  return p.join(' · ');
+}
+function lerBusca(texto){
+  var p=String(texto).split('·').map(function(s){return s.trim()}).filter(function(s){return s}),c={o:null,cond:[]},i,r;
+  Object.keys(OQUE).forEach(function(k){if(OQUE[k]===p[0])c.o=k});
+  if(!c.o)throw new Error('a busca começa por tipos, métodos ou namespaces');
+  for(i=1;i<p.length;i++){
+    if((r=/^namespace\s+(.+)$/.exec(p[i])))c.ns=r[1];
+    else if((r=/^assembly\s+(.+)$/.exec(p[i])))c.asm=r[1];
+    else if((r=/^camada\s+(.+)$/.exec(p[i])))c.camada=r[1];
+    else if((r=/^(.+?)\s*(>=|<=|!=|>|<|=)\s*(-?\d+(?:[.,]\d+)?)$/.exec(p[i]))){
+      if(campoDe(c.o,r[1])===null)throw new Error('"'+r[1]+'" não é campo de '+OQUE[c.o]);
+      c.cond.push([r[1],r[2],parseFloat(r[3].replace(',','.'))]);
+    }else throw new Error('não entendi "'+p[i]+'"');
+  }
+  return c;
 }
 function debaixo(m,v,pai){var x=v;while(x>=0){if(x===pai)return true;x=m.d.nos[x].p}return false}
 // a matriz do modo explorar (AB#67): linhas e colunas sao os blocos fechados da tela, e a celula diz quanto a linha
@@ -606,7 +678,7 @@ function caminho(a,b){
   x1=a.x+a.w;x2=b.x+b.w+5;fora=Math.max(x1,x2)+26+Math.min(40,Math.abs(y2-y1)/6);
   return 'M'+f(x1)+','+f(y1)+' C'+f(fora)+','+f(y1)+' '+f(fora)+','+f(y2)+' '+f(x2)+','+f(y2);
 }
-return {criar:criar,desenhar:desenhar,ligacoes:ligacoes,matriz:matriz,detalhe:detalhe,endereco:endereco,noDoEndereco:noDoEndereco,marcas:marcas,textoDaMarca:textoDaMarca,visivelDe:visivelDe,rotulo:rotulo,estaAberto:estaAberto,ALT:ALT,CAB:CAB};
+return {criar:criar,desenhar:desenhar,ligacoes:ligacoes,matriz:matriz,detalhe:detalhe,buscar:buscar,textoDaBusca:textoDaBusca,lerBusca:lerBusca,valor:valor,CAMPOS:CAMPOS,OQUE:OQUE,OPS:OPS,endereco:endereco,noDoEndereco:noDoEndereco,marcas:marcas,textoDaMarca:textoDaMarca,visivelDe:visivelDe,rotulo:rotulo,estaAberto:estaAberto,ALT:ALT,CAB:CAB};
 })();
 if(typeof module!=='undefined')module.exports=DepsnitchMapa;
 """
@@ -633,7 +705,7 @@ function iniciar(cx,d){
   var svg=cx.querySelector('.arq-mapa-svg'),palco=cx.querySelector('.arq-mapa-palco'),ficha=cx.querySelector('.arq-mapa-ficha');
   var estado=cx.querySelector('.arq-mapa-estado'),busca=cx.querySelector('.arq-mapa-busca'),mxEl=cx.querySelector('.arq-mapa-matriz');
   // o endereco da pagina guarda o modo e a selecao (AB#67): #aba-arquitetura/explorar/<assembly>/<namespace>/<tipo>/<metodo>
-  var pedido=/^#aba-arquitetura\/(explorar|mapa)(?:\/(.*))?$/.exec(location.hash||''),focoMx=null;
+  var pedido=/^#aba-arquitetura\/(explorar|mapa|buscar)(?:\/(.*))?$/.exec(location.hash||''),focoMx=null;
   var explorar=false,par=null,mtEl=cx.querySelector('.arq-mapa-metricas'),ordemMt={k:null,desc:true};
   // as colunas das metricas da selecao (AB#67): [titulo, posicao em `x` do bloco (-1 = instabilidade, calculada), dica]
   var COLS_T=[['linhas',0,'linhas lógicas'],['métodos',1,'métodos'],['usado por',2,'quantos tipos o usam (Ca)'],['usa',3,'quantos tipos ele usa (Ce)'],
@@ -786,9 +858,97 @@ function iniciar(cx,d){
       +(semX?"<p class='arq-nota'>A corrida foi gravada antes das métricas por método (11/12/2026): rode de novo para ver os números.</p>":"");
     mtEl.hidden=false;
   }
+  // a busca no codigo (AB#68): um formulario que escreve a busca como texto; o texto vai no endereco da pagina
+  var cnEl=cx.querySelector('.arq-consulta'),buscando=false,consulta=null,achados=[],ordemCn={k:null,desc:true},erroCn='';
+  var NOMES_OP={'>':'>','>=':'≥','<':'<','<=':'≤','=':'=','!=':'≠'};
+  function opcoes(lista,atual){return lista.map(function(x){return "<option value='"+esc(x[0])+"'"+(x[0]===atual?' selected':'')+">"+esc(x[1])+"</option>"}).join('')}
+  function linhaDeCondicao(o,q){
+    return "<span class='cn-cond'><select class='cn-campo' aria-label='campo'>"+opcoes(DepsnitchMapa.CAMPOS[o].map(function(f){return [f[0],f[0]]}),q&&q[0])+"</select>"
+      +"<select class='cn-op' aria-label='comparação'>"+opcoes(DepsnitchMapa.OPS.map(function(x){return [x,NOMES_OP[x]]}),q?q[1]:'>')+"</select>"
+      +"<input class='cn-valor' type='number' step='any' aria-label='valor' value='"+(q?q[2]:'')+"'>"
+      +"<button type='button' class='acao' data-cn='tirar' aria-label='tirar esta condição'>×</button></span>";
+  }
+  function montarConsulta(c){
+    var asms=[],ns=[];nos.forEach(function(n){if(n.e==='a')asms.push(n.n);if(n.e==='n'&&n.n&&ns.indexOf(n.n)<0)ns.push(n.n)});ns.sort();
+    c=c||{o:'m',cond:[['parâmetros','>',5]]};
+    cnEl.innerHTML="<div class='cn-linha'><label>buscar <select class='cn-o'>"+opcoes([['m','métodos'],['t','tipos'],['n','namespaces']],c.o)+"</select></label>"
+      +"<label>no namespace <input class='cn-ns' list='cn-ns-lista' value='"+esc(c.ns||'')+"' placeholder='todos (vale com os de dentro)'></label>"
+      +"<datalist id='cn-ns-lista'>"+ns.map(function(x){return "<option value='"+esc(x)+"'>"}).join('')+"</datalist>"
+      +"<label>assembly <select class='cn-asm'>"+opcoes([['','todos']].concat(asms.map(function(a){return [a,a]})),c.asm||'')+"</select></label>"
+      +(m.d.camadas?"<label class='cn-camada-r'>camada <select class='cn-camada'>"+opcoes([['','todas']].concat(m.d.camadas.map(function(a){return [a,a]})),c.camada||'')+"</select></label>":"")
+      +"</div><div class='cn-conds'>"+(c.cond||[]).map(function(q){return linhaDeCondicao(c.o,q)}).join('')+"</div>"
+      +"<div class='cn-linha'><button type='button' class='acao' data-cn='mais'>+ condição</button><button type='button' class='acao' data-cn='buscar'>buscar</button></div>"
+      +"<div class='cn-res' aria-live='polite'></div>";
+    ajustarCamada();
+  }
+  function ajustarCamada(){var r=cnEl.querySelector('.cn-camada-r');if(r)r.hidden=cnEl.querySelector('.cn-o').value==='n'}
+  function lerFormulario(){
+    var o=cnEl.querySelector('.cn-o').value,c={o:o,cond:[]},cam=cnEl.querySelector('.cn-camada');
+    [].forEach.call(cnEl.querySelectorAll('.cn-cond'),function(s){var v=s.querySelector('.cn-valor').value.replace(',','.');if(v==='')return;
+      c.cond.push([s.querySelector('.cn-campo').value,s.querySelector('.cn-op').value,parseFloat(v)])});
+    var ns=cnEl.querySelector('.cn-ns').value.trim(),asm=cnEl.querySelector('.cn-asm').value;
+    if(ns)c.ns=ns;if(asm)c.asm=asm;if(cam&&cam.value&&o!=='n')c.camada=cam.value;
+    return c;
+  }
+  function rodarConsulta(c){
+    consulta=c;erroCn='';
+    try{achados=DepsnitchMapa.buscar(m,c)}catch(e){achados=[];erroCn=e.message}
+    escreverResultado();marcarEndereco();
+  }
+  function ondeEsta(v){var n=nos[v];return n.e==='m'?inteiro(n.p):(nos[n.p].n||'(namespace global)')}
+  function escreverResultado(){
+    var r=cnEl.querySelector('.cn-res');if(!consulta){r.innerHTML='';return}
+    if(erroCn){r.innerHTML="<p class='arq-nota'>"+esc(erroCn)+"</p>";return}
+    var campos=DepsnitchMapa.CAMPOS[consulta.o],k=ordemCn.k,lista=achados.slice();
+    if(k!==null&&k<campos.length)lista.sort(function(a,b){var x=DepsnitchMapa.valor(m,a,campos[k][1]),y=DepsnitchMapa.valor(m,b,campos[k][1]);
+      x=x===null?-Infinity:x;y=y===null?-Infinity:y;return (ordemCn.desc?y-x:x-y)||a-b});
+    var mostra=lista.slice(0,500);
+    var s="<p class='cn-texto'><b>"+achados.length+"</b> "+(achados.length===1?'resultado':'resultados')+" · <code>"+esc(DepsnitchMapa.textoDaBusca(consulta))+"</code> "
+      +"<button type='button' class='acao' data-cn='csv'>baixar CSV</button>"+(lista.length>mostra.length?" <span class='arq-nota'>os "+mostra.length+" primeiros abaixo; o CSV leva todos</span>":"")+"</p>";
+    if(mostra.length){
+      s+="<div class='arq-rolagem cn-caixa'><table class='arq-mt'><thead><tr><th>"+{m:'método',t:'tipo',n:'namespace'}[consulta.o]+"</th><th>onde</th>";
+      campos.forEach(function(f,j){s+="<th class='num'><button type='button' data-ordem-cn='"+j+"'"+(j===k?" aria-sort='"+(ordemCn.desc?'descending':'ascending')+"'":"")+">"
+        +esc(f[0])+(j===k?(ordemCn.desc?' ▾':' ▴'):'')+"</button></th>"});
+      s+="</tr></thead><tbody>";
+      mostra.forEach(function(v){
+        s+="<tr><th scope='row'><button type='button' data-ir-abre='"+v+"' title='"+esc(inteiro(v))+"'>"+esc(nos[v].n||'(namespace global)')+"</button></th><td>"+esc(ondeEsta(v))+"</td>";
+        campos.forEach(function(f){var x=DepsnitchMapa.valor(m,v,f[1]);s+="<td class='num'>"+(x===null?'—':(Math.round(x*100)/100).toLocaleString('pt-BR'))+"</td>"});
+        s+="</tr>";
+      });
+      s+="</tbody></table></div>";
+    }
+    r.innerHTML=s;
+  }
+  // CSV para planilha em portugues: ponto e virgula entre colunas, virgula decimal, e a marca de UTF-8 na frente
+  function baixarCsv(){
+    var campos=DepsnitchMapa.CAMPOS[consulta.o],q=function(t){t=String(t);return /[";\r\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+    var l=[['nome','onde'].concat(campos.map(function(f){return f[0]})).map(q).join(';')];
+    achados.forEach(function(v){l.push([inteiro(v),ondeEsta(v)].concat(campos.map(function(f){var x=DepsnitchMapa.valor(m,v,f[1]);return x===null?'':String(x).replace('.',',')})).map(q).join(';'))});
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+l.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='busca-no-codigo.csv';
+    document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},0);
+  }
+  function abrirBusca(aberto){
+    buscando=aberto;cnEl.hidden=!aberto;cx.querySelector("[data-mapa='buscar']").setAttribute('aria-pressed',String(aberto));
+    if(aberto&&!cnEl.innerHTML)montarConsulta(null);marcarEndereco();
+  }
+  cnEl.addEventListener('change',function(ev){
+    if(!ev.target.classList.contains('cn-o'))return;var o=ev.target.value;
+    [].forEach.call(cnEl.querySelectorAll('.cn-cond'),function(s){s.outerHTML=linhaDeCondicao(o,null)});ajustarCamada();
+  });
+  cnEl.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.tagName==='INPUT'){ev.preventDefault();ordemCn={k:null,desc:true};rodarConsulta(lerFormulario())}});
+  cnEl.addEventListener('click',function(ev){
+    var b=ev.target.closest('[data-cn]'),o=ev.target.closest('[data-ordem-cn]'),ia=ev.target.closest('[data-ir-abre]');
+    if(ia){ev.stopPropagation();irPara(+ia.getAttribute('data-ir-abre'));palco.scrollIntoView({block:'nearest'});return}
+    if(o){var j=+o.getAttribute('data-ordem-cn');ordemCn.desc=ordemCn.k===j?!ordemCn.desc:true;ordemCn.k=j;escreverResultado();return}
+    if(!b)return;var a=b.getAttribute('data-cn');
+    if(a==='mais')cnEl.querySelector('.cn-conds').insertAdjacentHTML('beforeend',linhaDeCondicao(cnEl.querySelector('.cn-o').value,null));
+    else if(a==='tirar')b.parentNode.remove();
+    else if(a==='buscar'){ordemCn={k:null,desc:true};rodarConsulta(lerFormulario())}
+    else if(a==='csv')baixarCsv();
+  });
   function marcarEndereco(){
     var h=location.hash||'';if(h.indexOf('#aba-arquitetura')!==0)return;
-    var s='#aba-arquitetura'+(explorar||sel!==null?'/'+(explorar?'explorar':'mapa')+(sel!==null?'/'+DepsnitchMapa.endereco(m,sel):''):'');
+    var s=buscando&&consulta?'#aba-arquitetura/buscar/'+encodeURIComponent(DepsnitchMapa.textoDaBusca(consulta)):'#aba-arquitetura'+(explorar||sel!==null?'/'+(explorar?'explorar':'mapa')+(sel!==null?'/'+DepsnitchMapa.endereco(m,sel):''):'');
     if(s!==h)try{history.replaceState(null,'',s)}catch(e){}
   }
   function centrar(v){var c=des.caixas[v],r=palco.getBoundingClientRect();if(c&&vista){vista.x=c.x+c.w/2-r.width/2/vista.z;vista.y=c.y+c.h/2-r.height/2/vista.z;aplicar()}}
@@ -878,6 +1038,7 @@ function iniciar(cx,d){
     else if(o==='soltar'){sel=null;par=null;pintar()}
     else if(o==='soltar-par'){par=null;pintar()}
     else if(o==='subir'&&sel!==null&&nos[sel].p>=0){sel=nos[sel].p;par=null;pintar()}
+    else if(o==='buscar')abrirBusca(!buscando);
     else if(o==='explorar'){explorar=!explorar;cx.classList.toggle('explorar',explorar);b.setAttribute('aria-pressed',String(explorar));vista=null;pintar()}
     else if(o==='cheia'){if(document.fullscreenElement)document.exitFullscreen();else if(cx.requestFullscreen)cx.requestFullscreen()}
   });
@@ -908,7 +1069,11 @@ function iniciar(cx,d){
   });
   function ligar(){
     if(pronto||!palco.getBoundingClientRect().width)return;pronto=true;
-    if(pedido){
+    if(pedido&&pedido[1]==='buscar'){
+      var c=null,erro='';try{c=DepsnitchMapa.lerBusca(decodeURIComponent(pedido[2]||''))}catch(e){erro=e.message}
+      abrirBusca(true);montarConsulta(c);
+      if(c)rodarConsulta(c);else cnEl.querySelector('.cn-res').innerHTML="<p class='arq-nota'>A busca do endereço não deu para ler: "+esc(erro)+"</p>";
+    }else if(pedido){
       explorar=pedido[1]==='explorar';cx.classList.toggle('explorar',explorar);
       cx.querySelector("[data-mapa='explorar']").setAttribute('aria-pressed',String(explorar));
       var v=pedido[2]?DepsnitchMapa.noDoEndereco(m,pedido[2].split('/')):-1;
