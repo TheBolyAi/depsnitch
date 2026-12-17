@@ -751,6 +751,20 @@ git push -u origin registra-ponto-do-historico
 
 **4. Veja o resultado.** A partir do segundo ponto, toda corrida mostra o cartão **Tendência** na aba Arquitetura.
 
+### Na esteira de CI: o histórico fora do repositório
+
+A esteira não commita no repositório do time. Para a tendência aparecer no relatório do CI, o histórico mora fora dele, num arquivo que a própria esteira guarda de uma corrida para a outra (o artefato do último job da branch principal, por exemplo):
+
+```
+python -m depsnitch executar --historico-arquivo <caminho>/historico.json
+```
+
+- **A tendência vem desse arquivo**, e não do `depsnitch-historico.json` commitado, que é ignorado quando a opção é usada.
+- **No fim, o depsnitch grava nele o ponto desta corrida.** Se o arquivo ainda não existe, ele é criado, com a pasta: é a primeira corrida da série.
+- **Arquivo que não serve** (editado à mão, cortado) não é sobrescrito, igual ao `--historico`. A esteira vê a linha `historico: nao registrei o ponto` e o arquivo continua como estava.
+
+A régua, a data do commit e o que entra no ponto são os mesmos do `--historico`. A opção vale com e sem `--perfil`, mas não junto com `--historico`: um dos dois. Quem baixa e guarda o arquivo entre os jobs é a esteira.
+
 ### Quando registrar
 
 Escolha um ritmo e mantenha. Os que funcionam:
@@ -795,6 +809,7 @@ Por isso vale decidir os limiares e as regras cedo, e mexer pouco depois. Quando
 | `historico: nao registrei o ponto: ... Corrija ou apague o arquivo` | o arquivo que está na sua pasta não serve, e o depsnitch não grava por cima | o mesmo da linha acima |
 | `historico: nao registrei o ponto: a etapa estrutura nao terminou` | o build quebrou, ou a etapa `estrutura` não está na lista | corrija o que a etapa disse e rode de novo |
 | `--historico so vale sem --perfil` | você usou a forma antiga da linha de comando | rode de dentro do repositório do produto, sem `--perfil` |
+| `use --historico ... ou --historico-arquivo ..., nao os dois` | as duas opções na mesma corrida | escolha: `--historico` grava no repositório, `--historico-arquivo` grava fora dele |
 
 O relatório lê o arquivo **do commit analisado**. Um ponto que você acabou de gravar e ainda não commitou não aparece na tabela como ponto; ele aparece como "esta corrida".
 
