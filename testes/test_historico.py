@@ -212,6 +212,64 @@ def test_historico_com_perfil_e_recusado_antes_de_clonar(monkeypatch, capsys):
     assert "--historico so vale sem --perfil" in capsys.readouterr().err
 
 
+# ------------------------------------------------------------------ o historico fora do repositorio, para a esteira (AB#154)
+def test_com_o_arquivo_de_fora_a_etapa_le_dele_e_nao_do_commitado(produto, tmp_path):
+    (produto / H.ARQUIVO).write_text(_arquivo(_ponto(C1, "2026-01-01")), encoding="utf-8")       # o commitado: nao vale
+    de_fora = tmp_path / "artefato" / "historico.json"
+    de_fora.parent.mkdir()
+    de_fora.write_text(_arquivo(_ponto(C2, "2026-02-01")), encoding="utf-8")
+    saida = tmp_path / "saida"
+    E.executar(produto, {"dotnet": {"solution": "P.sln"}, "historicoArquivo": str(de_fora)}, saida)
+    doc = json.loads((saida / "arquitetura.json").read_text(encoding="utf-8"))
+    assert [p["commit"] for p in doc["tendencia"]["pontos"]] == [C2]
+    assert str(tmp_path) not in json.dumps(doc["tendencia"])                                       # o caminho nao vai
+
+
+def test_arquivo_de_fora_que_ainda_nao_existe_e_a_primeira_corrida(produto, tmp_path):
+    saida = tmp_path / "saida"
+    E.executar(produto, {"dotnet": {"solution": "P.sln"}, "historicoArquivo": str(tmp_path / "nao-existe.json")}, saida)
+    assert json.loads((saida / "arquitetura.json").read_text(encoding="utf-8"))["tendencia"]["estado"] == "semHistorico"
+
+
+def test_gravar_no_arquivo_de_fora_cria_a_pasta_e_nao_pede_commit(tmp_path):
+    arquivo = tmp_path / "ci" / "cache" / "historico.json"
+    gravou, o_que = M.gravar_ponto(arquivo, _com_tendencia())
+    assert gravou and [p["commit"] for p in json.loads(arquivo.read_text(encoding="utf-8"))["pontos"]] == [C3]
+    assert "git add" not in o_que and "Faca commit" not in o_que
+
+
+def test_gravar_no_arquivo_de_fora_acrescenta_e_nao_estraga(tmp_path):
+    arquivo = tmp_path / "historico.json"
+    arquivo.write_text(_arquivo(_ponto(C1, "2026-01-01")), encoding="utf-8")
+    assert M.gravar_ponto(arquivo, _com_tendencia())[0]
+    assert [p["commit"] for p in json.loads(arquivo.read_text(encoding="utf-8"))["pontos"]] == [C1, C3]
+    arquivo.write_text("{ estragado", encoding="utf-8")
+    assert not M.gravar_ponto(arquivo, _com_tendencia())[0] and arquivo.read_text(encoding="utf-8") == "{ estragado"
+
+
+def test_historico_e_historico_arquivo_juntos_sao_recusados_antes_de_clonar(monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr(M.sys, "argv", ["depsnitch", "executar", "--historico", "--historico-arquivo", str(tmp_path / "h.json")])
+    monkeypatch.setattr(M, "_corrida_do_repositorio", lambda args: (_ for _ in ()).throw(AssertionError("nao pode copiar")))
+    with pytest.raises(SystemExit):
+        M.main()
+    assert "nao os dois" in capsys.readouterr().err
+
+
+def test_historico_arquivo_vale_tambem_com_perfil(monkeypatch, tmp_path):
+    """Na esteira o depsnitch pode rodar com --perfil; o arquivo de fora nao depende do repositorio do dev."""
+    visto = {}
+    monkeypatch.setattr(M.sys, "argv", ["depsnitch", "executar", "--perfil", "qualquer", "--historico-arquivo", "rel/h.json"])
+    monkeypatch.chdir(tmp_path)
+
+    def corrida(args):
+        visto["ok"] = True
+        raise SystemExit(0)
+    monkeypatch.setattr(M, "_corrida_por_perfil", corrida)
+    with pytest.raises(SystemExit):
+        M.main()
+    assert visto == {"ok": True}
+
+
 # ------------------------------------------------------------------ o cartao do relatorio
 def _doc_com(*pontos, atual_razao=0.10):
     doc = {**DOC, "divida": {**DOC["divida"], "razao": atual_razao}}
@@ -267,3 +325,32 @@ def test_o_commit_desta_corrida_ja_registrado_nao_aparece_duas_vezes():
 def test_documento_gravado_antes_da_tendencia_nao_ganha_o_cartao():
     assert RA.tendencia_html(DOC) == "" and "<h3>Tendência</h3>" not in RA.secao(DOC)
     assert "<h3>Tendência</h3>" in RA.secao(_doc_com())
+
+
+@pytest.mark.skipif(__import__("os").environ.get("DEPSNITCH_TESTE_DOTNET") != "1",
+                    reason="precisa do SDK do .NET; rode com DEPSNITCH_TESTE_DOTNET=1")
+def test_duas_corridas_com_o_arquivo_de_fora_formam_a_serie(tmp_path):
+    """De ponta a ponta, como na esteira (AB#154): a segunda corrida le o ponto que a primeira gravou, e nada vai para o repositorio."""
+    import sys
+    from testes.fixtures import criar_fx
+    r = criar_fx.criar(tmp_path / "fx").repo
+    (r / ".depsnitch.yml").write_text("nome: Loja\netapas: [estrutura]\ndotnet:\n  solution: src/Fx/Fx.csproj\n", encoding="utf-8")
+
+    def git(*a):
+        subprocess.run(["git", "-C", str(r), "-c", "user.name=fx", "-c", "user.email=fx@x.invalid", *a], check=True, capture_output=True)
+
+    def rodar(n):
+        p = subprocess.run([sys.executable, "-m", "depsnitch", "executar", "--repo", str(r), "--saida", str(tmp_path / f"s{n}"),
+                            "--historico-arquivo", str(h)], capture_output=True, text=True, encoding="utf-8")
+        assert p.returncode == 0, p.stdout + p.stderr
+        assert "gravado em" in p.stdout and "git add" not in p.stdout
+
+    h = tmp_path / "artefato" / "historico.json"
+    git("add", "-A"); git("commit", "-qm", "cfg")
+    rodar(1)
+    (r / "leia.txt").write_text("x\n", encoding="utf-8"); git("add", "-A"); git("commit", "-qm", "c2")
+    rodar(2)
+    assert len(json.loads(h.read_text(encoding="utf-8"))["pontos"]) == 2
+    t = json.loads(sorted((tmp_path / "s2").rglob("arquitetura.json"))[-1].read_text(encoding="utf-8"))["tendencia"]
+    assert t["estado"] == "comHistorico" and len(t["pontos"]) == 1
+    assert not (r / H.ARQUIVO).exists()

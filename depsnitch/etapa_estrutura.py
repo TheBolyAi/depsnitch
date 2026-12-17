@@ -317,7 +317,9 @@ def executar(alvo: Path, perfil: dict, saida: Path, base: Base | None = None) ->
     doc["mudancasDeCodigo"] = codigo.comparar(estrutura, estrutura_base, frozenset(de_teste), teste_na_base)
 
     # 6. tendencia: o historico que esta commitado no repositorio do produto, mais o ponto desta corrida
-    doc["tendencia"] = historico.tendencia(_texto_do_historico(alvo, str(perfil.get("modulo") or "")), doc, *_commit_e_data(alvo))
+    # Com `--historico-arquivo` (a esteira, AB#154), a serie vem desse arquivo, fora do repositorio, e nao do commitado.
+    doc["tendencia"] = historico.tendencia(_texto_do_historico(alvo, str(perfil.get("modulo") or ""), perfil.get("historicoArquivo")),
+                                           doc, *_commit_e_data(alvo))
 
     # 7. do historico do git: os pontos quentes (o que deve muito e muda sempre) e os arquivos que mudam juntos (AB#77).
     # So informam; nenhum gate le.
@@ -371,9 +373,10 @@ def historico_do_repositorio(alvo: Path, doc: dict) -> tuple[dict, dict]:
             {**periodo, **mudancas.mudam_juntos(doc, mudancas.ler_commits(s.out))})
 
 
-def _texto_do_historico(alvo: Path, modulo: str = "") -> str | None:
-    """O `depsnitch-historico.json` do commit analisado, ou None se ainda nao ha. Na corrida de um modulo, o da pasta dele."""
-    arquivo = alvo / modulo / historico.ARQUIVO
+def _texto_do_historico(alvo: Path, modulo: str = "", de_fora: str | None = None) -> str | None:
+    """O `depsnitch-historico.json` do commit analisado, ou None se ainda nao ha. Na corrida de um modulo, o da pasta dele.
+    `de_fora` e o arquivo do `--historico-arquivo`: quando vem, e ele que vale, e o commitado nao e lido."""
+    arquivo = Path(de_fora) if de_fora else alvo / modulo / historico.ARQUIVO
     try:
         return arquivo.read_text(encoding="utf-8-sig") if arquivo.exists() else None
     except (OSError, UnicodeDecodeError):
