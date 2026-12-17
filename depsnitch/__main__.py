@@ -183,7 +183,14 @@ def _corrida_do_repositorio(args) -> Corrida:
 
 
 def registrar_no_historico(raiz: Path, arquitetura: dict | None, notas: list[dict] | None = None) -> tuple[bool, str]:
-    """Grava o ponto desta corrida no `depsnitch-historico.json` do repositorio do dev. Devolve (gravou, o que dizer).
+    """Grava o ponto desta corrida no `depsnitch-historico.json` do repositorio do dev. Devolve (gravou, o que dizer)."""
+    return gravar_ponto(raiz / historico.ARQUIVO, arquitetura, notas, lembrar_do_commit=True)
+
+
+def gravar_ponto(arquivo: Path, arquitetura: dict | None, notas: list[dict] | None = None,
+                 lembrar_do_commit: bool = False) -> tuple[bool, str]:
+    """Grava o ponto desta corrida num arquivo de historico: o do repositorio (`--historico`) ou um de fora dele
+    (`--historico-arquivo`, para a esteira, AB#154). Devolve (gravou, o que dizer).
 
     Nao grava quando a etapa `estrutura` nao deixou o documento (nao ha o que registrar), nem quando o arquivo
     que ja existe nao serve: gravar por cima apagaria a serie de alguem.
@@ -191,8 +198,8 @@ def registrar_no_historico(raiz: Path, arquitetura: dict | None, notas: list[dic
     atual = (arquitetura or {}).get("tendencia", {}).get("atual")
     if not atual or not atual.get("commit"):
         return False, "nao registrei o ponto: a etapa estrutura nao terminou, ou nao consegui ler o commit analisado"
-    arquivo = raiz / historico.ARQUIVO
     try:
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
         texto = arquivo.read_text(encoding="utf-8-sig") if arquivo.exists() else None
         # o ponto leva tambem a nota de cada assunto desta corrida (as mesmas do envelope), para a tendencia delas
         arquivo.write_text(historico.registrar(texto, historico.com_assuntos(atual, notas)), encoding="utf-8", newline="\n")
@@ -200,16 +207,22 @@ def registrar_no_historico(raiz: Path, arquitetura: dict | None, notas: list[dic
         return False, f"nao registrei o ponto: {exc}. Corrija ou apague o arquivo, e rode de novo"
     except (OSError, UnicodeDecodeError) as exc:
         return False, f"nao registrei o ponto: nao consegui ler ou gravar {arquivo}: {exc}"
-    return True, (f"ponto do commit {atual['commit'][:12]} gravado em {arquivo}. "
-                  f"Faca commit desse arquivo: git add {historico.ARQUIVO}")
+    feito = f"ponto do commit {atual['commit'][:12]} gravado em {arquivo}"
+    return True, (f"{feito}. Faca commit desse arquivo: git add {historico.ARQUIVO}" if lembrar_do_commit else f"{feito}.")
 
 
 def cmd_executar(args) -> int:
     if args.historico and args.perfil:
         _erro("[depsnitch] --historico so vale sem --perfil: o ponto e gravado no repositorio em que voce esta.")
+    arquivo_do_historico = getattr(args, "historico_arquivo", None)
+    if args.historico and arquivo_do_historico:
+        _erro("[depsnitch] use --historico (o arquivo commitado no repositorio) ou --historico-arquivo (um arquivo fora dele), nao os dois.")
+    historico_de_fora = Path(arquivo_do_historico).resolve() if arquivo_do_historico else None
     inicio = time.monotonic()  # a copia do repositorio conta: e parte do tempo que o dev espera (DES-001 c)
     comecou_em = datetime.now().astimezone()
     c = _corrida_por_perfil(args) if args.perfil else _corrida_do_repositorio(args)
+    if historico_de_fora:
+        c.perfil["historicoArquivo"] = str(historico_de_fora)    # a etapa estrutura le a tendencia dele (AB#154)
     try:
         return _rodar_a_corrida(args, c, inicio, comecou_em)
     finally:
@@ -354,6 +367,9 @@ def _rodar_a_corrida(args, c: Corrida, inicio: float, comecou_em: datetime) -> i
     for g in veredito.gates:
         print(f"[depsnitch] {g.nome}: {g.estado} - {g.motivo}")
     print(f"[depsnitch] veredito: {veredito.frase} (codigo {veredito.codigo})")
+    if c.perfil.get("historicoArquivo"):
+        gravou, o_que = gravar_ponto(Path(c.perfil["historicoArquivo"]), _arquitetura_da_corrida(resultados), da_corrida.get("notas"))
+        print(f"[depsnitch] historico: {o_que}", file=sys.stdout if gravou else sys.stderr)
     if args.historico and c.raiz_local:
         gravou, o_que = registrar_no_historico(c.raiz_local, _arquitetura_da_corrida(resultados), da_corrida.get("notas"))
         print(f"[depsnitch] historico: {o_que}", file=sys.stdout if gravou else sys.stderr)
@@ -459,6 +475,9 @@ def main() -> int:
                    help="libera uma variavel de ambiente para o build e os testes do produto (pode repetir, ou separar por virgula)")
     b.add_argument("--historico", action="store_true",
                    help="sem --perfil: grava o ponto desta corrida em depsnitch-historico.json, no repositorio (docs/arquitetura.md)")
+    b.add_argument("--historico-arquivo", metavar="CAMINHO",
+                   help="para a esteira: le a tendencia deste arquivo, fora do repositorio, e grava nele o ponto desta corrida "
+                        "(no lugar do depsnitch-historico.json commitado; docs/arquitetura.md)")
     b.set_defaults(fn=cmd_executar)
 
     f = sub.add_parser("relatorio", help="refaz o relatorio de uma corrida guardada, a partir do envelope.json dela")
