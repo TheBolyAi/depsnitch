@@ -244,7 +244,7 @@ def test_o_depsnitch_yml_so_com_g3_na_politica_e_valido():
     texto = "dotnet:\n  solution: P.sln\npolitica:\n  modo: portao\n  regras: [G1, G3]\n"
     assert C.ler(texto, frozenset(C.ETAPAS_PADRAO))["politica"]["regras"] == ["G1", "G3"]
     with pytest.raises(C.ErroDeConfiguracao, match="regras desconhecidas"):
-        C.ler(texto.replace("G3", "G4"), frozenset(C.ETAPAS_PADRAO))
+        C.ler(texto.replace("G3", "G9"), frozenset(C.ETAPAS_PADRAO))     # o G4 existe desde AB#155
 
 
 # ------------------------------------------------------------------ limiar cruzado (ADR-0026)

@@ -29,7 +29,7 @@ from jsonschema import Draft202012Validator
 from . import __version__, alcance, correcao, ferramentas, gates
 from .nucleo import Achado, Estado, Resultado, Severidade
 
-VERSAO_DO_SCHEMA = "1.4.0"
+VERSAO_DO_SCHEMA = "1.5.0"
 ARQUIVO = "envelope.json"
 CAMINHO_DO_SCHEMA = Path(__file__).resolve().parent / "schema" / f"envelope-{VERSAO_DO_SCHEMA}.schema.json"
 
@@ -428,7 +428,7 @@ def montar(corrida: Corrida, etapas: list[tuple[str, Resultado]], veredito: gate
                 "clone": {"tipo": "completo", "commits": None, "duracaoS": round(max(corrida.clone_s, 0.0), 3)},
             },
             "linhaDeBase": {"origem": "nenhuma", "estado": "semBase",
-                            "motivo": "esta versao do depsnitch ainda nao compara com a branch principal"},
+                            "motivo": "sem envelope da principal para comparar os achados (--comparar-com)"},
         },
         "etapas": blocos,
         "testes": testes,

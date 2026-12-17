@@ -19,7 +19,7 @@ from pathlib import Path
 import yaml
 
 from . import __version__
-from . import (bases, brutos, cobertura, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base, modulo, opengrep, relatorio_painel, relatorio_testes,
+from . import (achados_novos, bases, brutos, cobertura, configuracao, correcao, doutor, envelope, etapa_estrutura, ferramentas, gates, historico, junit, linha_de_base, modulo, opengrep, relatorio_painel, relatorio_testes,
                proveniencia, relatorio, relatorio_do_envelope)
 from .nucleo import (Estado, Resultado, apagar_arvore, clonar_commit, clonar_limpo, docker_disponivel, ferramentas_como_programa, na_imagem,
                      permitir_no_ambiente, repositorio_local)
@@ -182,6 +182,17 @@ def _corrida_do_repositorio(args) -> Corrida:
                    linha_de_base.descobrir(local.raiz, local.commit), local.raiz / mod)
 
 
+def _frase_da_comparacao(env: dict) -> str:
+    """A linha do terminal sobre a comparacao com a principal (AB#155)."""
+    linha, conta = env["corrida"]["linhaDeBase"], env["resumo"].get("porEstadoDeBase")
+    if not conta:
+        return f"comparacao com a principal: nao feita ({linha.get('motivo', '')})"
+    soma = lambda d: sum(d.values())    # noqa: E731
+    texto = (f"comparado com a principal (commit {linha.get('commit', '')[:12]}): {soma(conta['novos'])} achado(s) novo(s), "
+             f"{soma(conta['existentes'])} que ja existiam, {conta['corrigidos']} corrigido(s)")
+    return texto + (f"; incompleta: {linha['motivo']}" if linha["estado"] == "baseIncompleta" else "")
+
+
 def registrar_no_historico(raiz: Path, arquitetura: dict | None, notas: list[dict] | None = None) -> tuple[bool, str]:
     """Grava o ponto desta corrida no `depsnitch-historico.json` do repositorio do dev. Devolve (gravou, o que dizer)."""
     return gravar_ponto(raiz / historico.ARQUIVO, arquitetura, notas, lembrar_do_commit=True)
@@ -340,6 +351,15 @@ def _rodar_a_corrida(args, c: Corrida, inicio: float, comecou_em: datetime) -> i
         list(zip(feitas, resultados)), veredito, versoes, envelope.artefatos_da_pasta(saida_artefatos),
         relatorio_testes.do_envelope(resumo_dos_testes, cobertura.para_o_envelope(resumo_da_cobertura)),
         relatorio_painel.para_o_envelope(relatorio_painel.notas(resultados, _arquitetura_da_corrida(resultados), resumo_dos_testes)))
+    # O que a branch trouxe, em relacao ao envelope da principal (AB#155). O G4 le esta marcacao.
+    if getattr(args, "comparar_com", None):
+        base_env, motivo = achados_novos.ler_base(args.comparar_com)
+        achados_novos.comparar(da_corrida, base_env, motivo)
+        print(f"[depsnitch] {_frase_da_comparacao(da_corrida)}", file=sys.stdout if base_env else sys.stderr)
+    modo, regras = gates.politica(p)
+    if modo == "portao" and "G4" in regras:
+        veredito = gates.com_gate(veredito, gates.avaliar_g4(da_corrida, gates.minimo_do_g4(p)))
+        da_corrida["politica"] = envelope.politica(veredito, envelope.Limpador(alvo))
     relatorio_do_envelope.gerar(da_corrida, destino, _arquitetura_da_corrida(resultados), resumo_dos_testes,
                                 relatorio_do_envelope.sbom_da_pasta(saida_artefatos), resumo_da_cobertura)
     codigo = veredito.codigo
@@ -475,6 +495,9 @@ def main() -> int:
                    help="libera uma variavel de ambiente para o build e os testes do produto (pode repetir, ou separar por virgula)")
     b.add_argument("--historico", action="store_true",
                    help="sem --perfil: grava o ponto desta corrida em depsnitch-historico.json, no repositorio (docs/arquitetura.md)")
+    b.add_argument("--comparar-com", metavar="ENVELOPE",
+                   help="o envelope.json (ou a pasta) da ultima corrida da branch principal: marca cada achado como novo ou ja "
+                        "existente, e o G4 reprova pelo que e novo (docs/envelope.md)")
     b.add_argument("--historico-arquivo", metavar="CAMINHO",
                    help="para a esteira: le a tendencia deste arquivo, fora do repositorio, e grava nele o ponto desta corrida "
                         "(no lugar do depsnitch-historico.json commitado; docs/arquitetura.md)")

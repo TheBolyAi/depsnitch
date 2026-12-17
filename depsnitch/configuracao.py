@@ -101,7 +101,7 @@ CHAVES = ("nome", "etapas", "dotnet", "sast", "politica", "arquitetura", "timeou
 CHAVES_DE_BLOCO = {
     "dotnet": ("solution", "test_projects"),
     "sast": ("caminho", "regras"),
-    "politica": ("modo", "regras"),
+    "politica": ("modo", "regras", "g4"),
     "timeouts": ("segredos", "dependencias", "sast", "testes", "estrutura", "cobertura"),
 }
 
