@@ -27,7 +27,7 @@ Estados de uma etapa: `ok`, `falhou`, `indisponivel`, `timeout`, `pulada`. Sever
 ## 2. Linha de comando
 
 ```
-python -m depsnitch executar [--repo <pasta>] [--so <etapa>] [--saida <pasta>] [--historico] [--manter-clone]
+python -m depsnitch executar [--repo <pasta>] [--so <etapa>] [--saida <pasta>] [--historico | --historico-arquivo <arquivo>] [--manter-clone]
 python -m depsnitch executar --perfil <nome> [--ref <branch|tag>] [--repo <url|caminho>] [--so <etapa>] [--saida <pasta>] [--manter-clone]
 python -m depsnitch plano    --perfil <nome>
 python -m depsnitch gancho   --instalar <caminho do repo>
@@ -69,6 +69,7 @@ Sem `etapas`, rodam todas as de .NET: `segredos`, `dependencias`, `dependencias-
 | `--manter-clone` | não tenta apagar o clone no fim |
 | `--permitir-ambiente` | libera uma variável de ambiente para o build e os testes do produto. Pode repetir. Ver seção 9 |
 | `--historico` | só sem `--perfil`. Depois da corrida, grava o ponto do commit analisado em `depsnitch-historico.json`, na raiz do repositório. O commit do arquivo é seu. Ver `docs/arquitetura.md`, "Tendência" |
+| `--historico-arquivo <arquivo>` | para a esteira de CI. A tendência vem deste arquivo, fora do repositório, e o ponto desta corrida é gravado nele (cria o arquivo se não existe). Não junto com `--historico`. Ver `docs/arquitetura.md`, "Na esteira de CI" |
 
 `plano` só mostra o que rodaria e se o Docker responde.
 
