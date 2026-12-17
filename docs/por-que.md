@@ -2,6 +2,10 @@
 
 Para quem quer entender uma escolha antes de discordar dela. Cada seção diz o que foi decidido, o que foi medido e o que isso custa.
 
+## Por que não o SonarQube nem o Snyk
+
+Porque o depsnitch já faz, de graça e sem o código sair da empresa, o que os planos gratuitos deles fazem. Ele também faz o que eles só fazem pagos: o merge request mostrando só o que a branch trouxe. E faz a arquitetura, que nenhum dos dois cobre. A decisão inteira, com o que cada um tem de bom, o que perdemos e quando rever: [`decisoes/0001-sem-sonarqube-e-snyk.md`](decisoes/0001-sem-sonarqube-e-snyk.md).
+
 ## Por que ele analisa uma cópia limpa
 
 **O que é.** O depsnitch nunca analisa a sua pasta de trabalho. Ele copia o commit para uma pasta temporária e roda tudo lá.

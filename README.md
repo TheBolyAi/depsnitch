@@ -105,7 +105,7 @@ Script que não conhece um código deve tratá-lo como falha.
 2. **O relatório diz o que não foi olhado**, antes dos números.
 3. **Nada pessoal sai.** Valor de segredo, autor de commit, nome de usuário, nome de máquina e caminho local não vão para o relatório nem para os arquivos da corrida.
 
-O porquê de cada escolha, com as medições, está em [`docs/por-que.md`](docs/por-que.md).
+O porquê de cada escolha, com as medições, está em [`docs/por-que.md`](docs/por-que.md). Por que não o SonarQube nem o Snyk: [`docs/decisoes/0001-sem-sonarqube-e-snyk.md`](docs/decisoes/0001-sem-sonarqube-e-snyk.md).
 
 ---
 
