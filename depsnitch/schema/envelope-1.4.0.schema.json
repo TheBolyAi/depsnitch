@@ -1586,7 +1586,8 @@
       "type": "object",
       "required": [
         "modo",
-        "violacoes"
+        "violacoes",
+        "frase"
       ],
       "properties": {
         "modo": {
@@ -1848,6 +1849,7 @@
       "type": "object",
       "required": [
         "ruleId",
+        "level",
         "message",
         "partialFingerprints",
         "properties"
@@ -2007,10 +2009,38 @@
                           "pattern": "^(/|[A-Za-z]:|\\\\|file:)"
                         }
                       }
-                    }
+                    },
+                    "required": [
+                      "uri"
+                    ]
                   }
-                }
+                },
+                "required": [
+                  "artifactLocation"
+                ]
               }
+            },
+            "required": [
+              "physicalLocation"
+            ]
+          }
+        },
+        "level": {
+          "enum": [
+            "error",
+            "warning",
+            "note",
+            "none"
+          ]
+        },
+        "message": {
+          "type": "object",
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "text": {
+              "type": "string"
             }
           }
         }

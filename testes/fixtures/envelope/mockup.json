@@ -474,7 +474,8 @@
   },
   "politica": {
     "modo": "relatorio",
-    "violacoes": []
+    "violacoes": [],
+    "frase": "modo relatorio, sem gates: leitura completa"
   },
   "testes": {
     "build": {
