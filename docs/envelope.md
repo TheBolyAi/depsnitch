@@ -116,6 +116,23 @@ Toda etapa que não está `ok` traz o campo `motivo`.
 - **Segredo nunca aparece.** O achado de segredo traz a regra, o arquivo, a linha e o commit. O valor, não.
 - **Cada achado tem uma identidade**, em `partialFingerprints["depsnitch/v1"]`. Ela não usa o número da linha, então o mesmo achado continua o mesmo quando o arquivo é editado acima dele.
 
+## O que a esteira lê: contrato
+
+Uma esteira de CI pode ler o envelope para avisar o time (um cartão no chat, por exemplo) e para alimentar o relatório de qualidade do merge request (o Code Quality do GitLab). Os campos abaixo são **contrato**: mudar qualquer um deles só acontece numa versão nova do envelope, com nota em "O que mudou".
+
+| campo | o que é |
+|---|---|
+| `notas[].assunto`, `notas[].nome`, `notas[].nota`, `notas[].motivo` | a nota de cada assunto, como no painel. O texto que explica a nota é `motivo` |
+| `resumo.porCategoria` | por categoria, quantos achados de cada severidade (`critica`, `alta`, `media`, `baixa`, `nota`) |
+| `resumo.etapasIncompletas` | as etapas que não terminaram `ok` |
+| `politica.modo` e `politica.frase` | relatório ou portão, e o veredito em uma frase |
+| em cada achado (`achados.runs[].results[]`): `ruleId`, `level`, `message.text` | a regra, o nível SARIF (`error`, `warning`, `note`) e o texto |
+| `locations[0].physicalLocation` | o arquivo (`artifactLocation.uri`, relativo à raiz) e a linha (`region.startLine`). Achado sem arquivo não tem `locations` |
+| `partialFingerprints["depsnitch/v1"]` | a identidade do achado entre corridas. O cálculo também é contrato: mudá-lo faria todo achado parecer novo |
+| `properties["depsnitch/severidade"]` | a severidade do depsnitch, mais fina que o `level` |
+
+O schema exige todos esses campos, e o teste `testes/test_contrato_da_esteira.py` falha se algum deixar de ser exigido ou se o cálculo da identidade mudar.
+
 ## O schema
 
 O formato está descrito em [`depsnitch/schema/envelope-1.4.0.schema.json`](../depsnitch/schema/envelope-1.4.0.schema.json).
