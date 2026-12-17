@@ -115,7 +115,8 @@ Na corrida (não no `doutor`):
 | chave | valores | padrão |
 |---|---|---|
 | `modo` | `relatorio` (mostra, não barra) ou `portao` (os gates barram) | `relatorio` |
-| `regras` | lista com `G1`, `G2`, `G3` | nenhuma |
+| `regras` | lista com `G1`, `G2`, `G3`, `G4` | nenhuma |
+| `g4` | mapa com `severidade_minima`: `critica`, `alta`, `media`, `baixa` ou `nota` | `severidade_minima: alta` |
 
 ```yaml
 politica:
@@ -128,13 +129,16 @@ politica:
 | `G1` | erro de C# no build, ou teste vermelho (pelo TRX) | etapa `testes` não rodou; sem `dotnet.solution`; timeout; build que falha sem erro de C# (restore sem rede); projeto de teste fora de `test_projects`; nenhum projeto de teste |
 | `G2` | segredo fora do `.gitleaksignore`, ou baseline vencida | etapa `segredos` não rodou; Docker fechado; bloco de baseline mal formado |
 | `G3` | a branch cria dependência proibida, põe namespace em ciclo, ou faz método ou tipo passar de limiar | etapa `estrutura` não rodou ou falhou; sem linha de base (rodando na própria branch principal, base que não compila) |
+| `G4` | a branch traz achado novo (segredo, pacote, código, teste, arquitetura) de severidade `g4.severidade_minima` ou pior, em relação ao envelope da principal | a corrida não recebeu `--comparar-com` (o envelope da última corrida da principal, que a esteira passa); o envelope é de outro projeto; uma etapa que rodou aqui não rodou ok na principal |
 
 Código de saída: 0 pode mergear; 1 reprovado; 2 pode mergear com avisos que não rodaram; 3 erro de configuração ou do depsnitch; 4 algum gate não executado. **Gate que não rodou nunca passa.**
 
 Erros:
 - `politica tem de ser um mapa com modo e regras`
 - `politica.modo desconhecido: '<x>' (aceitos: ...)`
-- `politica.regras desconhecidas: [...] (aceitas: G1, G2, G3)`
+- `politica.regras desconhecidas: [...] (aceitas: G1, G2, G3, G4)`
+- `politica.g4 aceita so severidade_minima`
+- `politica.g4.severidade_minima desconhecida: '<x>' (aceitas: critica, alta, media, baixa, nota)`
 - `politica.modo = portao sem nenhuma regra`
 
 ---

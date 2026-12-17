@@ -46,7 +46,7 @@ Sai assim:
 
 ```text
 [depsnitch] relatorio: C:\src\depsnitch\relatorios\loja-20261130-101500\relatorio.html
-[depsnitch] corrida  : loja-20261130-101500 · commit 0123456789ab · formato 1.4.0
+[depsnitch] corrida  : loja-20261130-101500 · commit 0123456789ab · formato 1.5.0
 [depsnitch] veredito da corrida: NAO MERGEAR: reprovado (codigo 1)
 ```
 
@@ -84,7 +84,7 @@ A última recusa é de propósito: um relatório com cara de oficial, desenhado 
 
 | Bloco | O que traz |
 |---|---|
-| `schemaVersion` | a versão do formato. Hoje, `1.4.0` |
+| `schemaVersion` | a versão do formato. Hoje, `1.5.0` |
 | `corrida` | quando rodou, quanto durou, qual repositório, branch e commit |
 | `etapas` | uma entrada por etapa: ferramenta, estado, duração e o que a etapa nunca cobre |
 | `resumo` | se a leitura foi completa, o que ficou incompleto e a contagem por categoria e severidade |
@@ -129,13 +129,33 @@ Uma esteira de CI pode ler o envelope para avisar o time (um cartão no chat, po
 | em cada achado (`achados.runs[].results[]`): `ruleId`, `level`, `message.text` | a regra, o nível SARIF (`error`, `warning`, `note`) e o texto |
 | `locations[0].physicalLocation` | o arquivo (`artifactLocation.uri`, relativo à raiz) e a linha (`region.startLine`). Achado sem arquivo não tem `locations` |
 | `partialFingerprints["depsnitch/v1"]` | a identidade do achado entre corridas. O cálculo também é contrato: mudá-lo faria todo achado parecer novo |
+| `baselineState` (1.5.0) | com `--comparar-com`: `new` ou `unchanged` em relação à principal. É o campo que diz ao merge request o que a branch trouxe |
 | `properties["depsnitch/severidade"]` | a severidade do depsnitch, mais fina que o `level` |
 
 O schema exige todos esses campos, e o teste `testes/test_contrato_da_esteira.py` falha se algum deixar de ser exigido ou se o cálculo da identidade mudar.
 
 ## O schema
 
-O formato está descrito em [`depsnitch/schema/envelope-1.4.0.schema.json`](../depsnitch/schema/envelope-1.4.0.schema.json).
+O formato está descrito em [`depsnitch/schema/envelope-1.5.0.schema.json`](../depsnitch/schema/envelope-1.5.0.schema.json).
+
+### O que mudou da 1.4.0 para a 1.5.0
+
+A comparação dos achados com a branch principal (AB#155, ADR-0079), feita quando a corrida recebe `--comparar-com <envelope da principal>`:
+
+- **`corrida.linhaDeBase`** ganha a origem `envelope`.
+  - `estado: comparada`: todas as etapas tinham com o que comparar.
+  - `baseIncompleta`: alguma não tinha. As etapas ficam em `etapasSemBase`, com o motivo.
+  - `semBase`: não houve comparação, com o motivo.
+  - `ref` e `commit` são os da corrida da principal.
+- **Cada achado** ganha `baselineState`:
+  - `new`: a branch trouxe;
+  - `unchanged`: já estava na principal.
+  - O depsnitch não grava `absent` nem `updated`.
+  - Achado de etapa sem com o que comparar sai sem o campo.
+  - Na 1.5.0, achado sem arquivo também pode ter estado (a 1.4.0 exigia arquivo).
+- **`resumo.porEstadoDeBase`** traz `novos` e `existentes` por severidade, e `corrigidos` (total).
+
+Sem `--comparar-com`, o envelope 1.5.0 é como o 1.4.0, com `linhaDeBase.estado: semBase`. O schema 1.4.0 continua no repositório, para conferir corrida antiga.
 
 ### O que mudou da 1.3.0 para a 1.4.0
 
@@ -227,4 +247,4 @@ Só entra a resposta principal de cada etapa. Comando auxiliar (`dotnet restore`
 ## O que ainda não está no arquivo
 
 - No bloco `testes`: o resultado do build (`build`). A cobertura (`coberturaCodigo`) sai quando a corrida roda a etapa `cobertura` ([`cobertura.md`](cobertura.md)); dentro dela, `linhasAlteradas` ainda é sempre `null`. Os totais por projeto (`projetos`) já saem quando a corrida tem testes; ver [`junit.md`](junit.md). Sem testes, o bloco é `null`.
-- A comparação com a branch principal para segurança e código. O campo `corrida.linhaDeBase` já existe e sai sempre com `estado: semBase`. A comparação de arquitetura está no `arquitetura.json`.
+- A comparação com a branch principal sem a esteira: hoje ela precisa do envelope da principal (`--comparar-com`); o depsnitch não roda as etapas no commit base para isso. A comparação de arquitetura, essa sim feita no commit base, está no `arquitetura.json`.

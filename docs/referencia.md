@@ -27,7 +27,7 @@ Estados de uma etapa: `ok`, `falhou`, `indisponivel`, `timeout`, `pulada`. Sever
 ## 2. Linha de comando
 
 ```
-python -m depsnitch executar [--repo <pasta>] [--so <etapa>] [--saida <pasta>] [--historico | --historico-arquivo <arquivo>] [--manter-clone]
+python -m depsnitch executar [--repo <pasta>] [--so <etapa>] [--saida <pasta>] [--historico | --historico-arquivo <arquivo>] [--comparar-com <envelope>] [--manter-clone]
 python -m depsnitch executar --perfil <nome> [--ref <branch|tag>] [--repo <url|caminho>] [--so <etapa>] [--saida <pasta>] [--manter-clone]
 python -m depsnitch plano    --perfil <nome>
 python -m depsnitch gancho   --instalar <caminho do repo>
@@ -69,6 +69,7 @@ Sem `etapas`, rodam todas as de .NET: `segredos`, `dependencias`, `dependencias-
 | `--manter-clone` | não tenta apagar o clone no fim |
 | `--permitir-ambiente` | libera uma variável de ambiente para o build e os testes do produto. Pode repetir. Ver seção 9 |
 | `--historico` | só sem `--perfil`. Depois da corrida, grava o ponto do commit analisado em `depsnitch-historico.json`, na raiz do repositório. O commit do arquivo é seu. Ver `docs/arquitetura.md`, "Tendência" |
+| `--comparar-com <envelope>` | o `envelope.json` (ou a pasta) da última corrida da branch principal. Cada achado sai marcado como novo ou já existente, e o G4 reprova pelo que é novo. Ver "G4: a branch não traz achado novo", abaixo |
 | `--historico-arquivo <arquivo>` | para a esteira de CI. A tendência vem deste arquivo, fora do repositório, e o ponto desta corrida é gravado nele (cria o arquivo se não existe). Não junto com `--historico`. Ver `docs/arquitetura.md`, "Na esteira de CI" |
 
 `plano` só mostra o que rodaria e se o Docker responde.
@@ -113,7 +114,9 @@ sast:                         # só para a etapa "sast" (Opengrep), só front (A
 
 politica:                     # sem o bloco = modo relatório (sem gates)
   modo: portao                # "relatorio" ou "portao"
-  regras: [G1, G2]            # nomes fixos (G1, G2, G3); outro nome = perfil inválido (código 3)
+  regras: [G1, G2]            # nomes fixos (G1, G2, G3, G4); outro nome = perfil inválido (código 3)
+  g4:                         # opcional, só para o G4
+    severidade_minima: alta   # a partir de qual severidade o achado novo reprova: critica, alta (padrão), media, baixa ou nota
 
 arquitetura:                  # opcional; só para a etapa "estrutura"
   limiares:                   # cada chave é opcional; abaixo, o padrão de cada uma (os do NDepend)
@@ -242,6 +245,22 @@ Decisões: ADR-0024, ADR-0025 e ADR-0026. Compara com o commit base três coisas
 - Ciclo que cresceu só reprova pelo namespace que entrou. Não há exceção para ciclo.
 - Com `G3` ligado, a etapa `estrutura` deixa de ser só aviso: se ela não termina ok, o gate fica NÃO EXECUTADO (código 4), e não "aviso incompleto" (código 2).
 - O `G3` não olha ciclo entre tipos nem a distância dos pacotes (zona da dor e da inutilidade).
+
+### G4: a branch não traz achado novo
+
+Decisão: ADR-0079. Para o merge request: em vez de todos os achados (num produto grande, milhares do Roslyn), só o que a branch trouxe. A base é o envelope da última corrida da branch principal, que a esteira guarda e passa com `--comparar-com`.
+
+| estado | quando |
+|---|---|
+| **REPROVADO** | a branch traz ao menos um achado novo de severidade `g4.severidade_minima` ou pior (padrão: alta). O cartão lista até 10, com regra, texto e arquivo |
+| **NÃO EXECUTADO** | a corrida não recebeu `--comparar-com`; o envelope dado não existe, não é de uma corrida, é de antes da 1.3.0, ou é de outro repositório ou módulo; uma etapa que terminou ok aqui não terminou ok na principal (não há com o que comparar) |
+| **PASSOU** | a comparação foi completa e nenhum achado novo chega à severidade mínima |
+
+- **Novo é o que não está na principal**, pela identidade do achado (`depsnitch/v1`), que não usa o número da linha: editar o arquivo acima do achado não o torna novo. Achado repetido conta pela quantidade: duas vezes na principal e três na branch, um é novo.
+- **O que sumiu foi corrigido pela branch.** Entra só na contagem (`resumo.porEstadoDeBase.corrigidos`), não como achado.
+- **A base é a ponta da principal**, e não o ponto de onde a branch saiu. Se a principal corrigiu algo depois que a branch saiu, esse achado aparece como novo na branch até ela ser atualizada com a principal.
+- **Na própria principal** (sem `--comparar-com`), o G4 fica NÃO EXECUTADO, como o G3 sem linha de base. Ligue o G4 só na corrida do merge request.
+- **Sem o G4**, a marcação vale igual: com `--comparar-com`, o relatório mostra a marca **novo** em cada achado que a branch trouxe e, sob o veredito, quantos são novos, quantos já existiam e quantos foram corrigidos.
 
 ### Código de saída
 
