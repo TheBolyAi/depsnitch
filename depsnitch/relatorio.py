@@ -131,14 +131,34 @@ def _detalhes_do_gate(detalhes: list[str]) -> str:
             f"detalhe{'s' if len(resto) != 1 else ''}</summary><ul class='gate-det'>{dentro}</ul></details>")
 
 
-def _bloco_veredito(v, repo: str, ref: str, commit: str) -> str:
-    if v is None:
+def _linha_da_comparacao(comparacao: dict | None) -> str:
+    """Uma linha sob o veredito: com o que a corrida foi comparada e quantos achados a branch trouxe (AB#155)."""
+    linha = (comparacao or {}).get("linhaDeBase") or {}
+    conta = (comparacao or {}).get("contagem")
+    if linha.get("origem") != "envelope":
         return ""
+    if not conta:
+        return f"<p class='ver-inc'>Comparação com a principal não feita: {_e(acentuar(linha.get('motivo', '')))}.</p>"
+    soma = lambda d: sum((d or {}).values())    # noqa: E731
+    graves = conta["novos"]["critica"] + conta["novos"]["alta"]
+    texto = (f"Comparado com a principal (commit <code>{_e(linha.get('commit', '')[:12])}</code>): "
+             f"<b>{_n(soma(conta['novos']))}</b> achado(s) novo(s) nesta branch"
+             + (f", {_n(graves)} crítico(s) ou alto(s)" if graves else "")
+             + f"; {_n(soma(conta['existentes']))} já existia(m); {_n(conta['corrigidos'] or 0)} corrigido(s). "
+             "Os novos levam a marca <span class='selo-novo'>novo</span> nas abas.")
+    if linha.get("estado") == "baseIncompleta":
+        texto += f" Comparação incompleta: {_e(acentuar(linha.get('motivo', '')))}."
+    return f"<p class='ver-comp'>{texto}</p>"
+
+
+def _bloco_veredito(v, repo: str, ref: str, commit: str, comparacao: dict | None = None) -> str:
+    if v is None:
+        return _linha_da_comparacao(comparacao)
     cartoes = []
     for g in v.gates:
         cls = g.estado.replace(" ", "-")
         det = _detalhes_do_gate(g.detalhes)
-        nome = {"G1": "G1 · build e testes", "G2": "G2 · segredos"}.get(g.nome, g.nome)
+        nome = {"G1": "G1 · build e testes", "G2": "G2 · segredos", "G4": "G4 · achados novos"}.get(g.nome, g.nome)
         cartoes.append(
             f"<div class='gate g-{cls}'><div class='gate-topo'><span class='gate-nome'>{_e(nome)}</span>"
             f"<span class='selo s-{cls}'>{_e(acentuar(g.estado))}</span></div>"
@@ -156,7 +176,7 @@ def _bloco_veredito(v, repo: str, ref: str, commit: str) -> str:
         f"<div class='ver-frase'><span class='ver-icone' aria-hidden='true'></span>"
         f"<div><div class='ver-titulo'>{_e(acentuar(v.frase))}</div>"
         f"<div class='ver-sub'>código de saída {v.codigo}</div></div></div>"
-        f"<div class='gates'>{''.join(cartoes)}</div>{inc}</section>"
+        f"<div class='gates'>{''.join(cartoes)}</div>{inc}{_linha_da_comparacao(comparacao)}</section>"
     )
 
 
@@ -205,8 +225,11 @@ def _linha(a: Achado, repo: str, commit: str, mostra_titulo: bool, sev_grupo: st
     onde = f"<a href='{_e(url)}' target='_blank' rel='noopener'>{local}</a>" if url and local else local
     txt = (_e(a.titulo) if mostra_titulo else "") + (
         _correcao_html(a) or (f"<div class='det'>{_e(a.detalhe)}</div>" if a.detalhe else ""))
-    marca = (f" data-sev='{a.severidade.value}'" if a.severidade.value != sev_grupo else "") + (" data-t='1'" if em_teste else "")
-    return f"<tr{marca}><td class='mono onde'>{onde or '—'}</td><td>{txt}</td></tr>"
+    novo = a.dados.get("estadoDeBase") == "new"
+    marca = (f" data-sev='{a.severidade.value}'" if a.severidade.value != sev_grupo else "") + (" data-t='1'" if em_teste else "") \
+        + (" data-novo='1'" if novo else "")
+    selo = "<span class='selo-novo' title='a branch trouxe este achado: ele não está na corrida da principal'>novo</span> " if novo else ""
+    return f"<tr{marca}><td class='mono onde'>{selo}{onde or '—'}</td><td>{txt}</td></tr>"
 
 
 def _correcao_html(a: Achado) -> str:
@@ -299,6 +322,9 @@ def _grupo_html(chave: str, itens: list[Achado], repo: str, commit: str, testes:
     n_teste = sum(em_teste)
     if n_teste:
         meta += f" · {_n(n_teste)} em código de teste" if n_teste < len(itens) else " · todas em código de teste"
+    n_novos = sum(1 for a in itens if a.dados.get("estadoDeBase") == "new")
+    if n_novos:
+        meta += f" · <b class='grp-novos'>{_n(n_novos)} nova{'s' if n_novos != 1 else ''} nesta branch</b>"
     seguranca = e_codigo and ajuda.de_seguranca(regra, itens[0].ferramenta)
     feitas = [_linha(a, repo, commit, len(titulos) > 1, sev, t)
               for a, t in sorted(zip(itens, em_teste), key=lambda par: (par[0].arquivo, par[0].linha or 0))]
@@ -511,7 +537,8 @@ def _bloco_proveniencia(itens: list[tuple[str, str]] | None) -> str:
 def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], destino: Path,
           duracao_total_s: float, veredito=None, repo: str = "",
           proveniencia: list[tuple[str, str]] | None = None, arquitetura: dict | None = None,
-          testes: dict | None = None, sbom: dict | None = None, notas: list[dict] | None = None) -> Path:
+          testes: dict | None = None, sbom: dict | None = None, notas: list[dict] | None = None,
+          comparacao: dict | None = None) -> Path:
     """`testes` e o resumo dos testes da corrida (`relatorio_testes.resumo_do_junit`), se houver; `sbom`, o do
     inventario (`relatorio_sbom.resumo_do_sbom`); `notas`, as do painel ja calculadas (`relatorio_painel.do_envelope`)."""
     por_cat: dict[str, list[Resultado]] = OrderedDict()
@@ -571,7 +598,7 @@ def gerar(perfil_nome: str, ref: str, commit: str, resultados: list[Resultado], 
 </div></header>
 <nav class="abas" aria-label="seções">{''.join(nav)}</nav>
 <main>
-{_bloco_veredito(veredito, repo, ref, commit)}
+{_bloco_veredito(veredito, repo, ref, commit, comparacao)}
 {aviso}
 {''.join(paineis)}
 {_bloco_proveniencia(proveniencia)}
@@ -665,6 +692,9 @@ padding:18px 20px;margin-bottom:16px}
 .gate-det{margin:8px 0 0;padding-left:18px;font-size:.82rem;color:var(--texto-sutil);overflow-wrap:anywhere}
 .gate-det li{margin:2px 0}.gate-mais{margin-top:6px;font-size:.82rem}.gate-mais summary{cursor:pointer;color:var(--primaria);font-weight:600}
 .ver-inc{margin:12px 0 0;font-size:.85rem;color:var(--texto-sutil)}
+.ver-comp{margin:12px 0 0;font-size:.88rem;color:var(--texto)}
+.selo-novo{display:inline-block;padding:0 6px;border-radius:999px;font-size:.72rem;font-weight:700;color:var(--superficie);background:var(--aviso);vertical-align:1px}
+.grp-novos{color:var(--aviso)}
 .selo,.chip{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
 padding:2px 8px;border-radius:20px;white-space:nowrap;background:var(--chip-neutro-fundo);color:var(--chip-neutro-texto)}
 .s-PASSOU,.e-ok{background:var(--chip-ok-fundo);color:var(--chip-ok-texto)}

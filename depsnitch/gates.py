@@ -1,4 +1,4 @@
-"""Veredito dos gates G1, G2 e G3 e codigo de saida (ADR-0013; o G3 e do ADR-0024).
+"""Veredito dos gates G1, G2, G3 e G4 e codigo de saida (ADR-0013; o G3 e do ADR-0024; o G4, da ADR-0079).
 
 Funcoes puras: recebem o perfil, os Resultados, o inventario do clone e o .gitleaksignore ja lidos.
 Nada aqui roda processo nem le disco, para que cada linha da tabela do veredito vire um teste.
@@ -21,7 +21,10 @@ REPROVADO = "REPROVADO"
 NAO_EXECUTADO = "NAO EXECUTADO"
 NAO_SE_APLICA = "NAO SE APLICA"
 
-REGRAS_CONHECIDAS = ("G1", "G2", "G3")
+REGRAS_CONHECIDAS = ("G1", "G2", "G3", "G4")
+SEVERIDADES_DO_G4 = ("critica", "alta", "media", "baixa", "nota")
+MINIMO_PADRAO_DO_G4 = "alta"
+MOSTRAR_NO_G4 = 10     # quantos achados novos o cartao do G4 lista antes do "e mais N"
 MOSTRAR_NO_GATE = 10   # quantas ligacoes o cartao do G3 lista antes do "e mais N"
 # Para cada limiar de tipo, o campo do tipo em que esta o numero (o mesmo mapa de `arquitetura.comparacao`).
 _CAMPO_DO_TIPO = {"profundidadeDeHeranca": "profundidadeDeHeranca", "dependenciasDoTipo": "ce", "lcom": "lcom", "lcomHs": "lcomHs"}
@@ -64,10 +67,23 @@ def politica(perfil: dict) -> tuple[str, list[str]]:
     return str(p.get("modo", "relatorio")), list(p.get("regras") or [])
 
 
+def minimo_do_g4(perfil: dict) -> str:
+    """A severidade a partir da qual um achado novo reprova no G4 (`politica.g4.severidade_minima`, padrao alta)."""
+    g4 = (perfil.get("politica") or {}).get("g4") or {}
+    return str(g4.get("severidade_minima") or MINIMO_PADRAO_DO_G4) if isinstance(g4, dict) else MINIMO_PADRAO_DO_G4
+
+
 def erros_de_politica(perfil: dict) -> list[str]:
     """Perfil invalido para a politica: o depsnitch para antes do clone, com codigo 3."""
     modo, regras = politica(perfil)
     erros = []
+    g4 = (perfil.get("politica") or {}).get("g4")
+    if g4 is not None:
+        if not isinstance(g4, dict) or set(g4) - {"severidade_minima"}:
+            erros.append("politica.g4 aceita so severidade_minima")
+        elif str(g4.get("severidade_minima")) not in SEVERIDADES_DO_G4:
+            erros.append(f"politica.g4.severidade_minima desconhecida: {g4.get('severidade_minima')!r} "
+                         f"(aceitas: {', '.join(SEVERIDADES_DO_G4)})")
     if modo not in MODOS:
         erros.append(f"politica.modo desconhecido: {modo!r} (aceitos: {', '.join(MODOS)})")
     desconhecidas = [r for r in regras if r not in REGRAS_CONHECIDAS]
@@ -336,6 +352,41 @@ def avaliar(perfil: dict, resultados: list[Resultado], inventario: dict, ignore:
                    if (r.categoria not in etapas_gate or e_medida(r)) and r.estado is not Estado.OK]
     codigo = codigo_de_saida(gates, incompletas)
     return Veredito(modo, gates, incompletas, codigo, frase(modo, codigo))
+
+
+def avaliar_g4(envelope: dict, minimo: str) -> Gate:
+    """G4 (AB#155): a branch nao traz achado novo de severidade `minimo` ou pior, em relacao ao envelope da principal.
+
+    Gate que nao rodou nunca passa: sem a comparacao, ou com etapa que nao teve com o que comparar, NAO EXECUTADO.
+    """
+    from . import achados_novos        # aqui, e nao no topo: o modulo e pequeno, e so o G4 o usa
+    linha = (envelope.get("corrida") or {}).get("linhaDeBase") or {}
+    if linha.get("estado") != "comparada":
+        motivo = linha.get("motivo") or "a corrida nao foi comparada com a principal"
+        return Gate("G4", NAO_EXECUTADO, f"sem comparacao completa com a principal: {motivo}"[:300])
+    novos = achados_novos.novos_a_partir_de(envelope, minimo)
+    base = (linha.get("commit") or "")[:12]
+    if not novos:
+        return Gate("G4", PASSOU, f"nenhum achado novo de severidade {minimo} ou pior em relacao a principal (commit {base})")
+    detalhes = []
+    for r in novos[:MOSTRAR_NO_G4]:
+        local = ((r.get("locations") or [{}])[0].get("physicalLocation") or {})
+        arquivo = (local.get("artifactLocation") or {}).get("uri", "")
+        linha_do_arquivo = (local.get("region") or {}).get("startLine")
+        onde = f"{arquivo}:{linha_do_arquivo}" if arquivo and linha_do_arquivo else arquivo
+        sev = (r.get("properties") or {}).get("depsnitch/severidade", "")
+        detalhes.append(f"[{sev}] {r.get('ruleId', '')}: {(r.get('message') or {}).get('text', '')[:160]}" + (f" ({onde})" if onde else ""))
+    if len(novos) > MOSTRAR_NO_G4:
+        detalhes.append(f"e mais {len(novos) - MOSTRAR_NO_G4}: a lista inteira esta no envelope.json (baselineState = new)")
+    return Gate("G4", REPROVADO, f"{len(novos)} achado(s) novo(s) de severidade {minimo} ou pior em relacao a principal (commit {base})",
+                detalhes)
+
+
+def com_gate(v: Veredito, gate: Gate) -> Veredito:
+    """O veredito com mais um gate, e o codigo de saida e a frase refeitos."""
+    gates_ = [*v.gates, gate]
+    codigo = codigo_de_saida(gates_, v.incompletas)
+    return Veredito(v.modo, gates_, v.incompletas, codigo, frase(v.modo, codigo))
 
 
 def codigo_de_saida(gates: list[Gate], incompletas: list[str]) -> int:

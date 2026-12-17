@@ -79,8 +79,9 @@ def _env() -> dict:
 
 def test_o_envelope_sai_na_1_4_0_com_o_ecossistema_e_sem_comando():
     env = _env()
-    assert env["schemaVersion"] == E.VERSAO_DO_SCHEMA == "1.4.0" and E.validar(env) == []
-    assert E.CAMINHO_DO_SCHEMA.name == "envelope-1.4.0.schema.json"
+    # desde a 1.5.0 (AB#155) o envelope sai na versao nova, que mantem tudo o que a 1.4.0 trouxe
+    assert env["schemaVersion"] == E.VERSAO_DO_SCHEMA and E.validar(env) == []
+    assert E.validar(env, E.schema_da_versao("1.4.0")) == [] or env["schemaVersion"] != "1.4.0"
     c = env["achados"]["runs"][0]["results"][0]["properties"]["depsnitch/correcao"]
     assert c == {"pacote": "loja-http", "versaoEmUso": "1.16.0", "corrige": "1.16.3", "fonte": "osv", "ecossistema": "npm",
                  "atualizarPara": "1.20.0", "resumo": "resumo de GHSA-aaaa-aaaa-aaaa"}

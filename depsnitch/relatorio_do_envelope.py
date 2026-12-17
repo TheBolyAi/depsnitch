@@ -91,7 +91,9 @@ def achado(resultado: dict, ferramenta_da_etapa: str) -> Achado:
         linha=(local.get("region") or {}).get("startLine"),
         regra="" if regra == SEM_REGRA else regra,
         detalhe=p.get("depsnitch/detalhe", ""),
-        dados=dados_da_correcao(p.get("depsnitch/correcao")),
+        # o estado em relacao a principal (AB#155) vai junto: o relatorio marca o que a branch trouxe
+        dados={**dados_da_correcao(p.get("depsnitch/correcao")),
+               **({"estadoDeBase": resultado["baselineState"]} if resultado.get("baselineState") else {})},
     )
 
 
@@ -144,7 +146,9 @@ def gerar(envelope: dict, destino: Path, arquitetura: dict | None = None, testes
     cobertura = cobertura or cobertura_do_envelope(envelope)
     if cobertura:
         testes = {**(testes or {"projetos": [], "lentos": [], "pulados": []}), "cobertura": cobertura}
-    return relatorio.gerar(l.perfil, l.ref, l.commit, l.resultados, destino, l.duracao_s, veredito=l.veredito,
+    comparacao = {"linhaDeBase": (envelope.get("corrida") or {}).get("linhaDeBase") or {},
+                  "contagem": (envelope.get("resumo") or {}).get("porEstadoDeBase")}
+    return relatorio.gerar(l.perfil, l.ref, l.commit, l.resultados, destino, l.duracao_s, veredito=l.veredito, comparacao=comparacao,
                            repo=l.repositorio, proveniencia=l.versoes or None, arquitetura=arquitetura, testes=testes, sbom=sbom,
                            notas=relatorio_painel.do_envelope(envelope.get("notas"), {r.categoria for r in l.resultados}))
 
